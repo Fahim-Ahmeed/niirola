@@ -1,0 +1,36 @@
+{
+  "name": "niirola",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Professional full-stack cosmetics e-commerce platform.",
+  "license": "MIT",
+
+  "workspaces": [
+    "apps/*",
+    "api",
+    "packages/*"
+  ],
+
+  "scripts": {
+    "dev": "echo \"Configure app-specific dev scripts later\"",
+    "build": "echo \"Configure build scripts later\"",
+    "lint": "echo \"Configure lint scripts later\"",
+    "format": "echo \"Configure prettier later\"",
+    "test": "echo \"Configure tests later\""
+  },
+
+  "engines": {
+    "node": ">=20.13.0",
+    "npm": ">=10.8.3"
+  },
+
+  "keywords": [
+    "nextjs",
+    "express",
+    "mongodb",
+    "typescript",
+    "ecommerce",
+    "cosmetics",
+    "monorepo"
+  ]
+}
