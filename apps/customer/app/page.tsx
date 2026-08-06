@@ -45,16 +45,35 @@
 //   );
 // }
 
-import { spacing } from "@/theme/spacing";
+
+
+// import { spacing } from "@/theme/spacing";
+
+// export default function HomePage() {
+//   return (
+//     <main
+//       style={{
+//         padding: spacing["5xl"],
+//       }}
+//     >
+//       <h1>Niirola</h1>
+//     </main>
+//   );
+// }
+
+import { radius } from "@/theme/radius";
 
 export default function HomePage() {
   return (
-    <main
+    <div
       style={{
-        padding: spacing["5xl"],
+        width: "220px",
+        height: "120px",
+        background: "#F7F8F5",
+        borderRadius: radius.xl,
       }}
     >
-      <h1>Niirola</h1>
-    </main>
+        Card
+    </div>
   );
 }

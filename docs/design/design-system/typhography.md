@@ -1,224 +1,292 @@
-✍️ Niirola Theme Typography v1.0
+# ✍️ Niirola Theme Typography v1.0
 
-Status: 🔒 Locked
-Version: v1.0
-Last Updated: August 2026
+> **Status:** 🔒 Locked  
+> **Version:** v1.0  
+> **Last Updated:** August 2026
 
-🎯 Objective
+---
 
-Create a consistent, scalable, and accessible typography system that reflects the Niirola Brand Identity across the entire application.
+# 🎯 Objective
 
-Typography should establish a clear visual hierarchy, improve readability, and reinforce the premium, calm, and minimalist personality of the brand.
+Create a consistent, scalable, and accessible typography system for the **Niirola Design System**.
 
-🌿 Design Philosophy
+The typography system should reflect the Niirola brand identity while establishing a clear visual hierarchy, improving readability, and delivering a calm, premium, and minimalist user experience across the entire application.
 
-The typography system is designed to communicate the core emotions of the Niirola brand.
+---
 
-Every piece of text should feel:
+# 🌿 Design Philosophy
 
-🌿 Calm
-✨ Elegant
-💎 Premium
-🖥 Modern
-🤍 Minimal
+Typography is one of the strongest visual elements of the Niirola design system.
 
-Typography should never appear loud, decorative, or difficult to read.
+Every piece of text should communicate the brand personality:
 
-The focus should always be on clarity, elegance, and comfort.
+- 🌿 Calm
+- ✨ Elegant
+- 💎 Premium
+- 🖥 Modern
+- 🤍 Minimal
 
-🎨 Font Strategy
+Typography should never feel:
 
-Niirola uses a two-font system to balance branding and readability.
+- Loud
+- Decorative
+- Overwhelming
+- Difficult to read
 
-Primary Font
-Plus Jakarta Sans
+Instead, it should always emphasize:
+
+- Clarity
+- Elegance
+- Readability
+- Comfort
+
+---
+
+# 🎨 Font Strategy
+
+Niirola follows a **Two-Font System** to balance branding and readability.
+
+---
+
+## Primary Font
+
+### Plus Jakarta Sans
 
 Used for interface elements that require strong visual presence.
 
-Usage
-Display Text
-Headings (H1–H6)
-Navigation
-Buttons
-Cards
-Badges
-Section Titles
-UI Components
-Why?
-Modern
-Clean
-Friendly
-Premium
-Excellent Display Typeface
-Secondary Font
-Inter
+### Usage
+
+- Display Text
+- Headings (H1–H6)
+- Navigation
+- Buttons
+- Cards
+- Badges
+- Section Titles
+- UI Components
+
+### Why?
+
+- Modern
+- Clean
+- Friendly
+- Premium
+- Excellent Display Typeface
+
+---
+
+## Secondary Font
+
+### Inter
 
 Used for reading-focused content.
 
-Usage
-Body Text
-Paragraphs
-Product Descriptions
-Forms
-Tables
-Blog Content
-Documentation
-Long Text Content
-Why?
-Highly Readable
-Comfortable for Long Reading
-Optimized for Digital Interfaces
-Clean and Minimal
-📝 Typography Hierarchy
+### Usage
 
-The typography system follows a clear hierarchy to maintain consistency across the application.
+- Body Text
+- Paragraphs
+- Product Descriptions
+- Forms
+- Tables
+- Blog Content
+- Documentation
+- Long-form Content
 
-Display
+### Why?
 
-Used only for Hero Sections and Landing Pages.
+- Highly Readable
+- Comfortable for Long Reading
+- Optimized for Digital Interfaces
+- Clean and Minimal
 
-Heading Levels
-H1
-H2
-H3
-H4
-H5
-H6
+---
 
-Used for page titles, section titles, and component headings.
+# 📝 Typography Hierarchy
 
-Body Text
-Body Large
-Body Medium
-Body Small
+The typography system follows a structured hierarchy to maintain consistency across the application.
 
-Used for paragraphs and general content.
+## Display
 
-Supporting Text
-Caption
-Label
-Button Text
+Used exclusively for:
 
-Used for supporting information and UI elements.
+- Hero Sections
+- Landing Pages
+- Promotional Banners
 
-⚖️ Font Weight System
+---
 
-The typography system uses a limited and consistent weight scale.
+## Headings
 
-Weight	Value	Usage
-Regular	400	Body Text
-Medium	500	Labels, Buttons
-SemiBold	600	Headings, Cards
-Bold	700	Hero Titles, Important Content
+- H1
+- H2
+- H3
+- H4
+- H5
+- H6
 
-Avoid using unnecessary font weights.
+Used for:
 
-Consistency is more important than variety.
+- Page Titles
+- Section Titles
+- Card Titles
+- Component Headings
 
-📏 Line Height System
+---
 
-Proper spacing improves readability.
+## Body Text
 
-Typography	Line Height
-Display	120%
-Heading	130%
-Body	160%
-Caption	150%
+- Body Large
+- Body Medium
+- Body Small
+
+Used for:
+
+- Paragraphs
+- Product Descriptions
+- Documentation
+- Forms
+- General Content
+
+---
+
+## Supporting Text
+
+- Caption
+- Label
+- Button Text
+
+Used for supporting information and interface elements.
+
+---
+
+# ⚖️ Font Weight System
+
+A limited font-weight scale ensures visual consistency.
+
+| Weight | Value | Usage |
+|---------|------:|-------|
+| Regular | 400 | Body Text |
+| Medium | 500 | Labels, Buttons |
+| SemiBold | 600 | Headings, Cards |
+| Bold | 700 | Hero Titles, Important Content |
+
+### Principles
+
+- Avoid unnecessary font weights.
+- Consistency is more important than variety.
+
+---
+
+# 📏 Line Height System
+
+Proper line height improves readability and visual rhythm.
+
+| Typography | Line Height |
+|------------|-------------|
+| Display | 120% |
+| Heading | 130% |
+| Body | 160% |
+| Caption | 150% |
 
 Body text should always prioritize comfortable reading.
 
-🔠 Letter Spacing
+---
+
+# 🔠 Letter Spacing
 
 Letter spacing should remain subtle and balanced.
 
-Typography	Letter Spacing
-Display	Slightly Tight
-Heading	Normal
-Body	Normal
-Caption	Normal
-Button	Slightly Wide
+| Typography | Letter Spacing |
+|------------|----------------|
+| Display | Slightly Tight |
+| Heading | Normal |
+| Body | Normal |
+| Caption | Normal |
+| Button | Slightly Wide |
 
 Avoid exaggerated letter spacing.
 
-📐 Typography Scale
+---
 
-The project follows a structured typography scale.
+# 📐 Typography Scale
 
+The project follows a consistent typography hierarchy.
+
+```text
 Display
-
-↓
-
+    ↓
 H1
-
-↓
-
+    ↓
 H2
-
-↓
-
+    ↓
 H3
-
-↓
-
+    ↓
 H4
-
-↓
-
+    ↓
 H5
-
-↓
-
+    ↓
 H6
-
-↓
-
+    ↓
 Body Large
-
-↓
-
+    ↓
 Body Medium
-
-↓
-
+    ↓
 Body Small
-
-↓
-
+    ↓
 Caption
-
-↓
-
+    ↓
 Label
-
-↓
-
+    ↓
 Button
+```
 
-Each level should have a single, clearly defined purpose.
+Each typography level has a single, well-defined purpose.
 
-📏 Typography Rules
-Headings
-H1 should only be used once per page.
-H1 is reserved for Hero or Main Page Title.
-H2 should represent major sections.
-H3 should represent card titles and subsections.
-H4–H6 should only be used when necessary.
-Body Text
-Body text should never be smaller than 14px.
-Paragraphs should prioritize readability over density.
-Avoid long lines of text.
-Buttons
-Always use Medium (500) weight.
-Keep text concise.
-Use sentence case for button labels.
-Labels & Forms
-Labels should remain clear and readable.
-Maintain consistent spacing above input fields.
-🧩 Typography Token Naming
+---
 
-Typography should be referenced through semantic tokens instead of raw font values.
+# 📏 Typography Rules
 
-Examples
+## Headings
+
+- Use only one **H1** per page.
+- H1 is reserved for Hero Sections or Main Page Titles.
+- H2 represents primary page sections.
+- H3 represents card titles and subsections.
+- H4–H6 should only be used when necessary.
+
+---
+
+## Body Text
+
+- Never use body text smaller than **14px**.
+- Prioritize readability over density.
+- Avoid excessively long lines of text.
+
+---
+
+## Buttons
+
+- Always use **Medium (500)** font weight.
+- Keep button labels concise.
+- Use **Sentence Case** for button text.
+
+---
+
+## Labels & Forms
+
+- Labels should remain clear and readable.
+- Maintain consistent spacing above form fields.
+- Preserve proper alignment throughout forms.
+
+---
+
+# 🧩 Typography Token Naming
+
+Typography should always be referenced through semantic tokens instead of raw font values.
+
+### Examples
+
+```text
 font-display
 
 font-heading
@@ -230,60 +298,171 @@ font-caption
 font-label
 
 font-button
-📖 Readability Principles
+```
 
-Typography should always support user experience.
+Never hardcode font families or font sizes directly inside components.
 
-High readability
-Clear visual hierarchy
-Consistent spacing
-Comfortable reading experience
-Minimal cognitive load
+---
 
-Typography should never compete with the content—it should help users understand it effortlessly.
+# 📖 Readability Principles
 
-♿ Accessibility Guidelines
+Typography should always enhance user experience.
 
-Typography should follow accessibility best practices.
+The system should provide:
 
-Maintain sufficient font size.
-Ensure proper line height.
-Preserve adequate color contrast.
-Avoid extremely thin font weights.
-Keep paragraphs easy to scan.
+- High Readability
+- Clear Visual Hierarchy
+- Consistent Spacing
+- Comfortable Reading Experience
+- Minimal Cognitive Load
 
-Typography should remain readable across all screen sizes.
+Typography should never compete with content—it should help users understand it effortlessly.
 
-🚫 Rules
-Never
-Use more than two font families.
-Use decorative fonts.
-Use random font sizes.
-Mix inconsistent font weights.
-Reduce body text below 14px.
-Use excessive letter spacing.
-Always
-Use typography tokens.
-Maintain visual hierarchy.
-Follow the predefined scale.
-Keep spacing consistent.
-Prioritize readability over decoration.
-🎯 Best Practices
-Use Plus Jakarta Sans for branding and UI.
-Use Inter for reading content.
-Maintain consistent heading hierarchy.
-Keep paragraphs concise.
-Align typography with the overall minimalist design language.
-Use typography as a tool to guide attention, not to create distraction.
-🔒 Locked Decisions
+---
 
-The following typography decisions are finalized:
+# ♿ Accessibility Guidelines
 
-✅ Two-Font System
-✅ Plus Jakarta Sans as Primary Font
-✅ Inter as Secondary Font
-✅ Fixed Typography Hierarchy
-✅ Semantic Typography Tokens
-✅ Consistent Font Weight System
-✅ Accessible Typography Standards
-✅ Minimal & Premium Reading Experience
+Typography must follow accessibility best practices.
+
+- Maintain sufficient font sizes.
+- Use appropriate line heights.
+- Preserve adequate color contrast.
+- Avoid extremely thin font weights.
+- Keep paragraphs easy to scan.
+- Ensure readability across all screen sizes.
+
+---
+
+# 🚫 Rules
+
+## ❌ Never
+
+- Use more than two font families.
+- Use decorative fonts.
+- Use random font sizes.
+- Mix inconsistent font weights.
+- Reduce body text below **14px**.
+- Use excessive letter spacing.
+
+---
+
+## ✅ Always
+
+- Use typography tokens.
+- Maintain visual hierarchy.
+- Follow the predefined typography scale.
+- Keep spacing consistent.
+- Prioritize readability over decoration.
+
+---
+
+# 🎯 Best Practices
+
+- Use **Plus Jakarta Sans** for branding and interface elements.
+- Use **Inter** for reading-focused content.
+- Maintain a consistent heading hierarchy.
+- Keep paragraphs concise and scannable.
+- Align typography with the minimalist design language.
+- Use typography to guide attention—not distract users.
+
+---
+
+# ♿ Responsive Typography
+
+Typography should adapt gracefully across different screen sizes.
+
+### Principles
+
+- Scale headings proportionally.
+- Maintain readable body text.
+- Preserve line height consistency.
+- Avoid oversized typography on small screens.
+- Ensure visual hierarchy remains intact on mobile, tablet, and desktop devices.
+
+---
+
+# 🔒 Locked Decisions
+
+The following typography decisions are finalized and should remain consistent throughout the project.
+
+- ✅ Two-Font System
+- ✅ Plus Jakarta Sans as Primary Font
+- ✅ Inter as Secondary Font
+- ✅ Fixed Typography Hierarchy
+- ✅ Semantic Typography Tokens
+- ✅ Consistent Font Weight System
+- ✅ Accessible Typography Standards
+- ✅ Minimal & Premium Reading Experience
+
+---
+
+# 🚀 Implementation Roadmap
+
+After locking the typography system, implementation should follow this order.
+
+### Phase 1 — Font Setup
+
+- Install Google Fonts
+- Configure Next.js Fonts
+
+---
+
+### Phase 2 — Typography Tokens
+
+Create semantic typography tokens.
+
+```text
+font-display
+font-heading
+font-body
+font-caption
+font-label
+font-button
+```
+
+---
+
+### Phase 3 — Global Typography
+
+- Configure Global CSS
+- Define Font Variables
+- Configure Base Typography
+
+---
+
+### Phase 4 — Tailwind Configuration
+
+Configure:
+
+- Font Families
+- Font Sizes
+- Font Weights
+- Line Heights
+- Letter Spacing
+
+---
+
+### Phase 5 — Component Integration
+
+Apply typography tokens consistently across:
+
+- Navbar
+- Hero
+- Buttons
+- Forms
+- Cards
+- Product Pages
+- Dashboard
+- Documentation
+- Footer
+- All Future Components
+
+---
+
+# 🎯 Final Decision
+
+**Niirola Theme Typography v1.0** is the official typography foundation of the project.
+
+All layouts, pages, reusable components, dashboards, documentation, and future features must follow this typography system to ensure a consistent, elegant, accessible, and premium reading experience throughout the entire application.
+
+Future typography enhancements should extend this system rather than introduce new, inconsistent styles.
