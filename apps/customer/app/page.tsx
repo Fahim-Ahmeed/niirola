@@ -1,7 +1,58 @@
-export default function Home() {
+// export default function Home() {
+//   return (
+//     <main>
+//       <h1>Niirola Customer Frontend</h1>
+//     </main>
+//   );
+// }
+
+
+
+// import { colors } from "@/theme/colors";
+
+// export default function HomePage() {
+//   console.log(colors.brand.primary);
+
+//   return (
+//     <main>
+//       <h1>Niirola</h1>
+//     </main>
+//   );
+// }
+
+
+
+// import { colors } from "@/theme/colors";
+
+// export default function HomePage() {
+//   return (
+//     <main
+//       style={{
+//         backgroundColor: colors.background.primary,
+//         color: colors.text.primary,
+//         minHeight: "100vh",
+//         padding: "2rem",
+//       }}
+//     >
+//       <h1 style={{ color: colors.brand.primary }}>
+//         Welcome to Niirola
+//       </h1>
+
+//       <p style={{ color: colors.text.secondary }}>
+//         Glow. Smile. Repeat.
+//       </p>
+//     </main>
+//   );
+// }
+
+import { typography } from "@/theme/typhography";
+
+export default function HomePage() {
+  console.log(typography);
+
   return (
     <main>
-      <h1>Niirola Customer Frontend</h1>
+      <h1>Welcome to Niirola</h1>
     </main>
   );
 }
