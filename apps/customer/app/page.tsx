@@ -6,8 +6,6 @@
 //   );
 // }
 
-
-
 // import { colors } from "@/theme/colors";
 
 // export default function HomePage() {
@@ -19,8 +17,6 @@
 //     </main>
 //   );
 // }
-
-
 
 // import { colors } from "@/theme/colors";
 
@@ -45,8 +41,6 @@
 //   );
 // }
 
-
-
 // import { spacing } from "@/theme/spacing";
 
 // export default function HomePage() {
@@ -65,13 +59,5 @@
 // import { shadows } from "@/theme/shadows";
 import { motion } from "@/theme/motion";
 export default function HomePage() {
-  return (
-  <button
-  style={{
-    transition: motion.transition.default,
-  }}
->
-  Shop Now
-</button>
-  );
+  return <button style={{ transition: motion.transition.default }}>Shop Now</button>;
 }
