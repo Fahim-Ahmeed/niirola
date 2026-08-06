@@ -45,14 +45,16 @@
 //   );
 // }
 
-import { typography } from "@/theme/typhography";
+import { spacing } from "@/theme/spacing";
 
 export default function HomePage() {
-  console.log(typography);
-
   return (
-    <main>
-      <h1>Welcome to Niirola</h1>
+    <main
+      style={{
+        padding: spacing["5xl"],
+      }}
+    >
+      <h1>Niirola</h1>
     </main>
   );
 }
