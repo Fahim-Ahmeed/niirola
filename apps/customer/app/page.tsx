@@ -58,12 +58,7 @@
 // import { radius } from "@/theme/radius";
 // import { shadows } from "@/theme/shadows";
 // console.log(process.env.NEXT_PUBLIC_APP_NAME);
-// import { motion } from "@/theme/motion";
-// export default function HomePage() {
-//   return <button style={{ transition: motion.transition.default }}>Shop Now</button>;
-// }
+import { motion } from "@/theme/motion";
 export default function HomePage() {
-  console.log(process.env.NEXT_PUBLIC_APP_NAME);
-
-  return <main>Niirola</main>;
+  return <button style={{ transition: motion.transition.default }}>Shop Now</button>;
 }
