@@ -61,19 +61,19 @@
 //   );
 // }
 
-import { radius } from "@/theme/radius";
+// import { radius } from "@/theme/radius";
+import { shadows } from "@/theme/shadows";
 
 export default function HomePage() {
   return (
     <div
-      style={{
-        width: "220px",
-        height: "120px",
-        background: "#F7F8F5",
-        borderRadius: radius.xl,
-      }}
-    >
-        Card
-    </div>
+  style={{
+    boxShadow: shadows.md,
+    background: "#fff",
+    padding: "24px",
+  }}
+>
+  Premium Card
+</div>
   );
 }
