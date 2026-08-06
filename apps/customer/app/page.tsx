@@ -62,18 +62,16 @@
 // }
 
 // import { radius } from "@/theme/radius";
-import { shadows } from "@/theme/shadows";
-
+// import { shadows } from "@/theme/shadows";
+import { motion } from "@/theme/motion";
 export default function HomePage() {
   return (
-    <div
+  <button
   style={{
-    boxShadow: shadows.md,
-    background: "#fff",
-    padding: "24px",
+    transition: motion.transition.default,
   }}
 >
-  Premium Card
-</div>
+  Shop Now
+</button>
   );
 }
