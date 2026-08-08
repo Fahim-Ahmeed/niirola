@@ -4,13 +4,11 @@
   "private": true,
   "description": "Professional full-stack cosmetics e-commerce platform.",
   "license": "MIT",
-
   "workspaces": [
     "apps/*",
     "api",
     "packages/*"
   ],
-
   "scripts": {
     "dev": "echo \"Configure app-specific dev scripts later\"",
     "build": "echo \"Configure build scripts later\"",
@@ -18,12 +16,10 @@
     "format": "echo \"Configure prettier later\"",
     "test": "echo \"Configure tests later\""
   },
-
   "engines": {
     "node": ">=20.13.0",
     "npm": ">=10.8.3"
   },
-
   "keywords": [
     "nextjs",
     "express",
@@ -32,5 +28,15 @@
     "ecommerce",
     "cosmetics",
     "monorepo"
-  ]
+  ],
+  "devDependencies": {
+    "@eslint/js": "^9.39.5",
+    "@types/cors": "^2.8.19",
+    "@types/express": "^5.0.6",
+    "@types/node": "^26.2.0",
+    "eslint": "^9.39.5",
+    "tsx": "^4.23.11",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.66.0"
+  }
 }
