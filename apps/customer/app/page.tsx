@@ -60,5 +60,5 @@
 // console.log(process.env.NEXT_PUBLIC_APP_NAME);
 import { motion } from "@/theme/motion";
 export default function HomePage() {
-  return <button style={{ transition: motion.transition.default }}>Shop Now</button>;
+  return <h1>Niirola — CI/CD Live</h1>;
 }
