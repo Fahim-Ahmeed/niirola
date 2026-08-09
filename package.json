@@ -10,12 +10,12 @@
     "packages/*"
   ],
   "scripts": {
-    "dev": "echo \"Configure app-specific dev scripts later\"",
-    "build": "echo \"Configure build scripts later\"",
-    "lint": "echo \"Configure lint scripts later\"",
-    "format": "echo \"Configure prettier later\"",
-    "test": "echo \"Configure tests later\""
-  },
+  "dev": "echo \"Run app-specific dev scripts from each workspace\"",
+  "build": "npm run build --workspaces --if-present",
+  "lint": "npm run lint --workspaces --if-present",
+  "format": "npm run format --workspaces --if-present",
+  "test": "npm run test --workspaces --if-present"
+},
   "engines": {
     "node": ">=20.13.0",
     "npm": ">=10.8.3"
