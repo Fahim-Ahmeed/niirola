@@ -1,9 +1,11 @@
-export { colors } from "./colors";
-export { typography } from "./typography";
-export { spacing } from "./spacing";
-export { radius } from "./radius";
-export { shadows } from "./shadows";
-export { motion } from "./motion";
+import { colors } from "./colors";
+import { typography } from "./typography";
+import { spacing } from "./spacing";
+import { radius } from "./radius";
+import { shadows } from "./shadows";
+import { motion } from "./motion";
+
+export { colors, typography, spacing, radius, shadows, motion };
 
 export const theme = {
   colors,
