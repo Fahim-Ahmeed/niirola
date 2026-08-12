@@ -1,4 +1,15 @@
+import {
+  LoginPayload,
+  LoginResponse,
+  CurrentUserResponse,
+  LogoutResponse,
+} from "../types/auth.types";
+
 const API_URL = process.env.NEXT_PUBLIC_API_URL;
+
+// --------------------------------
+// Register
+// --------------------------------
 
 type RegisterPayload = {
   name: string;
@@ -38,29 +49,11 @@ export const registerUser = async (payload: RegisterPayload): Promise<RegisterRe
   return result;
 };
 
-//login Service
-type LoginPayload = {
-  email: string;
-  password: string;
-};
-
-type LoginResponse = {
-  success: boolean;
-  message: string;
-  data?: {
-    user: {
-      id: string;
-      name: string;
-      email: string;
-      role: string;
-      isEmailVerified: boolean;
-      isActive: boolean;
-    };
-  };
-};
+// --------------------------------
+// Login
+// --------------------------------
 
 export const loginUser = async (payload: LoginPayload): Promise<LoginResponse> => {
-  console.log("LOGIN API URL:", `${API_URL}/auth/login`);
   const response = await fetch(`${API_URL}/auth/login`, {
     method: "POST",
     headers: {
@@ -78,7 +71,12 @@ export const loginUser = async (payload: LoginPayload): Promise<LoginResponse> =
 
   return result;
 };
-export const logoutUser = async () => {
+
+// --------------------------------
+// Logout
+// --------------------------------
+
+export const logoutUser = async (): Promise<LogoutResponse> => {
   const response = await fetch(`${API_URL}/auth/logout`, {
     method: "POST",
     credentials: "include",
@@ -88,6 +86,25 @@ export const logoutUser = async () => {
 
   if (!response.ok) {
     throw new Error(result.message || "Logout failed");
+  }
+
+  return result;
+};
+
+// --------------------------------
+// Current User
+// --------------------------------
+
+export const getCurrentUser = async (): Promise<CurrentUserResponse> => {
+  const response = await fetch(`${API_URL}/auth/me`, {
+    method: "GET",
+    credentials: "include",
+  });
+
+  const result = await response.json();
+
+  if (!response.ok) {
+    throw new Error(result.message || "Failed to get current user");
   }
 
   return result;

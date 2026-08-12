@@ -4,8 +4,8 @@ import { FormEvent, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
+import { useAuth } from "../context/AuthContext";
 import { loginSchema } from "../validators/auth.validators";
-import { loginUser } from "../services/auth.service";
 
 type FormErrors = {
   email?: string;
@@ -14,6 +14,9 @@ type FormErrors = {
 
 export default function LoginForm() {
   const router = useRouter();
+
+  // Auth hook must be called at component level
+  const { login } = useAuth();
 
   const [errors, setErrors] = useState<FormErrors>({});
   const [serverError, setServerError] = useState("");
@@ -60,13 +63,12 @@ export default function LoginForm() {
     setIsLoading(true);
 
     try {
-      const response = await loginUser({
+      await login({
         email: result.data.email,
         password: result.data.password,
       });
 
       console.log("LOGIN SUCCESS");
-      console.log(response);
 
       setSuccessMessage("Login successful. Redirecting...");
 
@@ -187,7 +189,7 @@ export default function LoginForm() {
 
       {/* Register */}
       <p className="pt-2 text-center text-sm text-stone-500">
-        Don't have an account?{" "}
+        Don&apos;t have an account?{" "}
         <Link
           href="/register"
           className="font-semibold text-stone-900 transition hover:text-[#a17c52]"

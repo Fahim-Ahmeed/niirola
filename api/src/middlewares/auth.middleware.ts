@@ -25,7 +25,7 @@ export const authMiddleware = (
     };
     req.user = { userId: decoded.userId, role: decoded.role };
     next();
-  } catch (error) {
+  } catch {
     res.status(401).json({ success: false, message: 'Invalid or expired token' });
   }
 };
