@@ -1,7 +1,9 @@
 import { Request, Response } from 'express';
+import { verifyEmailVerificationToken } from '../services/email-verification.service';
 import { loginUser, registerUser } from '../services/auth.service';
 import { loginSchema, registerSchema } from '../validators/auth.validators';
-
+import { AuthenticatedRequest } from '../middlewares/auth.middleware';
+import { User } from '../models/user.model';
 export const register = async (req: Request, res: Response): Promise<void> => {
   try {
     const validatedData = registerSchema.parse(req.body);
@@ -39,6 +41,7 @@ export const register = async (req: Request, res: Response): Promise<void> => {
 };
 
 export const login = async (req: Request, res: Response): Promise<void> => {
+  console.log('LOGIN REQUEST BODY:', req.body);
   try {
     const validatedData = loginSchema.parse(req.body);
 
@@ -75,6 +78,13 @@ export const login = async (req: Request, res: Response): Promise<void> => {
         });
         return;
       }
+      if (error.message === 'EMAIL_NOT_VERIFIED') {
+        res.status(403).json({
+          success: false,
+          message: 'Please verify your email before logging in',
+        });
+        return;
+      }
 
       res.status(400).json({
         success: false,
@@ -89,4 +99,97 @@ export const login = async (req: Request, res: Response): Promise<void> => {
       message: 'Something went wrong',
     });
   }
+};
+//current/getMe
+export const getMe = async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+  try {
+    const userId = req.user?.userId;
+    if (!userId) {
+      res.status(401).json({ success: false, message: 'Authentication required' });
+      return;
+    }
+    const user = await User.findById(userId).select('-password');
+    if (!user) {
+      res.status(404).json({ success: false, message: 'User not found' });
+      return;
+    }
+    if (!user.isActive) {
+      res.status(403).json({ success: false, message: 'User account is inactive' });
+      return;
+    }
+    res.status(200).json({
+      success: true,
+      message: 'Current user retrieved successfully',
+      data: {
+        user: {
+          id: user._id,
+          name: user.name,
+          email: user.email,
+          role: user.role,
+          isEmailVerified: user.isEmailVerified,
+          isActive: user.isActive,
+          createdAt: user.createdAt,
+          updatedAt: user.updatedAt,
+        },
+      },
+    });
+  } catch (error) {
+    console.error('GET CURRENT USER ERROR:', error);
+    res.status(500).json({ success: false, message: 'Failed to retrieve current user' });
+  }
+};
+export const verifyEmail = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const token = req.query.token;
+    if (typeof token !== 'string' || !token) {
+      res.status(400).json({ success: false, message: 'Verification token is required' });
+      return;
+    }
+    const user = await verifyEmailVerificationToken(token);
+    res.status(200).json({
+      success: true,
+      message: 'Email verified successfully',
+      data: {
+        user: {
+          id: user._id,
+          name: user.name,
+          email: user.email,
+          role: user.role,
+          isEmailVerified: user.isEmailVerified,
+          isActive: user.isActive,
+        },
+      },
+    });
+  } catch (error) {
+    if (error instanceof Error) {
+      if (error.message === 'INVALID_VERIFICATION_TOKEN') {
+        res.status(400).json({ success: false, message: 'Invalid verification token' });
+        return;
+      }
+      if (error.message === 'VERIFICATION_TOKEN_EXPIRED') {
+        res.status(400).json({ success: false, message: 'Verification token has expired' });
+        return;
+      }
+      if (error.message === 'USER_NOT_FOUND') {
+        res.status(404).json({ success: false, message: 'User not found' });
+        return;
+      }
+    }
+    console.error('EMAIL VERIFICATION ERROR:', error);
+    res
+      .status(500)
+      .json({ success: false, message: 'Something went wrong during email verification' });
+  }
+};
+export const logout = async (_req: Request, res: Response): Promise<void> => {
+  res.clearCookie('accessToken', {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === 'production',
+    sameSite: 'lax',
+  });
+
+  res.status(200).json({
+    success: true,
+    message: 'Logout successful',
+  });
 };

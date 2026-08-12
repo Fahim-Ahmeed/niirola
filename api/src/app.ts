@@ -1,20 +1,40 @@
-import express from "express";
-import cors from "cors";
-import routes from "./routes";
-import {notFoundHandler} from "./middlewares/not-found.middleware";
-import {errorHandler} from "./middlewares/error.middleware";
+import express from 'express';
+import cors from 'cors';
+import routes from './routes';
+import { notFoundHandler } from './middlewares/not-found.middleware';
+import { errorHandler } from './middlewares/error.middleware';
+import cookieParser from 'cookie-parser';
+import { env } from '../src/config/env';
 const app = express();
 
-app.use(cors());
 app.use(express.json());
+// app.use(cors());
 
+app.use(
+  cors({
+    origin: (origin, callback) => {
+      if (!origin || env.corsAllowedOrigins.includes(origin)) {
+        callback(null, true);
+        return;
+      }
 
-app.use("/api/v1", routes);
-
-app.get("/", (_req, res) => {
+      callback(new Error('Not allowed by CORS'));
+    },
+    credentials: true,
+  }),
+);
+app.use(cookieParser());
+// app.use(
+//   cors({
+//     origin: 'https://localhost:3000',
+//     credentials: true,
+//   }),
+// );
+app.use('/api/v1', routes);
+app.get('/', (_req, res) => {
   res.json({
     success: true,
-    message: "Niirola API is running",
+    message: 'Niirola API is running',
   });
 });
 

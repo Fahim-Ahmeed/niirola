@@ -8,4 +8,9 @@ export const env = {
   mongodbUri: process.env.MONGODB_URI || '',
   jwtSecret: process.env.JWT_SECRET || '',
   jwtExpiresIn: process.env.JWT_EXPIRES_IN || '1h',
+  customerAppUrl: process.env.CUSTOMER_APP_URL || '',
+  adminAppUrl: process.env.ADMIN_APP_URL || '',
+  corsAllowedOrigins:
+    process.env.CORS_ALLOWED_ORIGINS?.split(',').map((origin) => origin.trim()) || [],
+  emailVerificationExpiresMinutes: Number(process.env.EMAIL_VERIFICATION_EXPIRES_MINUTES) || 15,
 } as const;

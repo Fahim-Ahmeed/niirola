@@ -63,8 +63,6 @@
 //   return <h1>Niirola — CI/CD Live</h1>;
 // }
 
-
-
 //temporary
 export default function Home() {
   return (
@@ -75,24 +73,17 @@ export default function Home() {
             ● Development in Progress
           </div>
 
-          <h1 className="mb-6 text-4xl font-bold tracking-tight md:text-6xl">
-            Niirola
-          </h1>
+          <h1 className="mb-6 text-4xl font-bold tracking-tight md:text-6xl">Niirola</h1>
 
-          <h2 className="mb-6 text-2xl font-semibold md:text-3xl">
-            Authentication Module
-          </h2>
+          <h2 className="mb-6 text-2xl font-semibold md:text-3xl">Authentication Module</h2>
 
           <p className="mx-auto mb-10 max-w-2xl text-base leading-7 text-gray-600 md:text-lg">
-            Our authentication system is currently under development.
-            We are building a secure and scalable authentication experience
-            for Niirola customers.
+            Our authentication system is currently under development. We are building a secure and
+            scalable authentication experience for Niirola customers.
           </p>
 
           <div className="mx-auto max-w-xl rounded-2xl border border-gray-200 bg-white p-6 text-left">
-            <h3 className="mb-4 text-lg font-semibold">
-              Current Development
-            </h3>
+            <h3 className="mb-4 text-lg font-semibold">Current Development</h3>
 
             <ul className="space-y-3 text-sm text-gray-600 md:text-base">
               <li>✓ Authentication architecture</li>
