@@ -202,13 +202,12 @@ export default function Navbar() {
 
                     <p className="truncate text-xs text-stone-500">{user.email}</p>
                   </div>
-
                   <Link
-                    href="/profile"
+                    href="/account"
                     onClick={() => setIsAccountMenuOpen(false)}
                     className="block px-4 py-2.5 text-sm text-stone-700 transition hover:bg-stone-50"
                   >
-                    My Profile
+                    My Account
                   </Link>
 
                   <Link
@@ -409,11 +408,11 @@ export default function Navbar() {
                   </div>
 
                   <Link
-                    href="/profile"
+                    href="/account"
                     onClick={closeMobileMenu}
                     className="block rounded-xl px-4 py-3 text-sm font-medium text-stone-800 hover:bg-stone-50"
                   >
-                    My Profile
+                    My Account
                   </Link>
 
                   <Link
