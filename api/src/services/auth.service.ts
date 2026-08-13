@@ -2,9 +2,12 @@ import bcrypt from 'bcrypt';
 
 import User from '../models/user.model';
 import { generateAccessToken } from '../utils/jwt';
-import { RegisterInput, LoginInput } from '../validators/auth.validators';
+import { RegisterInput, LoginInput, ResendVerificationInput } from '../validators/auth.validators';
 
-import { createEmailVerificationToken } from './email-verification.service';
+import {
+  createEmailVerificationToken,
+  deleteEmailVerificationToken,
+} from './email-verification.service';
 
 import { sendVerificationEmail } from './email.service';
 
@@ -41,12 +44,18 @@ export const registerUser = async (data: RegisterInput) => {
 
   const verificationUrl = `${env.customerAppUrl}/verify-email?token=${verificationToken}`;
 
-  await sendVerificationEmail({
-    email: user.email,
-    name: user.name,
-    verificationUrl,
-  });
+  try {
+    await sendVerificationEmail({
+      email: user.email,
+      name: user.name,
+      verificationUrl,
+    });
+  } catch {
+    // Email sending failed → remove verification token
+    await deleteEmailVerificationToken(user._id.toString());
 
+    throw new Error('VERIFICATION_EMAIL_FAILED');
+  }
   // ------------------------------------
   // Registration Response
   // ------------------------------------
@@ -103,5 +112,52 @@ export const loginUser = async (data: LoginInput) => {
       isEmailVerified: user.isEmailVerified,
       isActive: user.isActive,
     },
+  };
+};
+// ------------------------------------
+// Resend Verification Email
+// ------------------------------------
+
+export const resendVerificationEmail = async (data: ResendVerificationInput) => {
+  const user = await User.findOne({
+    email: data.email,
+  });
+
+  if (!user) {
+    throw new Error('USER_NOT_FOUND');
+  }
+
+  if (user.isEmailVerified) {
+    throw new Error('EMAIL_ALREADY_VERIFIED');
+  }
+
+  if (!user.isActive) {
+    throw new Error('ACCOUNT_INACTIVE');
+  }
+
+  // Remove previous verification token
+  await deleteEmailVerificationToken(user._id.toString());
+
+  // Create new verification token
+  const verificationToken = await createEmailVerificationToken(user._id.toString());
+
+  const verificationUrl = `${env.customerAppUrl}/verify-email?token=${verificationToken}`;
+
+  try {
+    await sendVerificationEmail({
+      email: user.email,
+      name: user.name,
+      verificationUrl,
+    });
+  } catch {
+    // Email failed → remove newly created token
+    await deleteEmailVerificationToken(user._id.toString());
+
+    throw new Error('VERIFICATION_EMAIL_FAILED');
+  }
+
+  return {
+    id: user._id,
+    email: user.email,
   };
 };

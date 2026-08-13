@@ -26,4 +26,12 @@ export const loginSchema = z.object({
     .regex(/[A-Za-z]/, 'Password must contain at least one letter')
     .regex(/[0-9]/, 'Password must contain at least one number'),
 });
+
 export type LoginInput = z.infer<typeof loginSchema>;
+
+// Resend verification email
+export const resendVerificationSchema = z.object({
+  email: z.string().trim().email('Please provide a valid email address').toLowerCase(),
+});
+
+export type ResendVerificationInput = z.infer<typeof resendVerificationSchema>;

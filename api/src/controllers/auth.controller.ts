@@ -1,7 +1,11 @@
 import { Request, Response } from 'express';
 import { verifyEmailVerificationToken } from '../services/email-verification.service';
-import { loginUser, registerUser } from '../services/auth.service';
-import { loginSchema, registerSchema } from '../validators/auth.validators';
+import { loginUser, registerUser, resendVerificationEmail } from '../services/auth.service';
+import {
+  loginSchema,
+  registerSchema,
+  resendVerificationSchema,
+} from '../validators/auth.validators';
 import { AuthenticatedRequest } from '../middlewares/auth.middleware';
 import { User } from '../models/user.model';
 export const register = async (req: Request, res: Response): Promise<void> => {
@@ -24,7 +28,13 @@ export const register = async (req: Request, res: Response): Promise<void> => {
         });
         return;
       }
-
+      if (error.message === 'VERIFICATION_EMAIL_FAILED') {
+        res.status(500).json({
+          success: false,
+          message: 'Account created, but verification email could not be sent.',
+        });
+        return;
+      }
       res.status(400).json({
         success: false,
         message: error.message,
@@ -187,11 +197,73 @@ export const logout = async (_req: Request, res: Response): Promise<void> => {
   res.clearCookie('accessToken', {
     httpOnly: true,
     secure: process.env.NODE_ENV === 'production',
-    sameSite: 'lax',
+    sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax',
   });
 
   res.status(200).json({
     success: true,
     message: 'Logout successful',
   });
+};
+// ------------------------------------
+// Resend Verification Email
+// ------------------------------------
+
+export const resendVerification = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const validatedData = resendVerificationSchema.parse(req.body);
+
+    await resendVerificationEmail(validatedData);
+
+    res.status(200).json({
+      success: true,
+      message: 'Verification email sent successfully',
+    });
+  } catch (error) {
+    if (error instanceof Error) {
+      if (error.message === 'USER_NOT_FOUND') {
+        res.status(404).json({
+          success: false,
+          message: 'No account found with this email address',
+        });
+        return;
+      }
+
+      if (error.message === 'EMAIL_ALREADY_VERIFIED') {
+        res.status(400).json({
+          success: false,
+          message: 'This email address is already verified',
+        });
+        return;
+      }
+
+      if (error.message === 'ACCOUNT_INACTIVE') {
+        res.status(403).json({
+          success: false,
+          message: 'Your account is inactive',
+        });
+        return;
+      }
+
+      if (error.message === 'VERIFICATION_EMAIL_FAILED') {
+        res.status(500).json({
+          success: false,
+          message: 'Verification email could not be sent',
+        });
+        return;
+      }
+
+      res.status(400).json({
+        success: false,
+        message: error.message,
+      });
+
+      return;
+    }
+
+    res.status(500).json({
+      success: false,
+      message: 'Something went wrong',
+    });
+  }
 };

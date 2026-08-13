@@ -13,4 +13,5 @@ export const env = {
   corsAllowedOrigins:
     process.env.CORS_ALLOWED_ORIGINS?.split(',').map((origin) => origin.trim()) || [],
   emailVerificationExpiresMinutes: Number(process.env.EMAIL_VERIFICATION_EXPIRES_MINUTES) || 15,
+  resendApiKey: process.env.RESEND_API_KEY || '',
 } as const;

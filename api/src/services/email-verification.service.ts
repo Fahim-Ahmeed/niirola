@@ -36,7 +36,11 @@ export const createEmailVerificationToken = async (userId: string) => {
 
   return rawToken;
 };
-
+export const deleteEmailVerificationToken = async (userId: string) => {
+  await EmailVerificationToken.deleteMany({
+    userId,
+  });
+};
 export const verifyEmailVerificationToken = async (rawToken: string) => {
   const tokenHash = hashToken(rawToken);
   console.log('RAW TOKEN FROM URL:', rawToken);
