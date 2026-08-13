@@ -42,6 +42,7 @@ export const register = async (req: Request, res: Response): Promise<void> => {
 
 export const login = async (req: Request, res: Response): Promise<void> => {
   console.log('LOGIN REQUEST BODY:', req.body);
+
   try {
     const validatedData = loginSchema.parse(req.body);
 
@@ -50,7 +51,7 @@ export const login = async (req: Request, res: Response): Promise<void> => {
     res.cookie('accessToken', result.accessToken, {
       httpOnly: true,
       secure: process.env.NODE_ENV === 'production',
-      sameSite: 'lax',
+      sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax',
       maxAge: 60 * 60 * 1000,
     });
 
@@ -78,6 +79,7 @@ export const login = async (req: Request, res: Response): Promise<void> => {
         });
         return;
       }
+
       if (error.message === 'EMAIL_NOT_VERIFIED') {
         res.status(403).json({
           success: false,
