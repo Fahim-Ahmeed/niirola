@@ -41,12 +41,12 @@ export default function VerifyEmailClient() {
         setStatus("success");
         setMessage("Your email has been verified successfully.");
       } catch (error) {
-        console.error("EMAIL VERIFICATION FAILED:", error);
         setStatus("error");
+
         if (error instanceof Error) {
           setMessage(error.message);
         } else {
-          setMessage("Something went wrong during email verification.");
+          setMessage("Email verification failed.");
         }
       }
     };

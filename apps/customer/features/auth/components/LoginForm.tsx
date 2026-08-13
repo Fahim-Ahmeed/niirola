@@ -1,5 +1,5 @@
 "use client";
-
+import { resendVerificationEmail } from "../services/auth.service";
 import { FormEvent, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -23,7 +23,45 @@ export default function LoginForm() {
   const [successMessage, setSuccessMessage] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+  const [showResendVerification, setShowResendVerification] = useState(false);
 
+  const [isResendingVerification, setIsResendingVerification] = useState(false);
+
+  const [resendMessage, setResendMessage] = useState("");
+
+  const handleResendVerification = async () => {
+    setResendMessage("");
+    setServerError("");
+
+    const formData = new FormData(document.querySelector("form") as HTMLFormElement);
+
+    const email = String(formData.get("email") ?? "").trim();
+
+    const result = loginSchema.shape.email.safeParse(email);
+
+    if (!result.success) {
+      setErrors({
+        email: "Please enter a valid email address first.",
+      });
+      return;
+    }
+
+    setIsResendingVerification(true);
+
+    try {
+      await resendVerificationEmail(result.data);
+
+      setResendMessage("If an eligible account exists, a verification email has been sent.");
+    } catch (error) {
+      console.error("RESEND VERIFICATION FAILED:", error);
+
+      setResendMessage(
+        "Unable to resend the verification email right now. Please try again later."
+      );
+    } finally {
+      setIsResendingVerification(false);
+    }
+  };
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
 
@@ -77,8 +115,14 @@ export default function LoginForm() {
       }, 800);
     } catch (error) {
       console.error("LOGIN FAILED", error);
-
       if (error instanceof Error) {
+        if (error.message === "Please verify your email before logging in") {
+          setServerError("Please verify your email before logging in.");
+
+          setShowResendVerification(true);
+          return;
+        }
+
         setServerError(error.message);
       } else {
         setServerError("Something went wrong. Please try again.");
@@ -165,6 +209,28 @@ export default function LoginForm() {
           className="rounded-xl border border-red-100 bg-red-50 px-4 py-3 text-sm leading-6 text-red-600"
         >
           {serverError}
+        </div>
+      )}
+      {showResendVerification && (
+        <div className="rounded-xl border border-stone-200 bg-stone-50 px-4 py-4">
+          <p className="text-sm leading-6 text-stone-600">
+            Didn&apos;t receive the verification email?
+          </p>
+
+          <button
+            type="button"
+            disabled={isResendingVerification || isLoading}
+            onClick={handleResendVerification}
+            className="mt-3 text-sm font-semibold text-stone-900 underline decoration-stone-300 underline-offset-4 transition hover:text-[#a17c52] disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {isResendingVerification ? "Sending..." : "Resend verification email"}
+          </button>
+
+          {resendMessage && (
+            <p role="status" className="mt-3 text-xs leading-5 text-stone-500">
+              {resendMessage}
+            </p>
+          )}
         </div>
       )}
 

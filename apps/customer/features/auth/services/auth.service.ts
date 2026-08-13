@@ -109,3 +109,21 @@ export const getCurrentUser = async (): Promise<CurrentUserResponse> => {
 
   return result;
 };
+//resendEmailVerification
+export const resendVerificationEmail = async (email: string) => {
+  const response = await fetch(`${API_URL}/auth/resend-verification`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ email }),
+  });
+
+  const result = await response.json();
+
+  if (!response.ok) {
+    throw new Error(result.message || "Unable to resend verification email");
+  }
+
+  return result;
+};

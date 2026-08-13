@@ -217,30 +217,33 @@ export const resendVerification = async (req: Request, res: Response): Promise<v
 
     res.status(200).json({
       success: true,
-      message: 'Verification email sent successfully',
+      message: 'If an eligible account exists, a verification email has been sent.',
     });
   } catch (error) {
     if (error instanceof Error) {
       if (error.message === 'USER_NOT_FOUND') {
-        res.status(404).json({
-          success: false,
-          message: 'No account found with this email address',
+        // Keep the response identical to avoid email enumeration.
+        res.status(200).json({
+          success: true,
+          message: 'If an eligible account exists, a verification email has been sent.',
         });
         return;
       }
 
       if (error.message === 'EMAIL_ALREADY_VERIFIED') {
-        res.status(400).json({
-          success: false,
-          message: 'This email address is already verified',
+        // Keep the response identical to avoid revealing account state.
+        res.status(200).json({
+          success: true,
+          message: 'If an eligible account exists, a verification email has been sent.',
         });
         return;
       }
 
       if (error.message === 'ACCOUNT_INACTIVE') {
-        res.status(403).json({
-          success: false,
-          message: 'Your account is inactive',
+        // Do not reveal account state in production.
+        res.status(200).json({
+          success: true,
+          message: 'If an eligible account exists, a verification email has been sent.',
         });
         return;
       }
@@ -248,7 +251,7 @@ export const resendVerification = async (req: Request, res: Response): Promise<v
       if (error.message === 'VERIFICATION_EMAIL_FAILED') {
         res.status(500).json({
           success: false,
-          message: 'Verification email could not be sent',
+          message: 'Verification email could not be sent.',
         });
         return;
       }
