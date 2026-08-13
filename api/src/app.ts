@@ -4,7 +4,7 @@ import routes from './routes';
 import { notFoundHandler } from './middlewares/not-found.middleware';
 import { errorHandler } from './middlewares/error.middleware';
 import cookieParser from 'cookie-parser';
-import { env } from '../src/config/env';
+import { env } from './config/env';
 const app = express();
 
 app.use(express.json());
