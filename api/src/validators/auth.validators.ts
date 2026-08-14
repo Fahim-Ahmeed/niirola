@@ -52,3 +52,9 @@ export const resetPasswordSchema = z.object({
 });
 
 export type ResetPasswordInput = z.infer<typeof resetPasswordSchema>;
+
+export const updateUserRoleSchema = z.object({
+  role: z.enum(['customer', 'admin']),
+});
+
+export type UpdateUserRoleInput = z.infer<typeof updateUserRoleSchema>;
