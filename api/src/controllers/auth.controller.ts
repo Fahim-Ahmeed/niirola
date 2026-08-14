@@ -1,10 +1,18 @@
 import { Request, Response } from 'express';
 import { verifyEmailVerificationToken } from '../services/email-verification.service';
-import { loginUser, registerUser, resendVerificationEmail } from '../services/auth.service';
+import {
+  loginUser,
+  registerUser,
+  resendVerificationEmail,
+  forgotPassword as forgotPasswordService,
+  resetPassword as resetPasswordService,
+} from '../services/auth.service';
 import {
   loginSchema,
   registerSchema,
   resendVerificationSchema,
+  forgotPasswordSchema,
+  resetPasswordSchema,
 } from '../validators/auth.validators';
 import { AuthenticatedRequest } from '../middlewares/auth.middleware';
 import { User } from '../models/user.model';
@@ -252,6 +260,92 @@ export const resendVerification = async (req: Request, res: Response): Promise<v
         res.status(500).json({
           success: false,
           message: 'Verification email could not be sent.',
+        });
+        return;
+      }
+
+      res.status(400).json({
+        success: false,
+        message: error.message,
+      });
+
+      return;
+    }
+
+    res.status(500).json({
+      success: false,
+      message: 'Something went wrong',
+    });
+  }
+};
+
+export const forgotPassword = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const validatedData = forgotPasswordSchema.parse(req.body);
+
+    await forgotPasswordService(validatedData);
+
+    res.status(200).json({
+      success: true,
+      message: 'If an eligible account exists, a password reset email has been sent.',
+    });
+  } catch (error) {
+    if (error instanceof Error) {
+      if (error.message === 'PASSWORD_RESET_EMAIL_FAILED') {
+        res.status(500).json({
+          success: false,
+          message: 'Unable to process your request right now. Please try again later.',
+        });
+        return;
+      }
+
+      res.status(400).json({
+        success: false,
+        message: error.message,
+      });
+
+      return;
+    }
+
+    res.status(500).json({
+      success: false,
+      message: 'Something went wrong',
+    });
+  }
+};
+
+export const resetPassword = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const validatedData = resetPasswordSchema.parse(req.body);
+
+    await resetPasswordService(validatedData);
+
+    res.status(200).json({
+      success: true,
+      message: 'Password reset successful. You can now log in with your new password.',
+    });
+  } catch (error) {
+    if (error instanceof Error) {
+      if (error.message === 'INVALID_PASSWORD_RESET_TOKEN') {
+        res.status(400).json({
+          success: false,
+          message: 'Invalid password reset link.',
+        });
+        return;
+      }
+
+      if (error.message === 'PASSWORD_RESET_TOKEN_EXPIRED') {
+        res.status(400).json({
+          success: false,
+          message: 'Password reset link has expired.',
+        });
+        return;
+      }
+
+      if (error.message === 'USER_NOT_FOUND') {
+        res.status(400).json({
+          success: false,
+          message: 'Unable to reset password.',
         });
         return;
       }

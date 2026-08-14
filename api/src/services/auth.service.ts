@@ -1,15 +1,25 @@
 import bcrypt from 'bcrypt';
-
+import PasswordResetToken from '../models/password-reset-token.model';
 import User from '../models/user.model';
 import { generateAccessToken } from '../utils/jwt';
-import { RegisterInput, LoginInput, ResendVerificationInput } from '../validators/auth.validators';
-
+import {
+  RegisterInput,
+  LoginInput,
+  ResendVerificationInput,
+  ForgotPasswordInput,
+  ResetPasswordInput,
+} from '../validators/auth.validators';
+import {
+  createPasswordResetToken,
+  deletePasswordResetToken,
+  verifyPasswordResetToken,
+} from './password-reset.service';
 import {
   createEmailVerificationToken,
   deleteEmailVerificationToken,
 } from './email-verification.service';
 
-import { sendVerificationEmail } from './email.service';
+import { sendVerificationEmail, sendPasswordResetEmail } from './email.service';
 
 import { env } from '../config/env';
 
@@ -155,6 +165,57 @@ export const resendVerificationEmail = async (data: ResendVerificationInput) => 
 
     throw new Error('VERIFICATION_EMAIL_FAILED');
   }
+
+  return {
+    id: user._id,
+    email: user.email,
+  };
+};
+export const forgotPassword = async (data: ForgotPasswordInput) => {
+  const user = await User.findOne({
+    email: data.email,
+  });
+
+  // Generic behavior to prevent email enumeration
+  if (!user) {
+    return;
+  }
+
+  if (!user.isActive) {
+    return;
+  }
+
+  await deletePasswordResetToken(user._id.toString());
+
+  const resetToken = await createPasswordResetToken(user._id.toString());
+
+  const resetUrl = `${env.customerAppUrl}/reset-password?token=${resetToken}`;
+
+  try {
+    await sendPasswordResetEmail({
+      email: user.email,
+      name: user.name,
+      resetUrl,
+    });
+  } catch {
+    await deletePasswordResetToken(user._id.toString());
+
+    throw new Error('PASSWORD_RESET_EMAIL_FAILED');
+  }
+};
+export const resetPassword = async (data: ResetPasswordInput) => {
+  const { user, resetToken } = await verifyPasswordResetToken(data.token);
+
+  const hashedPassword = await bcrypt.hash(data.password, SALT_ROUNDS);
+
+  user.password = hashedPassword;
+
+  await user.save();
+
+  // Single-use token
+  await PasswordResetToken.deleteOne({
+    _id: resetToken._id,
+  });
 
   return {
     id: user._id,

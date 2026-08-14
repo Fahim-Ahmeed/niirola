@@ -74,3 +74,73 @@ export const sendVerificationEmail = async ({
 
   console.log('VERIFICATION EMAIL SENT:', data?.id);
 };
+export interface SendPasswordResetEmailInput {
+  email: string;
+  name: string;
+  resetUrl: string;
+}
+
+export const sendPasswordResetEmail = async ({
+  email,
+  name,
+  resetUrl,
+}: SendPasswordResetEmailInput): Promise<void> => {
+  if (!env.resendApiKey) {
+    throw new Error('RESEND_API_KEY_NOT_CONFIGURED');
+  }
+
+  const { data, error } = await resend.emails.send({
+    from: 'Niirola <onboarding@resend.dev>',
+    to: email,
+    subject: 'Reset your Niirola password',
+    html: `
+      <div style="font-family: Arial, sans-serif; line-height: 1.6; color: #292524;">
+        <h2>Password reset request</h2>
+
+        <p>Hello ${name},</p>
+
+        <p>
+          We received a request to reset your Niirola account password.
+        </p>
+
+        <p>
+          <a
+            href="${resetUrl}"
+            style="
+              display: inline-block;
+              padding: 12px 20px;
+              background-color: #1c1917;
+              color: #ffffff;
+              text-decoration: none;
+              border-radius: 8px;
+            "
+          >
+            Reset My Password
+          </a>
+        </p>
+
+        <p>
+          This link will expire in
+          ${env.passwordResetExpiresMinutes} minutes.
+        </p>
+
+        <p>
+          If you did not request a password reset,
+          you can safely ignore this email.
+        </p>
+
+        <p>
+          Regards,<br />
+          Niirola Team
+        </p>
+      </div>
+    `,
+  });
+
+  if (error) {
+    console.error('RESEND PASSWORD RESET ERROR:', error);
+    throw new Error('EMAIL_SEND_FAILED');
+  }
+
+  console.log('PASSWORD RESET EMAIL SENT:', data?.id);
+};

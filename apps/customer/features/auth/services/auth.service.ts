@@ -127,3 +127,64 @@ export const resendVerificationEmail = async (email: string) => {
 
   return result;
 };
+
+// --------------------------------
+// Forgot Password
+// --------------------------------
+
+type ForgotPasswordResponse = {
+  success: boolean;
+  message: string;
+};
+
+export const forgotPassword = async (email: string): Promise<ForgotPasswordResponse> => {
+  const response = await fetch(`${API_URL}/auth/forgot-password`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ email }),
+  });
+
+  const result = await response.json();
+
+  if (!response.ok) {
+    throw new Error(result.message || "Unable to process your request");
+  }
+
+  return result;
+};
+
+// --------------------------------
+// Reset Password
+// --------------------------------
+
+type ResetPasswordPayload = {
+  token: string;
+  password: string;
+};
+
+type ResetPasswordResponse = {
+  success: boolean;
+  message: string;
+};
+
+export const resetPassword = async (
+  payload: ResetPasswordPayload
+): Promise<ResetPasswordResponse> => {
+  const response = await fetch(`${API_URL}/auth/reset-password`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(payload),
+  });
+
+  const result = await response.json();
+
+  if (!response.ok) {
+    throw new Error(result.message || "Unable to reset password");
+  }
+
+  return result;
+};
