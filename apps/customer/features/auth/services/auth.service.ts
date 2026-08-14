@@ -73,6 +73,30 @@ export const loginUser = async (payload: LoginPayload): Promise<LoginResponse> =
 };
 
 // --------------------------------
+// Google Login
+// --------------------------------
+
+export const googleLogin = async (credential: string): Promise<LoginResponse> => {
+  const response = await fetch(`${API_URL}/auth/google`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    credentials: "include",
+    body: JSON.stringify({
+      credential,
+    }),
+  });
+
+  const result = await response.json();
+
+  if (!response.ok) {
+    throw new Error(result.message || "Google login failed");
+  }
+
+  return result;
+};
+// --------------------------------
 // Logout
 // --------------------------------
 

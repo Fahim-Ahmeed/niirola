@@ -1,12 +1,15 @@
-import mongoose, { Document, Model } from "mongoose";
+import mongoose, { Document, Model } from 'mongoose';
 
-export type UserRole = "customer" | "admin";
+export type UserRole = 'customer' | 'admin';
+export type AuthProvider = 'local' | 'google';
 
 export interface IUser extends Document {
   name: string;
   email: string;
-  password: string;
+  password?: string;
   role: UserRole;
+  authProvider: AuthProvider;
+  googleId?: string;
   isEmailVerified: boolean;
   isActive: boolean;
   createdAt: Date;
@@ -31,14 +34,28 @@ const userSchema = new mongoose.Schema<IUser>(
 
     password: {
       type: String,
-      required: true,
+      required: false,
       select: false,
     },
 
     role: {
       type: String,
-      enum: ["customer", "admin"],
-      default: "customer",
+      enum: ['customer', 'admin'],
+      default: 'customer',
+    },
+
+    authProvider: {
+      type: String,
+      enum: ['local', 'google'],
+      default: 'local',
+      required: true,
+    },
+
+    googleId: {
+      type: String,
+      unique: true,
+      sparse: true,
+      index: true,
     },
 
     isEmailVerified: {
@@ -56,8 +73,7 @@ const userSchema = new mongoose.Schema<IUser>(
   },
 );
 
-const User: Model<IUser> =
-  mongoose.models.User || mongoose.model<IUser>("User", userSchema);
+const User: Model<IUser> = mongoose.models.User || mongoose.model<IUser>('User', userSchema);
 
 export { User };
 export default User;

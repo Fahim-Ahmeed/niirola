@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import GoogleAuthProvider from "@/features/auth/components/GoogleAuthProvider";
 import "./globals.css";
 import AuthProviderWrapper from "@/features/auth/context/AuthProviderWrapper";
 import Navbar from "@/components/navigation/Navbar";
@@ -15,10 +16,12 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body>
-        <AuthProviderWrapper>
-          <Navbar />
-          {children}
-        </AuthProviderWrapper>
+        <GoogleAuthProvider>
+          <AuthProviderWrapper>
+            <Navbar />
+            {children}
+          </AuthProviderWrapper>
+        </GoogleAuthProvider>
       </body>
     </html>
   );

@@ -1,13 +1,13 @@
 "use client";
 import { createContext, useContext, useEffect, useState, ReactNode } from "react";
 import { AuthUser, LoginPayload } from "../types/auth.types";
-import { getCurrentUser, loginUser, logoutUser } from "../services/auth.service";
-
+import { getCurrentUser, googleLogin, loginUser, logoutUser } from "../services/auth.service";
 type AuthContextType = {
   user: AuthUser | null;
   isLoading: boolean;
   isAuthenticated: boolean;
   login: (payload: LoginPayload) => Promise<void>;
+  googleLogin: (credential: string) => Promise<void>;
   logout: () => Promise<void>;
 };
 
@@ -50,6 +50,11 @@ export function AuthProvider({ children }: AuthProviderProps) {
     const response = await loginUser(payload);
     setUser(response.data.user);
   };
+  const loginWithGoogle = async (credential: string) => {
+    const response = await googleLogin(credential);
+
+    setUser(response.data.user);
+  };
 
   // --------------------------------
   // Logout
@@ -66,6 +71,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
     isLoading,
     isAuthenticated: Boolean(user),
     login,
+    googleLogin: loginWithGoogle,
     logout,
   };
 

@@ -1,9 +1,10 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { ChangeEvent, FormEvent, useState } from "react";
-
+import { GoogleLogin } from "@react-oauth/google";
 import { registerSchema } from "../validators/auth.validators";
 import { registerUser } from "../services/auth.service";
+import { useAuth } from "../context/AuthContext";
 
 type FormErrors = {
   name?: string;
@@ -23,6 +24,7 @@ type PasswordStrength = "Weak" | "Medium" | "Strong" | "";
 
 export default function RegisterForm() {
   const router = useRouter();
+  const { googleLogin } = useAuth();
   const [errors, setErrors] = useState<FormErrors>({});
 
   const [showPassword, setShowPassword] = useState(false);
@@ -141,7 +143,43 @@ export default function RegisterForm() {
   const handlePasswordChange = (event: ChangeEvent<HTMLInputElement>) => {
     setPassword(event.target.value);
   };
+  // -----------------------------
+  // Google Sign Up / Login
+  // -----------------------------
 
+  const handleGoogleSignup = async (credential: string) => {
+    setSuccessMessage("");
+    setServerError("");
+
+    if (!acceptedTerms) {
+      setServerError(
+        "Please accept the Terms & Conditions and Privacy Policy before continuing with Google."
+      );
+      return;
+    }
+
+    setIsLoading(true);
+
+    try {
+      await googleLogin(credential);
+
+      setSuccessMessage("Google account connected successfully. Redirecting...");
+
+      setTimeout(() => {
+        router.push("/");
+      }, 500);
+    } catch (error) {
+      console.error("GOOGLE SIGN UP FAILED:", error);
+
+      if (error instanceof Error) {
+        setServerError(error.message);
+      } else {
+        setServerError("Unable to continue with Google. Please try again.");
+      }
+    } finally {
+      setIsLoading(false);
+    }
+  };
   // -----------------------------
   // Submit
   // -----------------------------
@@ -227,6 +265,37 @@ export default function RegisterForm() {
 
   return (
     <form onSubmit={handleSubmit} className="space-y-5">
+      {/* =========================
+      Continue with Google
+  ========================== */}
+
+      <GoogleLogin
+        onSuccess={(credentialResponse) => {
+          if (!credentialResponse.credential) {
+            setServerError("Google authentication failed. Please try again.");
+            return;
+          }
+
+          handleGoogleSignup(credentialResponse.credential);
+        }}
+        onError={() => {
+          setServerError("Unable to continue with Google. Please try again.");
+        }}
+        useOneTap={false}
+      />
+
+      {/* =========================
+      Divider
+  ========================== */}
+
+      <div className="flex items-center gap-3">
+        <div className="h-px flex-1 bg-stone-200" />
+
+        <span className="text-xs text-stone-400">OR</span>
+
+        <div className="h-px flex-1 bg-stone-200" />
+      </div>
+
       {/* =========================
           Name
       ========================== */}

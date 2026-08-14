@@ -3,7 +3,7 @@ import { resendVerificationEmail } from "../services/auth.service";
 import { FormEvent, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-
+import { GoogleLogin } from "@react-oauth/google";
 import { useAuth } from "../context/AuthContext";
 import { loginSchema } from "../validators/auth.validators";
 
@@ -16,7 +16,7 @@ export default function LoginForm() {
   const router = useRouter();
 
   // Auth hook must be called at component level
-  const { login } = useAuth();
+  const { login, googleLogin } = useAuth();
 
   const [errors, setErrors] = useState<FormErrors>({});
   const [serverError, setServerError] = useState("");
@@ -28,7 +28,32 @@ export default function LoginForm() {
   const [isResendingVerification, setIsResendingVerification] = useState(false);
 
   const [resendMessage, setResendMessage] = useState("");
+  const handleGoogleLogin = async (credential: string) => {
+    setServerError("");
+    setSuccessMessage("");
 
+    try {
+      setIsLoading(true);
+
+      await googleLogin(credential);
+
+      setSuccessMessage("Google login successful. Redirecting...");
+
+      setTimeout(() => {
+        router.push("/");
+      }, 500);
+    } catch (error) {
+      console.error("GOOGLE LOGIN FAILED:", error);
+
+      if (error instanceof Error) {
+        setServerError(error.message);
+      } else {
+        setServerError("Unable to sign in with Google. Please try again.");
+      }
+    } finally {
+      setIsLoading(false);
+    }
+  };
   const handleResendVerification = async () => {
     setResendMessage("");
     setServerError("");
@@ -131,9 +156,30 @@ export default function LoginForm() {
       setIsLoading(false);
     }
   };
-
   return (
     <form onSubmit={handleSubmit} className="space-y-5">
+      <GoogleLogin
+        onSuccess={(credentialResponse) => {
+          if (!credentialResponse.credential) {
+            setServerError("Google authentication failed. Please try again.");
+            return;
+          }
+
+          handleGoogleLogin(credentialResponse.credential);
+        }}
+        onError={() => {
+          setServerError("Unable to sign in with Google. Please try again.");
+        }}
+        useOneTap={false}
+      />
+
+      <div className="flex items-center gap-3">
+        <div className="h-px flex-1 bg-stone-200" />
+
+        <span className="text-xs text-stone-400">OR</span>
+
+        <div className="h-px flex-1 bg-stone-200" />
+      </div>
       {/* Email */}
       <div>
         <label htmlFor="email" className="mb-2 block text-sm font-medium text-stone-800">
@@ -243,7 +289,6 @@ export default function LoginForm() {
           {successMessage}
         </div>
       )}
-
       {/* Submit */}
       <button
         type="submit"

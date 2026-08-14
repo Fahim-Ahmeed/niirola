@@ -94,8 +94,15 @@ export const loginUser = async (data: LoginInput) => {
     throw new Error('INVALID_CREDENTIALS');
   }
 
-  const isPasswordValid = await bcrypt.compare(data.password, user.password);
+  if (user.authProvider !== 'local') {
+    throw new Error('INVALID_CREDENTIALS');
+  }
 
+  if (!user.password) {
+    throw new Error('INVALID_CREDENTIALS');
+  }
+
+  const isPasswordValid = await bcrypt.compare(data.password, user.password);
   if (!isPasswordValid) {
     throw new Error('INVALID_CREDENTIALS');
   }

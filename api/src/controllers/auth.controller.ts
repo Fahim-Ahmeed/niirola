@@ -1,4 +1,5 @@
 import { Request, Response } from 'express';
+import { loginWithGoogle } from '../services/google-auth.service';
 import { verifyEmailVerificationToken } from '../services/email-verification.service';
 import {
   loginUser,
@@ -117,6 +118,83 @@ export const login = async (req: Request, res: Response): Promise<void> => {
     res.status(500).json({
       success: false,
       message: 'Something went wrong',
+    });
+  }
+};
+
+export const googleLogin = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const { credential } = req.body;
+
+    if (typeof credential !== 'string' || !credential) {
+      res.status(400).json({
+        success: false,
+        message: 'Google credential is required',
+      });
+      return;
+    }
+
+    const result = await loginWithGoogle(credential);
+
+    res.cookie('accessToken', result.accessToken, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax',
+      maxAge: 60 * 60 * 1000,
+    });
+
+    res.status(200).json({
+      success: true,
+      message: 'Google login successful',
+      data: {
+        user: result.user,
+      },
+    });
+  } catch (error) {
+    if (error instanceof Error) {
+      if (error.message === 'GOOGLE_CLIENT_ID_NOT_CONFIGURED') {
+        res.status(500).json({
+          success: false,
+          message: 'Google authentication is not configured',
+        });
+        return;
+      }
+
+      if (
+        error.message === 'INVALID_GOOGLE_TOKEN' ||
+        error.message === 'INVALID_GOOGLE_ACCOUNT_DATA' ||
+        error.message === 'GOOGLE_EMAIL_NOT_VERIFIED'
+      ) {
+        res.status(401).json({
+          success: false,
+          message: 'Google authentication failed',
+        });
+        return;
+      }
+
+      if (error.message === 'ACCOUNT_INACTIVE') {
+        res.status(403).json({
+          success: false,
+          message: 'Your account is inactive',
+        });
+        return;
+      }
+
+      if (error.message === 'EMAIL_ALREADY_REGISTERED') {
+        res.status(409).json({
+          success: false,
+          message:
+            'An account already exists with this email. Please sign in using your existing login method.',
+        });
+        return;
+      }
+    }
+
+    console.error('GOOGLE LOGIN ERROR:', error);
+
+    res.status(500).json({
+      success: false,
+      message: 'Unable to complete Google login',
     });
   }
 };
