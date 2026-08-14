@@ -15,7 +15,7 @@ jobs:
   quality-check:
     name: Lint and Build
     runs-on: ubuntu-latest
-env:
+    env:
       NEXT_PUBLIC_GOOGLE_CLIENT_ID: ${{ vars.NEXT_PUBLIC_GOOGLE_CLIENT_ID }}
     steps:
       - name: Checkout repository
