@@ -1,3 +1,4 @@
+import { Request } from 'express';
 import { rateLimit } from 'express-rate-limit';
 
 const rateLimitResponse = {
@@ -5,12 +6,24 @@ const rateLimitResponse = {
   message: 'Too many requests. Please try again later.',
 };
 
+// Render traffic reaches the app through Cloudflare.
+// CF-Connecting-IP contains the original client IP.
+const getClientIp = (req: Request): string => {
+  const cloudflareIp = req.headers['cf-connecting-ip'];
+
+  if (typeof cloudflareIp === 'string' && cloudflareIp.trim()) {
+    return cloudflareIp.trim();
+  }
+
+  // Local development fallback
+  return req.ip || req.socket.remoteAddress || 'unknown';
+};
+
 export const loginRateLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-
-  // Broad IP-level protection.
-  // Account-level brute-force protection will handle failed logins.
   limit: 30,
+
+  keyGenerator: getClientIp,
 
   standardHeaders: 'draft-8',
   legacyHeaders: false,
@@ -28,6 +41,8 @@ export const googleLoginRateLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 10,
 
+  keyGenerator: getClientIp,
+
   standardHeaders: 'draft-8',
   legacyHeaders: false,
 
@@ -41,6 +56,8 @@ export const googleLoginRateLimiter = rateLimit({
 export const registerRateLimiter = rateLimit({
   windowMs: 60 * 60 * 1000,
   limit: 5,
+
+  keyGenerator: getClientIp,
 
   standardHeaders: 'draft-8',
   legacyHeaders: false,
@@ -56,6 +73,8 @@ export const resendVerificationRateLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 3,
 
+  keyGenerator: getClientIp,
+
   standardHeaders: 'draft-8',
   legacyHeaders: false,
 
@@ -70,6 +89,8 @@ export const forgotPasswordRateLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 3,
 
+  keyGenerator: getClientIp,
+
   standardHeaders: 'draft-8',
   legacyHeaders: false,
 
@@ -83,6 +104,8 @@ export const forgotPasswordRateLimiter = rateLimit({
 export const resetPasswordRateLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 5,
+
+  keyGenerator: getClientIp,
 
   standardHeaders: 'draft-8',
   legacyHeaders: false,
