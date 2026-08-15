@@ -268,26 +268,23 @@ export default function RegisterForm() {
       {/* =========================
       Continue with Google
   ========================== */}
+      <div className="w-full">
+        <GoogleLogin
+          onSuccess={(credentialResponse) => {
+            if (!credentialResponse.credential) {
+              setServerError("Google authentication failed. Please try again.");
+              return;
+            }
 
-      <GoogleLogin
-        onSuccess={(credentialResponse) => {
-          if (!credentialResponse.credential) {
-            setServerError("Google authentication failed. Please try again.");
-            return;
-          }
-
-          handleGoogleSignup(credentialResponse.credential);
-        }}
-        onError={() => {
-          setServerError("Unable to continue with Google. Please try again.");
-        }}
-        useOneTap={false}
-      />
-
-      {/* =========================
-      Divider
-  ========================== */}
-
+            handleGoogleSignup(credentialResponse.credential);
+          }}
+          onError={() => {
+            setServerError("Unable to continue with Google. Please try again.");
+          }}
+          useOneTap={false}
+          width={400}
+        />
+      </div>
       <div className="flex items-center gap-3">
         <div className="h-px flex-1 bg-stone-200" />
 
@@ -295,7 +292,6 @@ export default function RegisterForm() {
 
         <div className="h-px flex-1 bg-stone-200" />
       </div>
-
       {/* =========================
           Name
       ========================== */}

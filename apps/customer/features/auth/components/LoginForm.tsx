@@ -158,20 +158,23 @@ export default function LoginForm() {
   };
   return (
     <form onSubmit={handleSubmit} className="space-y-5">
-      <GoogleLogin
-        onSuccess={(credentialResponse) => {
-          if (!credentialResponse.credential) {
-            setServerError("Google authentication failed. Please try again.");
-            return;
-          }
+      <div className="w-full">
+        <GoogleLogin
+          onSuccess={(credentialResponse) => {
+            if (!credentialResponse.credential) {
+              setServerError("Google authentication failed. Please try again.");
+              return;
+            }
 
-          handleGoogleLogin(credentialResponse.credential);
-        }}
-        onError={() => {
-          setServerError("Unable to sign in with Google. Please try again.");
-        }}
-        useOneTap={false}
-      />
+            handleGoogleLogin(credentialResponse.credential);
+          }}
+          onError={() => {
+            setServerError("Unable to sign in with Google. Please try again.");
+          }}
+          useOneTap={false}
+          width="100%"
+        />
+      </div>
 
       <div className="flex items-center gap-3">
         <div className="h-px flex-1 bg-stone-200" />
