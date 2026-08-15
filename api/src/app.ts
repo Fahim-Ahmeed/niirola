@@ -10,6 +10,16 @@ const app = express();
 app.use(express.json());
 // app.use(cors());
 
+//temporary check
+app.get('/api/v1/debug/ip', (req, res) => {
+  res.json({
+    ip: req.ip,
+    ips: req.ips,
+    trustProxy: app.get('trust proxy'),
+    forwardedFor: req.headers['x-forwarded-for'] ?? null,
+  });
+});
+
 app.use(
   cors({
     origin: (origin, callback) => {
