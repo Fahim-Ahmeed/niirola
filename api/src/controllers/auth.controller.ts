@@ -9,6 +9,11 @@ import {
   resetPassword as resetPasswordService,
 } from '../services/auth.service';
 import {
+  recordFailedLoginAttempt,
+  resetLoginAttempts,
+} from '../middlewares/login-attempt.middleware';
+
+import {
   loginSchema,
   registerSchema,
   resendVerificationSchema,
@@ -60,12 +65,11 @@ export const register = async (req: Request, res: Response): Promise<void> => {
 };
 
 export const login = async (req: Request, res: Response): Promise<void> => {
-  console.log('LOGIN REQUEST BODY:', req.body);
-
+  const validatedData = loginSchema.parse(req.body);
   try {
-    const validatedData = loginSchema.parse(req.body);
-
     const result = await loginUser(validatedData);
+
+    resetLoginAttempts(validatedData.email);
 
     res.cookie('accessToken', result.accessToken, {
       httpOnly: true,
@@ -84,6 +88,8 @@ export const login = async (req: Request, res: Response): Promise<void> => {
   } catch (error) {
     if (error instanceof Error) {
       if (error.message === 'INVALID_CREDENTIALS') {
+        recordFailedLoginAttempt(validatedData.email);
+
         res.status(401).json({
           success: false,
           message: 'Invalid email or password',
