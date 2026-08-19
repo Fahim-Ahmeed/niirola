@@ -1,3 +1,4 @@
+export { ShippingZone } from './shipping.model';
 export { Brand } from './brand.model';
 export { Product } from './product.model';
 export { ProductVariant } from './product-variant.model';
