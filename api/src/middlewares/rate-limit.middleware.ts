@@ -1,5 +1,5 @@
 import { Request } from 'express';
-import { rateLimit } from 'express-rate-limit';
+import { rateLimit, ipKeyGenerator } from 'express-rate-limit';
 
 const rateLimitResponse = {
   success: false,
@@ -12,13 +12,17 @@ const getClientIp = (req: Request): string => {
   const cloudflareIp = req.headers['cf-connecting-ip'];
 
   if (typeof cloudflareIp === 'string' && cloudflareIp.trim()) {
-    return cloudflareIp.trim();
+    return ipKeyGenerator(cloudflareIp.trim());
   }
 
-  // Local development fallback
-  return req.ip || req.socket.remoteAddress || 'unknown';
-};
+  const ip = req.ip || req.socket.remoteAddress;
 
+  if (!ip) {
+    return 'unknown';
+  }
+
+  return ipKeyGenerator(ip);
+};
 export const loginRateLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 30,

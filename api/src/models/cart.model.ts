@@ -1,10 +1,16 @@
-import { Schema, model, Types } from "mongoose";
+import { Schema, model, Types } from 'mongoose';
 
 const cartItemSchema = new Schema(
   {
     product: {
       type: Types.ObjectId,
-      ref: "Product",
+      ref: 'Product',
+      required: true,
+    },
+
+    variant: {
+      type: Types.ObjectId,
+      ref: 'ProductVariant',
       required: true,
     },
 
@@ -24,7 +30,7 @@ const cartSchema = new Schema(
   {
     user: {
       type: Types.ObjectId,
-      ref: "User",
+      ref: 'User',
       required: true,
       unique: true,
     },
@@ -39,4 +45,4 @@ const cartSchema = new Schema(
   },
 );
 
-export const Cart = model("Cart", cartSchema);
+export const Cart = model('Cart', cartSchema);

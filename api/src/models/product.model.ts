@@ -1,4 +1,38 @@
-import { Schema, model, Types } from "mongoose";
+import { Schema, model, Types } from 'mongoose';
+
+const productImageSchema = new Schema(
+  {
+    url: {
+      type: String,
+      required: true,
+      trim: true,
+    },
+
+    publicId: {
+      type: String,
+      trim: true,
+    },
+
+    alt: {
+      type: String,
+      trim: true,
+    },
+
+    isPrimary: {
+      type: Boolean,
+      default: false,
+    },
+
+    sortOrder: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
+  },
+  {
+    _id: false,
+  },
+);
 
 const productSchema = new Schema(
   {
@@ -22,33 +56,21 @@ const productSchema = new Schema(
       trim: true,
     },
 
-    price: {
-      type: Number,
+    brand: {
+      type: Types.ObjectId,
+      ref: 'Brand',
       required: true,
-      min: 0,
-    },
-
-    discountPrice: {
-      type: Number,
-      min: 0,
-    },
-
-    stock: {
-      type: Number,
-      required: true,
-      min: 0,
-      default: 0,
-    },
-
-    images: {
-      type: [String],
-      default: [],
     },
 
     category: {
       type: Types.ObjectId,
-      ref: "Category",
+      ref: 'Category',
       required: true,
+    },
+
+    images: {
+      type: [productImageSchema],
+      default: [],
     },
 
     isActive: {
@@ -60,5 +82,9 @@ const productSchema = new Schema(
     timestamps: true,
   },
 );
+
+productSchema.index({ brand: 1 });
 productSchema.index({ category: 1 });
-export const Product = model("Product", productSchema);
+productSchema.index({ isActive: 1 });
+
+export const Product = model('Product', productSchema);

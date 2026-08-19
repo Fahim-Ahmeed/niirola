@@ -1,4 +1,4 @@
-import { Schema, model } from "mongoose";
+import { Schema, model } from 'mongoose';
 
 const categorySchema = new Schema(
   {
@@ -31,5 +31,5 @@ const categorySchema = new Schema(
     timestamps: true,
   },
 );
-
-export const Category = model("Category", categorySchema);
+categorySchema.index({ isActive: 1 });
+export const Category = model('Category', categorySchema);

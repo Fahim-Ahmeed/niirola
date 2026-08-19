@@ -1,5 +1,5 @@
-import { RequestHandler } from "express";
-import { z } from "zod";
+import { RequestHandler } from 'express';
+import { z } from 'zod';
 
 export const validate = (schema: z.ZodType): RequestHandler => {
   return (req, _res, next) => {

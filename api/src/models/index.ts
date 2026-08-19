@@ -1,7 +1,10 @@
+export { Brand } from './brand.model';
+export { Product } from './product.model';
+export { ProductVariant } from './product-variant.model';
 
-export { Category } from "./category.model";
-export { Product } from "./product.model";
-export { Cart } from "./cart.model";
-export { Wishlist } from "./wishlist.model";
-export { Order } from "./order.model";
-export { User } from "./user.model";
+export { Category } from './category.model';
+export { Cart } from './cart.model';
+export { Wishlist } from './wishlist.model';
+export { Order } from './order.model';
+export { User } from './user.model';
+export { Address } from './address.model';
