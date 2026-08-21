@@ -1,36 +1,65 @@
 import express from 'express';
 import cors from 'cors';
+import cookieParser from 'cookie-parser';
+
 import routes from './routes';
 import { notFoundHandler } from './middlewares/not-found.middleware';
 import { errorHandler } from './middlewares/error.middleware';
-import cookieParser from 'cookie-parser';
 import { env } from './config/env';
+
 const app = express();
 
 app.use(express.json());
-// app.use(cors());
+app.use(express.urlencoded({ extended: true }));
 
-app.use(
+/*
+ * CORS
+ *
+ * Payment gateway callbacks are server-to-server requests.
+ * They do not need browser CORS validation.
+ */
+app.use((req, res, next) => {
+  const paymentCallbackPaths = [
+    '/api/v1/payment/success',
+    '/api/v1/payment/fail',
+    '/api/v1/payment/cancel',
+    '/api/v1/payment/ipn',
+  ];
+
+  if (paymentCallbackPaths.includes(req.path)) {
+    next();
+    return;
+  }
+
   cors({
     origin: (origin, callback) => {
-      if (!origin || env.corsAllowedOrigins.includes(origin)) {
+      if (!origin) {
+        callback(null, true);
+        return;
+      }
+
+      if (env.corsAllowedOrigins.includes(origin)) {
         callback(null, true);
         return;
       }
 
       callback(new Error('Not allowed by CORS'));
     },
+
     credentials: true,
-  }),
-);
+  })(req, res, next);
+});
+
 app.use(cookieParser());
-// app.use(
-//   cors({
-//     origin: 'https://localhost:3000',
-//     credentials: true,
-//   }),
-// );
+
+/*
+ * Normal API routes
+ */
 app.use('/api/v1', routes);
+
+/*
+ * Health check
+ */
 app.get('/', (_req, res) => {
   res.json({
     success: true,
@@ -38,9 +67,14 @@ app.get('/', (_req, res) => {
   });
 });
 
-// 404 handler
+/*
+ * 404 handler
+ */
 app.use(notFoundHandler);
 
-// Global error handler
+/*
+ * Global error handler
+ */
 app.use(errorHandler);
+
 export default app;

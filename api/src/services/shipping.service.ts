@@ -6,6 +6,11 @@ import {
   UpdateShippingZoneInput,
   AddShippingAreaInput,
 } from '../validators/shipping.validators';
+type ShippingAddressInput = {
+  division: string;
+  district: string;
+  area: string;
+};
 
 export const createShippingZone = async (data: CreateShippingZoneInput) => {
   const existingZone = await ShippingZone.findOne({
@@ -187,4 +192,39 @@ export const removeShippingArea = async (shippingZoneId: string, area: string) =
   await shippingZone.save();
 
   return shippingZone;
+};
+
+export const resolveShippingZone = async (address: ShippingAddressInput) => {
+  const division = address.division.trim().toLowerCase();
+  const district = address.district.trim().toLowerCase();
+  const area = address.area.trim().toLowerCase();
+
+  const shippingZones = await ShippingZone.find({
+    isActive: true,
+  });
+
+  for (const zone of shippingZones) {
+    if (zone.type === 'INSIDE_DHAKA') {
+      const zoneDivision = zone.division?.trim().toLowerCase();
+      const zoneDistrict = zone.district?.trim().toLowerCase();
+
+      const areaMatched = zone.areas.some(
+        (shippingArea) => shippingArea.trim().toLowerCase() === area,
+      );
+
+      if (zoneDivision === division && zoneDistrict === district && areaMatched) {
+        return zone;
+      }
+    }
+
+    if (zone.type === 'OUTSIDE_DHAKA') {
+      const isDhaka = division === 'dhaka' && district === 'dhaka';
+
+      if (!isDhaka) {
+        return zone;
+      }
+    }
+  }
+
+  throw new Error('SHIPPING_ZONE_NOT_FOUND');
 };

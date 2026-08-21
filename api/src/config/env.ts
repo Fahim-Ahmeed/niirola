@@ -15,5 +15,22 @@ export const env = {
   emailVerificationExpiresMinutes: Number(process.env.EMAIL_VERIFICATION_EXPIRES_MINUTES) || 15,
   resendApiKey: process.env.RESEND_API_KEY || '',
   passwordResetExpiresMinutes: Number(process.env.PASSWORD_RESET_EXPIRES_MINUTES) || 15,
+
   googleClientId: process.env.GOOGLE_CLIENT_ID || '',
+
+  sslcommerzStoreId: process.env.SSLCOMMERZ_STORE_ID || '',
+
+  sslcommerzStorePassword: process.env.SSLCOMMERZ_STORE_PASSWORD || '',
+
+  sslcommerzIsLive: process.env.SSLCOMMERZ_IS_LIVE === 'true',
+
+  apiBaseUrl: process.env.API_BASE_URL || '',
+
+  paymentSuccessUrl: process.env.PAYMENT_SUCCESS_URL || '',
+
+  paymentFailUrl: process.env.PAYMENT_FAIL_URL || '',
+
+  paymentCancelUrl: process.env.PAYMENT_CANCEL_URL || '',
+
+  paymentIpnUrl: process.env.PAYMENT_IPN_URL || '',
 } as const;

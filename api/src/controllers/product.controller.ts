@@ -5,6 +5,8 @@ import {
   getProductById,
   updateProduct,
   deleteProduct,
+  getAdminProducts,
+  reactivateProduct,
 } from '../services/product.service';
 
 type ProductIdParams = {
@@ -38,7 +40,19 @@ export const getProductByIdController = async (req: Request<ProductIdParams>, re
     data: product,
   });
 };
+export const getAdminProductsController = async (req: Request, res: Response) => {
+  const status =
+    req.query.status === 'active' || req.query.status === 'inactive' || req.query.status === 'all'
+      ? req.query.status
+      : 'all';
 
+  const products = await getAdminProducts(status);
+
+  res.status(200).json({
+    success: true,
+    data: products,
+  });
+};
 export const updateProductController = async (req: Request<ProductIdParams>, res: Response) => {
   const product = await updateProduct(req.params.id, req.body);
 
@@ -48,13 +62,21 @@ export const updateProductController = async (req: Request<ProductIdParams>, res
     data: product,
   });
 };
-
 export const deleteProductController = async (req: Request<ProductIdParams>, res: Response) => {
   const product = await deleteProduct(req.params.id);
 
   res.status(200).json({
     success: true,
     message: 'Product deactivated successfully',
+    data: product,
+  });
+};
+export const reactivateProductController = async (req: Request<ProductIdParams>, res: Response) => {
+  const product = await reactivateProduct(req.params.id);
+
+  res.status(200).json({
+    success: true,
+    message: 'Product reactivated successfully',
     data: product,
   });
 };

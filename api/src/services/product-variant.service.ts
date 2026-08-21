@@ -84,10 +84,7 @@ export const updateProductVariant = async (variantId: string, data: UpdateProduc
     throw new Error('INVALID_PRODUCT_VARIANT_ID');
   }
 
-  const variant = await ProductVariant.findOne({
-    _id: variantId,
-    isActive: true,
-  });
+  const variant = await ProductVariant.findById(variantId);
 
   if (!variant) {
     throw new Error('PRODUCT_VARIANT_NOT_FOUND');
@@ -128,9 +125,51 @@ export const updateProductVariant = async (variantId: string, data: UpdateProduc
     throw new Error('DISCOUNT_PRICE_CANNOT_BE_GREATER_THAN_PRICE');
   }
 
+  // Variant can only be active if its product is active
+  if (data.isActive === true) {
+    const productId = data.product ?? variant.product;
+
+    const productExists = await Product.exists({
+      _id: productId,
+      isActive: true,
+    });
+
+    if (!productExists) {
+      throw new Error('PRODUCT_NOT_FOUND');
+    }
+  }
+
   Object.assign(variant, data);
 
   return variant.save();
+};
+
+export const getAdminProductVariants = async (
+  status: 'active' | 'inactive' | 'all' = 'all',
+  productId?: string,
+) => {
+  const filter: {
+    isActive?: boolean;
+    product?: string;
+  } = {};
+
+  if (status === 'active') {
+    filter.isActive = true;
+  }
+
+  if (status === 'inactive') {
+    filter.isActive = false;
+  }
+
+  if (productId) {
+    if (!Types.ObjectId.isValid(productId)) {
+      throw new Error('INVALID_PRODUCT_ID');
+    }
+
+    filter.product = productId;
+  }
+
+  return ProductVariant.find(filter).populate('product', 'name slug').sort({ createdAt: -1 });
 };
 
 export const deleteProductVariant = async (variantId: string) => {
@@ -148,6 +187,35 @@ export const deleteProductVariant = async (variantId: string) => {
   }
 
   variant.isActive = false;
+
+  await variant.save();
+
+  return variant;
+};
+export const reactivateProductVariant = async (variantId: string) => {
+  if (!Types.ObjectId.isValid(variantId)) {
+    throw new Error('INVALID_PRODUCT_VARIANT_ID');
+  }
+
+  const variant = await ProductVariant.findOne({
+    _id: variantId,
+    isActive: false,
+  });
+
+  if (!variant) {
+    throw new Error('PRODUCT_VARIANT_NOT_FOUND');
+  }
+
+  const productExists = await Product.exists({
+    _id: variant.product,
+    isActive: true,
+  });
+
+  if (!productExists) {
+    throw new Error('PRODUCT_NOT_FOUND');
+  }
+
+  variant.isActive = true;
 
   await variant.save();
 

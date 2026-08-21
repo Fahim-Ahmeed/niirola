@@ -5,6 +5,8 @@ import {
   getProductVariantById,
   updateProductVariant,
   deleteProductVariant,
+  getAdminProductVariants,
+  reactivateProductVariant,
 } from '../services/product-variant.service';
 
 type ProductVariantIdParams = {
@@ -31,7 +33,21 @@ export const getProductVariantsController = async (req: Request, res: Response) 
     data: variants,
   });
 };
+export const getAdminProductVariantsController = async (req: Request, res: Response) => {
+  const status =
+    req.query.status === 'active' || req.query.status === 'inactive' || req.query.status === 'all'
+      ? req.query.status
+      : 'all';
 
+  const productId = typeof req.query.productId === 'string' ? req.query.productId : undefined;
+
+  const variants = await getAdminProductVariants(status, productId);
+
+  res.status(200).json({
+    success: true,
+    data: variants,
+  });
+};
 export const getProductVariantByIdController = async (
   req: Request<ProductVariantIdParams>,
   res: Response,
@@ -66,6 +82,18 @@ export const deleteProductVariantController = async (
   res.status(200).json({
     success: true,
     message: 'Product variant deactivated successfully',
+    data: variant,
+  });
+};
+export const reactivateProductVariantController = async (
+  req: Request<ProductVariantIdParams>,
+  res: Response,
+) => {
+  const variant = await reactivateProductVariant(req.params.id);
+
+  res.status(200).json({
+    success: true,
+    message: 'Product variant reactivated successfully',
     data: variant,
   });
 };

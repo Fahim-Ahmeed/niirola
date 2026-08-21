@@ -44,6 +44,67 @@ const orderItemSchema = new Schema(
   },
 );
 
+const shippingAddressSchema = new Schema(
+  {
+    firstName: {
+      type: String,
+      required: true,
+      trim: true,
+    },
+
+    lastName: {
+      type: String,
+      required: true,
+      trim: true,
+    },
+
+    email: {
+      type: String,
+      required: true,
+      lowercase: true,
+      trim: true,
+    },
+
+    phone: {
+      type: String,
+      required: true,
+      trim: true,
+    },
+
+    division: {
+      type: String,
+      required: true,
+      trim: true,
+    },
+
+    district: {
+      type: String,
+      required: true,
+      trim: true,
+    },
+
+    area: {
+      type: String,
+      required: true,
+      trim: true,
+    },
+
+    addressLine: {
+      type: String,
+      required: true,
+      trim: true,
+    },
+
+    postalCode: {
+      type: String,
+      trim: true,
+    },
+  },
+  {
+    _id: false,
+  },
+);
+
 const orderSchema = new Schema(
   {
     user: {
@@ -59,6 +120,35 @@ const orderSchema = new Schema(
         validator: (items: unknown[]) => items.length > 0,
         message: 'Order must contain at least one item',
       },
+    },
+
+    shippingAddress: {
+      type: shippingAddressSchema,
+      required: true,
+    },
+
+    shippingZone: {
+      type: String,
+      enum: ['INSIDE_DHAKA', 'OUTSIDE_DHAKA'],
+      required: true,
+    },
+
+    deliveryCharge: {
+      type: Number,
+      required: true,
+      min: 0,
+    },
+
+    estimatedDeliveryDays: {
+      type: String,
+      required: true,
+      trim: true,
+    },
+
+    subtotal: {
+      type: Number,
+      required: true,
+      min: 0,
     },
 
     totalAmount: {

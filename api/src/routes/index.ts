@@ -9,7 +9,9 @@ import cartRoutes from './cart.route';
 import wishlistRoutes from './wishlist.route';
 import addressRoutes from './address.route';
 import shippingRoutes from './shipping.routes';
-
+import checkoutRoutes from './checkout.route';
+import paymentRoutes from './payment.route';
+import orderRoutes from './order.route';
 const router = Router();
 
 router.use('/auth', authRoutes);
@@ -22,5 +24,8 @@ router.use('/cart', cartRoutes);
 router.use('/wishlist', wishlistRoutes);
 router.use('/addresses', addressRoutes);
 router.use('/shipping', shippingRoutes);
+router.use('/checkout', checkoutRoutes);
+router.use('/payment', paymentRoutes);
+router.use('/orders', orderRoutes);
 
 export default router;

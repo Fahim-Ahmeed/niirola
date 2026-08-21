@@ -72,6 +72,20 @@ const productSchema = new Schema(
       type: [productImageSchema],
       default: [],
     },
+    rating: {
+      average: {
+        type: Number,
+        default: 0,
+        min: 0,
+        max: 5,
+      },
+
+      count: {
+        type: Number,
+        default: 0,
+        min: 0,
+      },
+    },
 
     isActive: {
       type: Boolean,

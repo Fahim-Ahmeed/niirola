@@ -1,5 +1,5 @@
 import { Types } from 'mongoose';
-import { Brand, Category, Product } from '../models';
+import { Brand, Category, Product, ProductVariant } from '../models';
 import { CreateProductInput, UpdateProductInput } from '../validators/product.validators';
 
 export const createProduct = async (data: CreateProductInput) => {
@@ -45,12 +45,57 @@ export const createProduct = async (data: CreateProductInput) => {
 };
 
 export const getProducts = async () => {
-  return Product.find({
+  const products = await Product.find({
     isActive: true,
   })
     .populate('brand', 'name slug logo')
     .populate('category', 'name slug')
     .sort({ createdAt: -1 });
+
+  const productIds = products.map((product) => product._id);
+
+  const activeVariants = await ProductVariant.find({
+    product: { $in: productIds },
+    isActive: true,
+    stockQuantity: { $gt: 0 },
+  }).sort({ createdAt: -1 });
+
+  const variantsByProduct = new Map<string, typeof activeVariants>();
+
+  for (const variant of activeVariants) {
+    const productId = variant.product.toString();
+
+    const existing = variantsByProduct.get(productId);
+
+    if (existing) {
+      existing.push(variant);
+    } else {
+      variantsByProduct.set(productId, [variant]);
+    }
+  }
+
+  return products
+    .map((product) => {
+      const variants = variantsByProduct.get(product._id.toString()) ?? [];
+
+      if (variants.length === 0) {
+        return null;
+      }
+
+      const representativeVariant = variants.reduce((lowest, current) => {
+        const lowestPrice = lowest.discountPrice ?? lowest.price;
+
+        const currentPrice = current.discountPrice ?? current.price;
+
+        return currentPrice < lowestPrice ? current : lowest;
+      });
+
+      return {
+        ...product.toObject(),
+        representativeVariant,
+      };
+    })
+    .filter((product) => product !== null);
 };
 
 export const getProductById = async (productId: string) => {
@@ -69,7 +114,32 @@ export const getProductById = async (productId: string) => {
     throw new Error('PRODUCT_NOT_FOUND');
   }
 
-  return product;
+  const variants = await ProductVariant.find({
+    product: productId,
+    isActive: true,
+  }).sort({ createdAt: -1 });
+
+  return {
+    ...product.toObject(),
+    variants,
+  };
+};
+
+export const getAdminProducts = async (status: 'active' | 'inactive' | 'all' = 'all') => {
+  const filter: { isActive?: boolean } = {};
+
+  if (status === 'active') {
+    filter.isActive = true;
+  }
+
+  if (status === 'inactive') {
+    filter.isActive = false;
+  }
+
+  return Product.find(filter)
+    .populate('brand', 'name slug logo')
+    .populate('category', 'name slug')
+    .sort({ createdAt: -1 });
 };
 
 export const updateProduct = async (productId: string, data: UpdateProductInput) => {
@@ -77,10 +147,7 @@ export const updateProduct = async (productId: string, data: UpdateProductInput)
     throw new Error('INVALID_PRODUCT_ID');
   }
 
-  const product = await Product.findOne({
-    _id: productId,
-    isActive: true,
-  });
+  const product = await Product.findById(productId);
 
   if (!product) {
     throw new Error('PRODUCT_NOT_FOUND');
@@ -119,6 +186,20 @@ export const updateProduct = async (productId: string, data: UpdateProductInput)
     }
   }
 
+  if (data.isActive === false) {
+    await ProductVariant.updateMany(
+      {
+        product: productId,
+        isActive: true,
+      },
+      {
+        $set: {
+          isActive: false,
+        },
+      },
+    );
+  }
+
   Object.assign(product, data);
 
   return product.save();
@@ -139,6 +220,27 @@ export const deleteProduct = async (productId: string) => {
   }
 
   product.isActive = false;
+
+  await product.save();
+
+  return product;
+};
+
+export const reactivateProduct = async (productId: string) => {
+  if (!Types.ObjectId.isValid(productId)) {
+    throw new Error('INVALID_PRODUCT_ID');
+  }
+
+  const product = await Product.findOne({
+    _id: productId,
+    isActive: false,
+  });
+
+  if (!product) {
+    throw new Error('PRODUCT_NOT_FOUND');
+  }
+
+  product.isActive = true;
 
   await product.save();
 
