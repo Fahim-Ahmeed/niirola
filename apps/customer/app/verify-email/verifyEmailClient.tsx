@@ -23,21 +23,33 @@ export default function VerifyEmailClient() {
     if (!token) {
       return;
     }
+
     if (requestStarted.current) {
       return;
     }
+
     requestStarted.current = true;
+
     const verifyEmail = async () => {
       try {
         const response = await fetch(
           `${API_URL}/auth/verify-email?token=${encodeURIComponent(token)}`,
-          { method: "GET", headers: { "Content-Type": "application/json" } }
+          {
+            method: "GET",
+            headers: {
+              "Content-Type": "application/json",
+            },
+          }
         );
+
         const result = await response.json();
+
         console.log("EMAIL VERIFICATION RESPONSE:", result);
+
         if (!response.ok) {
           throw new Error(result.message || "Email verification failed.");
         }
+
         setStatus("success");
         setMessage("Your email has been verified successfully.");
       } catch (error) {
@@ -50,6 +62,7 @@ export default function VerifyEmailClient() {
         }
       }
     };
+
     verifyEmail();
   }, [token]);
 
@@ -58,17 +71,17 @@ export default function VerifyEmailClient() {
   const displayMessage = token ? message : "Verification token is missing or invalid.";
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-stone-50 px-4">
-      <div className="w-full max-w-md rounded-2xl border border-stone-200 bg-white p-8 text-center shadow-sm">
+    <main className="flex min-h-screen items-center justify-center bg-[#f8f6f2] px-4">
+      <div className="w-full max-w-md rounded-2xl border border-[#e7e2da] bg-white p-8 text-center shadow-sm">
         <div className="mb-8">
-          <p className="text-sm font-semibold tracking-[0.2em] text-stone-500">NIIROLA</p>
+          <p className="text-sm font-semibold tracking-[0.2em] text-[#c9a77c]">NIIROLA</p>
 
-          <h1 className="mt-3 text-2xl font-semibold text-stone-900">Email Verification</h1>
+          <h1 className="mt-3 text-2xl font-semibold text-[#1f1b18]">Email Verification</h1>
         </div>
 
-        <div className="mx-auto mb-6 flex h-16 w-16 items-center justify-center rounded-full bg-stone-100">
+        <div className="mx-auto mb-6 flex h-16 w-16 items-center justify-center rounded-full bg-[#f8f6f2]">
           {displayStatus === "verifying" && (
-            <div className="h-7 w-7 animate-spin rounded-full border-2 border-stone-300 border-t-stone-900" />
+            <div className="h-7 w-7 animate-spin rounded-full border-2 border-[#e7e2da] border-t-[#1f1b18]" />
           )}
 
           {displayStatus === "success" && (
@@ -86,7 +99,7 @@ export default function VerifyEmailClient() {
               ? "text-green-700"
               : displayStatus === "error"
                 ? "text-red-600"
-                : "text-stone-500"
+                : "text-[#78716c]"
           }`}
         >
           {displayMessage}
@@ -96,12 +109,12 @@ export default function VerifyEmailClient() {
           <div className="mt-7 space-y-3">
             <Link
               href="/login"
-              className="inline-flex w-full items-center justify-center rounded-xl bg-stone-900 px-5 py-3.5 text-sm font-medium text-white transition hover:bg-stone-800"
+              className="inline-flex w-full items-center justify-center rounded-xl bg-[#1f1b18] px-5 py-3.5 text-sm font-medium text-white transition hover:bg-[#2b2521]"
             >
               Continue to Login
             </Link>
 
-            <p className="text-xs text-stone-400">Your account is now ready to use.</p>
+            <p className="text-xs text-[#a8a29e]">Your account is now ready to use.</p>
           </div>
         )}
 
@@ -109,14 +122,14 @@ export default function VerifyEmailClient() {
           <div className="mt-7 space-y-3">
             <Link
               href="/login"
-              className="inline-flex w-full items-center justify-center rounded-xl bg-stone-900 px-5 py-3.5 text-sm font-medium text-white transition hover:bg-stone-800"
+              className="inline-flex w-full items-center justify-center rounded-xl bg-[#1f1b18] px-5 py-3.5 text-sm font-medium text-white transition hover:bg-[#2b2521]"
             >
               Go to Login
             </Link>
 
             <Link
               href="/register"
-              className="inline-flex w-full items-center justify-center rounded-xl border border-stone-200 px-5 py-3.5 text-sm font-medium text-stone-700 transition hover:bg-stone-50"
+              className="inline-flex w-full items-center justify-center rounded-xl border border-[#e7e2da] px-5 py-3.5 text-sm font-medium text-[#3f3934] transition hover:bg-[#f8f6f2]"
             >
               Back to Register
             </Link>

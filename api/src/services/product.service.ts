@@ -124,7 +124,28 @@ export const getProductById = async (productId: string) => {
     variants,
   };
 };
+export const getProductBySlug = async (slug: string) => {
+  const product = await Product.findOne({
+    slug,
+    isActive: true,
+  })
+    .populate('brand', 'name slug logo')
+    .populate('category', 'name slug');
 
+  if (!product) {
+    throw new Error('PRODUCT_NOT_FOUND');
+  }
+
+  const variants = await ProductVariant.find({
+    product: product._id,
+    isActive: true,
+  });
+
+  return {
+    ...product.toObject(),
+    variants,
+  };
+};
 export const getAdminProducts = async (status: 'active' | 'inactive' | 'all' = 'all') => {
   const filter: { isActive?: boolean } = {};
 

@@ -20,8 +20,12 @@ export default function ProtectedRoute({ children }: ProtectedRouteProps) {
 
   if (isLoading) {
     return (
-      <main className="flex min-h-[60vh] items-center justify-center">
-        <div className="text-sm text-stone-500">Loading...</div>
+      <main className="flex min-h-[60vh] items-center justify-center bg-[#F7F8F5] px-4">
+        <div className="flex flex-col items-center gap-3">
+          <div className="h-8 w-8 animate-spin rounded-full border-2 border-[#D4DCD6] border-t-[#2F6B4F]" />
+
+          <p className="text-sm text-[#6F8075]">Checking your account...</p>
+        </div>
       </main>
     );
   }

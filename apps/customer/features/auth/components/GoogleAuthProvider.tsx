@@ -8,6 +8,8 @@ type GoogleAuthProviderProps = {
 };
 
 export default function GoogleAuthProvider({ children }: GoogleAuthProviderProps) {
+  console.log("GoogleAuthProvider rendered");
+
   const clientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID;
 
   if (!clientId) {

@@ -3,6 +3,7 @@ import {
   createProduct,
   getProducts,
   getProductById,
+  getProductBySlug,
   updateProduct,
   deleteProduct,
   getAdminProducts,
@@ -34,6 +35,14 @@ export const getProductsController = async (_req: Request, res: Response) => {
 
 export const getProductByIdController = async (req: Request<ProductIdParams>, res: Response) => {
   const product = await getProductById(req.params.id);
+
+  res.status(200).json({
+    success: true,
+    data: product,
+  });
+};
+export const getProductBySlugController = async (req: Request<{ slug: string }>, res: Response) => {
+  const product = await getProductBySlug(req.params.slug);
 
   res.status(200).json({
     success: true,

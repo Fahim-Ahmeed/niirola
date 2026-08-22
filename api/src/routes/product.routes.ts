@@ -4,6 +4,7 @@ import {
   createProductController,
   getProductsController,
   getProductByIdController,
+  getProductBySlugController,
   updateProductController,
   deleteProductController,
   getAdminProductsController,
@@ -24,7 +25,7 @@ router.get('/', getProductsController);
 router.get('/admin', authMiddleware, adminMiddleware, getAdminProductsController);
 router.post('/:id/reactivate', authMiddleware, adminMiddleware, reactivateProductController);
 router.get('/:id', getProductByIdController);
-
+router.get('/slug/:slug', getProductBySlugController);
 // Admin routes
 router.post(
   '/',

@@ -1,7 +1,10 @@
 "use client";
+
 import { useRouter } from "next/navigation";
 import { ChangeEvent, FormEvent, useState } from "react";
-import { GoogleLogin } from "@react-oauth/google";
+
+import GoogleLoginButton from "./GoogleLoginButton";
+
 import { registerSchema } from "../validators/auth.validators";
 import { registerUser } from "../services/auth.service";
 import { useAuth } from "../context/AuthContext";
@@ -25,10 +28,10 @@ type PasswordStrength = "Weak" | "Medium" | "Strong" | "";
 export default function RegisterForm() {
   const router = useRouter();
   const { googleLogin } = useAuth();
+
   const [errors, setErrors] = useState<FormErrors>({});
 
   const [showPassword, setShowPassword] = useState(false);
-
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
 
   const [acceptedTerms, setAcceptedTerms] = useState(false);
@@ -38,30 +41,26 @@ export default function RegisterForm() {
   const [isLoading, setIsLoading] = useState(false);
 
   const [successMessage, setSuccessMessage] = useState("");
-
   const [serverError, setServerError] = useState("");
 
-  // -----------------------------
-  // Get Form Data
-  // -----------------------------
+  /* =====================================================
+     FORM DATA
+  ===================================================== */
 
   const getFormData = (form: HTMLFormElement): FormData => {
     const formData = new FormData(form);
 
     return {
       name: String(formData.get("name") ?? ""),
-
       email: String(formData.get("email") ?? ""),
-
       password: String(formData.get("password") ?? ""),
-
       confirmPassword: String(formData.get("confirmPassword") ?? ""),
     };
   };
 
-  // -----------------------------
-  // Password Strength
-  // -----------------------------
+  /* =====================================================
+     PASSWORD STRENGTH
+  ===================================================== */
 
   const getPasswordStrength = (value: string): PasswordStrength => {
     if (!value) {
@@ -69,9 +68,7 @@ export default function RegisterForm() {
     }
 
     const hasMinimumLength = value.length >= 8;
-
     const hasLetter = /[A-Za-z]/.test(value);
-
     const hasNumber = /[0-9]/.test(value);
 
     if (hasMinimumLength && hasLetter && hasNumber) {
@@ -87,9 +84,9 @@ export default function RegisterForm() {
 
   const passwordStrength = getPasswordStrength(password);
 
-  // -----------------------------
-  // Field Validation
-  // -----------------------------
+  /* =====================================================
+     FIELD VALIDATION
+  ===================================================== */
 
   const validateField = (field: keyof FormData, data: FormData) => {
     const result = registerSchema.safeParse(data);
@@ -111,9 +108,9 @@ export default function RegisterForm() {
     }));
   };
 
-  // -----------------------------
-  // Blur Validation
-  // -----------------------------
+  /* =====================================================
+     BLUR VALIDATION
+  ===================================================== */
 
   const handleBlur = (event: ChangeEvent<HTMLInputElement>) => {
     const form = event.currentTarget.form;
@@ -123,29 +120,26 @@ export default function RegisterForm() {
     }
 
     const field = event.target.name as keyof FormData;
-
     const data = getFormData(form);
 
     validateField(field, data);
 
-    // If password changes and
-    // confirm password already exists,
-    // validate confirmation again.
     if (field === "password" && data.confirmPassword) {
       validateField("confirmPassword", data);
     }
   };
 
-  // -----------------------------
-  // Password Change
-  // -----------------------------
+  /* =====================================================
+     PASSWORD CHANGE
+  ===================================================== */
 
   const handlePasswordChange = (event: ChangeEvent<HTMLInputElement>) => {
     setPassword(event.target.value);
   };
-  // -----------------------------
-  // Google Sign Up / Login
-  // -----------------------------
+
+  /* =====================================================
+     GOOGLE SIGN UP
+  ===================================================== */
 
   const handleGoogleSignup = async (credential: string) => {
     setSuccessMessage("");
@@ -155,6 +149,7 @@ export default function RegisterForm() {
       setServerError(
         "Please accept the Terms & Conditions and Privacy Policy before continuing with Google."
       );
+
       return;
     }
 
@@ -180,9 +175,10 @@ export default function RegisterForm() {
       setIsLoading(false);
     }
   };
-  // -----------------------------
-  // Submit
-  // -----------------------------
+
+  /* =====================================================
+     SUBMIT
+  ===================================================== */
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -192,7 +188,6 @@ export default function RegisterForm() {
 
     const data = getFormData(event.currentTarget);
 
-    // Frontend validation
     const result = registerSchema.safeParse(data);
 
     if (!result.success) {
@@ -223,7 +218,6 @@ export default function RegisterForm() {
       return;
     }
 
-    // Terms validation
     if (!acceptedTerms) {
       setServerError("Please accept the Terms & Conditions and Privacy Policy.");
 
@@ -234,8 +228,6 @@ export default function RegisterForm() {
     setIsLoading(true);
 
     try {
-      // Send only the fields
-      // required by the backend.
       const response = await registerUser({
         name: result.data.name,
         email: result.data.email,
@@ -243,10 +235,10 @@ export default function RegisterForm() {
       });
 
       console.log("REGISTRATION SUCCESS");
-
       console.log(response);
 
       setSuccessMessage("Account created successfully!");
+
       setTimeout(() => {
         router.push("/login");
       }, 1500);
@@ -265,39 +257,37 @@ export default function RegisterForm() {
 
   return (
     <form onSubmit={handleSubmit} className="space-y-5">
-      {/* =========================
-      Continue with Google
-  ========================== */}
-      <div className="w-full">
-        <GoogleLogin
-          onSuccess={(credentialResponse) => {
-            if (!credentialResponse.credential) {
-              setServerError("Google authentication failed. Please try again.");
-              return;
-            }
+      {/* =================================================
+          GOOGLE SIGN UP
+      ================================================= */}
 
-            handleGoogleSignup(credentialResponse.credential);
-          }}
+      <div className="w-full">
+        <GoogleLoginButton
+          onSuccess={handleGoogleSignup}
           onError={() => {
             setServerError("Unable to continue with Google. Please try again.");
           }}
-          useOneTap={false}
-          width={400}
         />
       </div>
+
+      {/* =================================================
+          DIVIDER
+      ================================================= */}
+
       <div className="flex items-center gap-3">
-        <div className="h-px flex-1 bg-stone-200" />
+        <div className="h-px flex-1 bg-[#E3E8E4]" />
 
-        <span className="text-xs text-stone-400">OR</span>
+        <span className="text-xs text-[#9AA8A0]">OR</span>
 
-        <div className="h-px flex-1 bg-stone-200" />
+        <div className="h-px flex-1 bg-[#E3E8E4]" />
       </div>
-      {/* =========================
-          Name
-      ========================== */}
+
+      {/* =================================================
+          NAME
+      ================================================= */}
 
       <div>
-        <label htmlFor="name" className="mb-2 block text-sm font-medium text-stone-800">
+        <label htmlFor="name" className="mb-2 block text-sm font-medium text-[#1F2923]">
           Full name
         </label>
 
@@ -307,22 +297,23 @@ export default function RegisterForm() {
           type="text"
           placeholder="Enter your full name"
           onBlur={handleBlur}
-          className={`w-full rounded-xl border bg-white px-4 py-3 text-sm text-stone-900 outline-none transition placeholder:text-stone-400 focus:ring-2 ${
+          disabled={isLoading}
+          className={`w-full rounded-xl border bg-white px-4 py-3.5 text-sm text-[#1F2923] outline-none transition placeholder:text-[#9AA8A0] focus:ring-2 ${
             errors.name
               ? "border-red-400 focus:border-red-400 focus:ring-red-100"
-              : "border-stone-200 focus:border-stone-900 focus:ring-stone-100"
-          }`}
+              : "border-[#DCE3DE] focus:border-[#2F6B4F] focus:ring-[#2F6B4F]/10"
+          } disabled:cursor-not-allowed disabled:bg-[#F4F6F4]`}
         />
 
-        {errors.name && <p className="mt-2 text-xs text-red-600">{errors.name}</p>}
+        {errors.name && <p className="mt-2 text-xs leading-5 text-red-600">{errors.name}</p>}
       </div>
 
-      {/* =========================
-          Email
-      ========================== */}
+      {/* =================================================
+          EMAIL
+      ================================================= */}
 
       <div>
-        <label htmlFor="email" className="mb-2 block text-sm font-medium text-stone-800">
+        <label htmlFor="email" className="mb-2 block text-sm font-medium text-[#1F2923]">
           Email address
         </label>
 
@@ -331,23 +322,25 @@ export default function RegisterForm() {
           name="email"
           type="email"
           placeholder="you@example.com"
+          autoComplete="email"
           onBlur={handleBlur}
-          className={`w-full rounded-xl border bg-white px-4 py-3 text-sm text-stone-900 outline-none transition placeholder:text-stone-400 focus:ring-2 ${
+          disabled={isLoading}
+          className={`w-full rounded-xl border bg-white px-4 py-3.5 text-sm text-[#1F2923] outline-none transition placeholder:text-[#9AA8A0] focus:ring-2 ${
             errors.email
               ? "border-red-400 focus:border-red-400 focus:ring-red-100"
-              : "border-stone-200 focus:border-stone-900 focus:ring-stone-100"
-          }`}
+              : "border-[#DCE3DE] focus:border-[#2F6B4F] focus:ring-[#2F6B4F]/10"
+          } disabled:cursor-not-allowed disabled:bg-[#F4F6F4]`}
         />
 
-        {errors.email && <p className="mt-2 text-xs text-red-600">{errors.email}</p>}
+        {errors.email && <p className="mt-2 text-xs leading-5 text-red-600">{errors.email}</p>}
       </div>
 
-      {/* =========================
-          Password
-      ========================== */}
+      {/* =================================================
+          PASSWORD
+      ================================================= */}
 
       <div>
-        <label htmlFor="password" className="mb-2 block text-sm font-medium text-stone-800">
+        <label htmlFor="password" className="mb-2 block text-sm font-medium text-[#1F2923]">
           Password
         </label>
 
@@ -357,19 +350,22 @@ export default function RegisterForm() {
             name="password"
             type={showPassword ? "text" : "password"}
             placeholder="Create a password"
+            autoComplete="new-password"
             onChange={handlePasswordChange}
             onBlur={handleBlur}
-            className={`w-full rounded-xl border bg-white px-4 py-3 pr-20 text-sm text-stone-900 outline-none transition placeholder:text-stone-400 focus:ring-2 ${
+            disabled={isLoading}
+            className={`w-full rounded-xl border bg-white px-4 py-3.5 pr-20 text-sm text-[#1F2923] outline-none transition placeholder:text-[#9AA8A0] focus:ring-2 ${
               errors.password
                 ? "border-red-400 focus:border-red-400 focus:ring-red-100"
-                : "border-stone-200 focus:border-stone-900 focus:ring-stone-100"
-            }`}
+                : "border-[#DCE3DE] focus:border-[#2F6B4F] focus:ring-[#2F6B4F]/10"
+            } disabled:cursor-not-allowed disabled:bg-[#F4F6F4]`}
           />
 
           <button
             type="button"
             onClick={() => setShowPassword((value) => !value)}
-            className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-medium text-stone-500 hover:text-stone-900"
+            disabled={isLoading}
+            className="absolute right-3 top-1/2 -translate-y-1/2 rounded-lg px-2 py-1 text-xs font-medium text-[#6F8075] transition hover:bg-[#F1F4F1] hover:text-[#2F6B4F] disabled:cursor-not-allowed"
           >
             {showPassword ? "Hide" : "Show"}
           </button>
@@ -378,15 +374,15 @@ export default function RegisterForm() {
         {/* Password Requirements */}
 
         <div className="mt-3 space-y-1.5 text-xs">
-          <p className={password.length >= 8 ? "text-green-600" : "text-stone-400"}>
+          <p className={password.length >= 8 ? "text-[#2F6B4F]" : "text-[#9AA8A0]"}>
             {password.length >= 8 ? "✓" : "•"} At least 8 characters
           </p>
 
-          <p className={/[A-Za-z]/.test(password) ? "text-green-600" : "text-stone-400"}>
+          <p className={/[A-Za-z]/.test(password) ? "text-[#2F6B4F]" : "text-[#9AA8A0]"}>
             {/[A-Za-z]/.test(password) ? "✓" : "•"} At least one letter
           </p>
 
-          <p className={/[0-9]/.test(password) ? "text-green-600" : "text-stone-400"}>
+          <p className={/[0-9]/.test(password) ? "text-[#2F6B4F]" : "text-[#9AA8A0]"}>
             {/[0-9]/.test(password) ? "✓" : "•"} At least one number
           </p>
         </div>
@@ -395,14 +391,14 @@ export default function RegisterForm() {
 
         {password && (
           <div className="mt-3 flex items-center justify-between">
-            <span className="text-xs text-stone-500">Password strength</span>
+            <span className="text-xs text-[#7A8A81]">Password strength</span>
 
             <span
               className={`text-xs font-semibold ${
                 passwordStrength === "Strong"
-                  ? "text-green-600"
+                  ? "text-[#2F6B4F]"
                   : passwordStrength === "Medium"
-                    ? "text-yellow-600"
+                    ? "text-amber-600"
                     : "text-red-600"
               }`}
             >
@@ -411,15 +407,17 @@ export default function RegisterForm() {
           </div>
         )}
 
-        {errors.password && <p className="mt-2 text-xs text-red-600">{errors.password}</p>}
+        {errors.password && (
+          <p className="mt-2 text-xs leading-5 text-red-600">{errors.password}</p>
+        )}
       </div>
 
-      {/* =========================
-          Confirm Password
-      ========================== */}
+      {/* =================================================
+          CONFIRM PASSWORD
+      ================================================= */}
 
       <div>
-        <label htmlFor="confirmPassword" className="mb-2 block text-sm font-medium text-stone-800">
+        <label htmlFor="confirmPassword" className="mb-2 block text-sm font-medium text-[#1F2923]">
           Confirm password
         </label>
 
@@ -429,31 +427,34 @@ export default function RegisterForm() {
             name="confirmPassword"
             type={showConfirmPassword ? "text" : "password"}
             placeholder="Confirm your password"
+            autoComplete="new-password"
             onBlur={handleBlur}
-            className={`w-full rounded-xl border bg-white px-4 py-3 pr-20 text-sm text-stone-900 outline-none transition placeholder:text-stone-400 focus:ring-2 ${
+            disabled={isLoading}
+            className={`w-full rounded-xl border bg-white px-4 py-3.5 pr-20 text-sm text-[#1F2923] outline-none transition placeholder:text-[#9AA8A0] focus:ring-2 ${
               errors.confirmPassword
                 ? "border-red-400 focus:border-red-400 focus:ring-red-100"
-                : "border-stone-200 focus:border-stone-900 focus:ring-stone-100"
-            }`}
+                : "border-[#DCE3DE] focus:border-[#2F6B4F] focus:ring-[#2F6B4F]/10"
+            } disabled:cursor-not-allowed disabled:bg-[#F4F6F4]`}
           />
 
           <button
             type="button"
             onClick={() => setShowConfirmPassword((value) => !value)}
-            className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-medium text-stone-500 hover:text-stone-900"
+            disabled={isLoading}
+            className="absolute right-3 top-1/2 -translate-y-1/2 rounded-lg px-2 py-1 text-xs font-medium text-[#6F8075] transition hover:bg-[#F1F4F1] hover:text-[#2F6B4F] disabled:cursor-not-allowed"
           >
             {showConfirmPassword ? "Hide" : "Show"}
           </button>
         </div>
 
         {errors.confirmPassword && (
-          <p className="mt-2 text-xs text-red-600">{errors.confirmPassword}</p>
+          <p className="mt-2 text-xs leading-5 text-red-600">{errors.confirmPassword}</p>
         )}
       </div>
 
-      {/* =========================
-          Terms
-      ========================== */}
+      {/* =================================================
+          TERMS
+      ================================================= */}
 
       <div>
         <label className="flex cursor-pointer items-start gap-3">
@@ -461,16 +462,23 @@ export default function RegisterForm() {
             type="checkbox"
             checked={acceptedTerms}
             onChange={(event) => setAcceptedTerms(event.target.checked)}
-            className="mt-1 h-4 w-4 rounded border-stone-300"
+            disabled={isLoading}
+            className="mt-1 h-4 w-4 rounded border-[#C9D4CD] accent-[#2F6B4F]"
           />
 
-          <span className="text-xs leading-5 text-stone-500">
+          <span className="text-xs leading-5 text-[#6F8075]">
             I agree to the{" "}
-            <a href="#" className="font-medium text-stone-900 underline underline-offset-2">
+            <a
+              href="#"
+              className="font-medium text-[#1F2923] underline decoration-[#C8D2CB] underline-offset-2 transition hover:text-[#2F6B4F]"
+            >
               Terms & Conditions
             </a>{" "}
             and{" "}
-            <a href="#" className="font-medium text-stone-900 underline underline-offset-2">
+            <a
+              href="#"
+              className="font-medium text-[#1F2923] underline decoration-[#C8D2CB] underline-offset-2 transition hover:text-[#2F6B4F]"
+            >
               Privacy Policy
             </a>
             .
@@ -478,41 +486,70 @@ export default function RegisterForm() {
         </label>
       </div>
 
-      {/* =========================
-          Server Error
-      ========================== */}
+      {/* =================================================
+          SERVER ERROR
+      ================================================= */}
 
       {serverError && (
-        <p className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-600">{serverError}</p>
+        <div
+          role="alert"
+          className="rounded-xl border border-red-100 bg-red-50 px-4 py-3 text-sm leading-6 text-red-600"
+        >
+          {serverError}
+        </div>
       )}
 
-      {/* =========================
-          Success Message
-      ========================== */}
+      {/* =================================================
+          SUCCESS MESSAGE
+      ================================================= */}
 
       {successMessage && (
-        <p className="rounded-xl bg-green-50 px-4 py-3 text-sm text-green-600">{successMessage}</p>
+        <div
+          role="status"
+          className="rounded-xl border border-[#D5E4DA] bg-[#F0F6F2] px-4 py-3 text-sm leading-6 text-[#2F6B4F]"
+        >
+          {successMessage}
+        </div>
       )}
 
-      {/* =========================
-          Submit
-      ========================== */}
+      {/* =================================================
+          SUBMIT
+      ================================================= */}
 
       <button
         type="submit"
         disabled={isLoading}
-        className="w-full rounded-xl bg-stone-900 px-5 py-3.5 text-sm font-medium text-white transition hover:bg-stone-800 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60"
+        className="
+          w-full
+          rounded-xl
+          bg-[#2F6B4F]
+          px-5
+          py-3.5
+          text-sm
+          font-medium
+          text-white
+          transition-all
+          duration-200
+          hover:bg-[#24543E]
+          active:scale-[0.99]
+          disabled:cursor-not-allowed
+          disabled:bg-[#DDE4DF]
+          disabled:text-[#7A8A81]
+        "
       >
         {isLoading ? "Creating account..." : "Create Account"}
       </button>
 
-      {/* =========================
-          Login Link
-      ========================== */}
+      {/* =================================================
+          LOGIN LINK
+      ================================================= */}
 
-      <p className="text-center text-sm text-stone-500">
+      <p className="text-center text-sm text-[#7A8A81]">
         Already have an account?{" "}
-        <a href="/login" className="font-semibold text-stone-900 hover:underline">
+        <a
+          href="/login"
+          className="font-semibold text-[#1F2923] transition-colors hover:text-[#2F6B4F]"
+        >
           Sign in
         </a>
       </p>

@@ -6,35 +6,63 @@ export default function AccountPageContent() {
   const { user } = useAuth();
 
   return (
-    <main className="min-h-screen bg-stone-50 px-6 py-16">
+    <main className="min-h-screen bg-[#FCFCFA] px-4 py-10 sm:px-6 sm:py-16">
       <div className="mx-auto max-w-4xl">
-        <div className="rounded-3xl border border-stone-200 bg-white p-8 shadow-sm">
-          <p className="mb-2 text-sm text-stone-500">My Account</p>
+        {/* Account Card */}
+        <div className="overflow-hidden rounded-3xl border border-[#E8ECE8] bg-white shadow-sm">
+          {/* Header */}
+          <div className="border-b border-[#E8ECE8] px-6 py-6 sm:px-8">
+            <p className="mb-2 text-xs font-medium uppercase tracking-[0.2em] text-[#6F8075]">
+              My Account
+            </p>
 
-          <h1 className="text-3xl font-bold text-stone-900">Welcome, {user?.name}</h1>
+            <h1 className="text-2xl font-semibold leading-tight text-[#1F2923] sm:text-3xl">
+              Welcome, {user?.name}
+            </h1>
 
-          <div className="mt-8 space-y-4">
-            <div>
-              <p className="text-xs text-stone-500">Name</p>
-              <p className="font-medium text-stone-900">{user?.name}</p>
-            </div>
+            <p className="mt-2 text-sm text-[#6F8075]">
+              Manage your account information and details.
+            </p>
+          </div>
 
-            <div>
-              <p className="text-xs text-stone-500">Email</p>
-              <p className="font-medium text-stone-900">{user?.email}</p>
-            </div>
+          {/* Account Information */}
+          <div className="px-6 py-6 sm:px-8 sm:py-8">
+            <div className="grid gap-6 sm:grid-cols-2">
+              {/* Name */}
+              <div className="rounded-xl bg-[#F7F8F5] p-4">
+                <p className="text-xs font-medium uppercase tracking-wide text-[#6F8075]">Name</p>
 
-            <div>
-              <p className="text-xs text-stone-500">Role</p>
-              <p className="font-medium capitalize text-stone-900">{user?.role}</p>
-            </div>
+                <p className="mt-1 font-medium text-[#1F2923]">{user?.name}</p>
+              </div>
 
-            <div>
-              <p className="text-xs text-stone-500">Email verification</p>
+              {/* Email */}
+              <div className="rounded-xl bg-[#F7F8F5] p-4">
+                <p className="text-xs font-medium uppercase tracking-wide text-[#6F8075]">Email</p>
 
-              <p className="font-medium text-stone-900">
-                {user?.isEmailVerified ? "Verified" : "Not verified"}
-              </p>
+                <p className="mt-1 break-all font-medium text-[#1F2923]">{user?.email}</p>
+              </div>
+
+              {/* Role */}
+              <div className="rounded-xl bg-[#F7F8F5] p-4">
+                <p className="text-xs font-medium uppercase tracking-wide text-[#6F8075]">Role</p>
+
+                <p className="mt-1 font-medium capitalize text-[#1F2923]">{user?.role}</p>
+              </div>
+
+              {/* Email Verification */}
+              <div className="rounded-xl bg-[#F7F8F5] p-4">
+                <p className="text-xs font-medium uppercase tracking-wide text-[#6F8075]">
+                  Email Verification
+                </p>
+
+                <p
+                  className={`mt-1 font-medium ${
+                    user?.isEmailVerified ? "text-[#2E7D32]" : "text-[#D32F2F]"
+                  }`}
+                >
+                  {user?.isEmailVerified ? "Verified" : "Not verified"}
+                </p>
+              </div>
             </div>
           </div>
         </div>

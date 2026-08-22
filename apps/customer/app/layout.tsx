@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import GoogleAuthProvider from "@/features/auth/components/GoogleAuthProvider";
 import "./globals.css";
+import ReduxProvider from "@/providers/ReduxProvider";
 import AuthProviderWrapper from "@/features/auth/context/AuthProviderWrapper";
 import Navbar from "@/components/navigation/Navbar";
 export const metadata: Metadata = {
@@ -16,12 +17,14 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body>
-        <GoogleAuthProvider>
-          <AuthProviderWrapper>
-            <Navbar />
-            {children}
-          </AuthProviderWrapper>
-        </GoogleAuthProvider>
+        <ReduxProvider>
+          <GoogleAuthProvider>
+            <AuthProviderWrapper>
+              <Navbar />
+              {children}
+            </AuthProviderWrapper>
+          </GoogleAuthProvider>
+        </ReduxProvider>
       </body>
     </html>
   );

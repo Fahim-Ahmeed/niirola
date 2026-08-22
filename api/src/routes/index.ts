@@ -16,7 +16,7 @@ const router = Router();
 
 router.use('/auth', authRoutes);
 router.use('/admin', adminRoutes);
-router.use('/products', productRoutes);
+router.use('/product', productRoutes);
 router.use('/brands', brandRoutes);
 router.use('/categories', categoryRoutes);
 router.use('/product-variants', productVariantRoutes);

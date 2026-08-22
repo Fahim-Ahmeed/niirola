@@ -1,4 +1,5 @@
 "use client";
+
 import Link from "next/link";
 import { useState } from "react";
 import { useAuth } from "@/features/auth/context/AuthContext";
@@ -7,9 +8,7 @@ export default function Navbar() {
   const { user, isLoading, logout } = useAuth();
 
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
-
   const [isAccountMenuOpen, setIsAccountMenuOpen] = useState(false);
-
   const [isLoggingOut, setIsLoggingOut] = useState(false);
 
   const handleLogout = async () => {
@@ -44,7 +43,7 @@ export default function Navbar() {
         <Link
           href="/"
           onClick={closeMobileMenu}
-          className="shrink-0 text-2xl font-semibold tracking-tight text-stone-900"
+          className="shrink-0 text-2xl font-semibold tracking-tight text-stone-900 transition hover:text-[#a17c52]"
         >
           Niirola
         </Link>
@@ -56,35 +55,35 @@ export default function Navbar() {
         <div className="hidden items-center gap-7 lg:flex">
           <Link
             href="/"
-            className="text-sm font-medium text-stone-700 transition hover:text-stone-950"
+            className="text-sm font-medium text-stone-700 transition hover:text-[#a17c52]"
           >
             Home
           </Link>
 
           <Link
             href="/shop"
-            className="text-sm font-medium text-stone-700 transition hover:text-stone-950"
+            className="text-sm font-medium text-stone-700 transition hover:text-[#a17c52]"
           >
             Shop
           </Link>
 
           <Link
             href="/categories"
-            className="text-sm font-medium text-stone-700 transition hover:text-stone-950"
+            className="text-sm font-medium text-stone-700 transition hover:text-[#a17c52]"
           >
             Categories
           </Link>
 
           <Link
             href="/new-arrivals"
-            className="text-sm font-medium text-stone-700 transition hover:text-stone-950"
+            className="text-sm font-medium text-stone-700 transition hover:text-[#a17c52]"
           >
             New Arrivals
           </Link>
 
           <Link
             href="/best-sellers"
-            className="text-sm font-medium text-stone-700 transition hover:text-stone-950"
+            className="text-sm font-medium text-stone-700 transition hover:text-[#a17c52]"
           >
             Best Sellers
           </Link>
@@ -100,7 +99,7 @@ export default function Navbar() {
           <Link
             href="/search"
             aria-label="Search products"
-            className="flex h-10 w-10 items-center justify-center rounded-full text-stone-600 transition hover:bg-stone-100 hover:text-stone-950"
+            className="flex h-10 w-10 items-center justify-center rounded-full text-stone-600 transition hover:bg-[#a17c52]/10 hover:text-[#a17c52]"
           >
             <svg
               viewBox="0 0 24 24"
@@ -120,7 +119,7 @@ export default function Navbar() {
           <Link
             href="/wishlist"
             aria-label="Wishlist"
-            className="flex h-10 w-10 items-center justify-center rounded-full text-stone-600 transition hover:bg-stone-100 hover:text-stone-950"
+            className="flex h-10 w-10 items-center justify-center rounded-full text-stone-600 transition hover:bg-[#a17c52]/10 hover:text-[#a17c52]"
           >
             <svg
               viewBox="0 0 24 24"
@@ -139,7 +138,7 @@ export default function Navbar() {
           <Link
             href="/cart"
             aria-label="Shopping cart"
-            className="relative flex h-10 w-10 items-center justify-center rounded-full text-stone-600 transition hover:bg-stone-100 hover:text-stone-950"
+            className="relative flex h-10 w-10 items-center justify-center rounded-full text-stone-600 transition hover:bg-[#a17c52]/10 hover:text-[#a17c52]"
           >
             <svg
               viewBox="0 0 24 24"
@@ -154,7 +153,7 @@ export default function Navbar() {
               <circle cx="18" cy="20" r="1" />
             </svg>
 
-            <span className="absolute right-0 top-0 flex h-4 min-w-4 items-center justify-center rounded-full bg-stone-900 px-1 text-[9px] font-semibold text-white">
+            <span className="absolute right-0 top-0 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#a17c52] px-1 text-[9px] font-semibold text-white">
               0
             </span>
           </Link>
@@ -173,9 +172,9 @@ export default function Navbar() {
                 aria-label="Open account menu"
                 aria-expanded={isAccountMenuOpen}
                 onClick={() => setIsAccountMenuOpen((value) => !value)}
-                className="flex h-10 items-center gap-2 rounded-full border border-stone-200 px-3 text-sm font-medium text-stone-700 transition hover:bg-stone-50"
+                className="flex h-10 items-center gap-2 rounded-full border border-stone-200 px-3 text-sm font-medium text-stone-700 transition hover:border-[#a17c52]/40 hover:bg-[#a17c52]/5 hover:text-[#a17c52]"
               >
-                <span className="flex h-7 w-7 items-center justify-center rounded-full bg-stone-900 text-xs font-semibold text-white">
+                <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#a17c52] text-xs font-semibold text-white">
                   {user.name.charAt(0).toUpperCase()}
                 </span>
 
@@ -202,10 +201,11 @@ export default function Navbar() {
 
                     <p className="truncate text-xs text-stone-500">{user.email}</p>
                   </div>
+
                   <Link
                     href="/account"
                     onClick={() => setIsAccountMenuOpen(false)}
-                    className="block px-4 py-2.5 text-sm text-stone-700 transition hover:bg-stone-50"
+                    className="block px-4 py-2.5 text-sm text-stone-700 transition hover:bg-[#a17c52]/5 hover:text-[#a17c52]"
                   >
                     My Account
                   </Link>
@@ -213,7 +213,7 @@ export default function Navbar() {
                   <Link
                     href="/orders"
                     onClick={() => setIsAccountMenuOpen(false)}
-                    className="block px-4 py-2.5 text-sm text-stone-700 transition hover:bg-stone-50"
+                    className="block px-4 py-2.5 text-sm text-stone-700 transition hover:bg-[#a17c52]/5 hover:text-[#a17c52]"
                   >
                     My Orders
                   </Link>
@@ -233,14 +233,14 @@ export default function Navbar() {
             <div className="flex items-center gap-2">
               <Link
                 href="/login"
-                className="rounded-full px-4 py-2 text-sm font-medium text-stone-700 transition hover:bg-stone-100 hover:text-stone-950"
+                className="rounded-full px-4 py-2 text-sm font-medium text-stone-700 transition hover:bg-[#a17c52]/10 hover:text-[#a17c52]"
               >
                 Sign In
               </Link>
 
               <Link
                 href="/register"
-                className="rounded-full bg-stone-900 px-4 py-2 text-sm font-medium text-white transition hover:bg-stone-800"
+                className="rounded-full bg-[#a17c52] px-4 py-2 text-sm font-medium text-white transition hover:bg-[#8f6d48]"
               >
                 Create Account
               </Link>
@@ -258,7 +258,7 @@ export default function Navbar() {
           <Link
             href="/cart"
             aria-label="Shopping cart"
-            className="relative flex h-10 w-10 items-center justify-center rounded-full text-stone-700"
+            className="relative flex h-10 w-10 items-center justify-center rounded-full text-stone-700 transition hover:bg-[#a17c52]/10 hover:text-[#a17c52]"
           >
             <svg
               viewBox="0 0 24 24"
@@ -273,7 +273,7 @@ export default function Navbar() {
               <circle cx="18" cy="20" r="1" />
             </svg>
 
-            <span className="absolute right-0 top-0 flex h-4 min-w-4 items-center justify-center rounded-full bg-stone-900 px-1 text-[9px] font-semibold text-white">
+            <span className="absolute right-0 top-0 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#a17c52] px-1 text-[9px] font-semibold text-white">
               0
             </span>
           </Link>
@@ -285,7 +285,7 @@ export default function Navbar() {
             aria-label={isMobileMenuOpen ? "Close navigation menu" : "Open navigation menu"}
             aria-expanded={isMobileMenuOpen}
             onClick={() => setIsMobileMenuOpen((value) => !value)}
-            className="flex h-10 w-10 items-center justify-center rounded-full text-stone-700 transition hover:bg-stone-100"
+            className="flex h-10 w-10 items-center justify-center rounded-full text-stone-700 transition hover:bg-[#a17c52]/10 hover:text-[#a17c52]"
           >
             {isMobileMenuOpen ? (
               <svg
@@ -326,7 +326,7 @@ export default function Navbar() {
             <Link
               href="/search"
               onClick={closeMobileMenu}
-              className="mb-5 flex items-center gap-3 rounded-xl border border-stone-200 px-4 py-3 text-sm text-stone-500"
+              className="mb-5 flex items-center gap-3 rounded-xl border border-stone-200 px-4 py-3 text-sm text-stone-500 transition focus:border-[#a17c52] focus:text-[#a17c52]"
             >
               <svg
                 viewBox="0 0 24 24"
@@ -348,7 +348,7 @@ export default function Navbar() {
               <Link
                 href="/"
                 onClick={closeMobileMenu}
-                className="block rounded-xl px-4 py-3 text-sm font-medium text-stone-800 hover:bg-stone-50"
+                className="block rounded-xl px-4 py-3 text-sm font-medium text-stone-800 transition hover:bg-[#a17c52]/5 hover:text-[#a17c52]"
               >
                 Home
               </Link>
@@ -356,7 +356,7 @@ export default function Navbar() {
               <Link
                 href="/shop"
                 onClick={closeMobileMenu}
-                className="block rounded-xl px-4 py-3 text-sm font-medium text-stone-800 hover:bg-stone-50"
+                className="block rounded-xl px-4 py-3 text-sm font-medium text-stone-800 transition hover:bg-[#a17c52]/5 hover:text-[#a17c52]"
               >
                 Shop
               </Link>
@@ -364,7 +364,7 @@ export default function Navbar() {
               <Link
                 href="/categories"
                 onClick={closeMobileMenu}
-                className="block rounded-xl px-4 py-3 text-sm font-medium text-stone-800 hover:bg-stone-50"
+                className="block rounded-xl px-4 py-3 text-sm font-medium text-stone-800 transition hover:bg-[#a17c52]/5 hover:text-[#a17c52]"
               >
                 Categories
               </Link>
@@ -372,7 +372,7 @@ export default function Navbar() {
               <Link
                 href="/new-arrivals"
                 onClick={closeMobileMenu}
-                className="block rounded-xl px-4 py-3 text-sm font-medium text-stone-800 hover:bg-stone-50"
+                className="block rounded-xl px-4 py-3 text-sm font-medium text-stone-800 transition hover:bg-[#a17c52]/5 hover:text-[#a17c52]"
               >
                 New Arrivals
               </Link>
@@ -380,7 +380,7 @@ export default function Navbar() {
               <Link
                 href="/best-sellers"
                 onClick={closeMobileMenu}
-                className="block rounded-xl px-4 py-3 text-sm font-medium text-stone-800 hover:bg-stone-50"
+                className="block rounded-xl px-4 py-3 text-sm font-medium text-stone-800 transition hover:bg-[#a17c52]/5 hover:text-[#a17c52]"
               >
                 Best Sellers
               </Link>
@@ -388,7 +388,7 @@ export default function Navbar() {
               <Link
                 href="/wishlist"
                 onClick={closeMobileMenu}
-                className="block rounded-xl px-4 py-3 text-sm font-medium text-stone-800 hover:bg-stone-50"
+                className="block rounded-xl px-4 py-3 text-sm font-medium text-stone-800 transition hover:bg-[#a17c52]/5 hover:text-[#a17c52]"
               >
                 Wishlist
               </Link>
@@ -401,7 +401,7 @@ export default function Navbar() {
                 <div className="h-11 animate-pulse rounded-xl bg-stone-100" />
               ) : user ? (
                 <div className="space-y-1">
-                  <div className="mb-3 rounded-xl bg-stone-50 px-4 py-3">
+                  <div className="mb-3 rounded-xl bg-[#a17c52]/5 px-4 py-3">
                     <p className="text-sm font-semibold text-stone-900">{user.name}</p>
 
                     <p className="truncate text-xs text-stone-500">{user.email}</p>
@@ -410,7 +410,7 @@ export default function Navbar() {
                   <Link
                     href="/account"
                     onClick={closeMobileMenu}
-                    className="block rounded-xl px-4 py-3 text-sm font-medium text-stone-800 hover:bg-stone-50"
+                    className="block rounded-xl px-4 py-3 text-sm font-medium text-stone-800 transition hover:bg-[#a17c52]/5 hover:text-[#a17c52]"
                   >
                     My Account
                   </Link>
@@ -418,7 +418,7 @@ export default function Navbar() {
                   <Link
                     href="/orders"
                     onClick={closeMobileMenu}
-                    className="block rounded-xl px-4 py-3 text-sm font-medium text-stone-800 hover:bg-stone-50"
+                    className="block rounded-xl px-4 py-3 text-sm font-medium text-stone-800 transition hover:bg-[#a17c52]/5 hover:text-[#a17c52]"
                   >
                     My Orders
                   </Link>
@@ -427,7 +427,7 @@ export default function Navbar() {
                     type="button"
                     disabled={isLoggingOut}
                     onClick={handleLogout}
-                    className="w-full rounded-xl px-4 py-3 text-left text-sm font-medium text-red-600 hover:bg-red-50 disabled:opacity-50"
+                    className="w-full rounded-xl px-4 py-3 text-left text-sm font-medium text-red-600 transition hover:bg-red-50 disabled:opacity-50"
                   >
                     {isLoggingOut ? "Signing out..." : "Logout"}
                   </button>
@@ -437,7 +437,7 @@ export default function Navbar() {
                   <Link
                     href="/login"
                     onClick={closeMobileMenu}
-                    className="rounded-xl border border-stone-200 px-4 py-3 text-center text-sm font-medium text-stone-800 transition hover:bg-stone-50"
+                    className="rounded-xl border border-stone-200 px-4 py-3 text-center text-sm font-medium text-stone-800 transition hover:border-[#a17c52]/40 hover:bg-[#a17c52]/5 hover:text-[#a17c52]"
                   >
                     Sign In
                   </Link>
@@ -445,7 +445,7 @@ export default function Navbar() {
                   <Link
                     href="/register"
                     onClick={closeMobileMenu}
-                    className="rounded-xl bg-stone-900 px-4 py-3 text-center text-sm font-medium text-white transition hover:bg-stone-800"
+                    className="rounded-xl bg-[#a17c52] px-4 py-3 text-center text-sm font-medium text-white transition hover:bg-[#8f6d48]"
                   >
                     Create Account
                   </Link>
