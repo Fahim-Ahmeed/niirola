@@ -7,10 +7,36 @@ import type {
 
 export const productsApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
+    /*
+     * ==========================================
+     * GET PRODUCTS
+     * GET /product
+     * ==========================================
+     */
+
     getProducts: builder.query<GetProductsResponse, void>({
       query: () => "/product",
       providesTags: ["Product"],
     }),
+
+    /*
+     * ==========================================
+     * GET PRODUCT BY ID
+     * GET /product/:id
+     * ==========================================
+     */
+
+    getProductById: builder.query<GetProductResponse, string>({
+      query: (id) => `/product/${id}`,
+      providesTags: ["Product"],
+    }),
+
+    /*
+     * ==========================================
+     * GET PRODUCT BY SLUG
+     * GET /product/slug/:slug
+     * ==========================================
+     */
 
     getProductBySlug: builder.query<GetProductResponse, string>({
       query: (slug) => `/product/slug/${slug}`,
@@ -19,4 +45,5 @@ export const productsApi = baseApi.injectEndpoints({
   }),
 });
 
-export const { useGetProductsQuery, useGetProductBySlugQuery } = productsApi;
+export const { useGetProductsQuery, useGetProductByIdQuery, useGetProductBySlugQuery } =
+  productsApi;

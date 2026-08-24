@@ -3,9 +3,11 @@
 import Image from "next/image";
 import Link from "next/link";
 import { Heart, ShoppingBag } from "lucide-react";
-
 import ProductRating from "./ProductRating";
 import ProductAttributes from "./ProductAttributes";
+import { useCart } from "@/features/cart/hooks/useCart";
+import { useRouter } from "next/navigation";
+import { useAuth } from "@/features/auth/context/AuthContext";
 
 interface ProductImage {
   url: string;
@@ -67,7 +69,32 @@ interface ProductCardProps {
 }
 
 export default function ProductCard({ product }: ProductCardProps) {
+  const router = useRouter();
+
+  const { user, isLoading: isAuthLoading } = useAuth();
+
   const variant = product.representativeVariant;
+  const { addToCart, isAddingToCart } = useCart();
+  const handleAddToCart = async () => {
+    if (!variant || isOutOfStock || isAddingToCart || isAuthLoading) {
+      return;
+    }
+
+    if (!user) {
+      router.push("/login");
+      return;
+    }
+
+    try {
+      await addToCart({
+        productId: product._id,
+        variantId: variant._id,
+        quantity: 1,
+      });
+    } catch (error: unknown) {
+      console.error("FAILED TO ADD TO CART:", error);
+    }
+  };
 
   /* =====================================================
      IMAGE
@@ -75,7 +102,6 @@ export default function ProductCard({ product }: ProductCardProps) {
 
   const variantPrimaryImage =
     variant?.images?.find((image) => image.isPrimary)?.url || variant?.images?.[0]?.url;
-
   const productPrimaryImage =
     product.images?.find((image) => image.isPrimary)?.url || product.images?.[0]?.url;
 
@@ -171,7 +197,7 @@ export default function ProductCard({ product }: ProductCardProps) {
               text-white
             "
           >
-            -{discountPercentage}%
+            {discountPercentage}% OFF
           </span>
         )}
 
@@ -305,37 +331,45 @@ export default function ProductCard({ product }: ProductCardProps) {
 
         <button
           type="button"
-          disabled={isOutOfStock}
+          disabled={isOutOfStock || isAddingToCart || isAuthLoading}
+          onClick={handleAddToCart}
           className="
-            mt-4
-            flex
-            w-full
-            items-center
-            justify-center
-            gap-2
-            rounded-xl
-            border
-            border-[#2F6B4F]
-            bg-[#2F6B4F]
-            px-4
-            py-3
-            text-sm
-            font-medium
-            text-white
-            transition-all
-            duration-250
-            hover:bg-[#24543E]
-            hover:shadow-[0_6px_12px_rgba(15,23,42,0.10)]
-            disabled:cursor-not-allowed
-            disabled:border-[#D4DCD6]
-            disabled:bg-[#E6EBE7]
-            disabled:text-[#6F8075]
-            disabled:shadow-none
-          "
+    mt-4
+    flex
+    w-full
+    cursor-pointer
+    items-center
+    justify-center
+    gap-2
+    rounded-xl
+    border
+    border-[#2F6B4F]
+    bg-[#2F6B4F]
+    px-4
+    py-3
+    text-sm
+    font-medium
+    text-white
+    transition-all
+    duration-250
+    hover:bg-[#24543E]
+    hover:shadow-[0_6px_12px_rgba(15,23,42,0.10)]
+    disabled:cursor-not-allowed
+    disabled:border-[#D4DCD6]
+    disabled:bg-[#E6EBE7]
+    disabled:text-[#6F8075]
+    disabled:shadow-none
+  "
         >
           <ShoppingBag size={16} strokeWidth={1.8} />
 
-          {isOutOfStock ? "Out of Stock" : "Add to Cart"}
+          {isOutOfStock
+            ? "Out of Stock"
+            : isAuthLoading
+              ? "Checking..."
+              : isAddingToCart
+                ? "Adding..."
+                : "Add to Cart"}
         </button>
       </div>
     </article>

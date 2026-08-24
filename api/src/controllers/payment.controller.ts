@@ -1,17 +1,27 @@
 import { RequestHandler, Response } from 'express';
 
 import { AuthenticatedRequest } from '../middlewares/auth.middleware';
+
 import {
   initiatePayment,
   processPaymentCallback,
   processFailedPayment,
   processCancelledPayment,
   verifyPayment,
+  getPaymentByTransactionId,
 } from '../services/payment.service';
 
 import { SSLCommerzGateway } from '../services/payment/gateways/sslcommerz.gateway';
 
+import { env } from '../config/env';
+
 const sslCommerzGateway = new SSLCommerzGateway();
+
+/*
+ * ============================================================
+ * CUSTOMER PAYMENT
+ * ============================================================
+ */
 
 /*
  * Initiate Payment
@@ -52,17 +62,25 @@ export const verifyPaymentController = async (req: AuthenticatedRequest, res: Re
 };
 
 /*
- * SSLCommerz SUCCESS callback
+ * ============================================================
+ * SSLCommerz SUCCESS CALLBACK
+ * ============================================================
  *
  * SSLCommerz sends:
- * - tran_id
- * - val_id
- * - amount
- * - currency
- * - status
- * etc.
  *
- * No authentication required.
+ * tran_id = Niirola transaction ID
+ * val_id  = SSLCommerz validation ID
+ *
+ * Backend verifies the payment first.
+ *
+ * Only after successful verification:
+ *
+ * Payment -> paid
+ * Order   -> confirmed
+ * Stock   -> deducted
+ * Cart    -> cleared
+ *
+ * Then customer is redirected to frontend.
  */
 export const successPaymentController: RequestHandler = async (req, res) => {
   console.log('SSLCommerz SUCCESS callback');
@@ -81,15 +99,25 @@ export const successPaymentController: RequestHandler = async (req, res) => {
 
   const result = await processPaymentCallback(tran_id, val_id, sslCommerzGateway);
 
-  res.status(200).json({
-    success: true,
-    message: 'Payment processed successfully',
-    data: result,
-  });
+  /*
+   * Customer-facing redirect.
+   *
+   * Do NOT send raw SSLCommerz response
+   * through the frontend URL.
+   */
+  const redirectUrl = new URL('/payment/success', env.customerAppUrl);
+
+  if (result.transactionId) {
+    redirectUrl.searchParams.set('transactionId', result.transactionId);
+  }
+
+  res.redirect(303, redirectUrl.toString());
 };
 
 /*
- * SSLCommerz FAIL callback
+ * ============================================================
+ * SSLCommerz FAIL CALLBACK
+ * ============================================================
  */
 export const failPaymentController: RequestHandler = async (req, res) => {
   console.log('SSLCommerz FAIL callback');
@@ -108,14 +136,20 @@ export const failPaymentController: RequestHandler = async (req, res) => {
 
   await processFailedPayment(tran_id);
 
-  res.status(200).json({
-    success: true,
-    message: 'Payment marked as failed',
-  });
+  /*
+   * Redirect customer to frontend.
+   */
+  const redirectUrl = new URL('/payment/fail', env.customerAppUrl);
+
+  redirectUrl.searchParams.set('transactionId', tran_id);
+
+  res.redirect(303, redirectUrl.toString());
 };
 
 /*
- * SSLCommerz CANCEL callback
+ * ============================================================
+ * SSLCommerz CANCEL CALLBACK
+ * ============================================================
  */
 export const cancelPaymentController: RequestHandler = async (req, res) => {
   console.log('SSLCommerz CANCEL callback');
@@ -134,17 +168,24 @@ export const cancelPaymentController: RequestHandler = async (req, res) => {
 
   await processCancelledPayment(tran_id);
 
-  res.status(200).json({
-    success: true,
-    message: 'Payment cancelled successfully',
-  });
+  /*
+   * Redirect customer to frontend.
+   */
+  const redirectUrl = new URL('/payment/cancel', env.customerAppUrl);
+
+  redirectUrl.searchParams.set('transactionId', tran_id);
+
+  res.redirect(303, redirectUrl.toString());
 };
 
 /*
- * SSLCommerz IPN callback
+ * ============================================================
+ * SSLCommerz IPN CALLBACK
+ * ============================================================
  *
- * IPN is processed through the same
- * payment callback service.
+ * IPN is server-to-server.
+ *
+ * No frontend redirect.
  */
 export const ipnPaymentController: RequestHandler = async (req, res) => {
   console.log('SSLCommerz IPN callback');
@@ -166,6 +207,31 @@ export const ipnPaymentController: RequestHandler = async (req, res) => {
   res.status(200).json({
     success: true,
     message: 'Payment IPN processed successfully',
+    data: result,
+  });
+};
+export const getPaymentByTransactionIdController = async (
+  req: AuthenticatedRequest,
+  res: Response,
+) => {
+  const userId = req.user!.userId;
+
+  const { transactionId } = req.params;
+
+  if (typeof transactionId !== 'string') {
+    res.status(400).json({
+      success: false,
+      message: 'INVALID_TRANSACTION_ID',
+    });
+
+    return;
+  }
+
+  const result = await getPaymentByTransactionId(userId, transactionId);
+
+  res.status(200).json({
+    success: true,
+    message: 'Payment details fetched successfully',
     data: result,
   });
 };

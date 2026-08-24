@@ -19,3 +19,8 @@ export const verifyPaymentValidator = z.object({
 export type InitiatePaymentInput = z.infer<typeof initiatePaymentValidator>;
 
 export type VerifyPaymentInput = z.infer<typeof verifyPaymentValidator>;
+export const transactionIdValidator = z.object({
+  transactionId: z.string().min(1, 'Transaction ID is required'),
+});
+
+export type TransactionIdInput = z.infer<typeof transactionIdValidator>;

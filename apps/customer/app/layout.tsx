@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
+
 import GoogleAuthProvider from "@/features/auth/components/GoogleAuthProvider";
-import "./globals.css";
-import ReduxProvider from "@/providers/ReduxProvider";
 import AuthProviderWrapper from "@/features/auth/context/AuthProviderWrapper";
-import Navbar from "@/components/navigation/Navbar";
+import ReduxProvider from "@/providers/ReduxProvider";
+
+import "./globals.css";
+
 export const metadata: Metadata = {
   title: "Niirola",
   description: "Professional Cosmetics E-commerce Platform",
@@ -15,14 +17,11 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en">
+    <html lang="en" data-scroll-behavior="smooth">
       <body>
         <ReduxProvider>
           <GoogleAuthProvider>
-            <AuthProviderWrapper>
-              <Navbar />
-              {children}
-            </AuthProviderWrapper>
+            <AuthProviderWrapper>{children}</AuthProviderWrapper>
           </GoogleAuthProvider>
         </ReduxProvider>
       </body>

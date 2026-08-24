@@ -1,11 +1,16 @@
 "use client";
-
+import { useAppDispatch } from "@/store/hooks";
+import { baseApi } from "@/store/api/baseApi";
 import Link from "next/link";
 import { useState } from "react";
+
 import { useAuth } from "@/features/auth/context/AuthContext";
+import { useCart } from "@/features/cart/hooks/useCart";
 
 export default function Navbar() {
   const { user, isLoading, logout } = useAuth();
+  const dispatch = useAppDispatch();
+  const { itemCount } = useCart();
 
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isAccountMenuOpen, setIsAccountMenuOpen] = useState(false);
@@ -16,6 +21,21 @@ export default function Navbar() {
       setIsLoggingOut(true);
 
       await logout();
+
+      /*
+       * Clear all RTK Query cached data.
+       *
+       * This is important because RTK Query cache is not
+       * automatically separated by authenticated user.
+       *
+       * Without this, User B can temporarily see User A's:
+       * - cart
+       * - addresses
+       * - wishlist
+       * - orders
+       * etc.
+       */
+      dispatch(baseApi.util.resetApiState());
 
       setIsAccountMenuOpen(false);
       setIsMobileMenuOpen(false);
@@ -43,7 +63,15 @@ export default function Navbar() {
         <Link
           href="/"
           onClick={closeMobileMenu}
-          className="shrink-0 text-2xl font-semibold tracking-tight text-stone-900 transition hover:text-[#a17c52]"
+          className="
+            shrink-0
+            text-2xl
+            font-semibold
+            tracking-tight
+            text-[#1F5C45]
+            transition
+            hover:text-[#164536]
+          "
         >
           Niirola
         </Link>
@@ -55,37 +83,54 @@ export default function Navbar() {
         <div className="hidden items-center gap-7 lg:flex">
           <Link
             href="/"
-            className="text-sm font-medium text-stone-700 transition hover:text-[#a17c52]"
+            className="
+              text-sm
+              font-medium
+              text-stone-700
+              transition
+              hover:text-[#1F5C45]
+            "
           >
             Home
           </Link>
 
           <Link
             href="/shop"
-            className="text-sm font-medium text-stone-700 transition hover:text-[#a17c52]"
+            className="
+              text-sm
+              font-medium
+              text-stone-700
+              transition
+              hover:text-[#1F5C45]
+            "
           >
             Shop
           </Link>
 
           <Link
             href="/categories"
-            className="text-sm font-medium text-stone-700 transition hover:text-[#a17c52]"
+            className="
+              text-sm
+              font-medium
+              text-stone-700
+              transition
+              hover:text-[#1F5C45]
+            "
           >
             Categories
           </Link>
 
           <Link
-            href="/new-arrivals"
-            className="text-sm font-medium text-stone-700 transition hover:text-[#a17c52]"
+            href="/brands"
+            className="
+              text-sm
+              font-medium
+              text-stone-700
+              transition
+              hover:text-[#1F5C45]
+            "
           >
-            New Arrivals
-          </Link>
-
-          <Link
-            href="/best-sellers"
-            className="text-sm font-medium text-stone-700 transition hover:text-[#a17c52]"
-          >
-            Best Sellers
+            Brands
           </Link>
         </div>
 
@@ -99,7 +144,18 @@ export default function Navbar() {
           <Link
             href="/search"
             aria-label="Search products"
-            className="flex h-10 w-10 items-center justify-center rounded-full text-stone-600 transition hover:bg-[#a17c52]/10 hover:text-[#a17c52]"
+            className="
+              flex
+              h-10
+              w-10
+              items-center
+              justify-center
+              rounded-full
+              text-stone-600
+              transition
+              hover:bg-[#E8F1EC]
+              hover:text-[#1F5C45]
+            "
           >
             <svg
               viewBox="0 0 24 24"
@@ -119,7 +175,18 @@ export default function Navbar() {
           <Link
             href="/wishlist"
             aria-label="Wishlist"
-            className="flex h-10 w-10 items-center justify-center rounded-full text-stone-600 transition hover:bg-[#a17c52]/10 hover:text-[#a17c52]"
+            className="
+              flex
+              h-10
+              w-10
+              items-center
+              justify-center
+              rounded-full
+              text-stone-600
+              transition
+              hover:bg-[#E8F1EC]
+              hover:text-[#1F5C45]
+            "
           >
             <svg
               viewBox="0 0 24 24"
@@ -137,8 +204,20 @@ export default function Navbar() {
 
           <Link
             href="/cart"
-            aria-label="Shopping cart"
-            className="relative flex h-10 w-10 items-center justify-center rounded-full text-stone-600 transition hover:bg-[#a17c52]/10 hover:text-[#a17c52]"
+            aria-label={`Shopping cart with ${itemCount} items`}
+            className="
+              relative
+              flex
+              h-10
+              w-10
+              items-center
+              justify-center
+              rounded-full
+              text-stone-600
+              transition
+              hover:bg-[#E8F1EC]
+              hover:text-[#1F5C45]
+            "
           >
             <svg
               viewBox="0 0 24 24"
@@ -153,17 +232,38 @@ export default function Navbar() {
               <circle cx="18" cy="20" r="1" />
             </svg>
 
-            <span className="absolute right-0 top-0 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#a17c52] px-1 text-[9px] font-semibold text-white">
-              0
+            {/* Cart Item Count */}
+
+            <span
+              className="
+                absolute
+                right-0
+                top-0
+                flex
+                h-4
+                min-w-4
+                items-center
+                justify-center
+                rounded-full
+                px-1
+                text-[9px]
+                font-semibold
+                text-white
+              "
+              style={{ backgroundColor: "#1F5C45" }}
+            >
+              {itemCount}
             </span>
           </Link>
 
-          {/* Account */}
+          {/* =========================
+              Account
+          ========================== */}
 
           {isLoading ? (
             <div
               aria-label="Loading account"
-              className="h-9 w-9 animate-pulse rounded-full bg-stone-200"
+              className="h-9 w-9 animate-pulse rounded-full bg-[#E8F1EC]"
             />
           ) : user ? (
             <div className="relative">
@@ -172,13 +272,48 @@ export default function Navbar() {
                 aria-label="Open account menu"
                 aria-expanded={isAccountMenuOpen}
                 onClick={() => setIsAccountMenuOpen((value) => !value)}
-                className="flex h-10 items-center gap-2 rounded-full border border-stone-200 px-3 text-sm font-medium text-stone-700 transition hover:border-[#a17c52]/40 hover:bg-[#a17c52]/5 hover:text-[#a17c52]"
+                className="
+                  flex
+                  h-10
+                  items-center
+                  gap-2
+                  rounded-full
+                  border
+                  border-stone-200
+                  px-3
+                  text-sm
+                  font-medium
+                  text-stone-700
+                  transition
+                  hover:border-[#1F5C45]/40
+                  hover:bg-[#E8F1EC]
+                  hover:text-[#1F5C45]
+                "
               >
-                <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#a17c52] text-xs font-semibold text-white">
+                {/* User Avatar */}
+
+                <span
+                  className="
+                    flex
+                    h-7
+                    w-7
+                    items-center
+                    justify-center
+                    rounded-full
+                    text-xs
+                    font-semibold
+                    text-white
+                  "
+                  style={{ backgroundColor: "#1F5C45" }}
+                >
                   {user.name.charAt(0).toUpperCase()}
                 </span>
 
+                {/* User Name */}
+
                 <span className="max-w-24 truncate">{user.name}</span>
+
+                {/* Chevron */}
 
                 <svg
                   viewBox="0 0 24 24"
@@ -186,7 +321,7 @@ export default function Navbar() {
                   stroke="currentColor"
                   strokeWidth="1.8"
                   className={`h-4 w-4 transition-transform ${
-                    isAccountMenuOpen ? "rotate-180" : ""
+                    isAccountMenuOpen ? "rotate-180 text-[#1F5C45]" : ""
                   }`}
                   aria-hidden="true"
                 >
@@ -194,35 +329,89 @@ export default function Navbar() {
                 </svg>
               </button>
 
+              {/* Account Dropdown */}
+
               {isAccountMenuOpen && (
-                <div className="absolute right-0 top-12 w-56 overflow-hidden rounded-2xl border border-stone-200 bg-white py-2 shadow-lg">
+                <div
+                  className="
+                    absolute
+                    right-0
+                    top-12
+                    w-56
+                    overflow-hidden
+                    rounded-2xl
+                    border
+                    border-stone-200
+                    bg-white
+                    py-2
+                    shadow-lg
+                  "
+                >
+                  {/* User Information */}
+
                   <div className="border-b border-stone-100 px-4 py-3">
-                    <p className="truncate text-sm font-semibold text-stone-900">{user.name}</p>
+                    <p className="truncate text-sm font-semibold text-[#1F5C45]">{user.name}</p>
 
                     <p className="truncate text-xs text-stone-500">{user.email}</p>
                   </div>
 
+                  {/* My Account */}
+
                   <Link
                     href="/account"
                     onClick={() => setIsAccountMenuOpen(false)}
-                    className="block px-4 py-2.5 text-sm text-stone-700 transition hover:bg-[#a17c52]/5 hover:text-[#a17c52]"
+                    className="
+                      block
+                      px-4
+                      py-2.5
+                      text-sm
+                      text-stone-700
+                      transition
+                      hover:bg-[#E8F1EC]
+                      hover:text-[#1F5C45]
+                    "
                   >
                     My Account
                   </Link>
 
+                  {/* My Orders */}
+
                   <Link
-                    href="/orders"
+                    href="/order"
                     onClick={() => setIsAccountMenuOpen(false)}
-                    className="block px-4 py-2.5 text-sm text-stone-700 transition hover:bg-[#a17c52]/5 hover:text-[#a17c52]"
+                    className="
+                      block
+                      px-4
+                      py-2.5
+                      text-sm
+                      text-stone-700
+                      transition
+                      hover:bg-[#E8F1EC]
+                      hover:text-[#1F5C45]
+                    "
                   >
                     My Orders
                   </Link>
+
+                  {/* Logout */}
 
                   <button
                     type="button"
                     disabled={isLoggingOut}
                     onClick={handleLogout}
-                    className="w-full px-4 py-2.5 text-left text-sm font-medium text-red-600 transition hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50"
+                    className="
+                      w-full
+                      px-4
+                      py-2.5
+                      text-left
+                      text-sm
+                      font-medium
+                      text-red-600
+                      transition
+                      hover:bg-red-50
+                      disabled:cursor-not-allowed
+                      disabled:opacity-50
+                    "
                   >
                     {isLoggingOut ? "Signing out..." : "Logout"}
                   </button>
@@ -231,16 +420,40 @@ export default function Navbar() {
             </div>
           ) : (
             <div className="flex items-center gap-2">
+              {/* Sign In */}
+
               <Link
                 href="/login"
-                className="rounded-full px-4 py-2 text-sm font-medium text-stone-700 transition hover:bg-[#a17c52]/10 hover:text-[#a17c52]"
+                className="
+                  rounded-full
+                  px-4
+                  py-2
+                  text-sm
+                  font-medium
+                  text-stone-700
+                  transition
+                  hover:bg-[#E8F1EC]
+                  hover:text-[#1F5C45]
+                "
               >
                 Sign In
               </Link>
 
+              {/* Create Account */}
+
               <Link
                 href="/register"
-                className="rounded-full bg-[#a17c52] px-4 py-2 text-sm font-medium text-white transition hover:bg-[#8f6d48]"
+                className="
+                  rounded-full
+                  px-4
+                  py-2
+                  text-sm
+                  font-medium
+                  text-white
+                  transition
+                  hover:opacity-95
+                "
+                style={{ backgroundColor: "#1F5C45" }}
               >
                 Create Account
               </Link>
@@ -257,8 +470,20 @@ export default function Navbar() {
 
           <Link
             href="/cart"
-            aria-label="Shopping cart"
-            className="relative flex h-10 w-10 items-center justify-center rounded-full text-stone-700 transition hover:bg-[#a17c52]/10 hover:text-[#a17c52]"
+            aria-label={`Shopping cart with ${itemCount} items`}
+            className="
+              relative
+              flex
+              h-10
+              w-10
+              items-center
+              justify-center
+              rounded-full
+              text-stone-700
+              transition
+              hover:bg-[#E8F1EC]
+              hover:text-[#1F5C45]
+            "
           >
             <svg
               viewBox="0 0 24 24"
@@ -273,8 +498,27 @@ export default function Navbar() {
               <circle cx="18" cy="20" r="1" />
             </svg>
 
-            <span className="absolute right-0 top-0 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#a17c52] px-1 text-[9px] font-semibold text-white">
-              0
+            {/* Mobile Cart Count */}
+
+            <span
+              className="
+                absolute
+                right-0
+                top-0
+                flex
+                h-4
+                min-w-4
+                items-center
+                justify-center
+                rounded-full
+                px-1
+                text-[9px]
+                font-semibold
+                text-white
+              "
+              style={{ backgroundColor: "#1F5C45" }}
+            >
+              {itemCount}
             </span>
           </Link>
 
@@ -285,7 +529,18 @@ export default function Navbar() {
             aria-label={isMobileMenuOpen ? "Close navigation menu" : "Open navigation menu"}
             aria-expanded={isMobileMenuOpen}
             onClick={() => setIsMobileMenuOpen((value) => !value)}
-            className="flex h-10 w-10 items-center justify-center rounded-full text-stone-700 transition hover:bg-[#a17c52]/10 hover:text-[#a17c52]"
+            className="
+              flex
+              h-10
+              w-10
+              items-center
+              justify-center
+              rounded-full
+              text-stone-700
+              transition
+              hover:bg-[#E8F1EC]
+              hover:text-[#1F5C45]
+            "
           >
             {isMobileMenuOpen ? (
               <svg
@@ -319,14 +574,29 @@ export default function Navbar() {
       ========================== */}
 
       {isMobileMenuOpen && (
-        <div className="border-t border-stone-100 bg-white lg:hidden">
+        <div className="border-t border-[#E8F1EC] bg-white lg:hidden">
           <div className="mx-auto max-w-7xl px-4 py-5 sm:px-6">
             {/* Search */}
 
             <Link
               href="/search"
               onClick={closeMobileMenu}
-              className="mb-5 flex items-center gap-3 rounded-xl border border-stone-200 px-4 py-3 text-sm text-stone-500 transition focus:border-[#a17c52] focus:text-[#a17c52]"
+              className="
+                mb-5
+                flex
+                items-center
+                gap-3
+                rounded-xl
+                border
+                border-stone-200
+                px-4
+                py-3
+                text-sm
+                text-stone-500
+                transition
+                focus:border-[#1F5C45]
+                focus:text-[#1F5C45]
+              "
             >
               <svg
                 viewBox="0 0 24 24"
@@ -342,13 +612,24 @@ export default function Navbar() {
               Search products
             </Link>
 
-            {/* Links */}
+            {/* Mobile Links */}
 
             <div className="space-y-1">
               <Link
                 href="/"
                 onClick={closeMobileMenu}
-                className="block rounded-xl px-4 py-3 text-sm font-medium text-stone-800 transition hover:bg-[#a17c52]/5 hover:text-[#a17c52]"
+                className="
+                  block
+                  rounded-xl
+                  px-4
+                  py-3
+                  text-sm
+                  font-medium
+                  text-stone-800
+                  transition
+                  hover:bg-[#E8F1EC]
+                  hover:text-[#1F5C45]
+                "
               >
                 Home
               </Link>
@@ -356,7 +637,18 @@ export default function Navbar() {
               <Link
                 href="/shop"
                 onClick={closeMobileMenu}
-                className="block rounded-xl px-4 py-3 text-sm font-medium text-stone-800 transition hover:bg-[#a17c52]/5 hover:text-[#a17c52]"
+                className="
+                  block
+                  rounded-xl
+                  px-4
+                  py-3
+                  text-sm
+                  font-medium
+                  text-stone-800
+                  transition
+                  hover:bg-[#E8F1EC]
+                  hover:text-[#1F5C45]
+                "
               >
                 Shop
               </Link>
@@ -364,88 +656,186 @@ export default function Navbar() {
               <Link
                 href="/categories"
                 onClick={closeMobileMenu}
-                className="block rounded-xl px-4 py-3 text-sm font-medium text-stone-800 transition hover:bg-[#a17c52]/5 hover:text-[#a17c52]"
+                className="
+                  block
+                  rounded-xl
+                  px-4
+                  py-3
+                  text-sm
+                  font-medium
+                  text-stone-800
+                  transition
+                  hover:bg-[#E8F1EC]
+                  hover:text-[#1F5C45]
+                "
               >
                 Categories
               </Link>
 
               <Link
-                href="/new-arrivals"
+                href="/brands"
                 onClick={closeMobileMenu}
-                className="block rounded-xl px-4 py-3 text-sm font-medium text-stone-800 transition hover:bg-[#a17c52]/5 hover:text-[#a17c52]"
+                className="
+                  block
+                  rounded-xl
+                  px-4
+                  py-3
+                  text-sm
+                  font-medium
+                  text-stone-800
+                  transition
+                  hover:bg-[#E8F1EC]
+                  hover:text-[#1F5C45]
+                "
               >
-                New Arrivals
-              </Link>
-
-              <Link
-                href="/best-sellers"
-                onClick={closeMobileMenu}
-                className="block rounded-xl px-4 py-3 text-sm font-medium text-stone-800 transition hover:bg-[#a17c52]/5 hover:text-[#a17c52]"
-              >
-                Best Sellers
+                Brands
               </Link>
 
               <Link
                 href="/wishlist"
                 onClick={closeMobileMenu}
-                className="block rounded-xl px-4 py-3 text-sm font-medium text-stone-800 transition hover:bg-[#a17c52]/5 hover:text-[#a17c52]"
+                className="
+                  block
+                  rounded-xl
+                  px-4
+                  py-3
+                  text-sm
+                  font-medium
+                  text-stone-800
+                  transition
+                  hover:bg-[#E8F1EC]
+                  hover:text-[#1F5C45]
+                "
               >
                 Wishlist
               </Link>
             </div>
 
-            {/* Account section */}
+            {/* =========================
+                Mobile Account Section
+            ========================== */}
 
-            <div className="mt-5 border-t border-stone-100 pt-5">
+            <div className="mt-5 border-t border-[#E8F1EC] pt-5">
               {isLoading ? (
-                <div className="h-11 animate-pulse rounded-xl bg-stone-100" />
+                <div className="h-11 animate-pulse rounded-xl bg-[#E8F1EC]" />
               ) : user ? (
                 <div className="space-y-1">
-                  <div className="mb-3 rounded-xl bg-[#a17c52]/5 px-4 py-3">
-                    <p className="text-sm font-semibold text-stone-900">{user.name}</p>
+                  {/* User Information */}
+
+                  <div className="mb-3 rounded-xl bg-[#E8F1EC] px-4 py-3">
+                    <p className="text-sm font-semibold text-[#1F5C45]">{user.name}</p>
 
                     <p className="truncate text-xs text-stone-500">{user.email}</p>
                   </div>
 
+                  {/* My Account */}
+
                   <Link
                     href="/account"
                     onClick={closeMobileMenu}
-                    className="block rounded-xl px-4 py-3 text-sm font-medium text-stone-800 transition hover:bg-[#a17c52]/5 hover:text-[#a17c52]"
+                    className="
+                      block
+                      rounded-xl
+                      px-4
+                      py-3
+                      text-sm
+                      font-medium
+                      text-stone-800
+                      transition
+                      hover:bg-[#E8F1EC]
+                      hover:text-[#1F5C45]
+                    "
                   >
                     My Account
                   </Link>
 
+                  {/* My Orders */}
+
                   <Link
-                    href="/orders"
+                    href="/order"
                     onClick={closeMobileMenu}
-                    className="block rounded-xl px-4 py-3 text-sm font-medium text-stone-800 transition hover:bg-[#a17c52]/5 hover:text-[#a17c52]"
+                    className="
+                      block
+                      rounded-xl
+                      px-4
+                      py-3
+                      text-sm
+                      font-medium
+                      text-stone-800
+                      transition
+                      hover:bg-[#E8F1EC]
+                      hover:text-[#1F5C45]
+                    "
                   >
                     My Orders
                   </Link>
+
+                  {/* Logout */}
 
                   <button
                     type="button"
                     disabled={isLoggingOut}
                     onClick={handleLogout}
-                    className="w-full rounded-xl px-4 py-3 text-left text-sm font-medium text-red-600 transition hover:bg-red-50 disabled:opacity-50"
+                    className="
+                      w-full
+                      rounded-xl
+                      px-4
+                      py-3
+                      text-left
+                      text-sm
+                      font-medium
+                      text-red-600
+                      transition
+                      hover:bg-red-50
+                      disabled:opacity-50
+                    "
                   >
                     {isLoggingOut ? "Signing out..." : "Logout"}
                   </button>
                 </div>
               ) : (
                 <div className="grid gap-2">
+                  {/* Sign In */}
+
                   <Link
                     href="/login"
                     onClick={closeMobileMenu}
-                    className="rounded-xl border border-stone-200 px-4 py-3 text-center text-sm font-medium text-stone-800 transition hover:border-[#a17c52]/40 hover:bg-[#a17c52]/5 hover:text-[#a17c52]"
+                    className="
+                      rounded-xl
+                      border
+                      border-stone-200
+                      px-4
+                      py-3
+                      text-center
+                      text-sm
+                      font-medium
+                      text-stone-800
+                      transition
+                      hover:border-[#1F5C45]/40
+                      hover:bg-[#E8F1EC]
+                      hover:text-[#1F5C45]
+                    "
                   >
                     Sign In
                   </Link>
 
+                  {/* Create Account */}
+
                   <Link
                     href="/register"
                     onClick={closeMobileMenu}
-                    className="rounded-xl bg-[#a17c52] px-4 py-3 text-center text-sm font-medium text-white transition hover:bg-[#8f6d48]"
+                    className="
+                      rounded-xl
+                      px-4
+                      py-3
+                      text-center
+                      text-sm
+                      font-medium
+                      text-white
+                      transition
+                      hover:opacity-95
+                    "
+                    style={{ backgroundColor: "#1F5C45" }}
                   >
                     Create Account
                   </Link>

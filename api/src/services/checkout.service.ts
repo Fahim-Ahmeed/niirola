@@ -21,19 +21,66 @@ export const checkout = async (userId: string, data: CheckoutInput) => {
     session.startTransaction();
 
     /*
-     * 1. Get current user's cart
+     * 1. Resolve checkout items
+     *
+     * Two possible sources:
+     *
+     * A. Buy Now
+     *    - productId
+     *    - variantId
+     *    - quantity
+     *
+     * B. Cart Checkout
+     *    - current user's cart items
      */
-    const cart = await Cart.findOne({
-      user: userId,
-    }).session(session);
 
-    if (!cart || cart.items.length === 0) {
-      throw new Error('CART_EMPTY');
+    let checkoutItems: Array<{
+      product: string | Types.ObjectId;
+      variant: string | Types.ObjectId;
+      quantity: number;
+    }>;
+
+    if (data.buyNow) {
+      /*
+       * Buy Now checkout
+       *
+       * IMPORTANT:
+       * - Cart is NOT accessed.
+       * - Product/variant/price will be verified from DB.
+       * - Frontend price is never trusted.
+       */
+
+      checkoutItems = [
+        {
+          product: data.buyNow.productId,
+          variant: data.buyNow.variantId,
+          quantity: data.buyNow.quantity,
+        },
+      ];
+    } else {
+      /*
+       * Cart checkout
+       */
+
+      const cart = await Cart.findOne({
+        user: userId,
+      }).session(session);
+
+      if (!cart || cart.items.length === 0) {
+        throw new Error('CART_EMPTY');
+      }
+
+      checkoutItems = cart.items.map((cartItem) => ({
+        product: cartItem.product,
+        variant: cartItem.variant,
+        quantity: cartItem.quantity,
+      }));
     }
 
     /*
      * 2. Get address and verify ownership
      */
+
     const address = await Address.findOne({
       _id: data.addressId,
       user: userId,
@@ -46,6 +93,7 @@ export const checkout = async (userId: string, data: CheckoutInput) => {
     /*
      * 3. Resolve shipping zone
      */
+
     const shippingZone = await resolveShippingZone({
       division: address.division,
       district: address.district,
@@ -55,16 +103,18 @@ export const checkout = async (userId: string, data: CheckoutInput) => {
     /*
      * 4. Prepare order items
      */
+
     const orderItems = [];
 
     let subtotal = 0;
 
-    for (const cartItem of cart.items) {
+    for (const checkoutItem of checkoutItems) {
       /*
        * Product validation
        */
+
       const product = await Product.findOne({
-        _id: cartItem.product,
+        _id: checkoutItem.product,
         isActive: true,
       }).session(session);
 
@@ -75,14 +125,25 @@ export const checkout = async (userId: string, data: CheckoutInput) => {
       /*
        * Variant validation
        */
+
       const variant = await ProductVariant.findOne({
-        _id: cartItem.variant,
+        _id: checkoutItem.variant,
         product: product._id,
         isActive: true,
       }).session(session);
 
       if (!variant) {
         throw new Error('PRODUCT_VARIANT_NOT_FOUND');
+      }
+
+      /*
+       * Quantity validation
+       *
+       * Extra defensive check at service level.
+       */
+
+      if (!Number.isInteger(checkoutItem.quantity) || checkoutItem.quantity < 1) {
+        throw new Error('INVALID_QUANTITY');
       }
 
       /*
@@ -94,35 +155,44 @@ export const checkout = async (userId: string, data: CheckoutInput) => {
        * Actual stock deduction will happen only
        * after successful and verified payment.
        */
-      if (variant.stockQuantity < cartItem.quantity) {
+
+      if (variant.stockQuantity < checkoutItem.quantity) {
         throw new Error('INSUFFICIENT_STOCK');
       }
 
       /*
        * Current selling price
+       *
+       * IMPORTANT:
+       * Price comes from database.
+       *
+       * Frontend price is never trusted.
        */
+
       const sellingPrice = variant.discountPrice != null ? variant.discountPrice : variant.price;
 
-      const itemTotal = sellingPrice * cartItem.quantity;
+      const itemTotal = sellingPrice * checkoutItem.quantity;
 
       subtotal += itemTotal;
 
       /*
        * Store price snapshot inside order.
        */
+
       orderItems.push({
         product: product._id,
         variant: variant._id,
         name: product.name,
         sku: variant.sku,
         price: sellingPrice,
-        quantity: cartItem.quantity,
+        quantity: checkoutItem.quantity,
       });
     }
 
     /*
      * 5. Calculate shipping
      */
+
     const deliveryCharge = shippingZone.deliveryCharge;
 
     const totalAmount = subtotal + deliveryCharge;
@@ -135,6 +205,7 @@ export const checkout = async (userId: string, data: CheckoutInput) => {
      * - Cart is NOT cleared.
      * - Order remains pending.
      */
+
     const [order] = await Order.create(
       [
         {
@@ -180,6 +251,7 @@ export const checkout = async (userId: string, data: CheckoutInput) => {
      * - Stock unchanged
      * - Cart unchanged
      */
+
     await session.commitTransaction();
 
     return order;
@@ -190,6 +262,7 @@ export const checkout = async (userId: string, data: CheckoutInput) => {
      * - No stock was deducted
      * - Cart remains unchanged
      */
+
     await session.abortTransaction();
 
     throw error;

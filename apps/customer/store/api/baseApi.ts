@@ -8,7 +8,18 @@ export const baseApi = createApi({
     credentials: "include",
   }),
 
-  tagTypes: ["Product", "Category", "Brand", "Cart", "Wishlist", "Order", "User"],
+  tagTypes: [
+    "Product",
+    "Category",
+    "Brand",
+    "Cart",
+    "Wishlist",
+    "Order",
+    "User",
+    "Address",
+    "Payment",
+    "Checkout",
+  ],
 
   endpoints: () => ({}),
 });

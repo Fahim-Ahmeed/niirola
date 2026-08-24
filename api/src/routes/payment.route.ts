@@ -7,6 +7,7 @@ import {
   cancelPaymentController,
   ipnPaymentController,
   verifyPaymentController,
+  getPaymentByTransactionIdController,
 } from '../controllers/payment.controller';
 
 import { authMiddleware } from '../middlewares/auth.middleware';
@@ -32,5 +33,10 @@ router.get('/cancel', asyncHandler(cancelPaymentController));
 
 router.post('/ipn', asyncHandler(ipnPaymentController));
 router.get('/ipn', asyncHandler(ipnPaymentController));
+router.get(
+  '/transaction/:transactionId',
+  authMiddleware,
+  asyncHandler(getPaymentByTransactionIdController),
+);
 
 export default router;

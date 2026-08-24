@@ -706,3 +706,32 @@ export const processCancelledPayment = async (transactionId: string): Promise<vo
 
   await payment.save();
 };
+export const getPaymentByTransactionId = async (userId: string, transactionId: string) => {
+  if (!Types.ObjectId.isValid(userId)) {
+    throw new Error('INVALID_USER_ID');
+  }
+
+  if (!transactionId?.trim()) {
+    throw new Error('INVALID_TRANSACTION_ID');
+  }
+
+  const payment = await Payment.findOne({
+    transactionId: transactionId.trim(),
+    user: userId,
+  }).lean();
+
+  if (!payment) {
+    throw new Error('PAYMENT_NOT_FOUND');
+  }
+
+  return {
+    status: payment.status,
+    transactionId: payment.transactionId,
+    gatewayTransactionId: payment.gatewayTransactionId,
+    amount: payment.amount,
+    currency: payment.currency,
+    gateway: payment.gateway,
+    orderId: payment.order.toString(),
+    paidAt: payment.paidAt,
+  };
+};
