@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { ShoppingBag, Zap } from "lucide-react";
 
 import ProductRating from "./ProductRating";
@@ -10,6 +11,7 @@ import ProductGallery from "./ProductGallery";
 
 import { useProductVariant } from "@/features/products/hooks/useProductVariant";
 import { useCart } from "@/features/cart/hooks/useCart";
+import { useAuth } from "@/features/auth/context/AuthContext";
 
 import type { ProductDetails as ProductDetailsType } from "@/features/products/types/product.types";
 
@@ -18,6 +20,10 @@ interface ProductDetailsProps {
 }
 
 export default function ProductDetails({ product }: ProductDetailsProps) {
+  const router = useRouter();
+
+  const { user, isLoading: isAuthLoading } = useAuth();
+
   const { variants, selectedVariant, selectedVariantId, selectAttribute } = useProductVariant(
     product.variants
   );
@@ -95,7 +101,16 @@ export default function ProductDetails({ product }: ProductDetailsProps) {
    */
 
   const handleAddToCart = async () => {
-    if (!variant || isOutOfStock || isAddingToCart) {
+    if (!variant || isOutOfStock || isAddingToCart || isAuthLoading) {
+      return;
+    }
+
+    /*
+     * User must be logged in before adding to cart.
+     */
+
+    if (!user) {
+      router.push("/login");
       return;
     }
 
@@ -105,8 +120,8 @@ export default function ProductDetails({ product }: ProductDetailsProps) {
         variantId: variant._id,
         quantity,
       });
-    } catch (error) {
-      console.error("Failed to add product to cart:", error);
+    } catch (error: unknown) {
+      console.error("FAILED TO ADD TO CART:", error);
     }
   };
 
@@ -385,11 +400,11 @@ export default function ProductDetails({ product }: ProductDetailsProps) {
             <button
               type="button"
               onClick={handleAddToCart}
-              disabled={isOutOfStock || isAddingToCart}
+              disabled={isOutOfStock || isAddingToCart || isAuthLoading}
               className="
-              cursor-pointer
                 flex
                 w-full
+                cursor-pointer
                 items-center
                 justify-center
                 gap-2
@@ -413,37 +428,43 @@ export default function ProductDetails({ product }: ProductDetailsProps) {
             >
               <ShoppingBag size={18} strokeWidth={1.8} />
 
-              {isOutOfStock ? "Out of Stock" : isAddingToCart ? "Adding..." : "Add to Cart"}
+              {isOutOfStock
+                ? "Out of Stock"
+                : isAuthLoading
+                  ? "Checking..."
+                  : isAddingToCart
+                    ? "Adding..."
+                    : "Add to Cart"}
             </button>
 
             {/* BUY NOW */}
 
             <button
               type="button"
-              disabled={isOutOfStock || isAddingToCart}
+              disabled={isOutOfStock || isAddingToCart || isAuthLoading}
               className="
-    flex
-    w-full
-    items-center
-    justify-center
-    gap-2
-    rounded-xl
-    border
-    border-[#164536]
-    bg-[#164536]
-    px-5
-    py-3.5
-    text-sm
-    font-medium
-    text-white
-    transition-all
-    duration-200
-    hover:bg-[#0F382B]
-    disabled:cursor-not-allowed
-    disabled:border-[#D4DCD6]
-    disabled:bg-[#E6EBE7]
-    disabled:text-[#6F8075]
-  "
+                flex
+                w-full
+                items-center
+                justify-center
+                gap-2
+                rounded-xl
+                border
+                border-[#164536]
+                bg-[#164536]
+                px-5
+                py-3.5
+                text-sm
+                font-medium
+                text-white
+                transition-all
+                duration-200
+                hover:bg-[#0F382B]
+                disabled:cursor-not-allowed
+                disabled:border-[#D4DCD6]
+                disabled:bg-[#E6EBE7]
+                disabled:text-[#6F8075]
+              "
             >
               <Zap size={18} strokeWidth={1.8} />
               Buy Now

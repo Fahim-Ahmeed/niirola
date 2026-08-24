@@ -290,7 +290,7 @@ export default function CheckoutPageContent() {
        */
 
       if (response.data?._id) {
-        router.push(`/order/${response.data._id}`);
+        router.push(`/order/${response.data._id}?created=true`);
       }
     } catch (error) {
       console.error("Checkout failed:", error);
