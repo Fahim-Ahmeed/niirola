@@ -9,6 +9,7 @@ import {
 } from "@/store/api/addressApi";
 
 import type {
+  Address,
   CreateAddressPayload,
   UpdateAddressPayload,
 } from "@/features/address/types/address.types";

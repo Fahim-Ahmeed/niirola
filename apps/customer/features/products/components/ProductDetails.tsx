@@ -1,18 +1,17 @@
 "use client";
-
+import ProductQuantitySelector from "./ProductQuantitySelector";
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ShoppingBag, Zap } from "lucide-react";
-
+import ProductPurchaseActions from "./ProductPurchaseActions";
 import ProductRating from "./ProductRating";
 import ProductVariantSelector from "./ProductVariantSelector";
 import ProductGallery from "./ProductGallery";
-
+import { getProductPricing } from "@/utils/pricing";
 import { useProductVariant } from "@/features/products/hooks/useProductVariant";
 import { useCart } from "@/features/cart/hooks/useCart";
 import { useAuth } from "@/features/auth/context/AuthContext";
-
+import WishlistButton from "@/features/wishlist/components/WishlistButton";
 import type { ProductDetails as ProductDetailsType } from "@/features/products/types/product.types";
 
 interface ProductDetailsProps {
@@ -54,20 +53,7 @@ export default function ProductDetails({ product }: ProductDetailsProps) {
    * PRICE
    * =====================================================
    */
-
-  const regularPrice = variant?.price ?? 0;
-
-  const salePrice =
-    variant?.discountPrice != null && variant.discountPrice < regularPrice
-      ? variant.discountPrice
-      : regularPrice;
-
-  const hasDiscount = salePrice < regularPrice;
-
-  const discountPercentage = hasDiscount
-    ? Math.round(((regularPrice - salePrice) / regularPrice) * 100)
-    : 0;
-
+  const { regularPrice, salePrice, hasDiscount, discountPercentage } = getProductPricing(variant);
   /*
    * =====================================================
    * STOCK
@@ -130,7 +116,24 @@ export default function ProductDetails({ product }: ProductDetailsProps) {
    * UI
    * =====================================================
    */
+  const handleBuyNow = () => {
+    if (!variant || isOutOfStock || isAuthLoading) {
+      return;
+    }
 
+    if (!user) {
+      router.push("/login");
+      return;
+    }
+
+    const params = new URLSearchParams({
+      productId: product._id,
+      variantId: variant._id,
+      quantity: quantity.toString(),
+    });
+
+    router.push(`/checkout?${params.toString()}`);
+  };
   return (
     <section className="mx-auto w-full max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
       <div className="grid gap-8 lg:grid-cols-2 lg:gap-12">
@@ -189,10 +192,36 @@ export default function ProductDetails({ product }: ProductDetailsProps) {
           {/* RATING */}
 
           <div className="mt-3">
-            <ProductRating
-              rating={product.rating?.average ?? 0}
-              reviewCount={product.rating?.count ?? 0}
-            />
+            <div className="mt-3 flex items-center justify-between gap-4">
+              <ProductRating
+                rating={product.rating?.average ?? 0}
+                reviewCount={product.rating?.count ?? 0}
+              />
+
+              <WishlistButton
+                productId={product._id}
+                className="
+      flex
+      h-10
+      w-10
+      shrink-0
+      items-center
+      justify-center
+      rounded-full
+      border
+      border-[#E8ECE8]
+      bg-white
+      text-[#4A5B50]
+      shadow-[0_2px_4px_rgba(15,23,42,0.06)]
+      transition-all
+      duration-200
+      hover:scale-105
+      hover:border-[#2F6B4F]
+      hover:text-[#2F6B4F]
+      hover:shadow-[0_6px_12px_rgba(15,23,42,0.10)]
+    "
+              />
+            </div>
           </div>
 
           {/* DESCRIPTION */}
@@ -306,170 +335,24 @@ export default function ProductDetails({ product }: ProductDetailsProps) {
           {/* QUANTITY */}
 
           {!isOutOfStock && (
-            <div className="mt-7 flex flex-wrap items-center gap-4">
-              <span className="text-sm font-medium text-[#334139]">Quantity</span>
-
-              <div
-                className="
-                  flex
-                  overflow-hidden
-                  rounded-xl
-                  border
-                  border-[#D4DCD6]
-                  bg-white
-                "
-              >
-                {/* DECREASE */}
-
-                <button
-                  type="button"
-                  onClick={decreaseQuantity}
-                  disabled={quantity <= 1 || isAddingToCart}
-                  aria-label="Decrease quantity"
-                  className="
-                    flex
-                    h-11
-                    w-11
-                    items-center
-                    justify-center
-                    text-lg
-                    text-[#334139]
-                    transition-colors
-                    hover:bg-[#F3F6F4]
-                    disabled:cursor-not-allowed
-                    disabled:text-[#B7C1BB]
-                  "
-                >
-                  −
-                </button>
-
-                {/* QUANTITY */}
-
-                <span
-                  aria-live="polite"
-                  className="
-                    flex
-                    h-11
-                    w-12
-                    items-center
-                    justify-center
-                    border-x
-                    border-[#D4DCD6]
-                    text-sm
-                    font-semibold
-                    text-[#334139]
-                  "
-                >
-                  {quantity}
-                </span>
-
-                {/* INCREASE */}
-
-                <button
-                  type="button"
-                  onClick={increaseQuantity}
-                  disabled={quantity >= stockQuantity || isAddingToCart}
-                  aria-label="Increase quantity"
-                  className="
-                    flex
-                    h-11
-                    w-11
-                    items-center
-                    justify-center
-                    text-lg
-                    text-[#334139]
-                    transition-colors
-                    hover:bg-[#F3F6F4]
-                    disabled:cursor-not-allowed
-                    disabled:text-[#B7C1BB]
-                  "
-                >
-                  +
-                </button>
-              </div>
-
-              <span className="text-xs text-[#7A8A80]">{stockQuantity} in stock</span>
-            </div>
+            <ProductQuantitySelector
+              quantity={quantity}
+              stockQuantity={stockQuantity}
+              disabled={isAddingToCart}
+              onDecrease={decreaseQuantity}
+              onIncrease={increaseQuantity}
+            />
           )}
 
           {/* PURCHASE ACTIONS */}
 
-          <div className="mt-7 grid w-full gap-3 sm:grid-cols-2">
-            {/* ADD TO CART */}
-
-            <button
-              type="button"
-              onClick={handleAddToCart}
-              disabled={isOutOfStock || isAddingToCart || isAuthLoading}
-              className="
-                flex
-                w-full
-                cursor-pointer
-                items-center
-                justify-center
-                gap-2
-                rounded-xl
-                border
-                border-[#2F6B4F]
-                bg-[#2F6B4F]
-                px-5
-                py-3.5
-                text-sm
-                font-medium
-                text-white
-                transition-all
-                duration-200
-                hover:bg-[#24543E]
-                disabled:cursor-not-allowed
-                disabled:border-[#D4DCD6]
-                disabled:bg-[#E6EBE7]
-                disabled:text-[#6F8075]
-              "
-            >
-              <ShoppingBag size={18} strokeWidth={1.8} />
-
-              {isOutOfStock
-                ? "Out of Stock"
-                : isAuthLoading
-                  ? "Checking..."
-                  : isAddingToCart
-                    ? "Adding..."
-                    : "Add to Cart"}
-            </button>
-
-            {/* BUY NOW */}
-
-            <button
-              type="button"
-              disabled={isOutOfStock || isAddingToCart || isAuthLoading}
-              className="
-                flex
-                w-full
-                items-center
-                justify-center
-                gap-2
-                rounded-xl
-                border
-                border-[#164536]
-                bg-[#164536]
-                px-5
-                py-3.5
-                text-sm
-                font-medium
-                text-white
-                transition-all
-                duration-200
-                hover:bg-[#0F382B]
-                disabled:cursor-not-allowed
-                disabled:border-[#D4DCD6]
-                disabled:bg-[#E6EBE7]
-                disabled:text-[#6F8075]
-              "
-            >
-              <Zap size={18} strokeWidth={1.8} />
-              Buy Now
-            </button>
-          </div>
+          <ProductPurchaseActions
+            isOutOfStock={isOutOfStock}
+            isAuthLoading={isAuthLoading}
+            isAddingToCart={isAddingToCart}
+            onAddToCart={handleAddToCart}
+            onBuyNow={handleBuyNow}
+          />
 
           {/* PURCHASE NOTE */}
 

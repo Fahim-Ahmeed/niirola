@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
-
+import { useAuth } from "@/features/auth/context/AuthContext";
 import {
   useAddToCartMutation,
   useClearCartMutation,
@@ -31,8 +31,11 @@ const isValidCartItem = (
 };
 
 export function useCart() {
-  const { data, isLoading, isFetching, error, refetch } = useGetCartQuery();
+  const { user, isLoading: isAuthLoading } = useAuth();
 
+  const { data, isLoading, isFetching, error, refetch } = useGetCartQuery(undefined, {
+    skip: isAuthLoading || !user,
+  });
   const [addToCartMutation, addToCartState] = useAddToCartMutation();
 
   const [updateCartItemMutation, updateCartItemState] = useUpdateCartItemMutation();

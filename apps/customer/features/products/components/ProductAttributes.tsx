@@ -1,5 +1,3 @@
-"use client";
-
 interface ProductAttributesProps {
   attributes?: Record<string, string>;
 }

@@ -3,7 +3,7 @@ import { useAppDispatch } from "@/store/hooks";
 import { baseApi } from "@/store/api/baseApi";
 import Link from "next/link";
 import { useState } from "react";
-
+import { useWishlist } from "@/features/wishlist/hooks/useWishlist";
 import { useAuth } from "@/features/auth/context/AuthContext";
 import { useCart } from "@/features/cart/hooks/useCart";
 
@@ -11,7 +11,7 @@ export default function Navbar() {
   const { user, isLoading, logout } = useAuth();
   const dispatch = useAppDispatch();
   const { itemCount } = useCart();
-
+  const { itemCount: wishlistItemCount } = useWishlist();
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isAccountMenuOpen, setIsAccountMenuOpen] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
@@ -174,19 +174,20 @@ export default function Navbar() {
 
           <Link
             href="/wishlist"
-            aria-label="Wishlist"
+            aria-label={`Wishlist with ${wishlistItemCount} items`}
             className="
-              flex
-              h-10
-              w-10
-              items-center
-              justify-center
-              rounded-full
-              text-stone-600
-              transition
-              hover:bg-[#E8F1EC]
-              hover:text-[#1F5C45]
-            "
+    relative
+    flex
+    h-10
+    w-10
+    items-center
+    justify-center
+    rounded-full
+    text-stone-600
+    transition
+    hover:bg-[#E8F1EC]
+    hover:text-[#1F5C45]
+  "
           >
             <svg
               viewBox="0 0 24 24"
@@ -198,6 +199,33 @@ export default function Navbar() {
             >
               <path d="M20.8 8.7c0 5.5-8.8 10.3-8.8 10.3S3.2 14.2 3.2 8.7A4.7 4.7 0 0 1 12 6.1a4.7 4.7 0 0 1 8.8 2.6Z" />
             </svg>
+
+            {wishlistItemCount > 0 && (
+              <span
+                className="
+        absolute
+        -right-0.5
+        -top-0.5
+        z-10
+        flex
+        h-4
+        min-w-4
+        items-center
+        justify-center
+        rounded-full
+        bg-[#1F5C45]
+        px-1
+        text-[9px]
+        font-semibold
+        leading-none
+        text-white
+        ring-2
+        ring-white
+      "
+              >
+                {wishlistItemCount}
+              </span>
+            )}
           </Link>
 
           {/* Cart */}
@@ -521,6 +549,61 @@ export default function Navbar() {
               {itemCount}
             </span>
           </Link>
+          <Link
+            href="/wishlist"
+            aria-label={`Wishlist with ${wishlistItemCount} items`}
+            className="
+    relative
+    flex
+    h-10
+    w-10
+    items-center
+    justify-center
+    rounded-full
+    text-stone-600
+    transition
+    hover:bg-[#E8F1EC]
+    hover:text-[#1F5C45]
+  "
+          >
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.8"
+              className="h-5 w-5"
+              aria-hidden="true"
+            >
+              <path d="M20.8 8.7c0 5.5-8.8 10.3-8.8 10.3S3.2 14.2 3.2 8.7A4.7 4.7 0 0 1 12 6.1a4.7 4.7 0 0 1 8.8 2.6Z" />
+            </svg>
+
+            {wishlistItemCount > 0 && (
+              <span
+                className="
+        absolute
+        -right-0.5
+        -top-0.5
+        z-10
+        flex
+        h-4
+        min-w-4
+        items-center
+        justify-center
+        rounded-full
+        bg-[#1F5C45]
+        px-1
+        text-[9px]
+        font-semibold
+        leading-none
+        text-white
+        ring-2
+        ring-white
+      "
+              >
+                {wishlistItemCount}
+              </span>
+            )}
+          </Link>
 
           {/* Menu */}
 
@@ -689,25 +772,6 @@ export default function Navbar() {
                 "
               >
                 Brands
-              </Link>
-
-              <Link
-                href="/wishlist"
-                onClick={closeMobileMenu}
-                className="
-                  block
-                  rounded-xl
-                  px-4
-                  py-3
-                  text-sm
-                  font-medium
-                  text-stone-800
-                  transition
-                  hover:bg-[#E8F1EC]
-                  hover:text-[#1F5C45]
-                "
-              >
-                Wishlist
               </Link>
             </div>
 

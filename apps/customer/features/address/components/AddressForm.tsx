@@ -3,12 +3,18 @@
 import { FormEvent, useState } from "react";
 import { X } from "lucide-react";
 
-import type { AddressLabel, CreateAddressPayload } from "@/features/address/types/address.types";
+import type {
+  Address,
+  AddressLabel,
+  CreateAddressPayload,
+  UpdateAddressPayload,
+} from "@/features/address/types/address.types";
 
 interface AddressFormProps {
-  onSubmit: (data: CreateAddressPayload) => Promise<void>;
+  onSubmit: (data: CreateAddressPayload | UpdateAddressPayload) => Promise<void>;
   onCancel: () => void;
   isSubmitting?: boolean;
+  editingAddress?: Address | null;
 }
 
 interface FormState {
@@ -37,20 +43,55 @@ const initialForm: FormState = {
   isDefault: false,
 };
 
+function getInitialForm(editingAddress?: Address | null): FormState {
+  if (!editingAddress) {
+    return initialForm;
+  }
+
+  return {
+    firstName: editingAddress.firstName,
+    lastName: editingAddress.lastName,
+    phone: editingAddress.phone,
+    division: editingAddress.division,
+    district: editingAddress.district,
+    area: editingAddress.area,
+    addressLine: editingAddress.addressLine,
+    postalCode: editingAddress.postalCode ?? "",
+    label: editingAddress.label,
+    isDefault: editingAddress.isDefault,
+  };
+}
+
 export default function AddressForm({
   onSubmit,
   onCancel,
   isSubmitting = false,
+  editingAddress = null,
 }: AddressFormProps) {
-  const [form, setForm] = useState<FormState>(initialForm);
+  const [form, setForm] = useState<FormState>(() => getInitialForm(editingAddress));
+
   const [error, setError] = useState("");
+
+  /*
+   * ==========================================
+   * UPDATE FIELD
+   * ==========================================
+   */
 
   const updateField = <K extends keyof FormState>(field: K, value: FormState[K]) => {
     setForm((current) => ({
       ...current,
       [field]: value,
     }));
+
+    setError("");
   };
+
+  /*
+   * ==========================================
+   * SUBMIT
+   * ==========================================
+   */
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -84,8 +125,7 @@ export default function AddressForm({
         isDefault: form.isDefault,
       });
     } catch (submitError) {
-      console.error("Failed to create address:", submitError);
-
+      console.error("Failed to save address:", submitError);
       setError("Unable to save address. Please try again.");
     }
   };
@@ -96,10 +136,14 @@ export default function AddressForm({
 
       <div className="flex items-start justify-between gap-4">
         <div>
-          <h2 className="text-lg font-semibold text-[#1F2923]">Add New Address</h2>
+          <h2 className="text-lg font-semibold text-[#1F2923]">
+            {editingAddress ? "Edit Address" : "Add New Address"}
+          </h2>
 
           <p className="mt-1 text-sm text-[#7A8A80]">
-            Enter the address where your order should be delivered.
+            {editingAddress
+              ? "Update your delivery address details."
+              : "Enter the address where your order should be delivered."}
           </p>
         </div>
 
@@ -423,20 +467,20 @@ export default function AddressForm({
                   onClick={() => updateField("label", label)}
                   disabled={isSubmitting}
                   className={`
-                      cursor-pointer
-                      rounded-xl
-                      border
-                      px-4
-                      py-2
-                      text-sm
-                      font-medium
-                      transition-colors
-                      ${
-                        isSelected
-                          ? "border-[#2F6B4F] bg-[#E8F1EC] text-[#2F6B4F]"
-                          : "border-[#D4DCD6] bg-white text-[#6F8075] hover:border-[#AEBBB2] hover:bg-[#F7F9F7]"
-                      }
-                    `}
+                    cursor-pointer
+                    rounded-xl
+                    border
+                    px-4
+                    py-2
+                    text-sm
+                    font-medium
+                    transition-colors
+                    ${
+                      isSelected
+                        ? "border-[#2F6B4F] bg-[#E8F1EC] text-[#2F6B4F]"
+                        : "border-[#D4DCD6] bg-white text-[#6F8075] hover:border-[#AEBBB2] hover:bg-[#F7F9F7]"
+                    }
+                  `}
                 >
                   {label}
                 </button>
@@ -518,7 +562,13 @@ export default function AddressForm({
               disabled:opacity-60
             "
           >
-            {isSubmitting ? "Saving..." : "Save Address"}
+            {isSubmitting
+              ? editingAddress
+                ? "Updating..."
+                : "Saving..."
+              : editingAddress
+                ? "Update Address"
+                : "Save Address"}
           </button>
         </div>
       </form>

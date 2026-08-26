@@ -1,19 +1,26 @@
 "use client";
 
-import Image from "next/image";
+import { getProductPricing } from "@/utils/pricing";
 import { useMemo, useState } from "react";
-import { AlertCircle, ArrowLeft, Loader2, ShoppingBag, Truck } from "lucide-react";
+import { AlertCircle, ArrowLeft, ShoppingBag, Truck } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 
+import CheckoutOrderSummary from "@/features/checkout/components/CheckoutOrderSummary";
 import AddressForm from "@/features/address/components/AddressForm";
 import AddressList from "@/features/address/components/AddressList";
+
 import { useAddresses } from "@/features/address/hooks/useAddress";
 import { useCart } from "@/features/cart/hooks/useCart";
 import { useCheckout } from "@/features/checkout/hooks/useCheckout";
+
 import { useGetProductByIdQuery } from "@/store/api/productsApi";
 
-import type { CreateAddressPayload } from "@/features/address/types/address.types";
+import type {
+  Address,
+  CreateAddressPayload,
+  UpdateAddressPayload,
+} from "@/features/address/types/address.types";
 
 export default function CheckoutPageContent() {
   const router = useRouter();
@@ -60,8 +67,10 @@ export default function CheckoutPageContent() {
     isLoading: isAddressLoading,
     isCreating,
     createAddress,
+    updateAddress,
     deleteAddress,
     setDefaultAddress,
+    isUpdating,
     isDeleting,
     isSettingDefault,
     error: addressError,
@@ -118,6 +127,7 @@ export default function CheckoutPageContent() {
    */
 
   const [showAddressForm, setShowAddressForm] = useState(false);
+  const [editingAddress, setEditingAddress] = useState<Address | null>(null);
 
   /*
    * =====================================================
@@ -133,14 +143,10 @@ export default function CheckoutPageContent() {
    * =====================================================
    */
 
-  const buyNowRegularPrice = buyNowVariant?.price ?? 0;
+  const buyNowPricing = getProductPricing(buyNowVariant);
 
-  const buyNowSalePrice =
-    buyNowVariant?.discountPrice != null && buyNowVariant.discountPrice < buyNowRegularPrice
-      ? buyNowVariant.discountPrice
-      : buyNowRegularPrice;
-
-  const buyNowSubtotal = buyNowVariant && buyNowQuantity ? buyNowSalePrice * buyNowQuantity : 0;
+  const buyNowSubtotal =
+    buyNowVariant && buyNowQuantity ? buyNowPricing.salePrice * buyNowQuantity : 0;
 
   /*
    * =====================================================
@@ -152,27 +158,68 @@ export default function CheckoutPageContent() {
 
   /*
    * =====================================================
-   * CREATE ADDRESS
+   * SAVE ADDRESS
    * =====================================================
    */
 
-  const handleCreateAddress = async (data: CreateAddressPayload) => {
+  const handleSaveAddress = async (data: CreateAddressPayload | UpdateAddressPayload) => {
     setLocalError("");
 
     try {
-      const response = await createAddress(data);
+      /*
+       * UPDATE EXISTING ADDRESS
+       */
 
-      const newAddressId = response.data?._id;
+      if (editingAddress) {
+        await updateAddress(editingAddress._id, data as UpdateAddressPayload);
+      } else {
+        /*
+         * CREATE NEW ADDRESS
+         */
 
-      if (newAddressId) {
-        setSelectedAddressId(newAddressId);
+        const response = await createAddress(data as CreateAddressPayload);
+
+        const newAddressId = response.data?._id;
+
+        if (newAddressId) {
+          setSelectedAddressId(newAddressId);
+        }
       }
 
+      /*
+       * CLOSE FORM
+       */
+
+      setEditingAddress(null);
       setShowAddressForm(false);
     } catch (error) {
-      console.error("Failed to create address:", error);
+      console.error("Failed to save address:", error);
       throw error;
     }
+  };
+
+  /*
+   * =====================================================
+   * EDIT ADDRESS
+   * =====================================================
+   */
+
+  const handleEditAddress = (address: Address) => {
+    setEditingAddress(address);
+    setShowAddressForm(true);
+    setLocalError("");
+  };
+
+  /*
+   * =====================================================
+   * CANCEL ADDRESS FORM
+   * =====================================================
+   */
+
+  const handleCancelAddressForm = () => {
+    setEditingAddress(null);
+    setShowAddressForm(false);
+    setLocalError("");
   };
 
   /*
@@ -286,7 +333,7 @@ export default function CheckoutPageContent() {
       );
 
       /*
-       * Redirect after successful checkout
+       * REDIRECT AFTER SUCCESSFUL CHECKOUT
        */
 
       if (response.data?._id) {
@@ -451,16 +498,22 @@ export default function CheckoutPageContent() {
 
           {showAddressForm ? (
             <AddressForm
-              onSubmit={handleCreateAddress}
-              onCancel={() => setShowAddressForm(false)}
-              isSubmitting={isCreating}
+              key={editingAddress?._id ?? "new-address"}
+              onSubmit={handleSaveAddress}
+              onCancel={handleCancelAddressForm}
+              isSubmitting={isCreating || isUpdating}
+              editingAddress={editingAddress}
             />
           ) : (
             <AddressList
               addresses={addresses}
               selectedAddressId={activeAddressId}
               onSelect={handleSelectAddress}
-              onAddNew={() => setShowAddressForm(true)}
+              onAddNew={() => {
+                setEditingAddress(null);
+                setShowAddressForm(true);
+              }}
+              onEdit={handleEditAddress}
               onDelete={handleDeleteAddress}
               onSetDefault={handleSetDefaultAddress}
               isDeleting={isDeleting}
@@ -488,153 +541,19 @@ export default function CheckoutPageContent() {
 
         {/* RIGHT — ORDER SUMMARY */}
 
-        <aside className="h-fit rounded-2xl border border-[#E8ECE8] bg-white p-5 sm:p-6">
-          <h2 className="text-lg font-semibold text-[#1F2923]">Order Summary</h2>
-
-          {/* ITEMS */}
-
-          <div className="mt-5 space-y-4">
-            {isBuyNow && buyNowProduct && buyNowVariant ? (
-              <div className="flex gap-3">
-                <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-xl bg-[#F3F6F4]">
-                  {buyNowProduct.images?.[0]?.url ? (
-                    <Image
-                      src={buyNowProduct.images[0].url}
-                      alt={buyNowProduct.name}
-                      fill
-                      sizes="64px"
-                      className="object-cover"
-                    />
-                  ) : (
-                    <div className="h-full w-full bg-[#F3F6F4]" />
-                  )}
-                </div>
-
-                <div className="min-w-0 flex-1">
-                  <p className="line-clamp-2 text-sm font-medium text-[#334139]">
-                    {buyNowProduct.name}
-                  </p>
-
-                  <p className="mt-1 text-xs text-[#7A8A80]">Qty: {buyNowQuantity}</p>
-
-                  <p className="mt-1 text-sm font-semibold text-[#2F6B4F]">
-                    ৳{buyNowSubtotal.toLocaleString("en-BD")}
-                  </p>
-                </div>
-              </div>
-            ) : (
-              cartItems.map((item) => {
-                const regularPrice = item.variant.price;
-
-                const salePrice =
-                  item.variant.discountPrice != null && item.variant.discountPrice < regularPrice
-                    ? item.variant.discountPrice
-                    : regularPrice;
-
-                const itemTotal = salePrice * item.quantity;
-
-                return (
-                  <div key={item.variant._id} className="flex gap-3">
-                    <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-xl bg-[#F3F6F4]">
-                      {item.variant.images?.[0]?.url ? (
-                        <Image
-                          src={item.variant.images[0].url}
-                          alt={item.product.name}
-                          fill
-                          sizes="64px"
-                          className="object-cover"
-                        />
-                      ) : (
-                        <div className="h-full w-full bg-[#F3F6F4]" />
-                      )}
-                    </div>
-
-                    <div className="min-w-0 flex-1">
-                      <p className="line-clamp-2 text-sm font-medium text-[#334139]">
-                        {item.product.name}
-                      </p>
-
-                      <p className="mt-1 text-xs text-[#7A8A80]">Qty: {item.quantity}</p>
-
-                      <p className="mt-1 text-sm font-semibold text-[#2F6B4F]">
-                        ৳{itemTotal.toLocaleString("en-BD")}
-                      </p>
-                    </div>
-                  </div>
-                );
-              })
-            )}
-          </div>
-
-          {/* TOTALS */}
-
-          <div className="mt-6 space-y-3 border-t border-[#E8ECE8] pt-5">
-            <div className="flex items-center justify-between text-sm">
-              <span className="text-[#6F8075]">Subtotal</span>
-
-              <span className="font-medium text-[#334139]">
-                ৳{subtotal.toLocaleString("en-BD")}
-              </span>
-            </div>
-
-            <div className="flex items-center justify-between text-sm">
-              <span className="text-[#6F8075]">Delivery</span>
-
-              <span className="text-xs text-[#7A8A80]">Calculated at checkout</span>
-            </div>
-          </div>
-
-          {/* PLACE ORDER */}
-
-          <button
-            type="button"
-            onClick={handleCheckout}
-            disabled={
-              isCreatingCheckout ||
-              showAddressForm ||
-              !activeAddressId ||
-              (isBuyNow && !buyNowVariant)
-            }
-            className="
-              mt-6
-              flex
-              w-full
-              cursor-pointer
-              items-center
-              justify-center
-              gap-2
-              rounded-xl
-              bg-[#2F6B4F]
-              px-5
-              py-3.5
-              text-sm
-              font-medium
-              text-white
-              transition-colors
-              hover:bg-[#24543E]
-              disabled:cursor-not-allowed
-              disabled:bg-[#DDE5DF]
-              disabled:text-[#7A8A80]
-            "
-          >
-            {isCreatingCheckout ? (
-              <>
-                <Loader2 size={18} className="animate-spin" />
-                Processing...
-              </>
-            ) : (
-              <>
-                <ShoppingBag size={18} strokeWidth={1.8} />
-                Place Order
-              </>
-            )}
-          </button>
-
-          <p className="mt-3 text-center text-[11px] leading-4 text-[#9AA59E]">
-            Delivery charge and final total will be confirmed by the server based on your selected
-            address.
-          </p>
-        </aside>
+        <CheckoutOrderSummary
+          isBuyNow={isBuyNow}
+          buyNowProduct={buyNowProduct}
+          buyNowVariant={buyNowVariant}
+          buyNowQuantity={buyNowQuantity}
+          cartItems={cartItems}
+          subtotal={subtotal}
+          isCreatingCheckout={isCreatingCheckout}
+          onPlaceOrder={handleCheckout}
+          canPlaceOrder={
+            !showAddressForm && Boolean(activeAddressId) && (!isBuyNow || Boolean(buyNowVariant))
+          }
+        />
       </div>
     </main>
   );
