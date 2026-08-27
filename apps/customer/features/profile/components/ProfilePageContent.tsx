@@ -163,11 +163,7 @@ export default function ProfilePageContent() {
       <div className="grid gap-6 lg:grid-cols-2">
         <RecentOrderCard order={recentOrder} onViewOrder={handleViewOrder} />
 
-        <DefaultAddressCard
-          address={defaultAddress}
-          onViewAddresses={handleViewAddresses}
-          onEditAddress={handleEditAddress}
-        />
+        <DefaultAddressCard address={defaultAddress} />
       </div>
     </div>
   );
