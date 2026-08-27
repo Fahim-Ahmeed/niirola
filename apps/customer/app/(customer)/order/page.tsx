@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { AlertCircle, ChevronLeft, ChevronRight, Package, ShoppingBag } from "lucide-react";
 import { useState } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
 import { useOrders } from "@/features/order/hooks/useOrder";
 
@@ -58,9 +59,110 @@ const formatDate = (date: string) => {
   });
 };
 
+const getEmptyStateContent = (status: OrderStatus | "all") => {
+  switch (status) {
+    case "pending":
+      return {
+        title: "No Pending Orders",
+        description: "You don't have any pending orders right now.",
+      };
+
+    case "confirmed":
+      return {
+        title: "No Confirmed Orders",
+        description: "You don't have any confirmed orders right now.",
+      };
+
+    case "processing":
+      return {
+        title: "No Processing Orders",
+        description: "You don't have any orders currently being processed.",
+      };
+
+    case "shipped":
+      return {
+        title: "No Shipped Orders",
+        description: "You don't have any orders that have been shipped yet.",
+      };
+
+    case "delivered":
+      return {
+        title: "No Delivered Orders",
+        description: "You don't have any delivered orders yet.",
+      };
+
+    case "cancelled":
+      return {
+        title: "No Cancelled Orders",
+        description: "You don't have any cancelled orders.",
+      };
+
+    default:
+      return {
+        title: "No Orders Yet",
+        description: "You haven't placed any orders yet.",
+      };
+  }
+};
+
 export default function OrdersPage() {
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+
+  /*
+   * ============================================================
+   * URL STATUS
+   * ============================================================
+   */
+
+  const urlStatus = searchParams.get("status");
+
+  const isValidStatus = (value: string | null): value is OrderStatus => {
+    return (
+      value === "pending" ||
+      value === "confirmed" ||
+      value === "processing" ||
+      value === "shipped" ||
+      value === "delivered" ||
+      value === "cancelled"
+    );
+  };
+
+  /*
+   * ============================================================
+   * STATE
+   * ============================================================
+   */
+
   const [page, setPage] = useState(1);
-  const [status, setStatus] = useState<OrderStatus | "all">("all");
+
+  /*
+   * ============================================================
+   * STATUS
+   * ============================================================
+   *
+   * URL is the source of truth.
+   *
+   * /order
+   *                  -> all
+   *
+   * /order?status=delivered
+   *                  -> delivered
+   */
+
+  const status: OrderStatus | "all" = isValidStatus(urlStatus) ? urlStatus : "all";
+
+  /*
+   * ============================================================
+   * ORDERS QUERY
+   * ============================================================
+   *
+   * Backend:
+   * /api/v1/orders
+   * /api/v1/orders?status=pending
+   * /api/v1/orders?status=delivered
+   */
 
   const { orders, pagination, isLoading, isError, refetch } = useOrders({
     page,
@@ -68,99 +170,37 @@ export default function OrdersPage() {
     ...(status !== "all" ? { status } : {}),
   });
 
+  /*
+   * ============================================================
+   * STATUS CHANGE
+   * ============================================================
+   *
+   * URL remains the source of truth.
+   *
+   * Filter click:
+   * Delivered
+   *
+   * URL:
+   * /order?status=delivered
+   */
+
   const handleStatusChange = (value: OrderStatus | "all") => {
-    setStatus(value);
     setPage(1);
+
+    const params = new URLSearchParams(searchParams.toString());
+
+    if (value === "all") {
+      params.delete("status");
+    } else {
+      params.set("status", value);
+    }
+
+    const queryString = params.toString();
+
+    router.push(queryString ? `${pathname}?${queryString}` : pathname);
   };
 
-  /*
-   * ============================================================
-   * LOADING
-   * ============================================================
-   */
-
-  if (isLoading) {
-    return (
-      <main className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6 lg:px-8">
-        <div className="animate-pulse space-y-6">
-          <div>
-            <div className="h-8 w-36 rounded bg-[#E8ECE8]" />
-            <div className="mt-2 h-4 w-64 rounded bg-[#F3F6F4]" />
-          </div>
-
-          <div className="h-11 w-full rounded-xl bg-[#F3F6F4]" />
-
-          <div className="space-y-4">
-            {[1, 2, 3].map((item) => (
-              <div key={item} className="h-44 rounded-2xl border border-[#E8ECE8] bg-[#F8FBF9]" />
-            ))}
-          </div>
-        </div>
-      </main>
-    );
-  }
-
-  /*
-   * ============================================================
-   * ERROR
-   * ============================================================
-   */
-
-  if (isError) {
-    return (
-      <main className="flex min-h-[500px] items-center justify-center px-4">
-        <div className="text-center">
-          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-[#FDF0EF] text-[#B44A43]">
-            <AlertCircle size={25} />
-          </div>
-
-          <h1 className="mt-4 text-lg font-semibold text-[#1F2923]">Unable to load orders</h1>
-
-          <p className="mt-1 text-sm text-[#7A8A80]">
-            Something went wrong while loading your orders.
-          </p>
-
-          <button
-            type="button"
-            onClick={() => refetch()}
-            className="mt-5 rounded-xl bg-[#2F6B4F] px-5 py-3 text-sm font-medium text-white transition-colors hover:bg-[#24543E]"
-          >
-            Try Again
-          </button>
-        </div>
-      </main>
-    );
-  }
-
-  /*
-   * ============================================================
-   * EMPTY
-   * ============================================================
-   */
-
-  if (orders.length === 0) {
-    return (
-      <main className="mx-auto flex min-h-[500px] w-full max-w-6xl items-center justify-center px-4 py-10 sm:px-6 lg:px-8">
-        <div className="text-center">
-          <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-[#E8F1EC] text-[#2F6B4F]">
-            <ShoppingBag size={28} strokeWidth={1.8} />
-          </div>
-
-          <h1 className="mt-5 text-xl font-semibold text-[#1F2923]">No orders found</h1>
-
-          <p className="mt-2 text-sm text-[#7A8A80]">You have not placed any orders yet.</p>
-
-          <Link
-            href="/shop"
-            className="mt-5 inline-flex items-center gap-2 rounded-xl bg-[#2F6B4F] px-5 py-3 text-sm font-medium text-white transition-colors hover:bg-[#24543E]"
-          >
-            <ShoppingBag size={17} />
-            Start Shopping
-          </Link>
-        </div>
-      </main>
-    );
-  }
+  const emptyState = getEmptyStateContent(status);
 
   /*
    * ============================================================
@@ -191,6 +231,7 @@ export default function OrdersPage() {
                 type="button"
                 onClick={() => handleStatusChange(option.value)}
                 className={`
+                  cursor-pointer
                   rounded-xl
                   px-4
                   py-2.5
@@ -211,137 +252,222 @@ export default function OrdersPage() {
         </div>
       </div>
 
-      {/* ORDER LIST */}
+      {/* ============================================================
+          LOADING
+          ============================================================ */}
 
-      <div className="space-y-4">
-        {orders.map((order) => (
-          <article
-            key={order._id}
-            className="rounded-2xl border border-[#E8ECE8] bg-white p-5 sm:p-6"
-          >
-            {/* TOP */}
+      {isLoading && (
+        <div className="animate-pulse space-y-4">
+          {[1, 2, 3].map((item) => (
+            <div key={item} className="h-44 rounded-2xl border border-[#E8ECE8] bg-[#F8FBF9]" />
+          ))}
+        </div>
+      )}
 
-            <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-              <div className="flex items-start gap-3">
-                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#E8F1EC] text-[#2F6B4F]">
-                  <Package size={20} strokeWidth={1.8} />
-                </div>
+      {/* ============================================================
+          ERROR
+          ============================================================ */}
 
-                <div>
-                  <p className="text-sm font-semibold text-[#334139]">Order #{order._id}</p>
-
-                  <p className="mt-1 text-xs text-[#7A8A80]">{formatDate(order.createdAt)}</p>
-                </div>
-              </div>
-
-              <span
-                className={`w-fit rounded-full px-3 py-1.5 text-xs font-medium ${getStatusClasses(
-                  order.status
-                )}`}
-              >
-                {formatStatus(order.status)}
-              </span>
+      {!isLoading && isError && (
+        <div className="flex min-h-[400px] items-center justify-center">
+          <div className="text-center">
+            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-[#FDF0EF] text-[#B44A43]">
+              <AlertCircle size={25} />
             </div>
 
-            {/* DIVIDER */}
+            <h2 className="mt-4 text-lg font-semibold text-[#1F2923]">Unable to load orders</h2>
 
-            <div className="my-5 border-t border-[#E8ECE8]" />
-
-            {/* ORDER INFO */}
-
-            <div className="grid gap-4 sm:grid-cols-3">
-              <div>
-                <p className="text-xs text-[#8A968F]">Items</p>
-
-                <p className="mt-1 text-sm font-medium text-[#334139]">
-                  {order.items.reduce((total, item) => total + item.quantity, 0)} item(s)
-                </p>
-              </div>
-
-              <div>
-                <p className="text-xs text-[#8A968F]">Delivery</p>
-
-                <p className="mt-1 text-sm font-medium text-[#334139]">
-                  ৳{order.deliveryCharge.toLocaleString("en-BD")}
-                </p>
-              </div>
-
-              <div>
-                <p className="text-xs text-[#8A968F]">Total</p>
-
-                <p className="mt-1 text-sm font-semibold text-[#2F6B4F]">
-                  ৳{order.totalAmount.toLocaleString("en-BD")}
-                </p>
-              </div>
-            </div>
-
-            {/* ITEMS PREVIEW */}
-
-            <div className="mt-5 rounded-xl bg-[#F8FBF9] p-4">
-              <p className="text-xs font-medium text-[#6F8075]">Order items</p>
-
-              <div className="mt-2 space-y-1">
-                {order.items.slice(0, 3).map((item) => (
-                  <div
-                    key={`${item.variant}-${item.sku}`}
-                    className="flex items-center justify-between gap-4 text-sm"
-                  >
-                    <span className="min-w-0 truncate text-[#334139]">{item.name}</span>
-
-                    <span className="shrink-0 text-xs text-[#7A8A80]">× {item.quantity}</span>
-                  </div>
-                ))}
-
-                {order.items.length > 3 && (
-                  <p className="pt-1 text-xs text-[#7A8A80]">
-                    + {order.items.length - 3} more item(s)
-                  </p>
-                )}
-              </div>
-            </div>
-
-            {/* ACTION */}
-
-            <div className="mt-5 flex justify-end">
-              <Link
-                href={`/order/${order._id}`}
-                className="inline-flex items-center justify-center rounded-xl bg-[#2F6B4F] px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-[#24543E]"
-              >
-                View Details
-              </Link>
-            </div>
-          </article>
-        ))}
-      </div>
-
-      {/* PAGINATION */}
-
-      {pagination && pagination.totalPages > 1 && (
-        <div className="mt-7 flex items-center justify-between border-t border-[#E8ECE8] pt-5">
-          <p className="text-xs text-[#7A8A80]">
-            Page {pagination.page} of {pagination.totalPages}
-          </p>
-
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              disabled={pagination.page <= 1}
-              onClick={() => setPage((current) => current - 1)}
-              className="flex h-9 w-9 items-center justify-center rounded-lg border border-[#E8ECE8] bg-white text-[#6F8075] transition-colors hover:bg-[#F8FBF9] disabled:cursor-not-allowed disabled:opacity-40"
-            >
-              <ChevronLeft size={17} />
-            </button>
+            <p className="mt-1 text-sm text-[#7A8A80]">
+              Something went wrong while loading your orders.
+            </p>
 
             <button
               type="button"
-              disabled={pagination.page >= pagination.totalPages}
-              onClick={() => setPage((current) => current + 1)}
-              className="flex h-9 w-9 items-center justify-center rounded-lg border border-[#E8ECE8] bg-white text-[#6F8075] transition-colors hover:bg-[#F8FBF9] disabled:cursor-not-allowed disabled:opacity-40"
+              onClick={() => refetch()}
+              className="mt-5 cursor-pointer rounded-xl bg-[#2F6B4F] px-5 py-3 text-sm font-medium text-white transition-colors hover:bg-[#24543E]"
             >
-              <ChevronRight size={17} />
+              Try Again
             </button>
           </div>
         </div>
+      )}
+
+      {/* ============================================================
+          EMPTY STATE
+          ============================================================ */}
+
+      {!isLoading && !isError && orders.length === 0 && (
+        <div className="flex min-h-[400px] items-center justify-center">
+          <div className="text-center">
+            <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-[#E8F1EC] text-[#2F6B4F]">
+              <ShoppingBag size={28} strokeWidth={1.8} />
+            </div>
+
+            <h2 className="mt-5 text-xl font-semibold text-[#1F2923]">{emptyState.title}</h2>
+
+            <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-[#7A8A80]">
+              {emptyState.description}
+            </p>
+
+            {status === "all" ? (
+              <Link
+                href="/shop"
+                className="mt-5 inline-flex items-center gap-2 rounded-xl bg-[#2F6B4F] px-5 py-3 text-sm font-medium text-white transition-colors hover:bg-[#24543E]"
+              >
+                <ShoppingBag size={17} />
+                Start Shopping
+              </Link>
+            ) : (
+              <button
+                type="button"
+                onClick={() => handleStatusChange("all")}
+                className="mt-5 inline-flex cursor-pointer items-center gap-2 rounded-xl border border-[#D4DCD6] bg-white px-5 py-3 text-sm font-medium text-[#55655B] transition-colors hover:bg-[#F5F7F5]"
+              >
+                <ChevronLeft size={17} />
+                View All Orders
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* ============================================================
+          ORDER LIST
+          ============================================================ */}
+
+      {!isLoading && !isError && orders.length > 0 && (
+        <>
+          <div className="space-y-4">
+            {orders.map((order) => (
+              <article
+                key={order._id}
+                className="rounded-2xl border border-[#E8ECE8] bg-white p-5 sm:p-6"
+              >
+                {/* TOP */}
+
+                <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+                  <div className="flex items-start gap-3">
+                    <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#E8F1EC] text-[#2F6B4F]">
+                      <Package size={20} strokeWidth={1.8} />
+                    </div>
+
+                    <div>
+                      <p className="text-sm font-semibold text-[#334139]">Order #{order._id}</p>
+
+                      <p className="mt-1 text-xs text-[#7A8A80]">{formatDate(order.createdAt)}</p>
+                    </div>
+                  </div>
+
+                  <span
+                    className={`w-fit rounded-full px-3 py-1.5 text-xs font-medium ${getStatusClasses(
+                      order.status
+                    )}`}
+                  >
+                    {formatStatus(order.status)}
+                  </span>
+                </div>
+
+                {/* DIVIDER */}
+
+                <div className="my-5 border-t border-[#E8ECE8]" />
+
+                {/* ORDER INFO */}
+
+                <div className="grid gap-4 sm:grid-cols-3">
+                  <div>
+                    <p className="text-xs text-[#8A968F]">Items</p>
+
+                    <p className="mt-1 text-sm font-medium text-[#334139]">
+                      {order.items.reduce((total, item) => total + item.quantity, 0)} item(s)
+                    </p>
+                  </div>
+
+                  <div>
+                    <p className="text-xs text-[#8A968F]">Delivery</p>
+
+                    <p className="mt-1 text-sm font-medium text-[#334139]">
+                      ৳{order.deliveryCharge.toLocaleString("en-BD")}
+                    </p>
+                  </div>
+
+                  <div>
+                    <p className="text-xs text-[#8A968F]">Total</p>
+
+                    <p className="mt-1 text-sm font-semibold text-[#2F6B4F]">
+                      ৳{order.totalAmount.toLocaleString("en-BD")}
+                    </p>
+                  </div>
+                </div>
+
+                {/* ITEMS PREVIEW */}
+
+                <div className="mt-5 rounded-xl bg-[#F8FBF9] p-4">
+                  <p className="text-xs font-medium text-[#6F8075]">Order items</p>
+
+                  <div className="mt-2 space-y-1">
+                    {order.items.slice(0, 3).map((item) => (
+                      <div
+                        key={`${item.variant}-${item.sku}`}
+                        className="flex items-center justify-between gap-4 text-sm"
+                      >
+                        <span className="min-w-0 truncate text-[#334139]">{item.name}</span>
+
+                        <span className="shrink-0 text-xs text-[#7A8A80]">× {item.quantity}</span>
+                      </div>
+                    ))}
+
+                    {order.items.length > 3 && (
+                      <p className="pt-1 text-xs text-[#7A8A80]">
+                        + {order.items.length - 3} more item(s)
+                      </p>
+                    )}
+                  </div>
+                </div>
+
+                {/* ACTION */}
+
+                <div className="mt-5 flex justify-end">
+                  <Link
+                    href={`/order/${order._id}`}
+                    className="inline-flex items-center justify-center rounded-xl bg-[#2F6B4F] px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-[#24543E]"
+                  >
+                    View Details
+                  </Link>
+                </div>
+              </article>
+            ))}
+          </div>
+
+          {/* PAGINATION */}
+
+          {pagination && pagination.totalPages > 1 && (
+            <div className="mt-7 flex items-center justify-between border-t border-[#E8ECE8] pt-5">
+              <p className="text-xs text-[#7A8A80]">
+                Page {pagination.page} of {pagination.totalPages}
+              </p>
+
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  disabled={pagination.page <= 1}
+                  onClick={() => setPage((current) => current - 1)}
+                  className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg border border-[#E8ECE8] bg-white text-[#6F8075] transition-colors hover:bg-[#F8FBF9] disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  <ChevronLeft size={17} />
+                </button>
+
+                <button
+                  type="button"
+                  disabled={pagination.page >= pagination.totalPages}
+                  onClick={() => setPage((current) => current + 1)}
+                  className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg border border-[#E8ECE8] bg-white text-[#6F8075] transition-colors hover:bg-[#F8FBF9] disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  <ChevronRight size={17} />
+                </button>
+              </div>
+            </div>
+          )}
+        </>
       )}
     </main>
   );

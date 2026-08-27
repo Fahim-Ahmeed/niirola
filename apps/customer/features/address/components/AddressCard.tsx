@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, useState } from "react";
 import { X } from "lucide-react";
 
 import type {
@@ -42,52 +42,47 @@ const initialForm: FormState = {
   isDefault: false,
 };
 
+const getFormFromAddress = (address: Address): FormState => ({
+  firstName: address.firstName,
+  lastName: address.lastName,
+  phone: address.phone,
+  division: address.division,
+  district: address.district,
+  area: address.area,
+  addressLine: address.addressLine,
+  postalCode: address.postalCode ?? "",
+  label: address.label,
+  isDefault: address.isDefault,
+});
+
 export default function AddressForm({
   onSubmit,
   onCancel,
   isSubmitting = false,
   editingAddress = null,
 }: AddressFormProps) {
-  const [form, setForm] = useState<FormState>(initialForm);
+  /*
+   * =====================================================
+   * INITIAL FORM
+   * =====================================================
+   *
+   * The initial state is derived from editingAddress only
+   * when the component is mounted.
+   *
+   * The parent should remount this component when switching
+   * between add/edit modes.
+   */
+
+  const [form, setForm] = useState<FormState>(() =>
+    editingAddress ? getFormFromAddress(editingAddress) : initialForm
+  );
+
   const [error, setError] = useState("");
 
   /*
-   * ==========================================
-   * POPULATE FORM
-   * ==========================================
-   *
-   * Edit mode:
-   * Existing address data is loaded into the form.
-   *
-   * Add mode:
-   * Form is reset to initial values.
-   */
-
-  useEffect(() => {
-    if (editingAddress) {
-      setForm({
-        firstName: editingAddress.firstName,
-        lastName: editingAddress.lastName,
-        phone: editingAddress.phone,
-        division: editingAddress.division,
-        district: editingAddress.district,
-        area: editingAddress.area,
-        addressLine: editingAddress.addressLine,
-        postalCode: editingAddress.postalCode ?? "",
-        label: editingAddress.label,
-        isDefault: editingAddress.isDefault,
-      });
-    } else {
-      setForm(initialForm);
-    }
-
-    setError("");
-  }, [editingAddress]);
-
-  /*
-   * ==========================================
+   * =====================================================
    * UPDATE FIELD
-   * ==========================================
+   * =====================================================
    */
 
   const updateField = <K extends keyof FormState>(field: K, value: FormState[K]) => {
@@ -98,9 +93,9 @@ export default function AddressForm({
   };
 
   /*
-   * ==========================================
+   * =====================================================
    * SUBMIT
-   * ==========================================
+   * =====================================================
    */
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
@@ -140,6 +135,12 @@ export default function AddressForm({
       setError("Unable to save address. Please try again.");
     }
   };
+
+  /*
+   * =====================================================
+   * RENDER
+   * =====================================================
+   */
 
   return (
     <section className="rounded-2xl border border-[#E8ECE8] bg-white p-5 sm:p-6">
@@ -478,20 +479,20 @@ export default function AddressForm({
                   onClick={() => updateField("label", label)}
                   disabled={isSubmitting}
                   className={`
-                      cursor-pointer
-                      rounded-xl
-                      border
-                      px-4
-                      py-2
-                      text-sm
-                      font-medium
-                      transition-colors
-                      ${
-                        isSelected
-                          ? "border-[#2F6B4F] bg-[#E8F1EC] text-[#2F6B4F]"
-                          : "border-[#D4DCD6] bg-white text-[#6F8075] hover:border-[#AEBBB2] hover:bg-[#F7F9F7]"
-                      }
-                    `}
+                    cursor-pointer
+                    rounded-xl
+                    border
+                    px-4
+                    py-2
+                    text-sm
+                    font-medium
+                    transition-colors
+                    ${
+                      isSelected
+                        ? "border-[#2F6B4F] bg-[#E8F1EC] text-[#2F6B4F]"
+                        : "border-[#D4DCD6] bg-white text-[#6F8075] hover:border-[#AEBBB2] hover:bg-[#F7F9F7]"
+                    }
+                  `}
                 >
                   {label}
                 </button>

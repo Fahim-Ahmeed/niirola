@@ -25,6 +25,7 @@ export const loginWithGoogle = async (idToken: string) => {
   const googleId = payload.sub;
   const email = payload.email;
   const name = payload.name;
+  const picture = payload.picture;
 
   if (!googleId || !email || !name) {
     throw new Error('INVALID_GOOGLE_ACCOUNT_DATA');
@@ -34,7 +35,11 @@ export const loginWithGoogle = async (idToken: string) => {
     throw new Error('GOOGLE_EMAIL_NOT_VERIFIED');
   }
 
-  // First: find existing Google account by Google's stable ID.
+  // ------------------------------------
+  // First: find existing Google account
+  // by Google's stable ID.
+  // ------------------------------------
+
   let user = await User.findOne({
     googleId,
   });
@@ -43,8 +48,32 @@ export const loginWithGoogle = async (idToken: string) => {
     if (!user.isActive) {
       throw new Error('ACCOUNT_INACTIVE');
     }
+
+    // ------------------------------------
+    // Sync Google profile image
+    // ------------------------------------
+    //
+    // Do not overwrite a user-uploaded image.
+    //
+
+    if (
+      picture &&
+      (!user.profileImage ||
+        user.profileImage.source === 'google' ||
+        user.profileImage.source === 'default')
+    ) {
+      user.profileImage = {
+        url: picture,
+        source: 'google',
+      };
+
+      await user.save();
+    }
   } else {
-    // Existing local account with same email.
+    // ------------------------------------
+    // Existing local account with same email
+    // ------------------------------------
+
     const existingUser = await User.findOne({
       email: email.toLowerCase(),
     });
@@ -52,6 +81,10 @@ export const loginWithGoogle = async (idToken: string) => {
     if (existingUser) {
       throw new Error('EMAIL_ALREADY_REGISTERED');
     }
+
+    // ------------------------------------
+    // Create new Google user
+    // ------------------------------------
 
     user = await User.create({
       name,
@@ -61,8 +94,19 @@ export const loginWithGoogle = async (idToken: string) => {
       isEmailVerified: true,
       isActive: true,
       role: 'customer',
+
+      ...(picture && {
+        profileImage: {
+          url: picture,
+          source: 'google',
+        },
+      }),
     });
   }
+
+  // ------------------------------------
+  // Generate Access Token
+  // ------------------------------------
 
   const accessToken = generateAccessToken({
     userId: user._id.toString(),
@@ -71,11 +115,14 @@ export const loginWithGoogle = async (idToken: string) => {
 
   return {
     accessToken,
+
     user: {
       id: user._id,
       name: user.name,
       email: user.email,
       role: user.role,
+      authProvider: user.authProvider,
+      profileImage: user.profileImage ?? null,
       isEmailVerified: user.isEmailVerified,
       isActive: user.isActive,
     },

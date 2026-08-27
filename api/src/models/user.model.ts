@@ -2,16 +2,26 @@ import mongoose, { Document, Model } from 'mongoose';
 
 export type UserRole = 'customer' | 'admin';
 export type AuthProvider = 'local' | 'google';
+export type ProfileImageSource = 'google' | 'uploaded' | 'default';
 
 export interface IUser extends Document {
   name: string;
   email: string;
   password?: string;
+
   role: UserRole;
   authProvider: AuthProvider;
   googleId?: string;
+
+  profileImage?: {
+    url: string;
+    publicId?: string;
+    source: ProfileImageSource;
+  };
+
   isEmailVerified: boolean;
   isActive: boolean;
+
   createdAt: Date;
   updatedAt: Date;
 }
@@ -56,6 +66,23 @@ const userSchema = new mongoose.Schema<IUser>(
       unique: true,
       sparse: true,
       index: true,
+    },
+
+    profileImage: {
+      url: {
+        type: String,
+        trim: true,
+      },
+
+      publicId: {
+        type: String,
+        trim: true,
+      },
+
+      source: {
+        type: String,
+        enum: ['google', 'uploaded', 'default'],
+      },
     },
 
     isEmailVerified: {

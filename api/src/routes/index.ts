@@ -12,9 +12,12 @@ import shippingRoutes from './shipping.routes';
 import checkoutRoutes from './checkout.route';
 import paymentRoutes from './payment.route';
 import orderRoutes from './order.route';
+import userRoutes from './user.route';
+
 const router = Router();
 
 router.use('/auth', authRoutes);
+router.use('/user', userRoutes);
 router.use('/admin', adminRoutes);
 router.use('/product', productRoutes);
 router.use('/brands', brandRoutes);
