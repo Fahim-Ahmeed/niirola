@@ -9,6 +9,7 @@ import {
   getAllOrders,
   getAdminOrder,
   updateOrderStatus,
+  getMyOrderTracking,
 } from '../services/order.service';
 
 type OrderIdParams = {
@@ -134,11 +135,34 @@ export const updateOrderStatusController = async (
   req: AuthenticatedRequest & Request<OrderIdParams>,
   res: Response,
 ) => {
-  const order = await updateOrderStatus(req.params.orderId, req.body);
+  const adminUserId = req.user!.userId;
 
+  const order = await updateOrderStatus(req.params.orderId, req.body, adminUserId);
   res.status(200).json({
     success: true,
     message: 'Order status updated successfully',
     data: order,
+  });
+};
+/*
+ * ============================================================
+ * CUSTOMER
+ * GET ORDER TRACKING
+ * ============================================================
+ *
+ * GET /orders/:orderId/tracking
+ */
+
+export const getMyOrderTrackingController = async (
+  req: AuthenticatedRequest & Request<OrderIdParams>,
+  res: Response,
+) => {
+  const userId = req.user!.userId;
+
+  const result = await getMyOrderTracking(userId, req.params.orderId);
+
+  res.status(200).json({
+    success: true,
+    data: result,
   });
 };

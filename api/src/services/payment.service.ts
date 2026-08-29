@@ -576,6 +576,18 @@ const completePaymentTransaction = async (
      */
     currentOrder.status = 'confirmed';
 
+    currentOrder.trackingHistory.push({
+      status: 'confirmed',
+
+      note: 'Payment received successfully. Your order has been confirmed.',
+
+      timestamp: new Date(),
+
+      updatedBy: null,
+
+      source: 'SYSTEM',
+    });
+
     await currentOrder.save({
       session,
     });

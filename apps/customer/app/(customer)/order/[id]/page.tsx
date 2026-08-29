@@ -1,5 +1,4 @@
 "use client";
-
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { AlertCircle, ArrowLeft, CheckCircle2, CreditCard, Package, XCircle } from "lucide-react";
@@ -7,14 +6,27 @@ import { use, useState } from "react";
 
 import { useCancelOrder, useOrder } from "@/features/order/hooks/useOrder";
 import { useInitiatePayment } from "@/features/payment/hooks/usePayment";
+import OrderTracking from "@/features/order/components/OrderTracking";
 
 import type { OrderStatus } from "@/features/order/types/order.types";
+
+/*
+ * ============================================================
+ * TYPES
+ * ============================================================
+ */
 
 interface OrderDetailsPageProps {
   params: Promise<{
     id: string;
   }>;
 }
+
+/*
+ * ============================================================
+ * STATUS STYLES
+ * ============================================================
+ */
 
 const getStatusClasses = (status: OrderStatus) => {
   switch (status) {
@@ -30,6 +42,9 @@ const getStatusClasses = (status: OrderStatus) => {
     case "shipped":
       return "bg-[#F4EEDF] text-[#8A6A35]";
 
+    case "out_for_delivery":
+      return "bg-[#F6E9E7] text-[#B9827D]";
+
     case "delivered":
       return "bg-[#E8F1EC] text-[#24543E]";
 
@@ -41,9 +56,25 @@ const getStatusClasses = (status: OrderStatus) => {
   }
 };
 
+/*
+ * ============================================================
+ * FORMAT STATUS
+ * ============================================================
+ */
+
 const formatStatus = (status: OrderStatus) => {
+  if (status === "out_for_delivery") {
+    return "Out for Delivery";
+  }
+
   return status.charAt(0).toUpperCase() + status.slice(1);
 };
+
+/*
+ * ============================================================
+ * FORMAT DATE
+ * ============================================================
+ */
 
 const formatDate = (date: string) => {
   return new Date(date).toLocaleDateString("en-BD", {
@@ -53,10 +84,22 @@ const formatDate = (date: string) => {
   });
 };
 
+/*
+ * ============================================================
+ * ORDER DETAILS PAGE
+ * ============================================================
+ */
+
 export default function OrderDetailsPage({ params }: OrderDetailsPageProps) {
   const { id } = use(params);
 
   const searchParams = useSearchParams();
+
+  /*
+   * ============================================================
+   * LOCAL STATE
+   * ============================================================
+   */
 
   const [showCancelModal, setShowCancelModal] = useState(false);
   const [cancelSuccess, setCancelSuccess] = useState(false);
@@ -65,22 +108,37 @@ export default function OrderDetailsPage({ params }: OrderDetailsPageProps) {
 
   /*
    * ============================================================
-   * ORDER CREATED SUCCESS STATE
+   * ORDER CREATED SUCCESS
    * ============================================================
    *
    * Checkout redirects to:
    *
    * /order/:id?created=true
-   *
-   * We keep the query parameter so the success message
-   * remains visible after the redirect.
    */
 
   const orderCreated = searchParams.get("created") === "true";
 
+  /*
+   * ============================================================
+   * ORDER
+   * ============================================================
+   */
+
   const { order, payment, isLoading, isError, refetch } = useOrder(id);
 
+  /*
+   * ============================================================
+   * CANCEL ORDER
+   * ============================================================
+   */
+
   const { cancelOrder, isCancelling } = useCancelOrder();
+
+  /*
+   * ============================================================
+   * PAYMENT
+   * ============================================================
+   */
 
   const { initiatePayment, isLoading: isInitiating } = useInitiatePayment();
 
@@ -154,7 +212,7 @@ export default function OrderDetailsPage({ params }: OrderDetailsPageProps) {
       }).unwrap();
 
       /*
-       * Backend response:
+       * Expected backend response:
        *
        * {
        *   success: true,
@@ -231,6 +289,8 @@ export default function OrderDetailsPage({ params }: OrderDetailsPageProps) {
           </div>
 
           <div className="h-52 rounded-2xl bg-[#F3F6F4]" />
+
+          <div className="h-64 rounded-2xl bg-[#F3F6F4]" />
         </div>
       </main>
     );
@@ -286,7 +346,9 @@ export default function OrderDetailsPage({ params }: OrderDetailsPageProps) {
   return (
     <>
       <main className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6 lg:px-8">
-        {/* BACK */}
+        {/* ======================================================
+            BACK
+            ====================================================== */}
 
         <Link
           href="/order"
@@ -296,7 +358,9 @@ export default function OrderDetailsPage({ params }: OrderDetailsPageProps) {
           Back to Orders
         </Link>
 
-        {/* ORDER CREATED SUCCESS */}
+        {/* ======================================================
+            ORDER CREATED SUCCESS
+            ====================================================== */}
 
         {orderCreated && (
           <div className="mt-6 flex items-start gap-3 rounded-2xl border border-[#CFE3D7] bg-[#E8F1EC] p-4">
@@ -315,7 +379,9 @@ export default function OrderDetailsPage({ params }: OrderDetailsPageProps) {
           </div>
         )}
 
-        {/* HEADER */}
+        {/* ======================================================
+            HEADER
+            ====================================================== */}
 
         <div className="mt-6 rounded-2xl border border-[#E8ECE8] bg-white p-5 sm:p-6">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
@@ -345,7 +411,9 @@ export default function OrderDetailsPage({ params }: OrderDetailsPageProps) {
           </div>
         </div>
 
-        {/* CANCEL SUCCESS */}
+        {/* ======================================================
+            CANCEL SUCCESS
+            ====================================================== */}
 
         {cancelSuccess && order.status === "cancelled" && (
           <div className="mt-6 flex items-start gap-3 rounded-2xl border border-[#CFE3D7] bg-[#E8F1EC] p-4">
@@ -361,10 +429,14 @@ export default function OrderDetailsPage({ params }: OrderDetailsPageProps) {
           </div>
         )}
 
-        {/* CONTENT */}
+        {/* ======================================================
+            CONTENT
+            ====================================================== */}
 
         <div className="mt-6 grid gap-6 lg:grid-cols-3">
-          {/* ORDER ITEMS */}
+          {/* ====================================================
+              ORDER ITEMS
+              ==================================================== */}
 
           <section className="rounded-2xl border border-[#E8ECE8] bg-white p-5 sm:p-6 lg:col-span-2">
             <h2 className="text-base font-semibold text-[#1F2923]">Order Items</h2>
@@ -399,7 +471,9 @@ export default function OrderDetailsPage({ params }: OrderDetailsPageProps) {
             </div>
           </section>
 
-          {/* ORDER SUMMARY */}
+          {/* ====================================================
+              ORDER SUMMARY
+              ==================================================== */}
 
           <section className="rounded-2xl border border-[#E8ECE8] bg-white p-5 sm:p-6">
             <h2 className="text-base font-semibold text-[#1F2923]">Order Summary</h2>
@@ -503,7 +577,9 @@ export default function OrderDetailsPage({ params }: OrderDetailsPageProps) {
           </section>
         </div>
 
-        {/* SHIPPING ADDRESS */}
+        {/* ======================================================
+            SHIPPING ADDRESS
+            ====================================================== */}
 
         <section className="mt-6 rounded-2xl border border-[#E8ECE8] bg-white p-5 sm:p-6">
           <h2 className="text-base font-semibold text-[#1F2923]">Shipping Address</h2>
@@ -553,7 +629,9 @@ export default function OrderDetailsPage({ params }: OrderDetailsPageProps) {
           </div>
         </section>
 
-        {/* DELIVERY INFORMATION */}
+        {/* ======================================================
+            DELIVERY INFORMATION
+            ====================================================== */}
 
         <section className="mt-6 rounded-2xl border border-[#E8ECE8] bg-white p-5 sm:p-6">
           <h2 className="text-base font-semibold text-[#1F2923]">Delivery Information</h2>
@@ -574,10 +652,48 @@ export default function OrderDetailsPage({ params }: OrderDetailsPageProps) {
                 {formatStatus(order.status)}
               </p>
             </div>
+
+            {order.carrier && (
+              <div>
+                <p className="text-xs text-[#8A968F]">Carrier</p>
+
+                <p className="mt-1 text-sm font-medium text-[#334139]">{order.carrier}</p>
+              </div>
+            )}
+
+            {order.trackingNumber && (
+              <div>
+                <p className="text-xs text-[#8A968F]">Tracking Number</p>
+
+                <p className="mt-1 break-all text-sm font-medium text-[#334139]">
+                  {order.trackingNumber}
+                </p>
+              </div>
+            )}
+
+            {order.estimatedDeliveryDate && (
+              <div>
+                <p className="text-xs text-[#8A968F]">Estimated Delivery Date</p>
+
+                <p className="mt-1 text-sm font-medium text-[#334139]">
+                  {formatDate(order.estimatedDeliveryDate)}
+                </p>
+              </div>
+            )}
           </div>
         </section>
 
-        {/* CANCEL ORDER */}
+        {/* ======================================================
+            ORDER TRACKING
+            ====================================================== */}
+
+        <div className="mt-6">
+          <OrderTracking orderId={id} />
+        </div>
+
+        {/* ======================================================
+            CANCEL ORDER
+            ====================================================== */}
 
         {order.status === "pending" && (
           <div className="mt-6 flex justify-end">
@@ -596,7 +712,9 @@ export default function OrderDetailsPage({ params }: OrderDetailsPageProps) {
           </div>
         )}
 
-        {/* CANCEL ERROR */}
+        {/* ======================================================
+            CANCEL ERROR
+            ====================================================== */}
 
         {cancelError && (
           <div className="mt-4 flex justify-end">
@@ -607,9 +725,9 @@ export default function OrderDetailsPage({ params }: OrderDetailsPageProps) {
         )}
       </main>
 
-      {/* ============================================================
+      {/* ========================================================
           CANCEL CONFIRMATION MODAL
-          ============================================================ */}
+          ======================================================== */}
 
       {showCancelModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4">

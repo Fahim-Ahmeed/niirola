@@ -236,6 +236,20 @@ export const checkout = async (userId: string, data: CheckoutInput) => {
           totalAmount,
 
           status: 'pending',
+
+          /*
+           * Initial order tracking event
+           */
+
+          trackingHistory: [
+            {
+              status: 'pending',
+              note: 'Order placed successfully.',
+              timestamp: new Date(),
+              updatedBy: null,
+              source: 'SYSTEM',
+            },
+          ],
         },
       ],
       {

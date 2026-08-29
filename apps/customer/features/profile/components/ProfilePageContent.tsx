@@ -24,9 +24,11 @@ export default function ProfilePageContent() {
     return (
       <div className="space-y-6">
         {/* Profile Header Skeleton */}
+
         <div className="h-28 animate-pulse rounded-2xl bg-gray-100" />
 
         {/* Summary Skeleton */}
+
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
           {Array.from({ length: 6 }).map((_, index) => (
             <div key={index} className="h-24 animate-pulse rounded-xl bg-gray-100" />
@@ -34,8 +36,10 @@ export default function ProfilePageContent() {
         </div>
 
         {/* Content Skeleton */}
+
         <div className="grid gap-6 lg:grid-cols-2">
           <div className="h-80 animate-pulse rounded-2xl bg-gray-100" />
+
           <div className="h-80 animate-pulse rounded-2xl bg-gray-100" />
         </div>
       </div>
@@ -88,6 +92,7 @@ export default function ProfilePageContent() {
    * Actual order route:
    * /order/:orderId
    */
+
   const handleViewOrder = (orderId: string) => {
     router.push(`/order/${orderId}`);
   };
@@ -97,6 +102,7 @@ export default function ProfilePageContent() {
    *
    * "All Orders" has no status query.
    */
+
   const handleViewAllOrders = () => {
     router.push("/order");
   };
@@ -109,27 +115,15 @@ export default function ProfilePageContent() {
    * Delivered  -> /order?status=delivered
    * Cancelled  -> /order?status=cancelled
    */
+
   const handleViewOrderStatus = (status: OrderStatus) => {
     router.push(`/order?status=${status}`);
   };
 
   /**
-   * Address summary -> Address page
-   */
-  const handleViewAddresses = () => {
-    router.push("/addresses");
-  };
-
-  /**
-   * Default address -> Edit address
-   */
-  const handleEditAddress = (addressId: string) => {
-    router.push(`addresses/${addressId}/edit`);
-  };
-
-  /**
    * Profile header -> Edit profile
    */
+
   const handleEditProfile = () => {
     router.push("/profile/edit");
   };

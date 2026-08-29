@@ -1,5 +1,43 @@
 import { Schema, model, Types } from 'mongoose';
 
+/*
+ * ============================================================
+ * ORDER STATUS
+ * ============================================================
+ */
+
+export const ORDER_STATUSES = [
+  'pending',
+  'confirmed',
+  'processing',
+  'shipped',
+  'out_for_delivery',
+  'delivered',
+  'cancelled',
+] as const;
+
+export type OrderStatus = (typeof ORDER_STATUSES)[number];
+
+/*
+ * ============================================================
+ * TRACKING UPDATE SOURCE
+ * ============================================================
+ *
+ * SYSTEM   → payment / checkout / automated action
+ * ADMIN    → admin manually updated the order
+ * CUSTOMER → customer cancelled the order
+ */
+
+export const TRACKING_UPDATE_SOURCES = ['SYSTEM', 'ADMIN', 'CUSTOMER'] as const;
+
+export type TrackingUpdateSource = (typeof TRACKING_UPDATE_SOURCES)[number];
+
+/*
+ * ============================================================
+ * ORDER ITEM
+ * ============================================================
+ */
+
 const orderItemSchema = new Schema(
   {
     product: {
@@ -43,6 +81,12 @@ const orderItemSchema = new Schema(
     _id: false,
   },
 );
+
+/*
+ * ============================================================
+ * SHIPPING ADDRESS
+ * ============================================================
+ */
 
 const shippingAddressSchema = new Schema(
   {
@@ -105,6 +149,56 @@ const shippingAddressSchema = new Schema(
   },
 );
 
+/*
+ * ============================================================
+ * TRACKING HISTORY
+ * ============================================================
+ */
+
+const trackingHistorySchema = new Schema(
+  {
+    status: {
+      type: String,
+      enum: ORDER_STATUSES,
+      required: true,
+    },
+
+    note: {
+      type: String,
+      trim: true,
+      maxlength: 500,
+    },
+
+    timestamp: {
+      type: Date,
+      default: Date.now,
+      required: true,
+    },
+
+    updatedBy: {
+      type: Types.ObjectId,
+      ref: 'User',
+      default: null,
+    },
+
+    source: {
+      type: String,
+      enum: TRACKING_UPDATE_SOURCES,
+      required: true,
+      default: 'SYSTEM',
+    },
+  },
+  {
+    _id: false,
+  },
+);
+
+/*
+ * ============================================================
+ * ORDER
+ * ============================================================
+ */
+
 const orderSchema = new Schema(
   {
     user: {
@@ -157,10 +251,51 @@ const orderSchema = new Schema(
       min: 0,
     },
 
+    /*
+     * ========================================================
+     * CURRENT ORDER STATUS
+     * ========================================================
+     */
+
     status: {
       type: String,
-      enum: ['pending', 'confirmed', 'processing', 'shipped', 'delivered', 'cancelled'],
+      enum: ORDER_STATUSES,
       default: 'pending',
+    },
+
+    /*
+     * ========================================================
+     * DELIVERY / TRACKING INFORMATION
+     * ========================================================
+     */
+
+    trackingNumber: {
+      type: String,
+      trim: true,
+      uppercase: true,
+      default: null,
+    },
+
+    carrier: {
+      type: String,
+      trim: true,
+      default: null,
+    },
+
+    estimatedDeliveryDate: {
+      type: Date,
+      default: null,
+    },
+
+    /*
+     * ========================================================
+     * STATUS HISTORY
+     * ========================================================
+     */
+
+    trackingHistory: {
+      type: [trackingHistorySchema],
+      default: [],
     },
   },
   {
@@ -168,6 +303,15 @@ const orderSchema = new Schema(
   },
 );
 
+/*
+ * ============================================================
+ * INDEXES
+ * ============================================================
+ */
+
 orderSchema.index({ user: 1 });
+orderSchema.index({ status: 1 });
+orderSchema.index({ trackingNumber: 1 });
+orderSchema.index({ createdAt: -1 });
 
 export const Order = model('Order', orderSchema);

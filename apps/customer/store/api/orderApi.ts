@@ -1,6 +1,16 @@
 import { baseApi } from "@/store/api/baseApi";
 
-import type { MyOrdersResponse, OrderDetailsResponse } from "@/features/order/types/order.types";
+import type {
+  MyOrdersResponse,
+  OrderDetailsResponse,
+  OrderTrackingResponse,
+} from "@/features/order/types/order.types";
+
+/*
+ * ============================================================
+ * TYPES
+ * ============================================================
+ */
 
 export interface GetOrdersParams {
   page?: number;
@@ -18,6 +28,12 @@ interface ApiResponse<T> {
   success: boolean;
   data: T;
 }
+
+/*
+ * ============================================================
+ * ORDER API
+ * ============================================================
+ */
 
 export const orderApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
@@ -66,6 +82,38 @@ export const orderApi = baseApi.injectEndpoints({
 
     /*
      * ============================================================
+     * GET MY ORDER TRACKING
+     * ============================================================
+     *
+     * GET /orders/:orderId/tracking
+     *
+     * Returns:
+     * - orderId
+     * - current status
+     * - tracking number
+     * - carrier
+     * - estimated delivery date
+     * - estimated delivery days
+     * - tracking history
+     * - createdAt
+     * - updatedAt
+     */
+
+    getMyOrderTracking: builder.query<OrderTrackingResponse, string>({
+      query: (orderId) => ({
+        url: `/orders/${orderId}/tracking`,
+        method: "GET",
+      }),
+
+      transformResponse: (response: ApiResponse<OrderTrackingResponse>): OrderTrackingResponse => {
+        return response.data;
+      },
+
+      providesTags: (_result, _error, orderId) => [{ type: "Order", id: orderId }],
+    }),
+
+    /*
+     * ============================================================
      * CANCEL ORDER
      * ============================================================
      *
@@ -85,4 +133,15 @@ export const orderApi = baseApi.injectEndpoints({
   overrideExisting: false,
 });
 
-export const { useGetMyOrdersQuery, useGetMyOrderQuery, useCancelMyOrderMutation } = orderApi;
+/*
+ * ============================================================
+ * GENERATED HOOKS
+ * ============================================================
+ */
+
+export const {
+  useGetMyOrdersQuery,
+  useGetMyOrderQuery,
+  useGetMyOrderTrackingQuery,
+  useCancelMyOrderMutation,
+} = orderApi;

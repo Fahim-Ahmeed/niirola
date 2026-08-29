@@ -4,10 +4,14 @@ import Link from "next/link";
 import { AlertCircle, ChevronLeft, ChevronRight, Package, ShoppingBag } from "lucide-react";
 import { useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-
 import { useOrders } from "@/features/order/hooks/useOrder";
-
 import type { OrderStatus } from "@/features/order/types/order.types";
+
+/*
+ * ============================================================
+ * STATUS OPTIONS
+ * ============================================================
+ */
 
 const statusOptions: Array<{
   label: string;
@@ -18,9 +22,16 @@ const statusOptions: Array<{
   { label: "Confirmed", value: "confirmed" },
   { label: "Processing", value: "processing" },
   { label: "Shipped", value: "shipped" },
+  { label: "Out for Delivery", value: "out_for_delivery" },
   { label: "Delivered", value: "delivered" },
   { label: "Cancelled", value: "cancelled" },
 ];
+
+/*
+ * ============================================================
+ * STATUS STYLES
+ * ============================================================
+ */
 
 const getStatusClasses = (status: OrderStatus) => {
   switch (status) {
@@ -36,6 +47,9 @@ const getStatusClasses = (status: OrderStatus) => {
     case "shipped":
       return "bg-[#F4EEDF] text-[#8A6A35]";
 
+    case "out_for_delivery":
+      return "bg-[#F6E9E7] text-[#B9827D]";
+
     case "delivered":
       return "bg-[#E8F1EC] text-[#24543E]";
 
@@ -47,9 +61,25 @@ const getStatusClasses = (status: OrderStatus) => {
   }
 };
 
+/*
+ * ============================================================
+ * FORMAT STATUS
+ * ============================================================
+ */
+
 const formatStatus = (status: OrderStatus) => {
+  if (status === "out_for_delivery") {
+    return "Out for Delivery";
+  }
+
   return status.charAt(0).toUpperCase() + status.slice(1);
 };
+
+/*
+ * ============================================================
+ * FORMAT DATE
+ * ============================================================
+ */
 
 const formatDate = (date: string) => {
   return new Date(date).toLocaleDateString("en-BD", {
@@ -58,6 +88,12 @@ const formatDate = (date: string) => {
     day: "numeric",
   });
 };
+
+/*
+ * ============================================================
+ * EMPTY STATE
+ * ============================================================
+ */
 
 const getEmptyStateContent = (status: OrderStatus | "all") => {
   switch (status) {
@@ -85,6 +121,12 @@ const getEmptyStateContent = (status: OrderStatus | "all") => {
         description: "You don't have any orders that have been shipped yet.",
       };
 
+    case "out_for_delivery":
+      return {
+        title: "No Orders Out for Delivery",
+        description: "You don't have any orders currently out for delivery.",
+      };
+
     case "delivered":
       return {
         title: "No Delivered Orders",
@@ -105,9 +147,17 @@ const getEmptyStateContent = (status: OrderStatus | "all") => {
   }
 };
 
+/*
+ * ============================================================
+ * ORDERS PAGE
+ * ============================================================
+ */
+
 export default function OrdersPage() {
   const router = useRouter();
+
   const pathname = usePathname();
+
   const searchParams = useSearchParams();
 
   /*
@@ -124,6 +174,7 @@ export default function OrdersPage() {
       value === "confirmed" ||
       value === "processing" ||
       value === "shipped" ||
+      value === "out_for_delivery" ||
       value === "delivered" ||
       value === "cancelled"
     );
@@ -131,7 +182,7 @@ export default function OrdersPage() {
 
   /*
    * ============================================================
-   * STATE
+   * PAGINATION STATE
    * ============================================================
    */
 
@@ -142,13 +193,11 @@ export default function OrdersPage() {
    * STATUS
    * ============================================================
    *
-   * URL is the source of truth.
+   * URL remains the source of truth.
    *
    * /order
-   *                  -> all
-   *
    * /order?status=delivered
-   *                  -> delivered
+   * /order?status=out_for_delivery
    */
 
   const status: OrderStatus | "all" = isValidStatus(urlStatus) ? urlStatus : "all";
@@ -157,11 +206,6 @@ export default function OrdersPage() {
    * ============================================================
    * ORDERS QUERY
    * ============================================================
-   *
-   * Backend:
-   * /api/v1/orders
-   * /api/v1/orders?status=pending
-   * /api/v1/orders?status=delivered
    */
 
   const { orders, pagination, isLoading, isError, refetch } = useOrders({
@@ -174,14 +218,6 @@ export default function OrdersPage() {
    * ============================================================
    * STATUS CHANGE
    * ============================================================
-   *
-   * URL remains the source of truth.
-   *
-   * Filter click:
-   * Delivered
-   *
-   * URL:
-   * /order?status=delivered
    */
 
   const handleStatusChange = (value: OrderStatus | "all") => {
@@ -210,7 +246,9 @@ export default function OrdersPage() {
 
   return (
     <main className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6 lg:px-8">
-      {/* HEADER */}
+      {/* ========================================================
+          HEADER
+          ======================================================== */}
 
       <div className="mb-7">
         <h1 className="text-2xl font-semibold text-[#1F2923] sm:text-3xl">My Orders</h1>
@@ -218,7 +256,9 @@ export default function OrdersPage() {
         <p className="mt-1 text-sm text-[#7A8A80]">View and track your orders.</p>
       </div>
 
-      {/* STATUS FILTER */}
+      {/* ========================================================
+          STATUS FILTER
+          ======================================================== */}
 
       <div className="mb-6 overflow-x-auto">
         <div className="flex min-w-max gap-2">
@@ -252,9 +292,9 @@ export default function OrdersPage() {
         </div>
       </div>
 
-      {/* ============================================================
+      {/* ========================================================
           LOADING
-          ============================================================ */}
+          ======================================================== */}
 
       {isLoading && (
         <div className="animate-pulse space-y-4">
@@ -264,9 +304,9 @@ export default function OrdersPage() {
         </div>
       )}
 
-      {/* ============================================================
+      {/* ========================================================
           ERROR
-          ============================================================ */}
+          ======================================================== */}
 
       {!isLoading && isError && (
         <div className="flex min-h-[400px] items-center justify-center">
@@ -292,9 +332,9 @@ export default function OrdersPage() {
         </div>
       )}
 
-      {/* ============================================================
+      {/* ========================================================
           EMPTY STATE
-          ============================================================ */}
+          ======================================================== */}
 
       {!isLoading && !isError && orders.length === 0 && (
         <div className="flex min-h-[400px] items-center justify-center">
@@ -331,9 +371,9 @@ export default function OrdersPage() {
         </div>
       )}
 
-      {/* ============================================================
+      {/* ========================================================
           ORDER LIST
-          ============================================================ */}
+          ======================================================== */}
 
       {!isLoading && !isError && orders.length > 0 && (
         <>
@@ -398,7 +438,6 @@ export default function OrdersPage() {
                     </p>
                   </div>
                 </div>
-
                 {/* ITEMS PREVIEW */}
 
                 <div className="mt-5 rounded-xl bg-[#F8FBF9] p-4">
@@ -438,7 +477,9 @@ export default function OrdersPage() {
             ))}
           </div>
 
-          {/* PAGINATION */}
+          {/* ======================================================
+              PAGINATION
+              ====================================================== */}
 
           {pagination && pagination.totalPages > 1 && (
             <div className="mt-7 flex items-center justify-between border-t border-[#E8ECE8] pt-5">

@@ -5,7 +5,7 @@ import {
   UpdateOrderStatusInput,
 } from '../validators/order.validators';
 import { Order, Payment, User } from '../models';
-
+import { isValidOrderStatusTransition } from '../utils/order.utils';
 /*
  * ============================================================
  * CUSTOMER
@@ -216,6 +216,14 @@ export const cancelMyOrder = async (userId: string, orderId: string) => {
    * 6. Cancel order
    */
   order.status = 'cancelled';
+
+  order.trackingHistory.push({
+    status: 'cancelled',
+    note: 'Order cancelled by customer.',
+    timestamp: new Date(),
+    updatedBy: new Types.ObjectId(userId),
+    source: 'CUSTOMER',
+  });
 
   await order.save();
 
@@ -430,84 +438,137 @@ export const getAdminOrder = async (orderId: string) => {
  * Admin cannot manually confirm
  * a pending order.
  */
-export const updateOrderStatus = async (orderId: string, data: UpdateOrderStatusInput) => {
+/*
+ * ============================================================
+ * ADMIN
+ * UPDATE ORDER STATUS
+ * ============================================================
+ */
+
+export const updateOrderStatus = async (
+  orderId: string,
+  data: UpdateOrderStatusInput,
+  adminUserId?: string,
+) => {
+  /* * 1. Validate order ID */ if (!Types.ObjectId.isValid(orderId)) {
+    throw new Error('INVALID_ORDER_ID');
+  }
+  /* * 2. Validate admin user ID if provided */ if (
+    adminUserId &&
+    !Types.ObjectId.isValid(adminUserId)
+  ) {
+    throw new Error('INVALID_USER_ID');
+  }
+  /* * 3. Find order */ const order = await Order.findById(orderId);
+  if (!order) {
+    throw new Error('ORDER_NOT_FOUND');
+  }
+  /* * 4. Current + requested status */ const currentStatus = order.status as OrderStatus;
+  const newStatus = data.status;
+  /* * 5. No-op update * * If the requested status is already the current * status, simply return the order. */ if (
+    currentStatus === newStatus
+  ) {
+    return order;
+  }
+  /* * 6. Pending → confirmed is handled * by successful payment. * * Admin cannot manually confirm * an unpaid pending order. */ if (
+    currentStatus === 'pending' &&
+    newStatus === 'confirmed'
+  ) {
+    throw new Error('ORDER_CONFIRMATION_REQUIRES_PAYMENT');
+  }
+  /* * 7. Validate status transition */ if (
+    !isValidOrderStatusTransition(currentStatus, newStatus)
+  ) {
+    throw new Error('INVALID_ORDER_STATUS_TRANSITION');
+  }
+  /* * 8. Shipping validation * * Tracking number and carrier are required * ONLY when the order becomes shipped. * * They are NOT required for: * * confirmed → processing * shipped → out_for_delivery * out_for_delivery → delivered */ if (
+    newStatus === 'shipped'
+  ) {
+    /* * Tracking number */ if (!data.trackingNumber && !order.trackingNumber) {
+      throw new Error('TRACKING_NUMBER_REQUIRED');
+    }
+    /* * Carrier */ if (!data.carrier && !order.carrier) {
+      throw new Error('DELIVERY_CARRIER_REQUIRED');
+    }
+  }
+  /* * 9. Update tracking number * * Only update when a new value is provided. */ if (
+    data.trackingNumber
+  ) {
+    order.trackingNumber = data.trackingNumber;
+  }
+  /* * 10. Update carrier * * Only update when a new value is provided. */ if (data.carrier) {
+    order.carrier = data.carrier;
+  }
+  /* * 11. Update estimated delivery date */ if (data.estimatedDeliveryDate) {
+    order.estimatedDeliveryDate = new Date(data.estimatedDeliveryDate);
+  }
+  /* * 12. Update current status */ order.status = newStatus;
+  /* * 13. Add tracking history */ order.trackingHistory.push({
+    status: newStatus,
+    note: data.note,
+    timestamp: new Date(),
+    updatedBy: adminUserId ? new Types.ObjectId(adminUserId) : null,
+    source: 'ADMIN',
+  });
+  /* * 14. Save */ await order.save();
+  /* * 15. Return updated order */ return order;
+};
+/*
+ * ============================================================
+ * CUSTOMER
+ * GET ORDER TRACKING
+ * ============================================================
+ */
+
+export const getMyOrderTracking = async (userId: string, orderId: string) => {
   /*
-   * 1. Validate order ID
+   * 1. Validate user ID
+   */
+  if (!Types.ObjectId.isValid(userId)) {
+    throw new Error('INVALID_USER_ID');
+  }
+
+  /*
+   * 2. Validate order ID
    */
   if (!Types.ObjectId.isValid(orderId)) {
     throw new Error('INVALID_ORDER_ID');
   }
 
   /*
-   * 2. Find order
+   * 3. Find user's order
    */
-  const order = await Order.findById(orderId);
+  const order = await Order.findOne({
+    _id: orderId,
+    user: userId,
+  }).select(
+    '_id status trackingNumber carrier estimatedDeliveryDate estimatedDeliveryDays trackingHistory createdAt updatedAt',
+  );
 
   if (!order) {
     throw new Error('ORDER_NOT_FOUND');
   }
 
   /*
-   * 3. Current + requested status
+   * 4. Return tracking information
    */
-  const currentStatus = order.status;
-  const newStatus = data.status;
+  return {
+    orderId: order._id,
 
-  /*
-   * 4. No-op update
-   *
-   * If admin sends the same status,
-   * simply return the existing order.
-   */
-  if (currentStatus === newStatus) {
-    return order;
-  }
+    status: order.status,
 
-  /*
-   * 5. Allowed status transitions
-   *
-   * Important:
-   *
-   * pending → confirmed
-   * is handled by successful payment.
-   *
-   * Admin cannot manually perform it.
-   */
-  const allowedTransitions: Record<string, string[]> = {
-    pending: [],
+    trackingNumber: order.trackingNumber,
 
-    confirmed: ['processing'],
+    carrier: order.carrier,
 
-    processing: ['shipped'],
+    estimatedDeliveryDate: order.estimatedDeliveryDate,
 
-    shipped: ['delivered'],
+    estimatedDeliveryDays: order.estimatedDeliveryDays,
 
-    delivered: [],
+    trackingHistory: order.trackingHistory,
 
-    cancelled: [],
+    createdAt: order.createdAt,
+
+    updatedAt: order.updatedAt,
   };
-
-  /*
-   * 6. Get allowed next statuses
-   */
-  const allowedNextStatuses = allowedTransitions[currentStatus] ?? [];
-
-  /*
-   * 7. Validate transition
-   */
-  if (!allowedNextStatuses.includes(newStatus)) {
-    throw new Error('INVALID_ORDER_STATUS_TRANSITION');
-  }
-
-  /*
-   * 8. Update status
-   */
-  order.status = newStatus;
-
-  await order.save();
-
-  /*
-   * 9. Return updated order
-   */
-  return order;
 };
