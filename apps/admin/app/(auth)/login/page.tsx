@@ -1,5 +1,5 @@
 import AdminLoginForm from '@/features/auth/components/AdminLoginForm';
-
+import { Suspense } from 'react';
 export default function AdminLoginPage() {
   return (
     <main className="flex min-h-screen items-center justify-center bg-[#F7F8F5] px-4 py-8">
@@ -15,7 +15,9 @@ export default function AdminLoginPage() {
         </div>
 
         <div className="rounded-2xl border border-[#E1E7E2] bg-white p-6 shadow-sm sm:p-8">
-          <AdminLoginForm />
+          <Suspense fallback={null}>
+            <AdminLoginForm />
+          </Suspense>
         </div>
       </div>
     </main>
