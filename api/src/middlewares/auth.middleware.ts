@@ -1,9 +1,13 @@
 import { NextFunction, Request, Response } from 'express';
 import jwt from 'jsonwebtoken';
 import { env } from '../config/env';
+
 export interface AuthenticatedRequest extends Request {
   user?: { userId: string; role: 'customer' | 'admin' };
+  file?: Express.Multer.File;
+  files?: Express.Multer.File[];
 }
+
 export const authMiddleware = (
   req: AuthenticatedRequest,
   res: Response,
