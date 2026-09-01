@@ -2,6 +2,12 @@ import { Schema, model, Types } from 'mongoose';
 
 const variantImageSchema = new Schema(
   {
+    mediaId: {
+      type: Types.ObjectId,
+      ref: 'Media',
+      required: true,
+    },
+
     url: {
       type: String,
       required: true,
@@ -10,6 +16,7 @@ const variantImageSchema = new Schema(
 
     publicId: {
       type: String,
+      required: true,
       trim: true,
     },
 
@@ -67,7 +74,12 @@ const productVariantSchema = new Schema(
       min: 0,
       default: 0,
     },
-
+    lowStockThreshold: {
+      type: Number,
+      required: true,
+      min: 0,
+      default: 5,
+    },
     attributes: {
       type: Map,
       of: String,

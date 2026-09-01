@@ -2,6 +2,12 @@ import { Schema, model, Types } from 'mongoose';
 
 const productImageSchema = new Schema(
   {
+    mediaId: {
+      type: Types.ObjectId,
+      ref: 'Media',
+      required: true,
+    },
+
     url: {
       type: String,
       required: true,
@@ -10,6 +16,7 @@ const productImageSchema = new Schema(
 
     publicId: {
       type: String,
+      required: true,
       trim: true,
     },
 

@@ -13,7 +13,7 @@ import checkoutRoutes from './checkout.route';
 import paymentRoutes from './payment.route';
 import orderRoutes from './order.route';
 import userRoutes from './user.route';
-
+import mediaRoutes from './media.routes';
 const router = Router();
 
 router.use('/auth', authRoutes);
@@ -30,5 +30,5 @@ router.use('/shipping', shippingRoutes);
 router.use('/checkout', checkoutRoutes);
 router.use('/payment', paymentRoutes);
 router.use('/orders', orderRoutes);
-
+router.use('/media', mediaRoutes);
 export default router;

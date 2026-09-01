@@ -1,7 +1,7 @@
-import { RequestHandler } from 'express';
+import type { RequestHandler } from 'express';
 import { z } from 'zod';
 
-export const validate = (schema: z.ZodType): RequestHandler => {
+export const validate = <T extends z.ZodType>(schema: T): RequestHandler => {
   return (req, _res, next) => {
     const result = schema.safeParse(req.body);
 

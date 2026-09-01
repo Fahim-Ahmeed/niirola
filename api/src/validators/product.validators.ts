@@ -1,18 +1,18 @@
 import { z } from 'zod';
 
+const objectIdSchema = z.string().regex(/^[0-9a-fA-F]{24}$/, 'Invalid media ID');
+
 const productImageSchema = z.object({
-  url: z.string().url('Invalid image URL'),
+  mediaId: objectIdSchema,
 
-  publicId: z.string().trim().optional(),
-
-  alt: z.string().trim().optional(),
+  alt: z.string().trim().max(200, 'Alt text must not exceed 200 characters').optional(),
 
   isPrimary: z.boolean().default(false),
 
   sortOrder: z.number().int().min(0).default(0),
 });
 
-const validatePrimaryImage = (
+const validateProductImages = (
   images: Array<z.infer<typeof productImageSchema>>,
   ctx: z.RefinementCtx,
 ) => {
@@ -22,6 +22,16 @@ const validatePrimaryImage = (
     ctx.addIssue({
       code: z.ZodIssueCode.custom,
       message: 'Only one primary image is allowed',
+      path: ['images'],
+    });
+  }
+
+  const mediaIds = images.map((image) => image.mediaId);
+
+  if (new Set(mediaIds).size !== mediaIds.length) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      message: 'Duplicate media images are not allowed',
       path: ['images'],
     });
   }
@@ -50,7 +60,7 @@ export const createProductValidator = z.object({
 
   category: z.string().regex(/^[0-9a-fA-F]{24}$/, 'Invalid category ID'),
 
-  images: z.array(productImageSchema).default([]).superRefine(validatePrimaryImage),
+  images: z.array(productImageSchema).default([]).superRefine(validateProductImages),
 
   isActive: z.boolean().default(true),
 });

@@ -20,6 +20,8 @@ const errorStatusMap: Record<string, number> = {
   CATEGORY_NAME_ALREADY_EXISTS: 409,
   CATEGORY_SLUG_ALREADY_EXISTS: 409,
   CATEGORY_NOT_FOUND: 404,
+  MEDIA_NOT_ALLOWED_FOR_CATEGORY: 400,
+  CATEGORY_HAS_ACTIVE_PRODUCTS: 409,
 
   // Product
   INVALID_PRODUCT_ID: 400,
@@ -104,6 +106,16 @@ const errorStatusMap: Record<string, number> = {
 
   // Stripe
   STRIPE_GATEWAY_NOT_IMPLEMENTED: 501,
+  // Media
+  // Media
+  INVALID_UPLOADED_BY_ID: 400,
+  INVALID_MEDIA_ID: 400,
+  MEDIA_NOT_FOUND: 404,
+  MEDIA_IN_USE: 409,
+  MEDIA_DELETE_FAILED: 502,
+  MEDIA_NOT_ALLOWED_FOR_PRODUCT: 400,
+  MEDIA_NOT_ALLOWED_FOR_PRODUCT_VARIANT: 400,
+  DUPLICATE_MEDIA_ID: 400,
 };
 
 export const errorHandler = (err: Error, _req: Request, res: Response, _next: NextFunction) => {

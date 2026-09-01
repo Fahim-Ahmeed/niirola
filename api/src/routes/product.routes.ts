@@ -21,11 +21,11 @@ const router = Router();
 
 // Public routes
 router.get('/', getProductsController);
+router.get('/slug/:slug', getProductBySlugController);
 
 router.get('/admin', authMiddleware, adminMiddleware, getAdminProductsController);
 router.post('/:id/reactivate', authMiddleware, adminMiddleware, reactivateProductController);
 router.get('/:id', getProductByIdController);
-router.get('/slug/:slug', getProductBySlugController);
 // Admin routes
 router.post(
   '/',

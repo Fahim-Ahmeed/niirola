@@ -5,6 +5,7 @@ import {
   getCategoryById,
   updateCategory,
   deleteCategory,
+  getCategoryBySlug,
 } from '../services/category.service';
 
 type CategoryIdParams = {
@@ -55,6 +56,21 @@ export const deleteCategoryController = async (req: Request<CategoryIdParams>, r
   res.status(200).json({
     success: true,
     message: 'Category deactivated successfully',
+    data: category,
+  });
+};
+type CategorySlugParams = {
+  slug: string;
+};
+
+export const getCategoryBySlugController = async (
+  req: Request<CategorySlugParams>,
+  res: Response,
+) => {
+  const category = await getCategoryBySlug(req.params.slug);
+
+  res.status(200).json({
+    success: true,
     data: category,
   });
 };

@@ -33,4 +33,10 @@ export const env = {
   paymentCancelUrl: process.env.PAYMENT_CANCEL_URL || '',
 
   paymentIpnUrl: process.env.PAYMENT_IPN_URL || '',
+  // Cloudinary
+  cloudinaryCloudName: process.env.CLOUDINARY_CLOUD_NAME || '',
+
+  cloudinaryApiKey: process.env.CLOUDINARY_API_KEY || '',
+
+  cloudinaryApiSecret: process.env.CLOUDINARY_API_SECRET || '',
 } as const;

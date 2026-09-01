@@ -11,7 +11,7 @@ import {
 import { authMiddleware } from '../middlewares/auth.middleware';
 import { adminMiddleware } from '../middlewares/admin.middleware';
 import { validate } from '../middlewares/validate.middleware';
-
+import { getAdminDashboardController } from '../controllers/dashboard.controller';
 import { updateOrderStatusValidator } from '../validators/order.validators';
 
 const router = Router();
@@ -24,6 +24,12 @@ const router = Router();
 
 router.patch('/users/:userId/role', authMiddleware, adminMiddleware, updateAdminUserRole);
 
+/* * ============================================================ * ADMIN DASHBOARD * ============================================================ */ router.get(
+  '/dashboard',
+  authMiddleware,
+  adminMiddleware,
+  getAdminDashboardController,
+);
 /*
  * ============================================================
  * ADMIN ORDER MANAGEMENT

@@ -1,9 +1,55 @@
 import { Types } from 'mongoose';
+
+import { Media } from '../models/media.model';
 import { Product, ProductVariant } from '../models';
+
 import {
   CreateProductVariantInput,
   UpdateProductVariantInput,
 } from '../validators/product-variant.validators';
+
+const MEDIA_FOLDER = 'niirola/product-variants' as const;
+
+const resolveVariantImages = async (
+  images: CreateProductVariantInput['images'] | UpdateProductVariantInput['images'],
+) => {
+  if (!images) {
+    return undefined;
+  }
+
+  if (images.length === 0) {
+    return [];
+  }
+
+  const mediaIds = images.map((image) => image.mediaId);
+
+  const uniqueMediaIds = [...new Set(mediaIds.map((id) => id.toString()))];
+  const mediaItems = await Media.find({
+    _id: {
+      $in: uniqueMediaIds,
+    },
+    folder: MEDIA_FOLDER,
+    resourceType: 'image',
+  }).lean();
+
+  const mediaMap = new Map(mediaItems.map((media) => [media._id.toString(), media]));
+
+  return images.map((image) => {
+    const media = mediaMap.get(image.mediaId.toString());
+    if (!media) {
+      throw new Error('MEDIA_NOT_ALLOWED_FOR_PRODUCT_VARIANT');
+    }
+
+    return {
+      mediaId: media._id,
+      url: media.secureUrl,
+      publicId: media.publicId,
+      alt: image.alt ?? media.altText,
+      isPrimary: image.isPrimary,
+      sortOrder: image.sortOrder,
+    };
+  });
+};
 
 export const createProductVariant = async (data: CreateProductVariantInput) => {
   if (!Types.ObjectId.isValid(data.product)) {
@@ -29,6 +75,8 @@ export const createProductVariant = async (data: CreateProductVariantInput) => {
     throw new Error('PRODUCT_VARIANT_SKU_ALREADY_EXISTS');
   }
 
+  const resolvedImages = await resolveVariantImages(data.images);
+
   const variant = await ProductVariant.create({
     product: data.product,
     sku: data.sku,
@@ -36,7 +84,7 @@ export const createProductVariant = async (data: CreateProductVariantInput) => {
     discountPrice: data.discountPrice,
     stockQuantity: data.stockQuantity,
     attributes: data.attributes,
-    images: data.images,
+    images: resolvedImages,
     isActive: data.isActive,
   });
 
@@ -108,7 +156,9 @@ export const updateProductVariant = async (variantId: string, data: UpdateProduc
   if (data.sku && data.sku !== variant.sku) {
     const existingSku = await ProductVariant.exists({
       sku: data.sku,
-      _id: { $ne: variantId },
+      _id: {
+        $ne: variantId,
+      },
     });
 
     if (existingSku) {
@@ -125,7 +175,6 @@ export const updateProductVariant = async (variantId: string, data: UpdateProduc
     throw new Error('DISCOUNT_PRICE_CANNOT_BE_GREATER_THAN_PRICE');
   }
 
-  // Variant can only be active if its product is active
   if (data.isActive === true) {
     const productId = data.product ?? variant.product;
 
@@ -139,7 +188,15 @@ export const updateProductVariant = async (variantId: string, data: UpdateProduc
     }
   }
 
-  Object.assign(variant, data);
+  if (data.images !== undefined) {
+    const resolvedImages = await resolveVariantImages(data.images);
+
+    variant.set('images', resolvedImages ?? []);
+  }
+
+  const { images: _images, ...variantData } = data;
+
+  Object.assign(variant, variantData);
 
   return variant.save();
 };
@@ -192,6 +249,7 @@ export const deleteProductVariant = async (variantId: string) => {
 
   return variant;
 };
+
 export const reactivateProductVariant = async (variantId: string) => {
   if (!Types.ObjectId.isValid(variantId)) {
     throw new Error('INVALID_PRODUCT_VARIANT_ID');

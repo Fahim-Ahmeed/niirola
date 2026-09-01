@@ -24,8 +24,10 @@ export const createProductController = async (req: Request, res: Response) => {
   });
 };
 
-export const getProductsController = async (_req: Request, res: Response) => {
-  const products = await getProducts();
+export const getProductsController = async (req: Request, res: Response) => {
+  const category = typeof req.query.category === 'string' ? req.query.category : undefined;
+
+  const products = await getProducts(category);
 
   res.status(200).json({
     success: true,

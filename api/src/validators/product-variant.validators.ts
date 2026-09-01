@@ -3,15 +3,13 @@ import { z } from 'zod';
 const objectIdSchema = z.string().regex(/^[0-9a-fA-F]{24}$/, 'Invalid ID');
 
 const variantImageSchema = z.object({
-  url: z.string().url('Invalid image URL'),
+  mediaId: objectIdSchema,
 
-  publicId: z.string().trim().optional(),
-
-  alt: z.string().trim().optional(),
+  alt: z.string().trim().max(200, 'Alt text must not exceed 200 characters.').optional(),
 
   isPrimary: z.boolean().default(false),
 
-  sortOrder: z.number().int().min(0).default(0),
+  sortOrder: z.number().int().min(0, 'Sort order cannot be negative').default(0),
 });
 
 const validatePrimaryImage = (

@@ -1,5 +1,13 @@
 import { z } from 'zod';
 
+const objectIdSchema = z.string().regex(/^[0-9a-fA-F]{24}$/, 'Invalid ID');
+
+const categoryImageSchema = z.object({
+  mediaId: objectIdSchema,
+
+  alt: z.string().trim().max(200, 'Alt text must not exceed 200 characters').optional(),
+});
+
 export const createCategoryValidator = z.object({
   name: z
     .string()
@@ -18,6 +26,14 @@ export const createCategoryValidator = z.object({
     ),
 
   description: z.string().trim().max(500, 'Description must not exceed 500 characters').optional(),
+
+  /*
+   * Image is optional.
+   *
+   * null means:
+   * remove existing image.
+   */
+  image: categoryImageSchema.nullable().optional(),
 
   isActive: z.boolean().default(true),
 });

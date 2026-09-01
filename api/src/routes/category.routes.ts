@@ -5,6 +5,7 @@ import {
   getCategoryByIdController,
   updateCategoryController,
   deleteCategoryController,
+  getCategoryBySlugController,
 } from '../controllers/category.controller';
 import { authMiddleware } from '../middlewares/auth.middleware';
 import { adminMiddleware } from '../middlewares/admin.middleware';
@@ -18,6 +19,7 @@ const router = Router();
 
 // Public routes
 router.get('/', getCategoriesController);
+router.get('/slug/:slug', getCategoryBySlugController);
 router.get('/:id', getCategoryByIdController);
 
 // Admin routes

@@ -1,4 +1,34 @@
-import { Schema, model } from 'mongoose';
+import { Schema, model, Types } from 'mongoose';
+
+const categoryImageSchema = new Schema(
+  {
+    mediaId: {
+      type: Types.ObjectId,
+      ref: 'Media',
+      required: true,
+    },
+
+    url: {
+      type: String,
+      required: true,
+      trim: true,
+    },
+
+    publicId: {
+      type: String,
+      required: true,
+      trim: true,
+    },
+
+    alt: {
+      type: String,
+      trim: true,
+    },
+  },
+  {
+    _id: false,
+  },
+);
 
 const categorySchema = new Schema(
   {
@@ -22,6 +52,11 @@ const categorySchema = new Schema(
       trim: true,
     },
 
+    image: {
+      type: categoryImageSchema,
+      default: null,
+    },
+
     isActive: {
       type: Boolean,
       default: true,
@@ -31,5 +66,7 @@ const categorySchema = new Schema(
     timestamps: true,
   },
 );
+
 categorySchema.index({ isActive: 1 });
+
 export const Category = model('Category', categorySchema);
