@@ -6,6 +6,7 @@ import { env } from '../config/env';
 
 export interface AuthenticatedRequest extends Request {
   user?: { userId: string; role: 'customer' | 'admin' };
+  file?: Express.Multer.File;
 }
 
 export const authMiddleware = (
