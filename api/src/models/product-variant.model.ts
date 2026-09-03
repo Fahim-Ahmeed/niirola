@@ -23,6 +23,7 @@ const variantImageSchema = new Schema(
     alt: {
       type: String,
       trim: true,
+      maxlength: 200,
     },
 
     isPrimary: {
@@ -43,11 +44,23 @@ const variantImageSchema = new Schema(
 
 const productVariantSchema = new Schema(
   {
+    /*
+     * ============================================================
+     * RELATION
+     * ============================================================
+     */
+
     product: {
       type: Types.ObjectId,
       ref: 'Product',
       required: true,
     },
+
+    /*
+     * ============================================================
+     * INVENTORY IDENTIFICATION
+     * ============================================================
+     */
 
     sku: {
       type: String,
@@ -55,7 +68,18 @@ const productVariantSchema = new Schema(
       unique: true,
       uppercase: true,
       trim: true,
+      maxlength: 100,
     },
+
+    /*
+     * ============================================================
+     * PRICING
+     * ============================================================
+     *
+     * price         = regular / old price
+     * discountPrice = current / selling price
+     * buyingPrice   = admin-only purchase cost
+     */
 
     price: {
       type: Number,
@@ -68,28 +92,84 @@ const productVariantSchema = new Schema(
       min: 0,
     },
 
+    buyingPrice: {
+      type: Number,
+      required: true,
+      min: 0,
+    },
+
+    /*
+     * ============================================================
+     * INVENTORY
+     * ============================================================
+     */
+
     stockQuantity: {
       type: Number,
       required: true,
       min: 0,
       default: 0,
     },
+
     lowStockThreshold: {
       type: Number,
       required: true,
       min: 0,
       default: 5,
     },
+
+    /*
+     * ============================================================
+     * UNIT
+     * ============================================================
+     *
+     * Examples:
+     * pcs
+     * ml
+     * g
+     * oz
+     */
+
+    unitName: {
+      type: String,
+      trim: true,
+      maxlength: 30,
+    },
+
+    /*
+     * ============================================================
+     * VARIANT ATTRIBUTES
+     * ============================================================
+     *
+     * Examples:
+     *
+     * shade -> Soft Nude
+     * size  -> 30ml
+     * color -> Rose
+     */
+
     attributes: {
       type: Map,
       of: String,
       default: {},
     },
 
+    /*
+     * ============================================================
+     * VARIANT MEDIA
+     * ============================================================
+     */
+
     images: {
       type: [variantImageSchema],
       default: [],
     },
+
+    /*
+     * ============================================================
+     * STATUS
+     * ============================================================
+     */
 
     isActive: {
       type: Boolean,
@@ -101,9 +181,16 @@ const productVariantSchema = new Schema(
   },
 );
 
+/*
+ * ============================================================
+ * INDEXES
+ * ============================================================
+ */
+
 productVariantSchema.index({ product: 1 });
-productVariantSchema.index({ isActive: 1 });
+productVariantSchema.index({ product: 1, isActive: 1 });
 productVariantSchema.index({ price: 1 });
 productVariantSchema.index({ stockQuantity: 1 });
+productVariantSchema.index({ isActive: 1, stockQuantity: 1 });
 
 export const ProductVariant = model('ProductVariant', productVariantSchema);

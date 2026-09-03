@@ -115,7 +115,7 @@ export const checkout = async (userId: string, data: CheckoutInput) => {
 
       const product = await Product.findOne({
         _id: checkoutItem.product,
-        isActive: true,
+        status: 'active',
       }).session(session);
 
       if (!product) {

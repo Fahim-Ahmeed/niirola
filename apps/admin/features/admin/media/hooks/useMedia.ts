@@ -14,16 +14,19 @@ import type { MediaFolder, UpdateMediaPayload } from '../types/media.types';
 const DEFAULT_PAGE = 1;
 const DEFAULT_LIMIT = 20;
 
-export default function useMedia() {
+export default function useMedia(initialFolder?: MediaFolder) {
   const [page, setPage] = useState(DEFAULT_PAGE);
   const [limit] = useState(DEFAULT_LIMIT);
-  const [folder, setFolder] = useState<MediaFolder | undefined>(undefined);
+
+  const [folder, setFolder] = useState<MediaFolder | undefined>(initialFolder);
 
   const mediaQuery = useGetMediaQuery({
     page,
     limit,
     folder,
   });
+
+  // বাকি code exactly same থাকবে
 
   const [uploadMedia, uploadState] = useUploadMediaMutation();
   const [updateMedia, updateState] = useUpdateMediaMutation();

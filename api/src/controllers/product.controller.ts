@@ -1,4 +1,5 @@
 import { Request, Response } from 'express';
+
 import {
   createProduct,
   getProducts,
@@ -14,6 +15,18 @@ type ProductIdParams = {
   id: string;
 };
 
+/*
+ * ============================================================
+ * CREATE PRODUCT
+ * ============================================================
+ *
+ * Creates:
+ * - Product
+ * - Initial ProductVariant(s)
+ *
+ * Product service handles the MongoDB transaction.
+ */
+
 export const createProductController = async (req: Request, res: Response) => {
   const product = await createProduct(req.body);
 
@@ -23,6 +36,17 @@ export const createProductController = async (req: Request, res: Response) => {
     data: product,
   });
 };
+
+/*
+ * ============================================================
+ * GET ACTIVE PRODUCTS
+ * ============================================================
+ *
+ * Public/customer product listing.
+ *
+ * Optional query:
+ * ?category=category-slug
+ */
 
 export const getProductsController = async (req: Request, res: Response) => {
   const category = typeof req.query.category === 'string' ? req.query.category : undefined;
@@ -35,6 +59,12 @@ export const getProductsController = async (req: Request, res: Response) => {
   });
 };
 
+/*
+ * ============================================================
+ * GET PRODUCT BY ID
+ * ============================================================
+ */
+
 export const getProductByIdController = async (req: Request<ProductIdParams>, res: Response) => {
   const product = await getProductById(req.params.id);
 
@@ -43,6 +73,13 @@ export const getProductByIdController = async (req: Request<ProductIdParams>, re
     data: product,
   });
 };
+
+/*
+ * ============================================================
+ * GET PRODUCT BY SLUG
+ * ============================================================
+ */
+
 export const getProductBySlugController = async (req: Request<{ slug: string }>, res: Response) => {
   const product = await getProductBySlug(req.params.slug);
 
@@ -51,9 +88,28 @@ export const getProductBySlugController = async (req: Request<{ slug: string }>,
     data: product,
   });
 };
+
+/*
+ * ============================================================
+ * ADMIN - GET PRODUCTS
+ * ============================================================
+ *
+ * Supported statuses:
+ * - active
+ * - inactive
+ * - draft
+ * - all
+ *
+ * Example:
+ * ?status=draft
+ */
+
 export const getAdminProductsController = async (req: Request, res: Response) => {
   const status =
-    req.query.status === 'active' || req.query.status === 'inactive' || req.query.status === 'all'
+    req.query.status === 'active' ||
+    req.query.status === 'inactive' ||
+    req.query.status === 'draft' ||
+    req.query.status === 'all'
       ? req.query.status
       : 'all';
 
@@ -64,6 +120,18 @@ export const getAdminProductsController = async (req: Request, res: Response) =>
     data: products,
   });
 };
+
+/*
+ * ============================================================
+ * UPDATE PRODUCT
+ * ============================================================
+ *
+ * Product information only.
+ *
+ * Product variants are managed separately through
+ * ProductVariant endpoints.
+ */
+
 export const updateProductController = async (req: Request<ProductIdParams>, res: Response) => {
   const product = await updateProduct(req.params.id, req.body);
 
@@ -73,6 +141,17 @@ export const updateProductController = async (req: Request<ProductIdParams>, res
     data: product,
   });
 };
+
+/*
+ * ============================================================
+ * DELETE / DEACTIVATE PRODUCT
+ * ============================================================
+ *
+ * Soft delete:
+ * Product status -> inactive
+ * Product variants -> inactive
+ */
+
 export const deleteProductController = async (req: Request<ProductIdParams>, res: Response) => {
   const product = await deleteProduct(req.params.id);
 
@@ -82,6 +161,17 @@ export const deleteProductController = async (req: Request<ProductIdParams>, res
     data: product,
   });
 };
+
+/*
+ * ============================================================
+ * REACTIVATE PRODUCT
+ * ============================================================
+ *
+ * Product status -> active
+ *
+ * Variants are NOT automatically reactivated.
+ */
+
 export const reactivateProductController = async (req: Request<ProductIdParams>, res: Response) => {
   const product = await reactivateProduct(req.params.id);
 

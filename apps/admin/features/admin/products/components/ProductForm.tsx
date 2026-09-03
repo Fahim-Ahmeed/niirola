@@ -1,179 +1,683 @@
 'use client';
 
-import { useMemo, useState } from 'react';
-import { Loader2, Save, X } from 'lucide-react';
-
-import type { AdminProduct } from '../types/product.types';
-import type { CreateProductPayload, UpdateProductPayload } from '../services/product.api';
-
-import ProductImageSelector, { type ProductImageSelection } from './ProductImageSelector';
+import type { FormEvent } from 'react';
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { Plus, Trash2 } from 'lucide-react';
 
 import type { AdminMedia } from '@/features/admin/media/types/media.types';
 
-interface ProductFormProps {
-  product?: AdminProduct | null;
+import type { CreateProductPayload, UpdateProductPayload } from '../api/product.api';
 
-  brands: {
-    _id: string;
-    name: string;
-  }[];
+import ProductImageSelector from './ProductImageSelector';
+import type { ProductImageSelection } from './ProductImageSelector';
 
-  categories: {
-    _id: string;
-    name: string;
-  }[];
+import ProductVariantForm from '../variants/components/ProductVariantForm';
+import type {
+  ProductCreationVariantPayload,
+  ProductVariantFormValue,
+} from '../variants/types/product-variant.types';
 
-  mediaItems?: AdminMedia[];
-  isMediaLoading?: boolean;
+import { loadProductDraft, saveProductDraft } from '../utils/productDraftStorage';
 
-  isSubmitting?: boolean;
-
-  onSubmit: (payload: CreateProductPayload | UpdateProductPayload) => Promise<void> | void;
-
-  onCancel?: () => void;
+interface SelectOption {
+  _id: string;
+  name: string;
 }
 
-interface FormState {
+interface ProductFormInitialData {
   name: string;
   slug: string;
+  shortDescription?: string;
   description: string;
   brand: string;
   category: string;
-  isActive: boolean;
+  status: 'active' | 'inactive' | 'draft';
+  condition: 'new' | 'box_packed';
+  videoUrl?: string;
+  images: ProductImageSelection[];
+  attributes: Record<string, string>;
+  variants?: ProductCreationVariantPayload[];
 }
 
-interface FormErrors {
-  name?: string;
-  slug?: string;
-  description?: string;
-  brand?: string;
-  category?: string;
-  images?: string;
+type ProductFormBaseProps = {
+  brands: SelectOption[];
+  categories: SelectOption[];
+  mediaItems?: AdminMedia[];
+  isMediaLoading?: boolean;
+  isSubmitting?: boolean;
+  onCancel?: () => void;
+  draftId?: string;
+};
+
+type ProductFormCreateProps = ProductFormBaseProps & {
+  mode: 'create';
+  initialData?: Partial<ProductFormInitialData>;
+  onSubmit: (payload: CreateProductPayload) => Promise<void> | void;
+};
+
+type ProductFormEditProps = ProductFormBaseProps & {
+  mode: 'edit';
+  initialData: ProductFormInitialData;
+  onSubmit: (payload: UpdateProductPayload) => Promise<void> | void;
+};
+
+type ProductFormProps = ProductFormCreateProps | ProductFormEditProps;
+
+/*
+ * ----------------------------------------------------------
+ * HELPERS
+ * ----------------------------------------------------------
+ */
+
+interface AttributeEntry {
+  id: string;
+  key: string;
+  value: string;
 }
 
-const createInitialState = (product?: AdminProduct | null): FormState => ({
-  name: product?.name ?? '',
-  slug: product?.slug ?? '',
-  description: product?.description ?? '',
-  brand: product?.brand?._id ?? '',
-  category: product?.category?._id ?? '',
-  isActive: product?.isActive ?? true,
+const createAttributeEntry = (): AttributeEntry => ({
+  id: crypto.randomUUID(),
+  key: '',
+  value: '',
 });
 
-const createInitialImages = (product?: AdminProduct | null): ProductImageSelection[] => {
-  if (!product?.images?.length) {
+const getAttributeEntries = (attributes?: Record<string, string>): AttributeEntry[] => {
+  const entries = Object.entries(attributes ?? {});
+
+  if (entries.length === 0) {
     return [];
   }
 
-  return [...product.images]
-    .sort((a, b) => a.sortOrder - b.sortOrder)
-    .map((image, index) => ({
-      mediaId: image.mediaId,
-      alt: image.alt,
-      isPrimary: image.isPrimary,
-      sortOrder: index,
-    }));
+  return entries.map(([key, value]) => ({
+    id: crypto.randomUUID(),
+    key,
+    value,
+  }));
 };
 
-const createSlug = (value: string): string => {
-  return value
+const buildAttributes = (entries: AttributeEntry[]): Record<string, string> => {
+  return entries.reduce<Record<string, string>>((result, entry) => {
+    const key = entry.key.trim();
+    const value = entry.value.trim();
+
+    if (key && value) {
+      result[key] = value;
+    }
+
+    return result;
+  }, {});
+};
+
+const slugify = (value: string) =>
+  value
     .toLowerCase()
     .trim()
-    .replace(/[^a-z0-9\s-]/g, '')
-    .replace(/\s+/g, '-')
-    .replace(/-+/g, '-');
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+
+const createInitialVariant = (): ProductVariantFormValue => ({
+  sku: '',
+  price: '',
+  discountPrice: '',
+  buyingPrice: '',
+  stockQuantity: '',
+  lowStockThreshold: '5',
+  unitName: '',
+  attributes: {},
+  images: [],
+  isActive: true,
+});
+
+const toVariantFormValue = (variant: ProductCreationVariantPayload): ProductVariantFormValue => ({
+  sku: variant.sku ?? '',
+  price: variant.price !== undefined ? String(variant.price) : '',
+  discountPrice: variant.discountPrice !== undefined ? String(variant.discountPrice) : '',
+  buyingPrice: variant.buyingPrice !== undefined ? String(variant.buyingPrice) : '',
+  stockQuantity: variant.stockQuantity !== undefined ? String(variant.stockQuantity) : '',
+  lowStockThreshold:
+    variant.lowStockThreshold !== undefined ? String(variant.lowStockThreshold) : '5',
+  unitName: variant.unitName ?? '',
+  attributes: variant.attributes ?? {},
+  images: variant.images ?? [],
+  isActive: variant.isActive ?? true,
+});
+
+const toVariantPayload = (variant: ProductVariantFormValue): ProductCreationVariantPayload => {
+  const price = Number(variant.price);
+  const buyingPrice = Number(variant.buyingPrice);
+  const stockQuantity = Number(variant.stockQuantity);
+  const lowStockThreshold = Number(variant.lowStockThreshold);
+
+  const discountPrice =
+    variant.discountPrice.trim() === '' ? undefined : Number(variant.discountPrice);
+
+  return {
+    sku: variant.sku.trim().toUpperCase(),
+    price,
+    buyingPrice,
+    stockQuantity,
+    lowStockThreshold,
+
+    ...(discountPrice !== undefined ? { discountPrice } : {}),
+
+    unitName: variant.unitName.trim() || undefined,
+
+    attributes: Object.fromEntries(
+      Object.entries(variant.attributes ?? {})
+        .map(([key, value]) => [key.trim(), value.trim()])
+        .filter(([key, value]) => key && value),
+    ),
+
+    images: (variant.images ?? []).map((image) => ({
+      mediaId: image.mediaId,
+      alt: image.alt?.trim() || undefined,
+      isPrimary: image.isPrimary,
+      sortOrder: image.sortOrder,
+    })),
+
+    isActive: variant.isActive,
+  };
 };
 
-export default function ProductForm({
-  product,
-  brands,
-  categories,
-  mediaItems = [],
-  isMediaLoading = false,
-  isSubmitting = false,
-  onSubmit,
-  onCancel,
-}: ProductFormProps) {
-  const isEditMode = Boolean(product);
+const parseNumber = (value: string): number => {
+  if (value.trim() === '') {
+    return NaN;
+  }
 
-  const [form, setForm] = useState<FormState>(() => createInitialState(product));
+  return Number(value);
+};
 
-  const [images, setImages] = useState<ProductImageSelection[]>(() => createInitialImages(product));
+/*
+ * ----------------------------------------------------------
+ * DRAFT STATE
+ * ----------------------------------------------------------
+ */
 
-  const [errors, setErrors] = useState<FormErrors>({});
+type ProductDraftInitialState = {
+  name: string;
+  slug: string;
+  shortDescription: string;
+  description: string;
+  brand: string;
+  category: string;
+  status: 'active' | 'inactive' | 'draft';
+  condition: 'new' | 'box_packed';
+  videoUrl: string;
+  images: ProductImageSelection[];
+  attributes: Record<string, string>;
+  variants: ProductVariantFormValue[];
+};
 
-  const [slugManuallyEdited, setSlugManuallyEdited] = useState(isEditMode);
-
-  const selectedBrand = useMemo(
-    () => brands.find((brand) => brand._id === form.brand),
-    [brands, form.brand],
-  );
-
-  const selectedCategory = useMemo(
-    () => categories.find((category) => category._id === form.category),
-    [categories, form.category],
-  );
-
-  const handleChange = <K extends keyof FormState>(field: K, value: FormState[K]) => {
-    setForm((current) => ({
-      ...current,
-      [field]: value,
-    }));
-
-    setErrors((current) => ({
-      ...current,
-      [field]: undefined,
-    }));
+const getInitialState = (
+  initialData: Partial<ProductFormInitialData> | undefined,
+  draftId: string | undefined,
+  isEditMode: boolean,
+): ProductDraftInitialState => {
+  const fallbackState: ProductDraftInitialState = {
+    name: initialData?.name ?? '',
+    slug: initialData?.slug ?? '',
+    shortDescription: initialData?.shortDescription ?? '',
+    description: initialData?.description ?? '',
+    brand: initialData?.brand ?? '',
+    category: initialData?.category ?? '',
+    status: initialData?.status ?? 'active',
+    condition: initialData?.condition ?? 'new',
+    videoUrl: initialData?.videoUrl ?? '',
+    images: initialData?.images ?? [],
+    attributes: initialData?.attributes ?? {},
+    variants: initialData?.variants?.map(toVariantFormValue) ?? [],
   };
+
+  const draft = loadProductDraft(draftId);
+
+  if (!draft) {
+    return fallbackState;
+  }
+
+  return {
+    name: draft.name,
+    slug: draft.slug,
+    shortDescription: draft.shortDescription,
+    description: draft.description,
+    brand: draft.brand,
+    category: draft.category,
+    status: draft.status,
+    condition: draft.condition,
+    videoUrl: draft.videoUrl,
+    images: draft.images ?? [],
+    attributes: draft.attributes ?? {},
+    variants: isEditMode ? [] : draft.variants?.length ? draft.variants : [createInitialVariant()],
+  };
+};
+
+/*
+ * ----------------------------------------------------------
+ * HYDRATION GATE
+ * ----------------------------------------------------------
+ *
+ * localStorage only exists in the browser.
+ *
+ * We wait until the client is hydrated before rendering the
+ * actual form. This allows draft restoration to happen during
+ * initial state creation without using setState inside an
+ * effect.
+ * ----------------------------------------------------------
+ */
+
+const emptySubscribe = () => () => {};
+
+const getServerHydrationSnapshot = () => false;
+
+const getClientHydrationSnapshot = () => true;
+
+/*
+ * ----------------------------------------------------------
+ * FORM CONTENT
+ * ----------------------------------------------------------
+ */
+
+function ProductFormContent(props: ProductFormProps) {
+  const {
+    mode,
+    initialData,
+    brands,
+    categories,
+    mediaItems = [],
+    isMediaLoading = false,
+    isSubmitting = false,
+    onSubmit,
+    onCancel,
+    draftId,
+  } = props;
+
+  const isEditMode = mode === 'edit';
+
+  /*
+   * --------------------------------------------------------
+   * INITIAL STATE
+   * --------------------------------------------------------
+   */
+
+  const initialState = getInitialState(initialData, draftId, isEditMode);
+
+  /*
+   * --------------------------------------------------------
+   * PRODUCT INFORMATION
+   * --------------------------------------------------------
+   */
+
+  const [name, setName] = useState(initialState.name);
+
+  const [slug, setSlug] = useState(initialState.slug);
+
+  const [shortDescription, setShortDescription] = useState(initialState.shortDescription);
+
+  const [description, setDescription] = useState(initialState.description);
+
+  const [brand, setBrand] = useState(initialState.brand);
+
+  const [category, setCategory] = useState(initialState.category);
+
+  /*
+   * --------------------------------------------------------
+   * PRODUCT SETTINGS
+   * --------------------------------------------------------
+   */
+
+  const [status, setStatus] = useState<'active' | 'inactive' | 'draft'>(initialState.status);
+
+  const [condition, setCondition] = useState<'new' | 'box_packed'>(initialState.condition);
+
+  const [videoUrl, setVideoUrl] = useState(initialState.videoUrl);
+
+  /*
+   * --------------------------------------------------------
+   * PRODUCT MEDIA
+   * --------------------------------------------------------
+   */
+
+  const [images, setImages] = useState<ProductImageSelection[]>(initialState.images);
+
+  /*
+   * --------------------------------------------------------
+   * PRODUCT ATTRIBUTES
+   * --------------------------------------------------------
+   */
+
+  const [attributeEntries, setAttributeEntries] = useState<AttributeEntry[]>(() =>
+    getAttributeEntries(initialState.attributes),
+  );
+
+  /*
+   * --------------------------------------------------------
+   * VARIANTS
+   * --------------------------------------------------------
+   */
+
+  const [variants, setVariants] = useState<ProductVariantFormValue[]>(() => {
+    if (isEditMode) {
+      return [createInitialVariant()];
+    }
+
+    if (initialState.variants.length > 0) {
+      return initialState.variants;
+    }
+
+    return [createInitialVariant()];
+  });
+
+  /*
+   * --------------------------------------------------------
+   * VALIDATION
+   * --------------------------------------------------------
+   */
+
+  const [errors, setErrors] = useState<Record<string, string>>({});
+
+  /*
+   * --------------------------------------------------------
+   * MEDIA FILTER
+   * --------------------------------------------------------
+   */
+
+  const mediaImages = useMemo(
+    () =>
+      mediaItems.filter(
+        (media) => media.resourceType === 'image' && media.folder === 'niirola/products',
+      ),
+    [mediaItems],
+  );
+
+  /*
+   * --------------------------------------------------------
+   * AUTO SAVE DRAFT
+   * --------------------------------------------------------
+   *
+   * This effect ONLY synchronizes React state → localStorage.
+   *
+   * It never calls setState.
+   *
+   * Therefore it does not create the previous cascading render
+   * warning.
+   *
+   * 500ms debounce prevents localStorage from being written on
+   * every single keystroke.
+   * --------------------------------------------------------
+   */
+
+  useEffect(() => {
+    if (isSubmitting) {
+      return;
+    }
+
+    const timeoutId = window.setTimeout(() => {
+      saveProductDraft(
+        {
+          name,
+          slug,
+          shortDescription,
+          description,
+          brand,
+          category,
+          status,
+          condition,
+          videoUrl,
+          images,
+          attributes: buildAttributes(attributeEntries),
+          variants: isEditMode ? [] : variants,
+          savedAt: Date.now(),
+        },
+        draftId,
+      );
+    }, 500);
+
+    return () => {
+      window.clearTimeout(timeoutId);
+    };
+  }, [
+    name,
+    slug,
+    shortDescription,
+    description,
+    brand,
+    category,
+    status,
+    condition,
+    videoUrl,
+    images,
+    attributeEntries,
+    variants,
+    isEditMode,
+    draftId,
+    isSubmitting,
+  ]);
+
+  /*
+   * --------------------------------------------------------
+   * PRODUCT NAME
+   * --------------------------------------------------------
+   */
 
   const handleNameChange = (value: string) => {
-    setForm((current) => ({
-      ...current,
-      name: value,
-      slug: slugManuallyEdited ? current.slug : createSlug(value),
-    }));
+    setName(value);
+
+    if (!isEditMode) {
+      setSlug(slugify(value));
+    }
 
     setErrors((current) => ({
       ...current,
-      name: undefined,
-      slug: undefined,
+      name: '',
+      slug: '',
     }));
   };
 
-  const handleImagesChange = (nextImages: ProductImageSelection[]) => {
-    setImages(nextImages);
+  /*
+   * --------------------------------------------------------
+   * PRODUCT ATTRIBUTES
+   * --------------------------------------------------------
+   */
+
+  const handleAttributeChange = (id: string, field: 'key' | 'value', value: string) => {
+    setAttributeEntries((current) =>
+      current.map((entry) =>
+        entry.id === id
+          ? {
+              ...entry,
+              [field]: value,
+            }
+          : entry,
+      ),
+    );
+  };
+
+  const handleAddAttribute = () => {
+    setAttributeEntries((current) => [...current, createAttributeEntry()]);
+  };
+
+  const handleRemoveAttribute = (id: string) => {
+    setAttributeEntries((current) => current.filter((entry) => entry.id !== id));
+  };
+
+  /*
+   * --------------------------------------------------------
+   * VARIANT HANDLERS
+   * --------------------------------------------------------
+   */
+
+  const handleVariantChange = (index: number, value: ProductVariantFormValue) => {
+    setVariants((current) =>
+      current.map((variant, variantIndex) => (variantIndex === index ? value : variant)),
+    );
+
+    setErrors((current) => {
+      const next = { ...current };
+
+      delete next[`variant-${index}-sku`];
+      delete next[`variant-${index}-price`];
+      delete next[`variant-${index}-discountPrice`];
+      delete next[`variant-${index}-buyingPrice`];
+      delete next[`variant-${index}-stockQuantity`];
+      delete next[`variant-${index}-lowStockThreshold`];
+
+      return next;
+    });
+  };
+
+  const handleAddVariant = () => {
+    setVariants((current) => [...current, createInitialVariant()]);
 
     setErrors((current) => ({
       ...current,
-      images: undefined,
+      variants: '',
     }));
   };
 
-  const validate = (): boolean => {
-    const nextErrors: FormErrors = {};
+  const handleRemoveVariant = (index: number) => {
+    setVariants((current) => current.filter((_, variantIndex) => variantIndex !== index));
 
-    if (form.name.trim().length < 2) {
-      nextErrors.name = 'Product name must be at least 2 characters.';
-    } else if (form.name.trim().length > 150) {
-      nextErrors.name = 'Product name must not exceed 150 characters.';
+    setErrors((current) => {
+      const next = { ...current };
+
+      Object.keys(next).forEach((key) => {
+        if (key.startsWith(`variant-${index}-`)) {
+          delete next[key];
+        }
+      });
+
+      return next;
+    });
+  };
+
+  /*
+   * --------------------------------------------------------
+   * VALIDATION
+   * --------------------------------------------------------
+   */
+
+  const validate = () => {
+    const nextErrors: Record<string, string> = {};
+
+    if (!name.trim()) {
+      nextErrors.name = 'Product name is required';
+    } else if (name.trim().length < 2) {
+      nextErrors.name = 'Product name must be at least 2 characters';
     }
 
-    if (!form.slug.trim()) {
-      nextErrors.slug = 'Slug is required.';
-    } else if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(form.slug.trim())) {
-      nextErrors.slug = 'Use lowercase letters, numbers, and hyphens only.';
+    if (!slug.trim()) {
+      nextErrors.slug = 'Slug is required';
+    } else if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug.trim())) {
+      nextErrors.slug = 'Slug must contain only lowercase letters, numbers, and hyphens';
     }
 
-    if (form.description.trim().length < 10) {
-      nextErrors.description = 'Description must be at least 10 characters.';
+    if (!description.trim()) {
+      nextErrors.description = 'Description is required';
+    } else if (description.trim().length < 10) {
+      nextErrors.description = 'Description must be at least 10 characters';
     }
 
-    if (!form.brand) {
-      nextErrors.brand = 'Please select a brand.';
+    if (!brand) {
+      nextErrors.brand = 'Brand is required';
     }
 
-    if (!form.category) {
-      nextErrors.category = 'Please select a category.';
+    if (!category) {
+      nextErrors.category = 'Category is required';
+    }
+
+    if (images.length === 0) {
+      nextErrors.images = 'At least one product image is required';
+    } else {
+      const primaryImages = images.filter((image) => image.isPrimary);
+
+      if (primaryImages.length !== 1) {
+        nextErrors.images = 'Exactly one primary product image is required';
+      }
+    }
+
+    if (!isEditMode) {
+      if (variants.length === 0) {
+        nextErrors.variants = 'At least one product variant is required';
+      }
+
+      variants.forEach((variant, index) => {
+        if (!variant.sku.trim()) {
+          nextErrors[`variant-${index}-sku`] = `Variant ${index + 1}: SKU is required`;
+        }
+
+        const price = parseNumber(variant.price);
+
+        if (variant.price.trim() === '') {
+          nextErrors[`variant-${index}-price`] = `Variant ${index + 1}: price is required`;
+        } else if (!Number.isFinite(price)) {
+          nextErrors[`variant-${index}-price`] =
+            `Variant ${index + 1}: price must be a valid number`;
+        } else if (price < 0) {
+          nextErrors[`variant-${index}-price`] = `Variant ${index + 1}: price cannot be negative`;
+        }
+
+        if (variant.discountPrice.trim() !== '') {
+          const discountPrice = parseNumber(variant.discountPrice);
+
+          if (!Number.isFinite(discountPrice)) {
+            nextErrors[`variant-${index}-discountPrice`] =
+              `Variant ${index + 1}: discount price must be a valid number`;
+          } else if (discountPrice < 0) {
+            nextErrors[`variant-${index}-discountPrice`] =
+              `Variant ${index + 1}: discount price cannot be negative`;
+          } else if (Number.isFinite(price) && discountPrice > price) {
+            nextErrors[`variant-${index}-discountPrice`] =
+              `Variant ${index + 1}: discount price cannot be greater than price`;
+          }
+        }
+
+        const buyingPrice = parseNumber(variant.buyingPrice);
+
+        if (variant.buyingPrice.trim() === '') {
+          nextErrors[`variant-${index}-buyingPrice`] =
+            `Variant ${index + 1}: buying price is required`;
+        } else if (!Number.isFinite(buyingPrice)) {
+          nextErrors[`variant-${index}-buyingPrice`] =
+            `Variant ${index + 1}: buying price must be a valid number`;
+        } else if (buyingPrice < 0) {
+          nextErrors[`variant-${index}-buyingPrice`] =
+            `Variant ${index + 1}: buying price cannot be negative`;
+        } else if (Number.isFinite(price) && buyingPrice > price) {
+          nextErrors[`variant-${index}-buyingPrice`] =
+            `Variant ${index + 1}: buying price cannot be greater than price`;
+        }
+
+        const stockQuantity = parseNumber(variant.stockQuantity);
+
+        if (variant.stockQuantity.trim() === '') {
+          nextErrors[`variant-${index}-stockQuantity`] =
+            `Variant ${index + 1}: stock quantity is required`;
+        } else if (!Number.isFinite(stockQuantity)) {
+          nextErrors[`variant-${index}-stockQuantity`] =
+            `Variant ${index + 1}: stock quantity must be a valid number`;
+        } else if (stockQuantity < 0) {
+          nextErrors[`variant-${index}-stockQuantity`] =
+            `Variant ${index + 1}: stock quantity cannot be negative`;
+        } else if (!Number.isInteger(stockQuantity)) {
+          nextErrors[`variant-${index}-stockQuantity`] =
+            `Variant ${index + 1}: stock quantity must be a whole number`;
+        }
+
+        const lowStockThreshold = parseNumber(variant.lowStockThreshold);
+
+        if (variant.lowStockThreshold.trim() === '') {
+          nextErrors[`variant-${index}-lowStockThreshold`] =
+            `Variant ${index + 1}: low stock threshold is required`;
+        } else if (!Number.isFinite(lowStockThreshold)) {
+          nextErrors[`variant-${index}-lowStockThreshold`] =
+            `Variant ${index + 1}: low stock threshold must be a valid number`;
+        } else if (lowStockThreshold < 0) {
+          nextErrors[`variant-${index}-lowStockThreshold`] =
+            `Variant ${index + 1}: low stock threshold cannot be negative`;
+        } else if (!Number.isInteger(lowStockThreshold)) {
+          nextErrors[`variant-${index}-lowStockThreshold`] =
+            `Variant ${index + 1}: low stock threshold must be a whole number`;
+        }
+      });
     }
 
     setErrors(nextErrors);
@@ -181,302 +685,484 @@ export default function ProductForm({
     return Object.keys(nextErrors).length === 0;
   };
 
-  const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
+  /*
+   * --------------------------------------------------------
+   * SUBMIT
+   * --------------------------------------------------------
+   */
+
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
 
     if (!validate()) {
       return;
     }
 
-    const payload: CreateProductPayload = {
-      name: form.name.trim(),
-      slug: form.slug.trim(),
-      description: form.description.trim(),
-      brand: form.brand,
-      category: form.category,
-      images: images.map((image, index) => ({
+    const cleanedAttributes = buildAttributes(attributeEntries);
+
+    const basePayload = {
+      name: name.trim(),
+      slug: slug.trim(),
+      shortDescription: shortDescription.trim() || undefined,
+      description: description.trim(),
+      brand,
+      category,
+      status,
+      condition,
+      videoUrl: videoUrl.trim() || undefined,
+
+      images: images.map((image) => ({
         mediaId: image.mediaId,
         alt: image.alt?.trim() || undefined,
         isPrimary: image.isPrimary,
-        sortOrder: index,
+        sortOrder: image.sortOrder,
       })),
-      isActive: form.isActive,
+
+      attributes: cleanedAttributes,
+    };
+
+    if (isEditMode) {
+      const payload: UpdateProductPayload = basePayload;
+
+      await onSubmit(payload);
+
+      return;
+    }
+
+    const payload: CreateProductPayload = {
+      ...basePayload,
+      initialSoldCount: 0,
+      variants: variants.map(toVariantPayload),
     };
 
     await onSubmit(payload);
   };
 
+  /*
+   * --------------------------------------------------------
+   * RENDER
+   * --------------------------------------------------------
+   */
+
   return (
-    <form
-      onSubmit={handleSubmit}
-      className="rounded-2xl border border-[#E1E7E2] bg-white shadow-sm"
-    >
-      {/* Header */}
+    <form onSubmit={handleSubmit} className="space-y-8">
+      {/* PRODUCT INFORMATION */}
 
-      <div className="flex items-center justify-between border-b border-[#E8ECE9] px-5 py-4 sm:px-6">
-        <div>
-          <h2 className="text-base font-semibold text-[#164536]">
-            {isEditMode ? 'Edit product' : 'Create product'}
-          </h2>
+      <section className="rounded-2xl border border-[#E4EAE6] bg-white p-6 shadow-sm">
+        <div className="mb-6">
+          <h2 className="text-lg font-semibold text-[#164536]">Product Information</h2>
 
-          <p className="mt-1 text-xs text-[#6F8075]">
-            {isEditMode
-              ? 'Update the product information and images.'
-              : 'Add the information and images for a new product.'}
+          <p className="mt-1 text-sm text-[#6F8075]">
+            Add the basic information customers will see about this product.
           </p>
         </div>
 
-        {onCancel && (
-          <button
-            type="button"
-            onClick={onCancel}
-            disabled={isSubmitting}
-            aria-label="Close"
-            className="rounded-lg p-2 text-[#6F8075] transition hover:bg-[#F4F6F4] hover:text-[#164536] disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            <X size={18} />
-          </button>
-        )}
-      </div>
-
-      {/* Body */}
-
-      <div className="space-y-6 px-5 py-5 sm:px-6">
-        {/* Basic information */}
-
-        <div className="space-y-5">
-          <div>
-            <h3 className="text-sm font-semibold text-[#164536]">Basic information</h3>
-
-            <p className="mt-1 text-xs text-[#8A9990]">
-              Core information used across the storefront and admin panel.
-            </p>
-          </div>
-
-          {/* Name */}
-
-          <div>
-            <label
-              htmlFor="product-name"
-              className="mb-1.5 block text-sm font-medium text-[#263A31]"
-            >
-              Product name
+        <div className="grid gap-6 md:grid-cols-2">
+          <div className="md:col-span-2">
+            <label htmlFor="product-name" className="mb-2 block text-sm font-medium text-[#164536]">
+              Product Name
             </label>
 
             <input
               id="product-name"
               type="text"
-              value={form.name}
+              value={name}
               onChange={(event) => handleNameChange(event.target.value)}
               disabled={isSubmitting}
-              placeholder="e.g. Velvet Matte Liquid Lipstick"
-              className={`h-11 w-full rounded-xl border bg-white px-3.5 text-sm text-[#263A31] outline-none transition placeholder:text-[#A0ABA5] focus:ring-2 focus:ring-[#1F5C45]/10 disabled:cursor-not-allowed disabled:bg-[#F7F9F7] ${
-                errors.name
-                  ? 'border-[#B9827D] focus:border-[#B9827D]'
-                  : 'border-[#E1E7E2] focus:border-[#1F5C45]'
-              }`}
+              placeholder="Enter product name"
+              className="h-11 w-full rounded-xl border border-[#DCE5DF] bg-white px-4 text-sm text-[#164536] outline-none transition placeholder:text-[#9AA9A1] focus:border-[#1F5C45] focus:ring-2 focus:ring-[#1F5C45]/10 disabled:cursor-not-allowed disabled:bg-[#F6F8F7]"
             />
 
-            {errors.name && <p className="mt-1.5 text-xs text-[#B9827D]">{errors.name}</p>}
+            {errors.name && <p className="mt-1.5 text-xs text-red-600">{errors.name}</p>}
           </div>
 
-          {/* Slug */}
-
           <div>
-            <label
-              htmlFor="product-slug"
-              className="mb-1.5 block text-sm font-medium text-[#263A31]"
-            >
+            <label htmlFor="product-slug" className="mb-2 block text-sm font-medium text-[#164536]">
               Slug
             </label>
 
             <input
               id="product-slug"
               type="text"
-              value={form.slug}
+              value={slug}
               onChange={(event) => {
-                setSlugManuallyEdited(true);
+                setSlug(event.target.value.toLowerCase());
 
-                handleChange('slug', event.target.value.toLowerCase().replace(/\s+/g, '-'));
+                setErrors((current) => ({
+                  ...current,
+                  slug: '',
+                }));
               }}
               disabled={isSubmitting}
-              placeholder="velvet-matte-liquid-lipstick"
-              className={`h-11 w-full rounded-xl border bg-white px-3.5 text-sm text-[#263A31] outline-none transition placeholder:text-[#A0ABA5] focus:ring-2 focus:ring-[#1F5C45]/10 disabled:cursor-not-allowed disabled:bg-[#F7F9F7] ${
-                errors.slug
-                  ? 'border-[#B9827D] focus:border-[#B9827D]'
-                  : 'border-[#E1E7E2] focus:border-[#1F5C45]'
-              }`}
+              placeholder="product-slug"
+              className="h-11 w-full rounded-xl border border-[#DCE5DF] bg-white px-4 text-sm text-[#164536] outline-none transition placeholder:text-[#9AA9A1] focus:border-[#1F5C45] focus:ring-2 focus:ring-[#1F5C45]/10 disabled:cursor-not-allowed disabled:bg-[#F6F8F7]"
             />
 
-            {errors.slug ? (
-              <p className="mt-1.5 text-xs text-[#B9827D]">{errors.slug}</p>
-            ) : (
-              <p className="mt-1.5 text-xs text-[#8A9990]">Used in the product URL.</p>
-            )}
+            {errors.slug && <p className="mt-1.5 text-xs text-red-600">{errors.slug}</p>}
           </div>
-
-          {/* Brand + Category */}
-
-          <div className="grid gap-5 md:grid-cols-2">
-            {/* Brand */}
-
-            <div>
-              <label
-                htmlFor="product-brand"
-                className="mb-1.5 block text-sm font-medium text-[#263A31]"
-              >
-                Brand
-              </label>
-
-              <select
-                id="product-brand"
-                value={form.brand}
-                onChange={(event) => handleChange('brand', event.target.value)}
-                disabled={isSubmitting}
-                className={`h-11 w-full rounded-xl border bg-white px-3.5 text-sm text-[#263A31] outline-none transition focus:ring-2 focus:ring-[#1F5C45]/10 disabled:cursor-not-allowed disabled:bg-[#F7F9F7] ${
-                  errors.brand
-                    ? 'border-[#B9827D] focus:border-[#B9827D]'
-                    : 'border-[#E1E7E2] focus:border-[#1F5C45]'
-                }`}
-              >
-                <option value="">Select brand</option>
-
-                {brands.map((brand) => (
-                  <option key={brand._id} value={brand._id}>
-                    {brand.name}
-                  </option>
-                ))}
-              </select>
-
-              {selectedBrand && (
-                <p className="mt-1.5 text-xs text-[#8A9990]">Selected: {selectedBrand.name}</p>
-              )}
-
-              {errors.brand && <p className="mt-1.5 text-xs text-[#B9827D]">{errors.brand}</p>}
-            </div>
-
-            {/* Category */}
-
-            <div>
-              <label
-                htmlFor="product-category"
-                className="mb-1.5 block text-sm font-medium text-[#263A31]"
-              >
-                Category
-              </label>
-
-              <select
-                id="product-category"
-                value={form.category}
-                onChange={(event) => handleChange('category', event.target.value)}
-                disabled={isSubmitting}
-                className={`h-11 w-full rounded-xl border bg-white px-3.5 text-sm text-[#263A31] outline-none transition focus:ring-2 focus:ring-[#1F5C45]/10 disabled:cursor-not-allowed disabled:bg-[#F7F9F7] ${
-                  errors.category
-                    ? 'border-[#B9827D] focus:border-[#B9827D]'
-                    : 'border-[#E1E7E2] focus:border-[#1F5C45]'
-                }`}
-              >
-                <option value="">Select category</option>
-
-                {categories.map((category) => (
-                  <option key={category._id} value={category._id}>
-                    {category.name}
-                  </option>
-                ))}
-              </select>
-
-              {selectedCategory && (
-                <p className="mt-1.5 text-xs text-[#8A9990]">Selected: {selectedCategory.name}</p>
-              )}
-
-              {errors.category && (
-                <p className="mt-1.5 text-xs text-[#B9827D]">{errors.category}</p>
-              )}
-            </div>
-          </div>
-
-          {/* Description */}
 
           <div>
             <label
+              htmlFor="product-brand"
+              className="mb-2 block text-sm font-medium text-[#164536]"
+            >
+              Brand
+            </label>
+
+            <select
+              id="product-brand"
+              value={brand}
+              onChange={(event) => {
+                setBrand(event.target.value);
+
+                setErrors((current) => ({
+                  ...current,
+                  brand: '',
+                }));
+              }}
+              disabled={isSubmitting}
+              className="h-11 w-full rounded-xl border border-[#DCE5DF] bg-white px-4 text-sm text-[#164536] outline-none transition focus:border-[#1F5C45] focus:ring-2 focus:ring-[#1F5C45]/10 disabled:cursor-not-allowed disabled:bg-[#F6F8F7]"
+            >
+              <option value="">Select brand</option>
+
+              {brands.map((item) => (
+                <option key={item._id} value={item._id}>
+                  {item.name}
+                </option>
+              ))}
+            </select>
+
+            {errors.brand && <p className="mt-1.5 text-xs text-red-600">{errors.brand}</p>}
+          </div>
+
+          <div>
+            <label
+              htmlFor="product-category"
+              className="mb-2 block text-sm font-medium text-[#164536]"
+            >
+              Category
+            </label>
+
+            <select
+              id="product-category"
+              value={category}
+              onChange={(event) => {
+                setCategory(event.target.value);
+
+                setErrors((current) => ({
+                  ...current,
+                  category: '',
+                }));
+              }}
+              disabled={isSubmitting}
+              className="h-11 w-full rounded-xl border border-[#DCE5DF] bg-white px-4 text-sm text-[#164536] outline-none transition focus:border-[#1F5C45] focus:ring-2 focus:ring-[#1F5C45]/10 disabled:cursor-not-allowed disabled:bg-[#F6F8F7]"
+            >
+              <option value="">Select category</option>
+
+              {categories.map((item) => (
+                <option key={item._id} value={item._id}>
+                  {item.name}
+                </option>
+              ))}
+            </select>
+
+            {errors.category && <p className="mt-1.5 text-xs text-red-600">{errors.category}</p>}
+          </div>
+
+          <div className="md:col-span-2">
+            <label
+              htmlFor="product-short-description"
+              className="mb-2 block text-sm font-medium text-[#164536]"
+            >
+              Short Description
+            </label>
+
+            <textarea
+              id="product-short-description"
+              value={shortDescription}
+              onChange={(event) => setShortDescription(event.target.value)}
+              disabled={isSubmitting}
+              maxLength={500}
+              rows={3}
+              placeholder="Short product summary"
+              className="w-full resize-none rounded-xl border border-[#DCE5DF] bg-white px-4 py-3 text-sm text-[#164536] outline-none transition placeholder:text-[#9AA9A1] focus:border-[#1F5C45] focus:ring-2 focus:ring-[#1F5C45]/10 disabled:cursor-not-allowed disabled:bg-[#F6F8F7]"
+            />
+
+            <div className="mt-1 flex justify-end text-xs text-[#8A9991]">
+              {shortDescription.length}/500
+            </div>
+          </div>
+
+          <div className="md:col-span-2">
+            <label
               htmlFor="product-description"
-              className="mb-1.5 block text-sm font-medium text-[#263A31]"
+              className="mb-2 block text-sm font-medium text-[#164536]"
             >
               Description
             </label>
 
             <textarea
               id="product-description"
-              value={form.description}
-              onChange={(event) => handleChange('description', event.target.value)}
+              value={description}
+              onChange={(event) => {
+                setDescription(event.target.value);
+
+                setErrors((current) => ({
+                  ...current,
+                  description: '',
+                }));
+              }}
               disabled={isSubmitting}
-              rows={6}
-              placeholder="Describe the product..."
-              className={`w-full resize-y rounded-xl border bg-white px-3.5 py-3 text-sm text-[#263A31] outline-none transition placeholder:text-[#A0ABA5] focus:ring-2 focus:ring-[#1F5C45]/10 disabled:cursor-not-allowed disabled:bg-[#F7F9F7] ${
-                errors.description
-                  ? 'border-[#B9827D] focus:border-[#B9827D]'
-                  : 'border-[#E1E7E2] focus:border-[#1F5C45]'
-              }`}
+              rows={7}
+              placeholder="Write the full product description"
+              className="w-full resize-y rounded-xl border border-[#DCE5DF] bg-white px-4 py-3 text-sm text-[#164536] outline-none transition placeholder:text-[#9AA9A1] focus:border-[#1F5C45] focus:ring-2 focus:ring-[#1F5C45]/10 disabled:cursor-not-allowed disabled:bg-[#F6F8F7]"
             />
 
-            <div className="mt-1.5 flex items-center justify-between">
-              {errors.description ? (
-                <p className="text-xs text-[#B9827D]">{errors.description}</p>
-              ) : (
-                <span />
-              )}
-
-              <span className="text-xs text-[#8A9990]">{form.description.length} characters</span>
-            </div>
+            {errors.description && (
+              <p className="mt-1.5 text-xs text-red-600">{errors.description}</p>
+            )}
           </div>
         </div>
+      </section>
 
-        {/* Images */}
+      {/* PRODUCT SETTINGS */}
 
-        <div className="border-t border-[#E8ECE9] pt-6">
-          <ProductImageSelector
-            value={images}
-            onChange={handleImagesChange}
-            mediaItems={mediaItems}
-            isLoading={isMediaLoading}
-            disabled={isSubmitting}
-          />
+      <section className="rounded-2xl border border-[#E4EAE6] bg-white p-6 shadow-sm">
+        <div className="mb-6">
+          <h2 className="text-lg font-semibold text-[#164536]">Product Settings</h2>
 
-          {errors.images && <p className="mt-2 text-xs text-[#B9827D]">{errors.images}</p>}
+          <p className="mt-1 text-sm text-[#6F8075]">
+            Control product availability and additional product information.
+          </p>
         </div>
 
-        {/* Status */}
+        <div className="grid gap-6 md:grid-cols-2">
+          <div>
+            <label
+              htmlFor="product-status"
+              className="mb-2 block text-sm font-medium text-[#164536]"
+            >
+              Status
+            </label>
 
-        <div className="rounded-xl border border-[#E8ECE9] bg-[#F8FAF8] p-4">
-          <label className="flex cursor-pointer items-start gap-3">
-            <input
-              type="checkbox"
-              checked={form.isActive}
-              onChange={(event) => handleChange('isActive', event.target.checked)}
+            <select
+              id="product-status"
+              value={status}
+              onChange={(event) => setStatus(event.target.value as 'active' | 'inactive' | 'draft')}
               disabled={isSubmitting}
-              className="mt-0.5 h-4 w-4 rounded border-[#C8D2CC] accent-[#1F5C45]"
+              className="h-11 w-full rounded-xl border border-[#DCE5DF] bg-white px-4 text-sm text-[#164536] outline-none transition focus:border-[#1F5C45] focus:ring-2 focus:ring-[#1F5C45]/10 disabled:cursor-not-allowed disabled:bg-[#F6F8F7]"
+            >
+              <option value="active">Active</option>
+              <option value="inactive">Inactive</option>
+              <option value="draft">Draft</option>
+            </select>
+          </div>
+
+          <div>
+            <label
+              htmlFor="product-condition"
+              className="mb-2 block text-sm font-medium text-[#164536]"
+            >
+              Condition
+            </label>
+
+            <select
+              id="product-condition"
+              value={condition}
+              onChange={(event) => setCondition(event.target.value as 'new' | 'box_packed')}
+              disabled={isSubmitting}
+              className="h-11 w-full rounded-xl border border-[#DCE5DF] bg-white px-4 text-sm text-[#164536] outline-none transition focus:border-[#1F5C45] focus:ring-2 focus:ring-[#1F5C45]/10 disabled:cursor-not-allowed disabled:bg-[#F6F8F7]"
+            >
+              <option value="new">New</option>
+              <option value="box_packed">Box Packed</option>
+            </select>
+          </div>
+
+          <div className="md:col-span-2">
+            <label
+              htmlFor="product-video"
+              className="mb-2 block text-sm font-medium text-[#164536]"
+            >
+              YouTube Video URL
+            </label>
+
+            <input
+              id="product-video"
+              type="url"
+              value={videoUrl}
+              onChange={(event) => setVideoUrl(event.target.value)}
+              disabled={isSubmitting}
+              placeholder="https://www.youtube.com/watch?v=..."
+              className="h-11 w-full rounded-xl border border-[#DCE5DF] bg-white px-4 text-sm text-[#164536] outline-none transition placeholder:text-[#9AA9A1] focus:border-[#1F5C45] focus:ring-2 focus:ring-[#1F5C45]/10 disabled:cursor-not-allowed disabled:bg-[#F6F8F7]"
             />
-
-            <span>
-              <span className="block text-sm font-medium text-[#263A31]">Active product</span>
-
-              <span className="mt-0.5 block text-xs text-[#6F8075]">
-                Active products can be displayed and purchased from the storefront.
-              </span>
-            </span>
-          </label>
+          </div>
         </div>
-      </div>
+      </section>
 
-      {/* Footer */}
+      {/* PRODUCT ATTRIBUTES */}
 
-      <div className="flex flex-col-reverse gap-3 border-t border-[#E8ECE9] px-5 py-4 sm:flex-row sm:justify-end sm:px-6">
+      <section className="rounded-2xl border border-[#E4EAE6] bg-white p-6 shadow-sm">
+        <div className="mb-6 flex items-start justify-between gap-4">
+          <div>
+            <h2 className="text-lg font-semibold text-[#164536]">Product Attributes</h2>
+
+            <p className="mt-1 text-sm text-[#6F8075]">
+              Add product-level information such as skin type, finish, ingredients, or material.
+            </p>
+          </div>
+
+          <button
+            type="button"
+            onClick={handleAddAttribute}
+            disabled={isSubmitting}
+            className="inline-flex h-9 shrink-0 items-center gap-2 rounded-lg border border-[#CFE0D5] bg-[#E8F1EC] px-3 text-sm font-semibold text-[#1F5C45] transition hover:bg-[#DCEBE2] disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            <Plus size={15} />
+            Add Attribute
+          </button>
+        </div>
+
+        {attributeEntries.length === 0 ? (
+          <div className="rounded-xl border border-dashed border-[#DCE5DF] bg-[#FAFBFA] px-4 py-8 text-center">
+            <p className="text-sm text-[#7B8B82]">No product attributes added yet.</p>
+          </div>
+        ) : (
+          <div className="space-y-3">
+            {attributeEntries.map((entry) => (
+              <div key={entry.id} className="grid gap-3 md:grid-cols-[1fr_1fr_auto]">
+                <input
+                  type="text"
+                  value={entry.key}
+                  onChange={(event) => handleAttributeChange(entry.id, 'key', event.target.value)}
+                  disabled={isSubmitting}
+                  placeholder="Attribute name"
+                  className="h-10 rounded-xl border border-[#DCE5DF] px-3 text-sm text-[#164536] outline-none focus:border-[#1F5C45] focus:ring-2 focus:ring-[#1F5C45]/10 disabled:bg-[#F6F8F7]"
+                />
+
+                <input
+                  type="text"
+                  value={entry.value}
+                  onChange={(event) => handleAttributeChange(entry.id, 'value', event.target.value)}
+                  disabled={isSubmitting}
+                  placeholder="Attribute value"
+                  className="h-10 rounded-xl border border-[#DCE5DF] px-3 text-sm text-[#164536] outline-none focus:border-[#1F5C45] focus:ring-2 focus:ring-[#1F5C45]/10 disabled:bg-[#F6F8F7]"
+                />
+
+                <button
+                  type="button"
+                  onClick={() => handleRemoveAttribute(entry.id)}
+                  disabled={isSubmitting}
+                  aria-label={`Remove ${entry.key || 'attribute'}`}
+                  className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-[#F0D7D4] text-[#B9827D] transition hover:bg-[#F6E9E7] disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  <Trash2 size={16} />
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+
+      {/* PRODUCT IMAGES */}
+
+      <section className="rounded-2xl border border-[#E4EAE6] bg-white p-6 shadow-sm">
+        <div className="mb-6">
+          <h2 className="text-lg font-semibold text-[#164536]">Product Images</h2>
+
+          <p className="mt-1 text-sm text-[#6F8075]">
+            Select product images from the Niirola Media Library and choose one primary image.
+          </p>
+        </div>
+
+        <ProductImageSelector
+          value={images}
+          onChange={(nextImages) => {
+            setImages(nextImages);
+
+            setErrors((current) => ({
+              ...current,
+              images: '',
+            }));
+          }}
+          mediaItems={mediaImages}
+          isLoading={isMediaLoading}
+          disabled={isSubmitting}
+        />
+
+        {errors.images && <p className="mt-2 text-xs text-red-600">{errors.images}</p>}
+      </section>
+
+      {/* INITIAL VARIANTS */}
+
+      {!isEditMode && (
+        <section className="rounded-2xl border border-[#E4EAE6] bg-white p-6 shadow-sm">
+          <div className="mb-6 flex items-start justify-between gap-4">
+            <div>
+              <h2 className="text-lg font-semibold text-[#164536]">Initial Variants</h2>
+
+              <p className="mt-1 text-sm text-[#6F8075]">
+                Add at least one sellable variant with pricing and inventory information.
+              </p>
+            </div>
+
+            <button
+              type="button"
+              onClick={handleAddVariant}
+              disabled={isSubmitting}
+              className="inline-flex h-10 shrink-0 items-center gap-2 rounded-xl bg-[#1F5C45] px-4 text-sm font-semibold text-white transition hover:bg-[#164536] disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              <Plus size={16} />
+              Add Variant
+            </button>
+          </div>
+
+          {errors.variants && (
+            <div className="mb-4 rounded-xl border border-[#F0D7D4] bg-[#FFF8F7] px-4 py-3">
+              <p className="text-sm text-red-600">{errors.variants}</p>
+            </div>
+          )}
+
+          <div className="space-y-5">
+            {variants.map((variant, index) => (
+              <div key={`variant-${index}`}>
+                <ProductVariantForm
+                  value={variant}
+                  index={index}
+                  canRemove={variants.length > 1}
+                  disabled={isSubmitting}
+                  onChange={(value) => handleVariantChange(index, value)}
+                  onRemove={() => handleRemoveVariant(index)}
+                />
+
+                {Object.entries(errors).filter(([key]) => key.startsWith(`variant-${index}-`))
+                  .length > 0 && (
+                  <div className="mt-2 rounded-xl border border-[#F0D7D4] bg-[#FFF8F7] px-4 py-3">
+                    <ul className="space-y-1">
+                      {Object.entries(errors)
+                        .filter(([key]) => key.startsWith(`variant-${index}-`))
+                        .map(([key, message]) => (
+                          <li key={key} className="text-xs text-red-600">
+                            {message}
+                          </li>
+                        ))}
+                    </ul>
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* FORM ACTIONS */}
+
+      <div className="flex flex-col-reverse gap-3 border-t border-[#E4EAE6] pt-6 sm:flex-row sm:justify-end">
         {onCancel && (
           <button
             type="button"
             onClick={onCancel}
             disabled={isSubmitting}
-            className="h-10 rounded-xl border border-[#DDE4DF] px-4 text-sm font-medium text-[#52645A] transition hover:bg-[#F7F9F7] disabled:cursor-not-allowed disabled:opacity-50"
+            className="inline-flex h-11 items-center justify-center rounded-xl border border-[#D6E1DA] bg-white px-5 text-sm font-semibold text-[#52665B] transition hover:bg-[#F7F9F8] disabled:cursor-not-allowed disabled:opacity-60"
           >
             Cancel
           </button>
@@ -485,21 +1171,37 @@ export default function ProductForm({
         <button
           type="submit"
           disabled={isSubmitting}
-          className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-[#1F5C45] px-5 text-sm font-semibold text-white transition hover:bg-[#164536] disabled:cursor-not-allowed disabled:opacity-60"
+          className="inline-flex h-11 items-center justify-center rounded-xl bg-[#1F5C45] px-6 text-sm font-semibold text-white transition hover:bg-[#164536] focus:outline-none focus:ring-2 focus:ring-[#1F5C45]/30 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
         >
-          {isSubmitting ? (
-            <>
-              <Loader2 size={16} className="animate-spin" />
-              {isEditMode ? 'Updating...' : 'Creating...'}
-            </>
-          ) : (
-            <>
-              <Save size={16} />
-              {isEditMode ? 'Update product' : 'Create product'}
-            </>
-          )}
+          {isSubmitting
+            ? isEditMode
+              ? 'Updating Product...'
+              : 'Creating Product...'
+            : isEditMode
+              ? 'Update Product'
+              : 'Create Product'}
         </button>
       </div>
     </form>
   );
+}
+
+/*
+ * ----------------------------------------------------------
+ * PUBLIC PRODUCT FORM
+ * ----------------------------------------------------------
+ */
+
+export default function ProductForm(props: ProductFormProps) {
+  const hydrated = useSyncExternalStore(
+    emptySubscribe,
+    getClientHydrationSnapshot,
+    getServerHydrationSnapshot,
+  );
+
+  if (!hydrated) {
+    return null;
+  }
+
+  return <ProductFormContent {...props} />;
 }

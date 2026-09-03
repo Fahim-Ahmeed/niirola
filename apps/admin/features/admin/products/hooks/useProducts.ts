@@ -8,21 +8,48 @@ import {
   useGetAdminProductsQuery,
   useReactivateProductMutation,
   useUpdateProductMutation,
-} from '../services/product.api';
+} from '../api/product.api';
 
-import type { CreateProductPayload, UpdateProductPayload } from '../services/product.api';
+import type { CreateProductPayload, UpdateProductPayload } from '../api/product.api';
 
 import type { ProductStatus } from '../types/product.types';
 
 export default function useProducts() {
+  /*
+   * ============================================================
+   * FILTER
+   * ============================================================
+   */
+
   const [status, setStatus] = useState<ProductStatus>('all');
+
+  /*
+   * ============================================================
+   * QUERY
+   * ============================================================
+   */
 
   const productsQuery = useGetAdminProductsQuery(status);
 
+  /*
+   * ============================================================
+   * MUTATIONS
+   * ============================================================
+   */
+
   const [createProduct, createProductState] = useCreateProductMutation();
+
   const [updateProduct, updateProductState] = useUpdateProductMutation();
+
   const [deleteProduct, deleteProductState] = useDeleteProductMutation();
+
   const [reactivateProduct, reactivateProductState] = useReactivateProductMutation();
+
+  /*
+   * ============================================================
+   * CREATE
+   * ============================================================
+   */
 
   const handleCreateProduct = useCallback(
     async (payload: CreateProductPayload) => {
@@ -30,6 +57,12 @@ export default function useProducts() {
     },
     [createProduct],
   );
+
+  /*
+   * ============================================================
+   * UPDATE
+   * ============================================================
+   */
 
   const handleUpdateProduct = useCallback(
     async (id: string, payload: UpdateProductPayload) => {
@@ -41,12 +74,24 @@ export default function useProducts() {
     [updateProduct],
   );
 
+  /*
+   * ============================================================
+   * DELETE / DEACTIVATE
+   * ============================================================
+   */
+
   const handleDeleteProduct = useCallback(
     async (id: string) => {
       return deleteProduct(id).unwrap();
     },
     [deleteProduct],
   );
+
+  /*
+   * ============================================================
+   * REACTIVATE
+   * ============================================================
+   */
 
   const handleReactivateProduct = useCallback(
     async (id: string) => {
@@ -55,36 +100,52 @@ export default function useProducts() {
     [reactivateProduct],
   );
 
+  /*
+   * ============================================================
+   * RETURN
+   * ============================================================
+   */
+
   return {
-    // Query
+    /*
+     * Query
+     */
     products: productsQuery.data ?? [],
     isLoading: productsQuery.isLoading,
     isFetching: productsQuery.isFetching,
     error: productsQuery.error,
     refetch: productsQuery.refetch,
 
-    // Filter
+    /*
+     * Filter
+     */
     status,
     setStatus,
 
-    // Create
+    /*
+     * Create
+     */
     createProduct: handleCreateProduct,
     isCreating: createProductState.isLoading,
     createError: createProductState.error,
 
-    // Update
+    /*
+     * Update
+     */
     updateProduct: handleUpdateProduct,
     isUpdating: updateProductState.isLoading,
     updateError: updateProductState.error,
 
-    // Delete
+    /*
+     * Delete / Deactivate
+     */
     deleteProduct: handleDeleteProduct,
-    isDeleting: deleteProductState.isLoading,
     deleteError: deleteProductState.error,
 
-    // Reactivate
+    /*
+     * Reactivate
+     */
     reactivateProduct: handleReactivateProduct,
-    isReactivating: reactivateProductState.isLoading,
     reactivateError: reactivateProductState.error,
   };
 }

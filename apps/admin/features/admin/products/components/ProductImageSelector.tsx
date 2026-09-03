@@ -5,7 +5,6 @@ import Image from 'next/image';
 import { ImagePlus, Star, Trash2 } from 'lucide-react';
 
 import type { AdminMedia } from '../../media/types/media.types';
-
 import MediaPickerModal from '../../media/components/MediaPickerModal';
 
 export interface ProductImageSelection {
@@ -35,6 +34,26 @@ export default function ProductImageSelector({
   const selectedIds = value.map((image) => image.mediaId);
 
   const mediaMap = new Map(mediaItems.map((media) => [media._id, media]));
+
+  const normalizeImages = (
+    images: ProductImageSelection[],
+    preferredPrimaryId?: string,
+  ): ProductImageSelection[] => {
+    if (images.length === 0) {
+      return [];
+    }
+
+    const primaryId =
+      preferredPrimaryId && images.some((image) => image.mediaId === preferredPrimaryId)
+        ? preferredPrimaryId
+        : (images.find((image) => image.isPrimary)?.mediaId ?? images[0].mediaId);
+
+    return images.map((image, index) => ({
+      ...image,
+      sortOrder: index,
+      isPrimary: image.mediaId === primaryId,
+    }));
+  };
 
   /*
    * ============================================================
@@ -66,29 +85,16 @@ export default function ProductImageSelector({
 
       nextImages.push({
         mediaId: media._id,
-        alt: media.altText,
+        alt: media.altText || undefined,
         isPrimary: false,
         sortOrder: nextImages.length,
       });
     });
 
-    /*
-     * Keep exactly one primary image.
-     *
-     * If the existing primary image still exists,
-     * preserve it.
-     *
-     * Otherwise make the first image primary.
-     */
-    const hasPrimary = nextImages.some((image) => image.isPrimary);
+    const currentPrimaryId = value.find((image) => image.isPrimary)?.mediaId;
 
-    const normalizedImages = nextImages.map((image, index) => ({
-      ...image,
-      sortOrder: index,
-      isPrimary: hasPrimary ? image.isPrimary : index === 0,
-    }));
-
-    onChange(normalizedImages);
+    onChange(normalizeImages(nextImages, currentPrimaryId));
+    setIsPickerOpen(false);
   };
 
   /*
@@ -102,32 +108,15 @@ export default function ProductImageSelector({
       return;
     }
 
-    const remaining = value.filter((image) => image.mediaId !== mediaId);
-
-    const normalizedImages = remaining.map((image, index) => ({
-      ...image,
-      sortOrder: index,
-      isPrimary: remaining.length > 0 ? index === 0 : false,
-    }));
-
-    /*
-     * If the removed image was not primary,
-     * preserve the existing primary image.
-     */
     const removedImage = value.find((image) => image.mediaId === mediaId);
 
-    if (removedImage?.isPrimary) {
-      onChange(normalizedImages);
-      return;
-    }
+    const remaining = value.filter((image) => image.mediaId !== mediaId);
 
-    onChange(
-      remaining.map((image, index) => ({
-        ...image,
-        sortOrder: index,
-        isPrimary: image.isPrimary || index === 0,
-      })),
-    );
+    const nextPrimaryId = removedImage?.isPrimary
+      ? remaining[0]?.mediaId
+      : remaining.find((image) => image.isPrimary)?.mediaId;
+
+    onChange(normalizeImages(remaining, nextPrimaryId));
   };
 
   /*
@@ -141,13 +130,7 @@ export default function ProductImageSelector({
       return;
     }
 
-    onChange(
-      value.map((image, index) => ({
-        ...image,
-        isPrimary: image.mediaId === mediaId,
-        sortOrder: index,
-      })),
-    );
+    onChange(normalizeImages(value, mediaId));
   };
 
   /*
@@ -177,24 +160,22 @@ export default function ProductImageSelector({
     <>
       <div className="space-y-4">
         {/* Header */}
-        <div>
-          <div className="flex items-start justify-between gap-4">
-            <div>
-              <h3 className="text-sm font-semibold text-[#263A31]">Product images</h3>
+        <div className="flex items-start justify-between gap-4">
+          <div>
+            <h3 className="text-sm font-semibold text-[#263A31]">Product images</h3>
 
-              <p className="mt-1 text-xs leading-5 text-[#6F8075]">
-                Select existing images from the Media Library. You can select multiple images and
-                choose one as the primary product image.
-              </p>
-            </div>
-
-            <span className="shrink-0 rounded-full bg-[#E8F1EC] px-2.5 py-1 text-xs font-semibold text-[#1F5C45]">
-              {value.length} selected
-            </span>
+            <p className="mt-1 text-xs leading-5 text-[#6F8075]">
+              Select existing images from the Media Library and choose one as the primary product
+              image.
+            </p>
           </div>
+
+          <span className="shrink-0 rounded-full bg-[#E8F1EC] px-2.5 py-1 text-xs font-semibold text-[#1F5C45]">
+            {value.length} selected
+          </span>
         </div>
 
-        {/* Select from Media Library */}
+        {/* Media Library */}
         <div className="flex items-center justify-between gap-3 rounded-2xl border border-[#E1E7E2] bg-[#F8FAF8] p-4">
           <div className="flex min-w-0 items-center gap-3">
             <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#E8F1EC]">
@@ -221,7 +202,7 @@ export default function ProductImageSelector({
           </button>
         </div>
 
-        {/* Selected Images */}
+        {/* Empty */}
         {value.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-[#D7E0DA] bg-[#F8FAF8] px-5 py-10 text-center">
             <ImagePlus size={26} className="mx-auto text-[#9AA69F]" />
@@ -233,6 +214,7 @@ export default function ProductImageSelector({
             </p>
           </div>
         ) : (
+          /* Selected Images */
           <div className="rounded-2xl border border-[#E1E7E2] bg-[#F8FAF8] p-4">
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {value.map((image, index) => {
@@ -259,7 +241,6 @@ export default function ProductImageSelector({
                         </div>
                       )}
 
-                      {/* Primary */}
                       {image.isPrimary && (
                         <span className="absolute left-2 top-2 inline-flex items-center gap-1 rounded-full bg-[#C5A46D] px-2 py-1 text-[10px] font-bold text-white shadow-sm">
                           <Star size={11} fill="currentColor" />
@@ -267,7 +248,6 @@ export default function ProductImageSelector({
                         </span>
                       )}
 
-                      {/* Remove */}
                       <button
                         type="button"
                         onClick={() => handleRemoveImage(image.mediaId)}
@@ -279,7 +259,7 @@ export default function ProductImageSelector({
                       </button>
                     </div>
 
-                    {/* Image metadata */}
+                    {/* Metadata */}
                     <div className="space-y-3 p-3">
                       <div>
                         <label
@@ -321,7 +301,6 @@ export default function ProductImageSelector({
         )}
       </div>
 
-      {/* Media Picker */}
       <MediaPickerModal
         open={isPickerOpen}
         mediaItems={mediaItems}

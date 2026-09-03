@@ -5,29 +5,61 @@ const objectIdSchema = z.string().regex(/^[0-9a-fA-F]{24}$/, 'Invalid ID');
 const variantImageSchema = z.object({
   mediaId: objectIdSchema,
 
-  alt: z.string().trim().max(200, 'Alt text must not exceed 200 characters.').optional(),
+  alt: z.string().trim().max(200, 'Alt text must not exceed 200 characters').optional(),
 
   isPrimary: z.boolean().default(false),
 
   sortOrder: z.number().int().min(0, 'Sort order cannot be negative').default(0),
 });
 
-const validatePrimaryImage = (
+/*
+ * ============================================================
+ * VARIANT IMAGE VALIDATION
+ * ============================================================
+ */
+
+const validateVariantImages = (
   images: Array<z.infer<typeof variantImageSchema>>,
   ctx: z.RefinementCtx,
 ) => {
-  const primaryImageCount = images.filter((image) => image.isPrimary).length;
+  if (images.length === 0) {
+    return;
+  }
 
-  if (primaryImageCount > 1) {
+  const primaryImages = images.filter((image) => image.isPrimary);
+
+  if (primaryImages.length !== 1) {
     ctx.addIssue({
       code: z.ZodIssueCode.custom,
-      message: 'Only one primary image is allowed',
+      message: 'Exactly one primary variant image is required when images are provided',
+      path: ['images'],
+    });
+  }
+
+  const mediaIds = images.map((image) => image.mediaId);
+
+  if (new Set(mediaIds).size !== mediaIds.length) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      message: 'Duplicate variant images are not allowed',
       path: ['images'],
     });
   }
 };
 
+/*
+ * ============================================================
+ * ATTRIBUTES
+ * ============================================================
+ */
+
 const attributesSchema = z.record(z.string().trim().min(1), z.string().trim().min(1)).default({});
+
+/*
+ * ============================================================
+ * BASE VARIANT SCHEMA
+ * ============================================================
+ */
 
 const productVariantBaseSchema = z.object({
   product: objectIdSchema,
@@ -37,34 +69,69 @@ const productVariantBaseSchema = z.object({
     .trim()
     .min(2, 'SKU must be at least 2 characters')
     .max(100, 'SKU must not exceed 100 characters')
-    .regex(/^[A-Za-z0-9_-]+$/, 'SKU must contain only letters, numbers, hyphens, and underscores'),
+    .regex(/^[A-Za-z0-9_-]+$/, 'SKU must contain only letters, numbers, hyphens, and underscores')
+    .transform((value) => value.toUpperCase()),
+
+  /*
+   * Regular / old price
+   */
 
   price: z.number().min(0, 'Price cannot be negative'),
 
-  discountPrice: z.number().min(0, 'Discount price cannot be negative').optional(),
+  /*
+   * Current / selling price
+   */
 
-  stockQuantity: z
-    .number()
-    .int('Stock quantity must be an integer')
-    .min(0, 'Stock quantity cannot be negative')
-    .default(0),
+  discountPrice: z.number().min(0, 'Selling price cannot be negative').optional(),
+
+  /*
+   * Admin-only buying cost
+   */
+
+  buyingPrice: z.number().min(0, 'Buying price cannot be negative'),
+
+  stockQuantity: z.number().int().min(0, 'Stock quantity cannot be negative').default(0),
+
+  lowStockThreshold: z.number().int().min(0, 'Low stock threshold cannot be negative').default(5),
+
+  unitName: z.string().trim().max(30, 'Unit name must not exceed 30 characters').optional(),
 
   attributes: attributesSchema,
 
-  images: z.array(variantImageSchema).default([]).superRefine(validatePrimaryImage),
+  images: z.array(variantImageSchema).default([]).superRefine(validateVariantImages),
 
   isActive: z.boolean().default(true),
 });
+
+/*
+ * ============================================================
+ * CREATE VARIANT
+ * ============================================================
+ */
 
 export const createProductVariantValidator = productVariantBaseSchema.superRefine((data, ctx) => {
   if (data.discountPrice !== undefined && data.discountPrice > data.price) {
     ctx.addIssue({
       code: z.ZodIssueCode.custom,
-      message: 'Discount price cannot be greater than price',
+      message: 'Selling price cannot be greater than regular price',
       path: ['discountPrice'],
     });
   }
+
+  if (data.buyingPrice > data.price) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      message: 'Buying price should not be greater than regular price',
+      path: ['buyingPrice'],
+    });
+  }
 });
+
+/*
+ * ============================================================
+ * UPDATE VARIANT
+ * ============================================================
+ */
 
 export const updateProductVariantValidator = productVariantBaseSchema
   .partial()
@@ -76,11 +143,29 @@ export const updateProductVariantValidator = productVariantBaseSchema
     ) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
-        message: 'Discount price cannot be greater than price',
+        message: 'Selling price cannot be greater than regular price',
         path: ['discountPrice'],
       });
     }
+
+    if (
+      data.buyingPrice !== undefined &&
+      data.price !== undefined &&
+      data.buyingPrice > data.price
+    ) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'Buying price should not be greater than regular price',
+        path: ['buyingPrice'],
+      });
+    }
   });
+
+/*
+ * ============================================================
+ * TYPES
+ * ============================================================
+ */
 
 export type CreateProductVariantInput = z.infer<typeof createProductVariantValidator>;
 

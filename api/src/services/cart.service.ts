@@ -18,7 +18,7 @@ export const addToCart = async (userId: string, data: AddToCartInput) => {
   const [product, variant] = await Promise.all([
     Product.findOne({
       _id: data.productId,
-      isActive: true,
+      status: 'active',
     }),
 
     ProductVariant.findOne({
@@ -26,6 +26,10 @@ export const addToCart = async (userId: string, data: AddToCartInput) => {
       isActive: true,
     }),
   ]);
+
+  if (!product) {
+    throw new Error('PRODUCT_NOT_FOUND');
+  }
 
   if (!product) {
     throw new Error('PRODUCT_NOT_FOUND');
@@ -100,7 +104,7 @@ export const getCart = async (userId: string) => {
   }
 
   const cart = await Cart.findOne({ user: userId })
-    .populate('items.product', 'name slug images isActive')
+    .populate('items.product', 'name slug images status')
     .populate(
       'items.variant',
       'sku price discountPrice stockQuantity attributes images isActive product',
@@ -156,7 +160,7 @@ export const updateCartItem = async (
   await cart.save();
 
   return Cart.findById(cart._id)
-    .populate('items.product', 'name slug images isActive')
+    .populate('items.product', 'name slug images status')
     .populate('items.variant', 'sku price discountPrice stockQuantity attributes images isActive');
 };
 
@@ -186,7 +190,7 @@ export const removeCartItem = async (userId: string, variantId: string) => {
   await cart.save();
 
   return Cart.findById(cart._id)
-    .populate('items.product', 'name slug images isActive')
+    .populate('items.product', 'name slug images status')
     .populate('items.variant', 'sku price discountPrice stockQuantity attributes images isActive');
 };
 

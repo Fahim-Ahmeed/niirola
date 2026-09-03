@@ -26,8 +26,11 @@ export const baseApi = createApi({
 
   tagTypes: [
     'Product',
+    'ProductVariant',
+
     'Category',
     'Brand',
+
     'Order',
     'Inventory',
     'Review',

@@ -13,7 +13,7 @@ export const addToWishlist = async (userId: string, data: AddToWishlistInput) =>
 
   const product = await Product.findOne({
     _id: data.productId,
-    isActive: true,
+    status: 'active',
   });
 
   if (!product) {

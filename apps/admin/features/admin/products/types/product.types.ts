@@ -1,4 +1,6 @@
-export type ProductStatus = 'active' | 'inactive' | 'all';
+export type ProductStatus = 'active' | 'inactive' | 'draft' | 'all';
+
+export type ProductCondition = 'new' | 'box_packed';
 
 export interface ProductImage {
   mediaId: string;
@@ -27,36 +29,27 @@ export interface ProductRating {
   count: number;
 }
 
-export interface ProductVariant {
-  _id: string;
-  product: string;
-  sku: string;
-  price: number;
-  discountPrice?: number;
-  stockQuantity: number;
-  lowStockThreshold: number;
-  attributes: Record<string, string>;
-  images: ProductImage[];
-  isActive: boolean;
-  createdAt: string;
-  updatedAt: string;
-}
-
 export interface AdminProduct {
   _id: string;
   name: string;
   slug: string;
+  shortDescription?: string;
   description: string;
   brand: ProductBrand;
   category: ProductCategory;
+  status: Exclude<ProductStatus, 'all'>;
+  condition: ProductCondition;
+  videoUrl?: string;
   images: ProductImage[];
+  attributes: Record<string, string>;
+  initialSoldCount: number;
   rating: ProductRating;
-  isActive: boolean;
   createdAt: string;
   updatedAt: string;
 }
 
 export interface AdminProductsResponse {
   success: boolean;
+  message?: string;
   data: AdminProduct[];
 }

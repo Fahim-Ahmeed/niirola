@@ -1,142 +1,71 @@
 'use client';
 
-import { useMemo, useState } from 'react';
-
+import { useRouter } from 'next/navigation';
+import type { AdminProduct } from '../types/product.types';
 import ProductEmptyState from './ProductEmptyState';
 import ProductFilters from './ProductFilters';
 import ProductLoadingState from './ProductLoadingState';
 import ProductPageHeader from './ProductPageHeader';
 import ProductList from './ProductList';
-import ProductForm from './ProductForm';
 
 import useProducts from '../hooks/useProducts';
-import useMedia from '../../media/hooks/useMedia';
-
-import type { CreateProductPayload, UpdateProductPayload } from '../services/product.api';
 
 export default function ProductsPageContent() {
-  const { products, isLoading, error, refetch, status, setStatus, createProduct, isCreating } =
-    useProducts();
+  const router = useRouter();
 
-  const { mediaItems, isLoading: isMediaLoading, error: mediaError } = useMedia();
-
-  const [isCreateOpen, setIsCreateOpen] = useState(false);
-
-  /*
-   * ============================================================
-   * PRODUCT MEDIA
-   * ============================================================
-   *
-   * Product images must come from the Media Library.
-   *
-   * We only expose media uploaded inside:
-   *
-   *     niirola/products
-   *
-   * to the Product Image Selector.
-   */
-  const productMediaItems = useMemo(
-    () =>
-      mediaItems.filter(
-        (media) => media.resourceType === 'image' && media.folder === 'niirola/products',
-      ),
-    [mediaItems],
-  );
+  const {
+    products,
+    isLoading,
+    error,
+    refetch,
+    status,
+    setStatus,
+    deleteProduct,
+    reactivateProduct,
+  } = useProducts();
 
   /*
    * ============================================================
-   * CREATE PRODUCT
+   * NAVIGATION
    * ============================================================
    */
 
   const handleAddProduct = () => {
-    setIsCreateOpen(true);
+    router.push('/products/create');
   };
 
-  const handleCancelCreate = () => {
-    if (isCreating) {
-      return;
-    }
-
-    setIsCreateOpen(false);
+  const handleViewProduct = (product: AdminProduct) => {
+    router.push(`/products/${product._id}`);
   };
 
-  const handleCreateProduct = async (
-    payload: CreateProductPayload | UpdateProductPayload,
-  ): Promise<void> => {
-    /*
-     * ProductForm supports both create and update payloads.
-     *
-     * This page currently handles create only.
-     */
-    if (
-      !payload.name ||
-      !payload.slug ||
-      !payload.description ||
-      !payload.brand ||
-      !payload.category
-    ) {
-      return;
-    }
-
-    await createProduct({
-      name: payload.name,
-      slug: payload.slug,
-      description: payload.description,
-      brand: payload.brand,
-      category: payload.category,
-      images: payload.images,
-      isActive: payload.isActive,
-    });
-
-    setIsCreateOpen(false);
+  const handleEditProduct = (product: AdminProduct) => {
+    router.push(`/products/${product._id}/edit`);
   };
 
   /*
    * ============================================================
-   * CREATE PRODUCT VIEW
+   * PRODUCT ACTIONS
    * ============================================================
    */
 
-  if (isCreateOpen) {
-    return (
-      <main className="space-y-6">
-        <ProductPageHeader totalProducts={products.length} onAddProduct={handleAddProduct} />
+  const handleDeleteProduct = async (product: AdminProduct) => {
+    await deleteProduct(product._id);
+  };
 
-        <ProductForm
-          brands={[]}
-          categories={[]}
-          mediaItems={productMediaItems}
-          isMediaLoading={isMediaLoading}
-          isSubmitting={isCreating}
-          onSubmit={handleCreateProduct}
-          onCancel={handleCancelCreate}
-        />
-
-        {mediaError && (
-          <section role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3">
-            <p className="text-sm font-medium text-red-700">
-              Unable to load product media from the Media Library.
-            </p>
-
-            <p className="mt-1 text-xs text-red-600">Please close this form and try again.</p>
-          </section>
-        )}
-      </main>
-    );
-  }
+  const handleReactivateProduct = async (product: AdminProduct) => {
+    await reactivateProduct(product._id);
+  };
 
   /*
    * ============================================================
-   * PRODUCTS LOADING
+   * LOADING
    * ============================================================
    */
 
   if (isLoading) {
     return (
       <main className="space-y-6">
-        <ProductPageHeader totalProducts={0} onAddProduct={handleAddProduct} />
-
+        <ProductPageHeader productCount={products.length} />
         <ProductLoadingState />
       </main>
     );
@@ -144,14 +73,14 @@ export default function ProductsPageContent() {
 
   /*
    * ============================================================
-   * PRODUCTS ERROR
+   * ERROR
    * ============================================================
    */
 
   if (error) {
     return (
       <main className="space-y-6">
-        <ProductPageHeader totalProducts={0} onAddProduct={handleAddProduct} />
+        <ProductPageHeader productCount={products.length} />
 
         <section
           role="alert"
@@ -190,7 +119,7 @@ export default function ProductsPageContent() {
 
   return (
     <main className="space-y-6">
-      <ProductPageHeader totalProducts={products.length} onAddProduct={handleAddProduct} />
+      <ProductPageHeader productCount={products.length} />
 
       <ProductFilters status={status} onStatusChange={setStatus} />
 
@@ -206,7 +135,14 @@ export default function ProductsPageContent() {
           onAction={status === 'all' ? handleAddProduct : undefined}
         />
       ) : (
-        <ProductList products={products} isLoading={false} />
+        <ProductList
+          products={products}
+          isLoading={false}
+          onView={handleViewProduct}
+          onEdit={handleEditProduct}
+          onDelete={handleDeleteProduct}
+          onReactivate={handleReactivateProduct}
+        />
       )}
     </main>
   );

@@ -19,14 +19,24 @@ import { createProductValidator, updateProductValidator } from '../validators/pr
 
 const router = Router();
 
-// Public routes
+/*
+ * ============================================================
+ * PUBLIC PRODUCT ROUTES
+ * ============================================================
+ */
+
+/*
+ * GET /products
+ *
+ * Optional:
+ * ?category=category-slug
+ */
 router.get('/', getProductsController);
+
 router.get('/slug/:slug', getProductBySlugController);
 
 router.get('/admin', authMiddleware, adminMiddleware, getAdminProductsController);
-router.post('/:id/reactivate', authMiddleware, adminMiddleware, reactivateProductController);
-router.get('/:id', getProductByIdController);
-// Admin routes
+
 router.post(
   '/',
   authMiddleware,
@@ -44,5 +54,10 @@ router.patch(
 );
 
 router.delete('/:id', authMiddleware, adminMiddleware, deleteProductController);
+
+router.post('/:id/reactivate', authMiddleware, adminMiddleware, reactivateProductController);
+
+router.get('/:id', getProductByIdController);
+router.post('/:id/reactivate', authMiddleware, adminMiddleware, reactivateProductController);
 
 export default router;

@@ -1,4 +1,5 @@
 import { Request, Response } from 'express';
+
 import {
   createProductVariant,
   getProductVariants,
@@ -13,6 +14,12 @@ type ProductVariantIdParams = {
   id: string;
 };
 
+/*
+ * ============================================================
+ * CREATE PRODUCT VARIANT
+ * ============================================================
+ */
+
 export const createProductVariantController = async (req: Request, res: Response) => {
   const variant = await createProductVariant(req.body);
 
@@ -22,6 +29,12 @@ export const createProductVariantController = async (req: Request, res: Response
     data: variant,
   });
 };
+
+/*
+ * ============================================================
+ * GET PUBLIC PRODUCT VARIANTS
+ * ============================================================
+ */
 
 export const getProductVariantsController = async (req: Request, res: Response) => {
   const productId = typeof req.query.productId === 'string' ? req.query.productId : undefined;
@@ -33,6 +46,13 @@ export const getProductVariantsController = async (req: Request, res: Response) 
     data: variants,
   });
 };
+
+/*
+ * ============================================================
+ * GET ADMIN PRODUCT VARIANTS
+ * ============================================================
+ */
+
 export const getAdminProductVariantsController = async (req: Request, res: Response) => {
   const status =
     req.query.status === 'active' || req.query.status === 'inactive' || req.query.status === 'all'
@@ -48,6 +68,13 @@ export const getAdminProductVariantsController = async (req: Request, res: Respo
     data: variants,
   });
 };
+
+/*
+ * ============================================================
+ * GET PRODUCT VARIANT BY ID
+ * ============================================================
+ */
+
 export const getProductVariantByIdController = async (
   req: Request<ProductVariantIdParams>,
   res: Response,
@@ -59,6 +86,12 @@ export const getProductVariantByIdController = async (
     data: variant,
   });
 };
+
+/*
+ * ============================================================
+ * UPDATE PRODUCT VARIANT
+ * ============================================================
+ */
 
 export const updateProductVariantController = async (
   req: Request<ProductVariantIdParams>,
@@ -73,6 +106,12 @@ export const updateProductVariantController = async (
   });
 };
 
+/*
+ * ============================================================
+ * DEACTIVATE PRODUCT VARIANT
+ * ============================================================
+ */
+
 export const deleteProductVariantController = async (
   req: Request<ProductVariantIdParams>,
   res: Response,
@@ -85,6 +124,13 @@ export const deleteProductVariantController = async (
     data: variant,
   });
 };
+
+/*
+ * ============================================================
+ * REACTIVATE PRODUCT VARIANT
+ * ============================================================
+ */
+
 export const reactivateProductVariantController = async (
   req: Request<ProductVariantIdParams>,
   res: Response,

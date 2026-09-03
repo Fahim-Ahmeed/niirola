@@ -25,6 +25,10 @@ const STATUS_OPTIONS: Array<{
     value: 'inactive',
     label: 'Inactive',
   },
+  {
+    value: 'draft',
+    label: 'Draft',
+  },
 ];
 
 export default function ProductFilters({ status, onStatusChange }: ProductFiltersProps) {
@@ -37,7 +41,7 @@ export default function ProductFilters({ status, onStatusChange }: ProductFilter
         <div>
           <p className="text-sm font-semibold text-[#263A31]">Product status</p>
 
-          <p className="mt-0.5 text-xs text-[#8A9990]">Filter products by availability.</p>
+          <p className="mt-0.5 text-xs text-[#8A9990]">Filter products by their current status.</p>
         </div>
 
         <div className="relative w-full sm:w-52">
