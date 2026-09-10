@@ -484,19 +484,21 @@ export default function BrandForm({
           MEDIA PICKER
       ======================================================== */}
 
-      <MediaPickerModal
-        open={isMediaPickerOpen}
-        mediaItems={mediaItems}
-        selectedMediaIds={selectedMediaId ? [selectedMediaId] : []}
-        isLoading={isMediaLoading}
-        title="Select Brand Logo"
-        description="Choose one image from the Brand Media Library."
-        emptyTitle="No brand images available"
-        emptyDescription="Upload brand images to the Media Library first, then return here to select a logo."
-        confirmLabel="Use as Brand Logo"
-        onClose={() => setIsMediaPickerOpen(false)}
-        onConfirm={handleMediaConfirm}
-      />
+      {isMediaPickerOpen && (
+        <MediaPickerModal
+          open
+          mediaItems={mediaItems}
+          selectedMediaIds={selectedMediaId ? [selectedMediaId] : []}
+          isLoading={isMediaLoading}
+          title="Select Brand Logo"
+          description="Choose one image from the Brand Media Library."
+          emptyTitle="No brand images available"
+          emptyDescription="Upload brand images to the Media Library first, then return here to select a logo."
+          confirmLabel="Use as Brand Logo"
+          onClose={() => setIsMediaPickerOpen(false)}
+          onConfirm={handleMediaConfirm}
+        />
+      )}
     </>
   );
 }

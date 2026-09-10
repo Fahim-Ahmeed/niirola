@@ -197,5 +197,7 @@ reviewSchema.index({ order: 1 });
  * MODEL
  * ============================================================
  */
-
+reviewSchema.index({
+  'images.mediaId': 1,
+});
 export const Review = model('Review', reviewSchema);

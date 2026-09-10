@@ -299,25 +299,27 @@ export default function CategoryEditPageContent({ categoryId }: CategoryEditPage
 
       {/* MEDIA PICKER */}
 
-      <MediaPickerModal
-        open={isPickerOpen}
-        mediaItems={mediaItems}
-        selectedMediaIds={
-          selectedMediaId
-            ? [selectedMediaId]
-            : !isImageRemoved && category.image?.mediaId
-              ? [category.image.mediaId]
-              : []
-        }
-        isLoading={isMediaLoading}
-        title="Select category image"
-        description="Choose one image from the Category Media Library."
-        emptyTitle="No category images available"
-        emptyDescription="Upload an image to the category Media Library first, then return here to select it."
-        confirmLabel="Use selected image"
-        onClose={() => setIsPickerOpen(false)}
-        onConfirm={handlePickerConfirm}
-      />
+      {isPickerOpen && (
+        <MediaPickerModal
+          open
+          mediaItems={mediaItems}
+          selectedMediaIds={
+            selectedMediaId
+              ? [selectedMediaId]
+              : !isImageRemoved && category.image?.mediaId
+                ? [category.image.mediaId]
+                : []
+          }
+          isLoading={isMediaLoading}
+          title="Select category image"
+          description="Choose one image from the Category Media Library."
+          emptyTitle="No category images available"
+          emptyDescription="Upload an image to the category Media Library first, then return here to select it."
+          confirmLabel="Use selected image"
+          onClose={() => setIsPickerOpen(false)}
+          onConfirm={handlePickerConfirm}
+        />
+      )}
     </>
   );
 }

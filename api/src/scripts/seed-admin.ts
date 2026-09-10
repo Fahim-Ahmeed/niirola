@@ -34,7 +34,6 @@ const seedAdmin = async () => {
     name: ADMIN_NAME.trim(),
     email,
     password: hashedPassword,
-    authProvider: 'local',
     role: 'admin',
     isEmailVerified: true,
     isActive: true,

@@ -1,10 +1,17 @@
 export type UserRole = 'customer' | 'admin';
 
+export type ProfileImageSource = 'google' | 'uploaded' | 'default';
+
 export type AuthUser = {
   id: string;
   name: string;
   email: string;
   role: UserRole;
+  profileImage?: {
+    url: string;
+    publicId?: string;
+    source?: ProfileImageSource;
+  };
   isEmailVerified: boolean;
   isActive: boolean;
   createdAt?: string;

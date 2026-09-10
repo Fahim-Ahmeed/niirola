@@ -1,4 +1,4 @@
-import { Types } from 'mongoose';
+import { Types, startSession } from 'mongoose';
 
 import { Media } from '../models/media.model';
 import { Product, ProductVariant } from '../models';
@@ -201,31 +201,29 @@ export const createProductVariant = async (data: CreateProductVariantInput) => {
   /*
    * Create Variant.
    */
-  const variant = await ProductVariant.create({
-    product: data.product,
+  try {
+    const variant = await ProductVariant.create({
+      product: data.product,
+      sku: normalizedSku,
+      price: data.price,
+      discountPrice: data.discountPrice,
+      buyingPrice: data.buyingPrice,
+      stockQuantity: data.stockQuantity,
+      lowStockThreshold: data.lowStockThreshold ?? 5,
+      unitName: data.unitName,
+      attributes: data.attributes ?? {},
+      images: resolvedImages ?? [],
+      isActive: data.isActive ?? true,
+    });
 
-    sku: normalizedSku,
+    return variant;
+  } catch (error) {
+    if (error && typeof error === 'object' && 'code' in error && error.code === 11000) {
+      throw new Error('PRODUCT_VARIANT_SKU_ALREADY_EXISTS');
+    }
 
-    price: data.price,
-
-    discountPrice: data.discountPrice,
-
-    buyingPrice: data.buyingPrice,
-
-    stockQuantity: data.stockQuantity,
-
-    lowStockThreshold: data.lowStockThreshold ?? 5,
-
-    unitName: data.unitName,
-
-    attributes: data.attributes ?? {},
-
-    images: resolvedImages ?? [],
-
-    isActive: data.isActive ?? true,
-  });
-
-  return variant;
+    throw error;
+  }
 };
 
 /*
@@ -246,12 +244,58 @@ export const getProductVariants = async (productId?: string) => {
     isActive: true,
   };
 
+  /*
+   * ----------------------------------------------------------
+   * PRODUCT FILTER
+   * ----------------------------------------------------------
+   *
+   * If a specific product is requested, that product must
+   * exist and must be active.
+   * ----------------------------------------------------------
+   */
+
   if (productId) {
     if (!Types.ObjectId.isValid(productId)) {
       throw new Error('INVALID_PRODUCT_ID');
     }
 
+    const productExists = await Product.exists({
+      _id: productId,
+      status: 'active',
+    });
+
+    if (!productExists) {
+      return [];
+    }
+
     filter.product = productId;
+  }
+
+  /*
+   * ----------------------------------------------------------
+   * PUBLIC VARIANTS
+   * ----------------------------------------------------------
+   *
+   * Only active variants are returned.
+   *
+   * When productId is provided, the parent product has already
+   * been verified as active above.
+   *
+   * When no productId is provided, only variants belonging to
+   * active products should be returned.
+   * ----------------------------------------------------------
+   */
+
+  if (!productId) {
+    const activeProducts = await Product.find({
+      status: 'active',
+    })
+      .select('_id')
+      .lean();
+
+    filter.product = {
+      $in: activeProducts.map((product) => product._id),
+    } as unknown as string;
   }
 
   return ProductVariant.find(filter).select('-buyingPrice').populate('product', 'name slug').sort({
@@ -277,15 +321,25 @@ export const getProductVariantById = async (variantId: string) => {
   const variant = await ProductVariant.findOne({
     _id: variantId,
     isActive: true,
-  })
-    .select('-buyingPrice')
-    .populate('product', 'name slug');
+  }).select('-buyingPrice');
 
   if (!variant) {
     throw new Error('PRODUCT_VARIANT_NOT_FOUND');
   }
 
-  return variant;
+  const product = await Product.findOne({
+    _id: variant.product,
+    isActive: true,
+  }).select('name slug');
+
+  if (!product) {
+    throw new Error('PRODUCT_NOT_FOUND_FOR_VARIANT');
+  }
+
+  return {
+    ...variant.toObject(),
+    product,
+  };
 };
 
 /*
@@ -311,121 +365,196 @@ export const updateProductVariant = async (variantId: string, data: UpdateProduc
     throw new Error('INVALID_PRODUCT_VARIANT_ID');
   }
 
-  const variant = await ProductVariant.findById(variantId);
+  const session = await startSession();
 
-  if (!variant) {
-    throw new Error('PRODUCT_VARIANT_NOT_FOUND');
-  }
+  try {
+    session.startTransaction();
 
-  /*
-   * Validate Product if being changed.
-   */
-  if (data.product) {
-    if (!Types.ObjectId.isValid(data.product)) {
-      throw new Error('INVALID_PRODUCT_ID');
+    /*
+     * ----------------------------------------------------------
+     * FIND VARIANT
+     * ----------------------------------------------------------
+     */
+    const variant = await ProductVariant.findById(variantId).session(session);
+
+    if (!variant) {
+      throw new Error('PRODUCT_VARIANT_NOT_FOUND');
     }
 
-    const productExists = await Product.exists({
-      _id: data.product,
-      status: 'active',
-    });
-
-    if (!productExists) {
-      throw new Error('PRODUCT_NOT_FOUND');
-    }
-  }
-
-  /*
-   * Normalize and validate SKU.
-   */
-  const normalizedSku = data.sku ? data.sku.trim().toUpperCase() : variant.sku;
-
-  if (data.sku && normalizedSku !== variant.sku) {
-    const existingSku = await ProductVariant.exists({
-      sku: normalizedSku,
-      _id: {
-        $ne: variantId,
+    /*
+     * ----------------------------------------------------------
+     * SERIALIZE VARIANT STATE CHANGES PER PRODUCT
+     * ----------------------------------------------------------
+     *
+     * The parent product is updated inside the same transaction.
+     *
+     * This serializes concurrent variant activation/deactivation
+     * operations for the same product.
+     * ----------------------------------------------------------
+     */
+    const product = await Product.findByIdAndUpdate(
+      variant.product,
+      {
+        $inc: {
+          __v: 1,
+        },
       },
-    });
+      {
+        session,
+        new: true,
+      },
+    );
 
-    if (existingSku) {
+    if (!product) {
+      throw new Error('PRODUCT_NOT_FOUND_FOR_VARIANT');
+    }
+
+    /*
+     * ----------------------------------------------------------
+     * SKU
+     * ----------------------------------------------------------
+     */
+    const normalizedSku = data.sku ? data.sku.trim().toUpperCase() : variant.sku;
+
+    if (data.sku && normalizedSku !== variant.sku) {
+      const existingSku = await ProductVariant.exists({
+        sku: normalizedSku,
+        _id: {
+          $ne: variantId,
+        },
+      }).session(session);
+
+      if (existingSku) {
+        throw new Error('PRODUCT_VARIANT_SKU_ALREADY_EXISTS');
+      }
+    }
+
+    /*
+     * ----------------------------------------------------------
+     * FINAL PRICE VALUES
+     * ----------------------------------------------------------
+     */
+    const finalPrice = data.price ?? variant.price;
+
+    const finalDiscountPrice =
+      data.discountPrice !== undefined ? data.discountPrice : variant.discountPrice;
+
+    const finalBuyingPrice =
+      data.buyingPrice !== undefined ? data.buyingPrice : variant.buyingPrice;
+
+    /*
+     * ----------------------------------------------------------
+     * BUSINESS RULES
+     * ----------------------------------------------------------
+     */
+    if (finalDiscountPrice != null && finalDiscountPrice > finalPrice) {
+      throw new Error('DISCOUNT_PRICE_CANNOT_BE_GREATER_THAN_PRICE');
+    }
+
+    if (finalBuyingPrice > finalPrice) {
+      throw new Error('BUYING_PRICE_CANNOT_BE_GREATER_THAN_PRICE');
+    }
+
+    /*
+     * ----------------------------------------------------------
+     * LAST ACTIVE VARIANT PROTECTION
+     * ----------------------------------------------------------
+     *
+     * Only applies when:
+     *
+     * ACTIVE Product
+     * ACTIVE Variant
+     *        ↓
+     * isActive = false
+     *
+     * The parent product write above serializes concurrent
+     * variant state changes for the same product.
+     * ----------------------------------------------------------
+     */
+    if (data.isActive === false && variant.isActive === true) {
+      if (product.status === 'active') {
+        const activeVariantCount = await ProductVariant.countDocuments({
+          product: variant.product,
+          isActive: true,
+          _id: {
+            $ne: variant._id,
+          },
+        }).session(session);
+
+        if (activeVariantCount === 0) {
+          throw new Error('PRODUCT_VARIANT_LAST_ACTIVE_CANNOT_BE_DEACTIVATED');
+        }
+      }
+    }
+
+    /*
+     * ----------------------------------------------------------
+     * REACTIVATION RULE
+     * ----------------------------------------------------------
+     *
+     * Activation through update is allowed only when the
+     * parent product is active.
+     *
+     * Dedicated reactivateProductVariant() handles activation
+     * when the parent product is inactive.
+     * ----------------------------------------------------------
+     */
+    if (data.isActive === true && variant.isActive === false) {
+      if (product.status !== 'active') {
+        throw new Error('PRODUCT_NOT_FOUND');
+      }
+    }
+
+    /*
+     * ----------------------------------------------------------
+     * VARIANT IMAGES
+     * ----------------------------------------------------------
+     */
+    if (data.images !== undefined) {
+      validateVariantImages(data.images);
+
+      const resolvedImages = await resolveVariantImages(data.images);
+
+      variant.set('images', resolvedImages ?? []);
+    }
+
+    /*
+     * ----------------------------------------------------------
+     * UPDATE VARIANT
+     * ----------------------------------------------------------
+     *
+     * Product relationship and images/SKU are handled separately.
+     * ----------------------------------------------------------
+     */
+    const { images: _images, sku: _sku, ...variantData } = data;
+
+    Object.assign(variant, variantData);
+
+    /*
+     * SKU is assigned separately because it is normalized.
+     */
+    if (data.sku) {
+      variant.sku = normalizedSku;
+    }
+
+    await variant.save({ session });
+
+    await session.commitTransaction();
+
+    return variant;
+  } catch (error) {
+    if (session.inTransaction()) {
+      await session.abortTransaction();
+    }
+
+    if (error && typeof error === 'object' && 'code' in error && error.code === 11000) {
       throw new Error('PRODUCT_VARIANT_SKU_ALREADY_EXISTS');
     }
+
+    throw error;
+  } finally {
+    await session.endSession();
   }
-
-  /*
-   * Calculate final pricing values.
-   *
-   * This allows validation when only one
-   * pricing field is being updated.
-   */
-  const finalPrice = data.price ?? variant.price;
-
-  const finalDiscountPrice =
-    data.discountPrice !== undefined ? data.discountPrice : variant.discountPrice;
-
-  const finalBuyingPrice = data.buyingPrice !== undefined ? data.buyingPrice : variant.buyingPrice;
-
-  /*
-   * Discount price cannot exceed regular price.
-   */
-  if (finalDiscountPrice != null && finalDiscountPrice > finalPrice) {
-    throw new Error('DISCOUNT_PRICE_CANNOT_BE_GREATER_THAN_PRICE');
-  }
-
-  /*
-   * Buying price cannot exceed regular price.
-   */
-  if (finalBuyingPrice > finalPrice) {
-    throw new Error('BUYING_PRICE_CANNOT_BE_GREATER_THAN_PRICE');
-  }
-
-  /*
-   * If activating a variant:
-   *
-   * Parent Product must be active.
-   */
-  if (data.isActive === true) {
-    const productId = data.product ?? variant.product;
-
-    const productExists = await Product.exists({
-      _id: productId,
-      status: 'active',
-    });
-
-    if (!productExists) {
-      throw new Error('PRODUCT_NOT_FOUND');
-    }
-  }
-
-  /*
-   * Validate and resolve variant images
-   * only when images are included.
-   */
-  if (data.images !== undefined) {
-    validateVariantImages(data.images);
-
-    const resolvedImages = await resolveVariantImages(data.images);
-
-    variant.set('images', resolvedImages ?? []);
-  }
-
-  /*
-   * Separate images because they are resolved
-   * into Media Library snapshots.
-   */
-  const { images: _images, sku: _sku, ...variantData } = data;
-
-  Object.assign(variant, variantData);
-
-  /*
-   * Save normalized SKU separately.
-   */
-  if (data.sku) {
-    variant.sku = normalizedSku;
-  }
-
-  return variant.save();
 };
 
 /*
@@ -488,20 +617,96 @@ export const deleteProductVariant = async (variantId: string) => {
     throw new Error('INVALID_PRODUCT_VARIANT_ID');
   }
 
-  const variant = await ProductVariant.findOne({
-    _id: variantId,
-    isActive: true,
-  });
+  const session = await startSession();
 
-  if (!variant) {
-    throw new Error('PRODUCT_VARIANT_NOT_FOUND');
+  try {
+    session.startTransaction();
+
+    /*
+     * ----------------------------------------------------------
+     * FIND ACTIVE VARIANT
+     * ----------------------------------------------------------
+     */
+    const variant = await ProductVariant.findOne({
+      _id: variantId,
+      isActive: true,
+    }).session(session);
+
+    if (!variant) {
+      throw new Error('PRODUCT_VARIANT_NOT_FOUND');
+    }
+
+    /*
+     * ----------------------------------------------------------
+     * SERIALIZE VARIANT DEACTIVATION PER PRODUCT
+     * ----------------------------------------------------------
+     *
+     * Updating the parent product inside the transaction creates
+     * a write conflict between concurrent deactivation requests
+     * for the same product.
+     *
+     * This prevents two requests from both passing the
+     * "last active variant" check at the same time.
+     * ----------------------------------------------------------
+     */
+    const product = await Product.findOneAndUpdate(
+      {
+        _id: variant.product,
+        status: 'active',
+      },
+      {
+        $inc: {
+          __v: 1,
+        },
+      },
+      {
+        session,
+        new: true,
+      },
+    );
+
+    if (!product) {
+      throw new Error('PRODUCT_NOT_FOUND_FOR_VARIANT');
+    }
+
+    /*
+     * ----------------------------------------------------------
+     * PREVENT DEACTIVATING THE LAST ACTIVE VARIANT
+     * ----------------------------------------------------------
+     */
+    const activeVariantCount = await ProductVariant.countDocuments({
+      product: variant.product,
+      isActive: true,
+      _id: {
+        $ne: variant._id,
+      },
+    }).session(session);
+
+    if (activeVariantCount === 0) {
+      throw new Error('PRODUCT_VARIANT_LAST_ACTIVE_CANNOT_BE_DEACTIVATED');
+    }
+
+    /*
+     * ----------------------------------------------------------
+     * DEACTIVATE VARIANT
+     * ----------------------------------------------------------
+     */
+    variant.isActive = false;
+
+    await variant.save({ session });
+
+    await session.commitTransaction();
+
+    return variant;
+  } catch (error) {
+    if (session.inTransaction()) {
+      await session.abortTransaction();
+    }
+
+    throw error;
+  } finally {
+    await session.endSession();
   }
-
-  variant.isActive = false;
-
-  await variant.save();
-
-  return variant;
 };
 
 /*
@@ -528,15 +733,29 @@ export const reactivateProductVariant = async (variantId: string) => {
   }
 
   /*
-   * Parent Product must be active.
+   * ----------------------------------------------------------
+   * PARENT PRODUCT MUST EXIST
+   * ----------------------------------------------------------
+   *
+   * The parent product may currently be ACTIVE or INACTIVE.
+   *
+   * If the product is inactive, activating the variant first
+   * allows the product to satisfy its minimum-variant rule
+   * before the product itself is reactivated.
+   *
+   * If the product is active, the variant can simply be
+   * reactivated normally.
+   * ----------------------------------------------------------
    */
   const productExists = await Product.exists({
     _id: variant.product,
-    status: 'active',
+    status: {
+      $in: ['active', 'inactive'],
+    },
   });
 
   if (!productExists) {
-    throw new Error('PRODUCT_NOT_FOUND');
+    throw new Error('PRODUCT_NOT_FOUND_FOR_VARIANT');
   }
 
   variant.isActive = true;

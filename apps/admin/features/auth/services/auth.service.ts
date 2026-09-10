@@ -12,7 +12,7 @@ if (!API_URL) {
 }
 
 export const loginUser = async (payload: LoginPayload): Promise<LoginResponse> => {
-  const response = await fetch(`${API_URL}/auth/login`, {
+  const response = await fetch(`${API_URL}/auth/admin/login`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -31,7 +31,7 @@ export const loginUser = async (payload: LoginPayload): Promise<LoginResponse> =
 };
 
 export const getCurrentUser = async (): Promise<CurrentUserResponse> => {
-  const response = await fetch(`${API_URL}/auth/me`, {
+  const response = await fetch(`${API_URL}/auth/admin/me`, {
     method: 'GET',
     credentials: 'include',
   });
@@ -39,14 +39,14 @@ export const getCurrentUser = async (): Promise<CurrentUserResponse> => {
   const result = await response.json();
 
   if (!response.ok) {
-    throw new Error(result.message || 'Failed to get current user');
+    throw new Error(result.message || 'Failed to get current admin');
   }
 
   return result;
 };
 
 export const logoutUser = async (): Promise<LogoutResponse> => {
-  const response = await fetch(`${API_URL}/auth/logout`, {
+  const response = await fetch(`${API_URL}/auth/admin/logout`, {
     method: 'POST',
     credentials: 'include',
   });
@@ -54,7 +54,7 @@ export const logoutUser = async (): Promise<LogoutResponse> => {
   const result = await response.json();
 
   if (!response.ok) {
-    throw new Error(result.message || 'Logout failed');
+    throw new Error(result.message || 'Admin logout failed');
   }
 
   return result;

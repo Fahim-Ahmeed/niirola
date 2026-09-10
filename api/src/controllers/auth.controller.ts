@@ -4,6 +4,7 @@ import { verifyEmailVerificationToken } from '../services/email-verification.ser
 import {
   loginUser,
   registerUser,
+  loginAdmin,
   resendVerificationEmail,
   forgotPassword as forgotPasswordService,
   resetPassword as resetPasswordService,
@@ -65,13 +66,14 @@ export const register = async (req: Request, res: Response): Promise<void> => {
 };
 
 export const login = async (req: Request, res: Response): Promise<void> => {
-  const validatedData = loginSchema.parse(req.body);
   try {
+    const validatedData = loginSchema.parse(req.body);
+
     const result = await loginUser(validatedData);
 
     resetLoginAttempts(validatedData.email);
 
-    res.cookie('accessToken', result.accessToken, {
+    res.cookie('customerAccessToken', result.accessToken, {
       httpOnly: true,
       secure: process.env.NODE_ENV === 'production',
       sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax',
@@ -88,11 +90,19 @@ export const login = async (req: Request, res: Response): Promise<void> => {
   } catch (error) {
     if (error instanceof Error) {
       if (error.message === 'INVALID_CREDENTIALS') {
-        recordFailedLoginAttempt(validatedData.email);
+        recordFailedLoginAttempt(typeof req.body?.email === 'string' ? req.body.email : '');
 
         res.status(401).json({
           success: false,
           message: 'Invalid email or password',
+        });
+        return;
+      }
+
+      if (error.message === 'CUSTOMER_ACCESS_REQUIRED') {
+        res.status(403).json({
+          success: false,
+          message: 'Customer access required',
         });
         return;
       }
@@ -109,6 +119,100 @@ export const login = async (req: Request, res: Response): Promise<void> => {
         res.status(403).json({
           success: false,
           message: 'Please verify your email before logging in',
+        });
+        return;
+      }
+
+      if (error.name === 'ZodError') {
+        res.status(400).json({
+          success: false,
+          message: 'Invalid request data',
+        });
+        return;
+      }
+
+      res.status(400).json({
+        success: false,
+        message: error.message,
+      });
+
+      return;
+    }
+
+    res.status(500).json({
+      success: false,
+      message: 'Something went wrong',
+    });
+  }
+};
+
+// ------------------------------------
+// Admin Login
+// ------------------------------------
+
+export const adminLogin = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const validatedData = loginSchema.parse(req.body);
+
+    const result = await loginAdmin(validatedData);
+
+    resetLoginAttempts(validatedData.email);
+
+    res.cookie('adminAccessToken', result.accessToken, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax',
+      path: '/',
+      maxAge: 60 * 60 * 1000,
+    });
+
+    res.status(200).json({
+      success: true,
+      message: 'Admin login successful',
+      data: {
+        user: result.user,
+      },
+    });
+  } catch (error) {
+    if (error instanceof Error) {
+      if (error.message === 'INVALID_CREDENTIALS') {
+        recordFailedLoginAttempt(typeof req.body?.email === 'string' ? req.body.email : '');
+
+        res.status(401).json({
+          success: false,
+          message: 'Invalid email or password',
+        });
+        return;
+      }
+
+      if (error.message === 'ADMIN_ACCESS_REQUIRED') {
+        res.status(403).json({
+          success: false,
+          message: 'Admin access required',
+        });
+        return;
+      }
+
+      if (error.message === 'ACCOUNT_INACTIVE') {
+        res.status(403).json({
+          success: false,
+          message: 'Your account is inactive',
+        });
+        return;
+      }
+
+      if (error.message === 'EMAIL_NOT_VERIFIED') {
+        res.status(403).json({
+          success: false,
+          message: 'Please verify your email before logging in',
+        });
+        return;
+      }
+
+      if (error.name === 'ZodError') {
+        res.status(400).json({
+          success: false,
+          message: 'Invalid request data',
         });
         return;
       }
@@ -142,7 +246,7 @@ export const googleLogin = async (req: Request, res: Response): Promise<void> =>
 
     const result = await loginWithGoogle(credential);
 
-    res.cookie('accessToken', result.accessToken, {
+    res.cookie('customerAccessToken', result.accessToken, {
       httpOnly: true,
       secure: process.env.NODE_ENV === 'production',
       sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax',
@@ -186,11 +290,19 @@ export const googleLogin = async (req: Request, res: Response): Promise<void> =>
         return;
       }
 
-      if (error.message === 'EMAIL_ALREADY_REGISTERED') {
+      if (error.message === 'CUSTOMER_ACCESS_REQUIRED') {
+        res.status(403).json({
+          success: false,
+          message: 'Customer access required',
+        });
+        return;
+      }
+
+      if (error.message === 'GOOGLE_ACCOUNT_LINK_REQUIRED') {
         res.status(409).json({
           success: false,
           message:
-            'An account already exists with this email. Please sign in using your existing login method.',
+            'An account already exists with this email. Please sign in using your existing login method and link your Google account.',
         });
         return;
       }
@@ -242,6 +354,72 @@ export const getMe = async (req: AuthenticatedRequest, res: Response): Promise<v
     res.status(500).json({ success: false, message: 'Failed to retrieve current user' });
   }
 };
+//current/getAdminMe
+export const getAdminMe = async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+  try {
+    const userId = req.user?.userId;
+
+    if (!userId) {
+      res.status(401).json({
+        success: false,
+        message: 'Admin authentication required',
+      });
+      return;
+    }
+
+    const user = await User.findById(userId).select('-password');
+
+    if (!user) {
+      res.status(404).json({
+        success: false,
+        message: 'Admin user not found',
+      });
+      return;
+    }
+
+    if (user.role !== 'admin') {
+      res.status(403).json({
+        success: false,
+        message: 'Admin access required',
+      });
+      return;
+    }
+
+    if (!user.isActive) {
+      res.status(403).json({
+        success: false,
+        message: 'Admin account is inactive',
+      });
+      return;
+    }
+
+    res.status(200).json({
+      success: true,
+      message: 'Current admin retrieved successfully',
+      data: {
+        user: {
+          id: user._id,
+          name: user.name,
+          email: user.email,
+          role: user.role,
+          profileImage: user.profileImage,
+          isEmailVerified: user.isEmailVerified,
+          isActive: user.isActive,
+          createdAt: user.createdAt,
+          updatedAt: user.updatedAt,
+        },
+      },
+    });
+  } catch (error) {
+    console.error('GET CURRENT ADMIN ERROR:', error);
+
+    res.status(500).json({
+      success: false,
+      message: 'Failed to retrieve current admin',
+    });
+  }
+};
+
 export const verifyEmail = async (req: Request, res: Response): Promise<void> => {
   try {
     const token = req.query.token;
@@ -286,7 +464,7 @@ export const verifyEmail = async (req: Request, res: Response): Promise<void> =>
   }
 };
 export const logout = async (_req: Request, res: Response): Promise<void> => {
-  res.clearCookie('accessToken', {
+  res.clearCookie('customerAccessToken', {
     httpOnly: true,
     secure: process.env.NODE_ENV === 'production',
     sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax',
@@ -295,6 +473,20 @@ export const logout = async (_req: Request, res: Response): Promise<void> => {
   res.status(200).json({
     success: true,
     message: 'Logout successful',
+  });
+};
+
+//admin logout
+export const adminLogout = async (_req: Request, res: Response): Promise<void> => {
+  res.clearCookie('adminAccessToken', {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === 'production',
+    sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax',
+  });
+
+  res.status(200).json({
+    success: true,
+    message: 'Admin logout successful',
   });
 };
 // ------------------------------------

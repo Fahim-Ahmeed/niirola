@@ -1,17 +1,14 @@
-import { Schema, model, Document } from 'mongoose';
+import { model, models, Schema } from 'mongoose';
 
-export interface IShippingZone extends Document {
-  type: 'INSIDE_DHAKA' | 'OUTSIDE_DHAKA';
-  division?: string;
-  district?: string;
-  areas: string[];
-  deliveryCharge: number;
-  estimatedDeliveryDays: string;
-  isActive: boolean;
-}
-
-const shippingZoneSchema = new Schema<IShippingZone>(
+const shippingZoneSchema = new Schema(
   {
+    name: {
+      type: String,
+      required: true,
+      trim: true,
+      maxlength: 100,
+    },
+
     type: {
       type: String,
       enum: ['INSIDE_DHAKA', 'OUTSIDE_DHAKA'],
@@ -21,12 +18,16 @@ const shippingZoneSchema = new Schema<IShippingZone>(
 
     division: {
       type: String,
+      required: true,
       trim: true,
+      maxlength: 100,
     },
 
     district: {
       type: String,
+      required: true,
       trim: true,
+      maxlength: 100,
     },
 
     areas: {
@@ -41,14 +42,15 @@ const shippingZoneSchema = new Schema<IShippingZone>(
     },
 
     estimatedDeliveryDays: {
-      type: String,
+      type: Number,
       required: true,
-      trim: true,
+      min: 1,
     },
 
     isActive: {
       type: Boolean,
       default: true,
+      index: true,
     },
   },
   {
@@ -56,4 +58,15 @@ const shippingZoneSchema = new Schema<IShippingZone>(
   },
 );
 
-export const ShippingZone = model<IShippingZone>('ShippingZone', shippingZoneSchema);
+shippingZoneSchema.index({
+  type: 1,
+  isActive: 1,
+});
+
+shippingZoneSchema.index({
+  division: 1,
+  district: 1,
+  isActive: 1,
+});
+
+export const ShippingZone = models.ShippingZone || model('ShippingZone', shippingZoneSchema);

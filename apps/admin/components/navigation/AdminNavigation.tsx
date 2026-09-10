@@ -1,6 +1,5 @@
 import {
   BarChart3,
-  Boxes,
   CreditCard,
   FolderTree,
   Image,
@@ -8,6 +7,8 @@ import {
   Megaphone,
   Package,
   Settings,
+  ShieldCheck,
+  ShoppingBag,
   Star,
   Tags,
   Truck,
@@ -55,7 +56,7 @@ export const ADMIN_NAVIGATION: AdminNavigationGroup[] = [
       {
         label: 'Orders',
         href: '/orders',
-        icon: Boxes,
+        icon: ShoppingBag,
       },
       {
         label: 'Inventory',
@@ -77,6 +78,17 @@ export const ADMIN_NAVIGATION: AdminNavigationGroup[] = [
         label: 'Reviews',
         href: '/reviews',
         icon: Star,
+      },
+    ],
+  },
+
+  {
+    label: 'Management',
+    items: [
+      {
+        label: 'Admins',
+        href: '/admins',
+        icon: ShieldCheck,
       },
     ],
   },

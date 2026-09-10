@@ -362,7 +362,6 @@ export const getAdminBrands = async ({
 
   if (normalizedSearch) {
     const searchRegex = new RegExp(normalizedSearch.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
-
     match.$or = [
       {
         name: searchRegex,
@@ -416,7 +415,7 @@ export const getAdminBrands = async ({
                 $sum: {
                   $cond: [
                     {
-                      $eq: ['$isActive', true],
+                      $eq: ['$status', 'active'],
                     },
                     1,
                     0,
@@ -570,7 +569,7 @@ export const getAdminBrandById = async (brandId: string) => {
                 $sum: {
                   $cond: [
                     {
-                      $eq: ['$isActive', true],
+                      $eq: ['$status', 'active'],
                     },
                     1,
                     0,
@@ -709,7 +708,7 @@ export const updateBrand = async (brandId: string, data: UpdateBrandInput) => {
   if (data.isActive === false && brand.isActive === true) {
     const activeProductCount = await Product.countDocuments({
       brand: brandId,
-      isActive: true,
+      status: 'active',
     });
 
     if (activeProductCount > 0) {
@@ -788,7 +787,7 @@ export const deactivateBrand = async (brandId: string) => {
 
   const activeProductCount = await Product.countDocuments({
     brand: brandId,
-    isActive: true,
+    status: 'active',
   });
 
   if (activeProductCount > 0) {

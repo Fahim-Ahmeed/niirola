@@ -11,3 +11,4 @@ export const updateProfileSchema = z
   .strict();
 
 export type UpdateProfileInput = z.infer<typeof updateProfileSchema>;
+export const removeProfileImageSchema = z.object({}).strict();

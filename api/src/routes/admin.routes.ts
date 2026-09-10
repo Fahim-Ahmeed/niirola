@@ -1,6 +1,13 @@
 import { Router } from 'express';
 
-import { updateAdminUserRole } from '../controllers/admin.controller';
+import {
+  updateAdminUserRole,
+  setAdminPasswordController,
+  getAdminUsersController,
+  getAdminByIdController,
+  activateAdminController,
+  deactivateAdminController,
+} from '../controllers/admin.controller';
 
 import {
   getAllOrdersController,
@@ -8,11 +15,15 @@ import {
   updateOrderStatusController,
 } from '../controllers/order.controller';
 
-import { authMiddleware } from '../middlewares/auth.middleware';
-import { adminMiddleware } from '../middlewares/admin.middleware';
+import { adminAuthMiddleware } from '../middlewares/admin-auth.middleware';
+
 import { validate } from '../middlewares/validate.middleware';
+
 import { getAdminDashboardController } from '../controllers/dashboard.controller';
+
 import { updateOrderStatusValidator } from '../validators/order.validators';
+
+import { setAdminPasswordSchema, updateUserRoleSchema } from '../validators/auth.validators';
 
 const router = Router();
 
@@ -22,14 +33,42 @@ const router = Router();
  * ============================================================
  */
 
-router.patch('/users/:userId/role', authMiddleware, adminMiddleware, updateAdminUserRole);
+// Get all admins
+router.get('/users', adminAuthMiddleware, getAdminUsersController);
 
-/* * ============================================================ * ADMIN DASHBOARD * ============================================================ */ router.get(
-  '/dashboard',
-  authMiddleware,
-  adminMiddleware,
-  getAdminDashboardController,
+// Get single admin
+router.get('/users/:id', adminAuthMiddleware, getAdminByIdController);
+
+// Activate admin
+router.patch('/users/:id/activate', adminAuthMiddleware, activateAdminController);
+
+// Deactivate admin
+router.patch('/users/:id/deactivate', adminAuthMiddleware, deactivateAdminController);
+
+// Update user role
+router.patch(
+  '/users/:userId/role',
+  adminAuthMiddleware,
+  validate(updateUserRoleSchema),
+  updateAdminUserRole,
 );
+
+// Set initial admin password
+router.post(
+  '/users/:userId/set-password',
+  adminAuthMiddleware,
+  validate(setAdminPasswordSchema),
+  setAdminPasswordController,
+);
+
+/*
+ * ============================================================
+ * ADMIN DASHBOARD
+ * ============================================================
+ */
+
+router.get('/dashboard', adminAuthMiddleware, getAdminDashboardController);
+
 /*
  * ============================================================
  * ADMIN ORDER MANAGEMENT
@@ -37,16 +76,15 @@ router.patch('/users/:userId/role', authMiddleware, adminMiddleware, updateAdmin
  */
 
 // Get all orders
-router.get('/orders', authMiddleware, adminMiddleware, getAllOrdersController);
+router.get('/orders', adminAuthMiddleware, getAllOrdersController);
 
 // Get single order
-router.get('/orders/:orderId', authMiddleware, adminMiddleware, getAdminOrderController);
+router.get('/orders/:orderId', adminAuthMiddleware, getAdminOrderController);
 
 // Update order status
 router.patch(
   '/orders/:orderId/status',
-  authMiddleware,
-  adminMiddleware,
+  adminAuthMiddleware,
   validate(updateOrderStatusValidator),
   updateOrderStatusController,
 );

@@ -2,13 +2,17 @@ import { Request, Response } from 'express';
 
 import {
   createProduct,
+  createProductDraft,
   getProducts,
   getProductById,
   getProductBySlug,
   updateProduct,
+  updateProductDraft,
   deleteProduct,
+  deleteProductDraft,
   getAdminProducts,
   reactivateProduct,
+  publishProduct,
 } from '../services/product.service';
 
 type ProductIdParams = {
@@ -17,7 +21,7 @@ type ProductIdParams = {
 
 /*
  * ============================================================
- * CREATE PRODUCT
+ * CREATE COMPLETE PRODUCT
  * ============================================================
  *
  * Creates:
@@ -33,6 +37,30 @@ export const createProductController = async (req: Request, res: Response) => {
   res.status(201).json({
     success: true,
     message: 'Product created successfully',
+    data: product,
+  });
+};
+
+/*
+ * ============================================================
+ * CREATE PRODUCT DRAFT
+ * ============================================================
+ *
+ * Creates:
+ * - Product only
+ * - status -> draft
+ *
+ * Variants are NOT created here.
+ *
+ * ProductVariant has its own separate lifecycle.
+ */
+
+export const createProductDraftController = async (req: Request, res: Response) => {
+  const product = await createProductDraft(req.body);
+
+  res.status(201).json({
+    success: true,
+    message: 'Product draft saved successfully',
     data: product,
   });
 };
@@ -130,6 +158,8 @@ export const getAdminProductsController = async (req: Request, res: Response) =>
  *
  * Product variants are managed separately through
  * ProductVariant endpoints.
+ *
+ * Status is NOT changed here.
  */
 
 export const updateProductController = async (req: Request<ProductIdParams>, res: Response) => {
@@ -144,12 +174,71 @@ export const updateProductController = async (req: Request<ProductIdParams>, res
 
 /*
  * ============================================================
+ * UPDATE PRODUCT DRAFT
+ * ============================================================
+ *
+ * Only works when Product status is:
+ * draft
+ *
+ * Draft fields are intentionally permissive.
+ *
+ * Variants are NOT managed here.
+ */
+
+export const updateProductDraftController = async (
+  req: Request<ProductIdParams>,
+  res: Response,
+) => {
+  const product = await updateProductDraft(req.params.id, req.body);
+
+  res.status(200).json({
+    success: true,
+    message: 'Product draft updated successfully',
+    data: product,
+  });
+};
+
+/*
+ * ============================================================
+ * PUBLISH PRODUCT
+ * ============================================================
+ *
+ * Lifecycle:
+ *
+ * DRAFT
+ *   |
+ *   | Publish
+ *   v
+ * ACTIVE
+ *
+ * Product service validates:
+ * - required product fields
+ * - active brand
+ * - active category
+ * - at least one active variant
+ */
+
+export const publishProductController = async (req: Request<ProductIdParams>, res: Response) => {
+  const product = await publishProduct(req.params.id);
+
+  res.status(200).json({
+    success: true,
+    message: 'Product published successfully',
+    data: product,
+  });
+};
+
+/*
+ * ============================================================
  * DELETE / DEACTIVATE PRODUCT
  * ============================================================
  *
- * Soft delete:
+ * Active product:
  * Product status -> inactive
- * Product variants -> inactive
+ * Active variants -> inactive
+ *
+ * Draft product:
+ * Handled separately through deleteProductDraft.
  */
 
 export const deleteProductController = async (req: Request<ProductIdParams>, res: Response) => {
@@ -164,10 +253,45 @@ export const deleteProductController = async (req: Request<ProductIdParams>, res
 
 /*
  * ============================================================
+ * DELETE PRODUCT DRAFT
+ * ============================================================
+ *
+ * Draft lifecycle:
+ *
+ * DRAFT
+ *   |
+ *   | Delete
+ *   v
+ * PERMANENTLY DELETED
+ *
+ * Drafts are not soft-deleted.
+ */
+
+export const deleteProductDraftController = async (
+  req: Request<ProductIdParams>,
+  res: Response,
+) => {
+  const product = await deleteProductDraft(req.params.id);
+
+  res.status(200).json({
+    success: true,
+    message: 'Product draft deleted successfully',
+    data: product,
+  });
+};
+
+/*
+ * ============================================================
  * REACTIVATE PRODUCT
  * ============================================================
  *
- * Product status -> active
+ * Lifecycle:
+ *
+ * INACTIVE
+ *   |
+ *   | Reactivate
+ *   v
+ * ACTIVE
  *
  * Variants are NOT automatically reactivated.
  */

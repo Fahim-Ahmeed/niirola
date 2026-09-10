@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
-
+import VariantImageSelector from './VariantImageSelector';
 import type { ProductVariantFormValue } from '../types/product-variant.types';
 
 interface ProductVariantFormProps {
@@ -404,6 +404,13 @@ export default function ProductVariantForm({
           ))}
         </div>
       </div>
+      {/* VARIANT IMAGES */}
+
+      <VariantImageSelector
+        value={value.images ?? []}
+        onChange={(images) => updateField('images', images)}
+        disabled={disabled}
+      />
     </section>
   );
 }

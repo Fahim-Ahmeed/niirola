@@ -1,15 +1,82 @@
 import { Types } from 'mongoose';
 
-import { ShippingZone } from '../models';
+import { Area, District, Division, ShippingZone, Upazila } from '../models';
+
 import {
   CreateShippingZoneInput,
   UpdateShippingZoneInput,
   AddShippingAreaInput,
 } from '../validators/shipping.validators';
+
 type ShippingAddressInput = {
   division: string;
   district: string;
+  upazila?: string;
   area: string;
+};
+
+const validateObjectId = (id: string, fieldName: string) => {
+  if (!Types.ObjectId.isValid(id)) {
+    throw new Error(`INVALID_${fieldName.toUpperCase()}_ID`);
+  }
+};
+
+const resolveAddressLocationNames = async (address: ShippingAddressInput) => {
+  validateObjectId(address.division, 'division');
+  validateObjectId(address.district, 'district');
+  validateObjectId(address.area, 'area');
+
+  const division = await Division.findOne({
+    _id: address.division,
+    isActive: true,
+  }).lean();
+
+  if (!division) {
+    throw new Error('DIVISION_NOT_FOUND');
+  }
+
+  const district = await District.findOne({
+    _id: address.district,
+    division: division._id,
+    isActive: true,
+  }).lean();
+
+  if (!district) {
+    throw new Error('DISTRICT_NOT_FOUND');
+  }
+
+  let upazila = null;
+
+  if (address.upazila) {
+    validateObjectId(address.upazila, 'upazila');
+
+    upazila = await Upazila.findOne({
+      _id: address.upazila,
+      district: district._id,
+      isActive: true,
+    }).lean();
+
+    if (!upazila) {
+      throw new Error('UPAZILA_NOT_FOUND');
+    }
+  }
+
+  const area = await Area.findOne({
+    _id: address.area,
+    ...(upazila ? { upazila: upazila._id } : {}),
+    isActive: true,
+  }).lean();
+
+  if (!area) {
+    throw new Error('AREA_NOT_FOUND');
+  }
+
+  return {
+    divisionName: division.name,
+    districtName: district.name,
+    upazilaName: upazila?.name,
+    areaName: area.name,
+  };
 };
 
 export const createShippingZone = async (data: CreateShippingZoneInput) => {
@@ -22,7 +89,10 @@ export const createShippingZone = async (data: CreateShippingZoneInput) => {
   }
 
   if (data.type === 'INSIDE_DHAKA') {
-    if (data.division?.toLowerCase() !== 'dhaka' || data.district?.toLowerCase() !== 'dhaka') {
+    if (
+      data.division?.trim().toLowerCase() !== 'dhaka' ||
+      data.district?.trim().toLowerCase() !== 'dhaka'
+    ) {
       throw new Error('INVALID_INSIDE_DHAKA_LOCATION');
     }
 
@@ -32,7 +102,10 @@ export const createShippingZone = async (data: CreateShippingZoneInput) => {
   }
 
   if (data.type === 'OUTSIDE_DHAKA') {
-    if (data.division?.toLowerCase() === 'dhaka' && data.district?.toLowerCase() === 'dhaka') {
+    if (
+      data.division?.trim().toLowerCase() === 'dhaka' &&
+      data.district?.trim().toLowerCase() === 'dhaka'
+    ) {
       throw new Error('INVALID_OUTSIDE_DHAKA_LOCATION');
     }
   }
@@ -90,7 +163,10 @@ export const updateShippingZone = async (shippingZoneId: string, data: UpdateShi
   const nextAreas = data.areas ?? shippingZone.areas;
 
   if (nextType === 'INSIDE_DHAKA') {
-    if (nextDivision?.toLowerCase() !== 'dhaka' || nextDistrict?.toLowerCase() !== 'dhaka') {
+    if (
+      nextDivision?.trim().toLowerCase() !== 'dhaka' ||
+      nextDistrict?.trim().toLowerCase() !== 'dhaka'
+    ) {
       throw new Error('INVALID_INSIDE_DHAKA_LOCATION');
     }
 
@@ -100,7 +176,10 @@ export const updateShippingZone = async (shippingZoneId: string, data: UpdateShi
   }
 
   if (nextType === 'OUTSIDE_DHAKA') {
-    if (nextDivision?.toLowerCase() === 'dhaka' && nextDistrict?.toLowerCase() === 'dhaka') {
+    if (
+      nextDivision?.trim().toLowerCase() === 'dhaka' &&
+      nextDistrict?.trim().toLowerCase() === 'dhaka'
+    ) {
       throw new Error('INVALID_OUTSIDE_DHAKA_LOCATION');
     }
   }
@@ -129,6 +208,7 @@ export const deleteShippingZone = async (shippingZoneId: string) => {
 
   return shippingZone;
 };
+
 export const addShippingArea = async (shippingZoneId: string, area: AddShippingAreaInput) => {
   if (!Types.ObjectId.isValid(shippingZoneId)) {
     throw new Error('INVALID_SHIPPING_ZONE_ID');
@@ -147,7 +227,7 @@ export const addShippingArea = async (shippingZoneId: string, area: AddShippingA
   const normalizedArea = area.area.trim();
 
   const areaExists = shippingZone.areas.some(
-    (existingArea) => existingArea.toLowerCase() === normalizedArea.toLowerCase(),
+    (existingArea: string) => existingArea.toLowerCase() === normalizedArea.toLowerCase(),
   );
 
   if (areaExists) {
@@ -160,6 +240,7 @@ export const addShippingArea = async (shippingZoneId: string, area: AddShippingA
 
   return shippingZone;
 };
+
 export const removeShippingArea = async (shippingZoneId: string, area: string) => {
   if (!Types.ObjectId.isValid(shippingZoneId)) {
     throw new Error('INVALID_SHIPPING_ZONE_ID');
@@ -178,7 +259,7 @@ export const removeShippingArea = async (shippingZoneId: string, area: string) =
   const normalizedArea = area.trim().toLowerCase();
 
   const areaExists = shippingZone.areas.some(
-    (existingArea) => existingArea.toLowerCase() === normalizedArea,
+    (existingArea: string) => existingArea.toLowerCase() === normalizedArea,
   );
 
   if (!areaExists) {
@@ -186,7 +267,7 @@ export const removeShippingArea = async (shippingZoneId: string, area: string) =
   }
 
   shippingZone.areas = shippingZone.areas.filter(
-    (existingArea) => existingArea.toLowerCase() !== normalizedArea,
+    (existingArea: string) => existingArea.toLowerCase() !== normalizedArea,
   );
 
   await shippingZone.save();
@@ -195,9 +276,11 @@ export const removeShippingArea = async (shippingZoneId: string, area: string) =
 };
 
 export const resolveShippingZone = async (address: ShippingAddressInput) => {
-  const division = address.division.trim().toLowerCase();
-  const district = address.district.trim().toLowerCase();
-  const area = address.area.trim().toLowerCase();
+  const { divisionName, districtName, areaName } = await resolveAddressLocationNames(address);
+
+  const division = divisionName.trim().toLowerCase();
+  const district = districtName.trim().toLowerCase();
+  const area = areaName.trim().toLowerCase();
 
   const shippingZones = await ShippingZone.find({
     isActive: true,
@@ -206,10 +289,11 @@ export const resolveShippingZone = async (address: ShippingAddressInput) => {
   for (const zone of shippingZones) {
     if (zone.type === 'INSIDE_DHAKA') {
       const zoneDivision = zone.division?.trim().toLowerCase();
+
       const zoneDistrict = zone.district?.trim().toLowerCase();
 
       const areaMatched = zone.areas.some(
-        (shippingArea) => shippingArea.trim().toLowerCase() === area,
+        (shippingArea: string) => shippingArea.trim().toLowerCase() === area,
       );
 
       if (zoneDivision === division && zoneDistrict === district && areaMatched) {

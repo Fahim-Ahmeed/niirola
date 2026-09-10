@@ -1,7 +1,10 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
+import { toast } from 'sonner';
+
 import type { AdminProduct } from '../types/product.types';
+
 import ProductEmptyState from './ProductEmptyState';
 import ProductFilters from './ProductFilters';
 import ProductLoadingState from './ProductLoadingState';
@@ -20,8 +23,12 @@ export default function ProductsPageContent() {
     refetch,
     status,
     setStatus,
+
     deleteProduct,
     reactivateProduct,
+
+    publishProduct,
+    deleteProductDraft,
   } = useProducts();
 
   /*
@@ -49,11 +56,65 @@ export default function ProductsPageContent() {
    */
 
   const handleDeleteProduct = async (product: AdminProduct) => {
-    await deleteProduct(product._id);
+    try {
+      await deleteProduct(product._id);
+
+      toast.success('Product deactivated successfully.');
+    } catch (error) {
+      console.error('Failed to deactivate product:', error);
+
+      toast.error('Failed to deactivate product. Please try again.');
+    }
   };
 
   const handleReactivateProduct = async (product: AdminProduct) => {
-    await reactivateProduct(product._id);
+    try {
+      await reactivateProduct(product._id);
+
+      toast.success('Product reactivated successfully.');
+    } catch (error) {
+      console.error('Failed to reactivate product:', error);
+
+      toast.error('Failed to reactivate product. Please try again.');
+    }
+  };
+
+  /*
+   * ============================================================
+   * DRAFT ACTIONS
+   * ============================================================
+   */
+
+  const handlePublishProduct = async (product: AdminProduct) => {
+    try {
+      await publishProduct(product._id);
+
+      toast.success('Product published successfully.');
+    } catch (error) {
+      console.error('Failed to publish product:', error);
+
+      toast.error('Failed to publish product. Please check the product and try again.');
+    }
+  };
+
+  const handleDeleteDraft = async (product: AdminProduct) => {
+    const confirmed = window.confirm(
+      `Delete "${product.name || 'this draft'}" permanently?\n\nThis action cannot be undone.`,
+    );
+
+    if (!confirmed) {
+      return;
+    }
+
+    try {
+      await deleteProductDraft(product._id);
+
+      toast.success('Product draft deleted permanently.');
+    } catch (error) {
+      console.error('Failed to delete product draft:', error);
+
+      toast.error('Failed to delete product draft. Please try again.');
+    }
   };
 
   /*
@@ -142,6 +203,8 @@ export default function ProductsPageContent() {
           onEdit={handleEditProduct}
           onDelete={handleDeleteProduct}
           onReactivate={handleReactivateProduct}
+          onPublish={handlePublishProduct}
+          onDeleteDraft={handleDeleteDraft}
         />
       )}
     </main>

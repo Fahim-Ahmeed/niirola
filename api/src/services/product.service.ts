@@ -1,9 +1,16 @@
 import { Types, startSession } from 'mongoose';
 
 import { Brand, Category, Product, ProductVariant } from '../models';
+
 import { Media } from '../models/media.model';
 
-import type { CreateProductInput, UpdateProductInput } from '../validators/product.validators';
+import {
+  publishProductValidator,
+  type CreateProductDraftInput,
+  type CreateProductInput,
+  type UpdateProductDraftInput,
+  type UpdateProductInput,
+} from '../validators/product.validators';
 
 const PRODUCT_MEDIA_FOLDER = 'niirola/products' as const;
 const VARIANT_MEDIA_FOLDER = 'niirola/product-variants' as const;
@@ -14,28 +21,30 @@ const VARIANT_MEDIA_FOLDER = 'niirola/product-variants' as const;
  * ============================================================
  */
 
-type ProductImageInput = CreateProductInput['images'] | UpdateProductInput['images'];
+type ProductImageInput =
+  | CreateProductInput['images']
+  | UpdateProductInput['images']
+  | CreateProductDraftInput['images']
+  | UpdateProductDraftInput['images'];
 
 /*
  * ============================================================
  * PRODUCT MEDIA
  * ============================================================
  *
- * Admin does NOT send Cloudinary URL/publicId manually.
+ * Admin selects Media Library items using mediaId.
  *
- * Admin selects media from Media Library using mediaId.
- *
- * Backend:
+ * Backend resolves:
  *
  * mediaId
  *   ↓
  * Media collection
  *   ↓
- * verify folder + resourceType
+ * validate folder + resourceType
  *   ↓
- * resolve secureUrl + publicId
+ * secureUrl + publicId
  *   ↓
- * save snapshot inside Product.images
+ * Product.images snapshot
  */
 
 const resolveProductImages = async (images: ProductImageInput) => {
@@ -49,17 +58,17 @@ const resolveProductImages = async (images: ProductImageInput) => {
 
   const mediaIds = images.map((image) => image.mediaId);
 
+  const uniqueMediaIds = [...new Set(mediaIds.map((id) => id.toString()))];
+
   /*
    * Prevent duplicate media IDs.
    */
-  const uniqueMediaIds = [...new Set(mediaIds.map((id) => id.toString()))];
-
   if (uniqueMediaIds.length !== mediaIds.length) {
     throw new Error('MEDIA_NOT_ALLOWED_FOR_PRODUCT');
   }
 
   /*
-   * Validate every mediaId before querying MongoDB.
+   * Validate ObjectIds before querying MongoDB.
    */
   const invalidMediaId = uniqueMediaIds.find((id) => !Types.ObjectId.isValid(id));
 
@@ -68,8 +77,8 @@ const resolveProductImages = async (images: ProductImageInput) => {
   }
 
   /*
-   * Resolve only product images from
-   * the correct Media Library folder.
+   * Resolve only product images from the
+   * correct Media Library folder.
    */
   const mediaItems = await Media.find({
     _id: {
@@ -112,21 +121,6 @@ const resolveProductImages = async (images: ProductImageInput) => {
  * ============================================================
  * VARIANT MEDIA
  * ============================================================
- *
- * Initial ProductVariant images are also selected
- * from the Media Library using mediaId.
- *
- * Backend:
- *
- * mediaId
- *   ↓
- * Media collection
- *   ↓
- * verify niirola/product-variants folder
- *   ↓
- * resolve secureUrl + publicId
- *   ↓
- * save snapshot inside ProductVariant.images
  */
 
 type VariantImageInput = CreateProductInput['variants'][number]['images'];
@@ -136,34 +130,34 @@ const resolveVariantImages = async (images: VariantImageInput) => {
     return [];
   }
 
-  /*
-   * Prevent duplicate media IDs.
-   */
   const mediaIds = images.map((image) => image.mediaId);
 
   const uniqueMediaIds = [...new Set(mediaIds.map((id) => id.toString()))];
 
+  /*
+   * Prevent duplicate media IDs.
+   */
   if (uniqueMediaIds.length !== mediaIds.length) {
-    throw new Error('MEDIA_NOT_ALLOWED_FOR_VARIANT');
+    throw new Error('MEDIA_NOT_ALLOWED_FOR_PRODUCT_VARIANT');
   }
 
   /*
-   * Validate every mediaId before querying MongoDB.
+   * Validate ObjectIds before querying MongoDB.
    */
   const invalidMediaId = uniqueMediaIds.find((id) => !Types.ObjectId.isValid(id));
 
   if (invalidMediaId) {
-    throw new Error('MEDIA_NOT_ALLOWED_FOR_VARIANT');
+    throw new Error('MEDIA_NOT_ALLOWED_FOR_PRODUCT_VARIANT');
   }
 
   /*
-   * If variant images are provided,
+   * If variant images exist,
    * exactly one must be primary.
    */
   const primaryImageCount = images.filter((image) => image.isPrimary === true).length;
 
   if (primaryImageCount !== 1) {
-    throw new Error('VARIANT_PRIMARY_IMAGE_REQUIRED');
+    throw new Error('PRODUCT_VARIANT_PRIMARY_IMAGE_REQUIRED');
   }
 
   /*
@@ -180,11 +174,8 @@ const resolveVariantImages = async (images: VariantImageInput) => {
     .select('_id publicId secureUrl resourceType format width height bytes folder altText')
     .lean();
 
-  /*
-   * Every requested mediaId must exist.
-   */
   if (mediaItems.length !== uniqueMediaIds.length) {
-    throw new Error('MEDIA_NOT_ALLOWED_FOR_VARIANT');
+    throw new Error('MEDIA_NOT_ALLOWED_FOR_PRODUCT_VARIANT');
   }
 
   const mediaMap = new Map(mediaItems.map((media) => [media._id.toString(), media]));
@@ -193,7 +184,7 @@ const resolveVariantImages = async (images: VariantImageInput) => {
     const media = mediaMap.get(image.mediaId.toString());
 
     if (!media) {
-      throw new Error('MEDIA_NOT_ALLOWED_FOR_VARIANT');
+      throw new Error('MEDIA_NOT_ALLOWED_FOR_PRODUCT_VARIANT');
     }
 
     return {
@@ -206,24 +197,22 @@ const resolveVariantImages = async (images: VariantImageInput) => {
     };
   });
 };
-
 /*
  * ============================================================
  * PRODUCT IMAGE VALIDATION
  * ============================================================
+ *
+ * Used by COMPLETE product creation.
+ *
+ * Drafts intentionally do NOT use this validation because
+ * incomplete drafts are allowed to have zero images.
  */
 
 const validateProductImages = (images: CreateProductInput['images']) => {
-  /*
-   * Product must have at least one image.
-   */
   if (images.length === 0) {
     throw new Error('PRODUCT_IMAGE_REQUIRED');
   }
 
-  /*
-   * Exactly one image must be primary.
-   */
   const primaryImageCount = images.filter((image) => image.isPrimary === true).length;
 
   if (primaryImageCount !== 1) {
@@ -233,22 +222,15 @@ const validateProductImages = (images: CreateProductInput['images']) => {
 
 /*
  * ============================================================
- * CREATE PRODUCT
+ * CREATE COMPLETE PRODUCT
  * ============================================================
  *
- * Product is the parent/business/content entity.
+ * Existing complete-product flow.
  *
- * ProductVariant is the sellable/inventory entity.
+ * Product + initial ProductVariants are created
+ * atomically.
  *
- * Product + initial variants are created atomically.
- *
- * IMPORTANT:
- *
- * MongoDB transaction operations are intentionally executed
- * sequentially.
- *
- * Do NOT use Promise.all() for database operations inside
- * an active transaction.
+ * DO NOT use Promise.all() inside the transaction.
  */
 
 export const createProduct = async (data: CreateProductInput) => {
@@ -256,9 +238,6 @@ export const createProduct = async (data: CreateProductInput) => {
    * ----------------------------------------------------------
    * VALIDATION BEFORE TRANSACTION
    * ----------------------------------------------------------
-   *
-   * These validations do not modify the database, so there is
-   * no reason to keep them inside the transaction.
    */
 
   validateProductImages(data.images);
@@ -267,15 +246,16 @@ export const createProduct = async (data: CreateProductInput) => {
     throw new Error('PRODUCT_VARIANT_REQUIRED');
   }
 
+  const hasActiveVariant = data.variants.some((variant) => variant.isActive !== false);
+
+  if (!hasActiveVariant) {
+    throw new Error('PRODUCT_VARIANT_REQUIRED');
+  }
+
   /*
    * ----------------------------------------------------------
-   * RESOLVE PRODUCT MEDIA BEFORE TRANSACTION
+   * RESOLVE PRODUCT MEDIA
    * ----------------------------------------------------------
-   *
-   * Media Library is only being read.
-   *
-   * It does not need to participate in the Product +
-   * ProductVariant transaction.
    */
 
   const resolvedImages = await resolveProductImages(data.images);
@@ -288,10 +268,6 @@ export const createProduct = async (data: CreateProductInput) => {
 
   const variantSkus = data.variants.map((variant) => variant.sku.trim().toUpperCase());
 
-  /*
-   * Prevent duplicate SKUs inside the same request.
-   */
-
   const uniqueSkus = [...new Set(variantSkus)];
 
   if (uniqueSkus.length !== variantSkus.length) {
@@ -300,27 +276,16 @@ export const createProduct = async (data: CreateProductInput) => {
 
   /*
    * ----------------------------------------------------------
-   * RESOLVE VARIANT MEDIA BEFORE TRANSACTION
+   * RESOLVE VARIANT MEDIA
    * ----------------------------------------------------------
-   *
-   * No database write happens here.
    */
 
-  /*
-   * IMPORTANT:
-   *
-   * Explicitly type the array using the actual return type
-   * of resolveVariantImages().
-   *
-   * This prevents TypeScript from inferring any[].
-   */
   const resolvedVariantImagesList: Awaited<ReturnType<typeof resolveVariantImages>>[] = [];
 
   for (const variant of data.variants) {
     /*
      * Discount price validation.
      */
-
     if (variant.discountPrice !== undefined && variant.discountPrice > variant.price) {
       throw new Error('DISCOUNT_PRICE_CANNOT_BE_GREATER_THAN_PRICE');
     }
@@ -328,14 +293,9 @@ export const createProduct = async (data: CreateProductInput) => {
     /*
      * Buying price validation.
      */
-
     if (variant.buyingPrice > variant.price) {
       throw new Error('BUYING_PRICE_CANNOT_BE_GREATER_THAN_PRICE');
     }
-
-    /*
-     * Resolve variant images sequentially.
-     */
 
     const resolvedVariantImages = await resolveVariantImages(variant.images);
 
@@ -426,11 +386,20 @@ export const createProduct = async (data: CreateProductInput) => {
       description: data.description,
       brand: data.brand,
       category: data.category,
-      status: data.status ?? 'active',
+
+      /*
+       * Complete product creation remains active.
+       */
+      status: 'active',
+
       condition: data.condition ?? 'new',
+
       videoUrl: data.videoUrl,
+
       images: resolvedImages ?? [],
+
       attributes: data.attributes ?? {},
+
       initialSoldCount: data.initialSoldCount ?? 0,
     });
 
@@ -442,12 +411,6 @@ export const createProduct = async (data: CreateProductInput) => {
      * --------------------------------------------------------
      * CREATE INITIAL VARIANTS
      * --------------------------------------------------------
-     *
-     * IMPORTANT:
-     *
-     * No Promise.all() here.
-     *
-     * Variant documents are created sequentially.
      */
 
     const variantDocuments = data.variants.map((variant, index) => ({
@@ -467,31 +430,12 @@ export const createProduct = async (data: CreateProductInput) => {
 
       unitName: variant.unitName,
 
-      /*
-       * Variant attributes are preserved exactly
-       * as received from the frontend.
-       *
-       * Example:
-       *
-       * {
-       *   Color: "Ruby Red",
-       *   Shade: "01",
-       *   Finish: "Matte"
-       * }
-       */
-
       attributes: variant.attributes ?? {},
 
       images: resolvedVariantImagesList[index] ?? [],
 
       isActive: variant.isActive ?? true,
     }));
-
-    /*
-     * --------------------------------------------------------
-     * INSERT VARIANTS
-     * --------------------------------------------------------
-     */
 
     await ProductVariant.insertMany(variantDocuments, {
       session,
@@ -505,20 +449,8 @@ export const createProduct = async (data: CreateProductInput) => {
 
     await session.commitTransaction();
 
-    /*
-     * Return created Product.
-     *
-     * Variants are available through the variant endpoint.
-     */
-
     return product;
   } catch (error) {
-    /*
-     * Abort only if transaction is still active.
-     *
-     * This prevents secondary transaction-state errors.
-     */
-
     if (session.inTransaction()) {
       await session.abortTransaction();
     }
@@ -527,6 +459,112 @@ export const createProduct = async (data: CreateProductInput) => {
   } finally {
     await session.endSession();
   }
+};
+
+/*
+ * ============================================================
+ * CREATE PRODUCT DRAFT
+ * ============================================================
+ *
+ * Creates Product only.
+ *
+ * NO ProductVariant is created here.
+ *
+ * Draft may be incomplete.
+ */
+
+export const createProductDraft = async (data: CreateProductDraftInput) => {
+  /*
+   * ----------------------------------------------------------
+   * RESOLVE PRODUCT MEDIA
+   * ----------------------------------------------------------
+   *
+   * Empty images are valid for drafts.
+   */
+
+  const resolvedImages = await resolveProductImages(data.images);
+
+  /*
+   * ----------------------------------------------------------
+   * VALIDATE BRAND IF PROVIDED
+   * ----------------------------------------------------------
+   */
+
+  if (data.brand) {
+    const brandExists = await Brand.exists({
+      _id: data.brand,
+      isActive: true,
+    });
+
+    if (!brandExists) {
+      throw new Error('BRAND_NOT_FOUND');
+    }
+  }
+
+  /*
+   * ----------------------------------------------------------
+   * VALIDATE CATEGORY IF PROVIDED
+   * ----------------------------------------------------------
+   */
+
+  if (data.category) {
+    const categoryExists = await Category.exists({
+      _id: data.category,
+      isActive: true,
+    });
+
+    if (!categoryExists) {
+      throw new Error('CATEGORY_NOT_FOUND');
+    }
+  }
+
+  /*
+   * ----------------------------------------------------------
+   * VALIDATE SLUG IF PROVIDED
+   * ----------------------------------------------------------
+   */
+
+  if (data.slug) {
+    const existingSlug = await Product.exists({
+      slug: data.slug,
+    });
+
+    if (existingSlug) {
+      throw new Error('PRODUCT_SLUG_ALREADY_EXISTS');
+    }
+  }
+
+  /*
+   * ----------------------------------------------------------
+   * CREATE DRAFT
+   * ----------------------------------------------------------
+   */
+
+  const product = new Product({
+    name: data.name,
+    slug: data.slug,
+    shortDescription: data.shortDescription,
+    description: data.description,
+    brand: data.brand,
+    category: data.category,
+
+    /*
+     * Server controls lifecycle state.
+     */
+    status: 'draft',
+
+    condition: data.condition ?? 'new',
+
+    videoUrl: data.videoUrl,
+
+    images: resolvedImages ?? [],
+
+    attributes: data.attributes ?? {},
+
+    initialSoldCount: data.initialSoldCount ?? 0,
+  });
+
+  return product.save();
 };
 
 /*
@@ -571,9 +609,7 @@ export const getProducts = async (categorySlug?: string) => {
 
   /*
    * Only active + in-stock variants
-   * participate in public product listing.
-   *
-   * buyingPrice is intentionally excluded.
+   * participate in public listing.
    */
   const activeVariants = await ProductVariant.find({
     product: {
@@ -611,10 +647,6 @@ export const getProducts = async (categorySlug?: string) => {
         return null;
       }
 
-      /*
-       * Cheapest effective price becomes
-       * representative variant.
-       */
       const representativeVariant = variants.reduce((lowest, current) => {
         const lowestPrice = lowest.discountPrice ?? lowest.price;
 
@@ -635,14 +667,13 @@ export const getProducts = async (categorySlug?: string) => {
  * ============================================================
  * GET PRODUCT BY ID
  * ============================================================
+ *
+ * PUBLIC CUSTOMER ENDPOINT.
+ *
+ * Only active products are exposed.
  */
 
 export const getProductById = async (productId: string) => {
-  console.log('PRODUCT ID:', productId);
-  console.log('OBJECT ID VALID:', Types.ObjectId.isValid(productId));
-  console.log('DATABASE:', Product.db.name);
-  console.log('COLLECTION:', Product.collection.name);
-
   if (!Types.ObjectId.isValid(productId)) {
     throw new Error('INVALID_PRODUCT_ID');
   }
@@ -654,14 +685,13 @@ export const getProductById = async (productId: string) => {
     .populate('brand', 'name slug logo')
     .populate('category', 'name slug');
 
-  console.log('PRODUCT FOUND:', product);
-
   if (!product) {
     throw new Error('PRODUCT_NOT_FOUND');
   }
 
   /*
    * Public/customer response.
+   *
    * buyingPrice is never exposed.
    */
   const variants = await ProductVariant.find({
@@ -697,9 +727,6 @@ export const getProductBySlug = async (slug: string) => {
     throw new Error('PRODUCT_NOT_FOUND');
   }
 
-  /*
-   * Public/customer response.
-   */
   const variants = await ProductVariant.find({
     product: product._id,
     isActive: true,
@@ -742,6 +769,18 @@ export const getAdminProducts = async (status: 'active' | 'inactive' | 'draft' |
  * ============================================================
  * UPDATE PRODUCT
  * ============================================================
+ *
+ * Normal content update.
+ *
+ * IMPORTANT:
+ *
+ * This function does NOT change lifecycle status.
+ *
+ * Lifecycle operations:
+ *
+ * draft     → publishProduct()
+ * inactive  → reactivateProduct()
+ * active    → deleteProduct()
  */
 
 export const updateProduct = async (productId: string, data: UpdateProductInput) => {
@@ -749,20 +788,22 @@ export const updateProduct = async (productId: string, data: UpdateProductInput)
     throw new Error('INVALID_PRODUCT_ID');
   }
 
-  const product = await Product.findById(productId);
+  const product = await Product.findOne({
+    _id: productId,
+    status: 'active',
+  });
 
   if (!product) {
     throw new Error('PRODUCT_NOT_FOUND');
   }
 
   /*
-   * Validate and resolve Media Library
-   * images only when images are included.
+   * Resolve images only when supplied.
    */
   const resolvedImages = await resolveProductImages(data.images);
 
   /*
-   * Validate brand if being changed.
+   * Validate brand if changed.
    */
   if (data.brand) {
     const brandExists = await Brand.exists({
@@ -776,7 +817,7 @@ export const updateProduct = async (productId: string, data: UpdateProductInput)
   }
 
   /*
-   * Validate category if being changed.
+   * Validate category if changed.
    */
   if (data.category) {
     const categoryExists = await Category.exists({
@@ -806,10 +847,315 @@ export const updateProduct = async (productId: string, data: UpdateProductInput)
   }
 
   /*
-   * Deactivating a product also
-   * deactivates its variants.
+   * Images are handled separately.
    */
-  if (data.status === 'inactive') {
+  const { images: _images, ...productData } = data;
+
+  /*
+   * Status is intentionally not updated here.
+   */
+  delete (
+    productData as {
+      status?: unknown;
+    }
+  ).status;
+
+  Object.assign(product, productData);
+
+  /*
+   * Resolve and assign images.
+   */
+  if (resolvedImages !== undefined) {
+    product.set('images', resolvedImages);
+  }
+
+  /*
+   * Variant CRUD remains completely
+   * independent.
+   */
+
+  return product.save();
+};
+
+/*
+ * ============================================================
+ * UPDATE PRODUCT DRAFT
+ * ============================================================
+ *
+ * Only draft products can use this function.
+ *
+ * Draft may remain incomplete.
+ *
+ * No ProductVariant operation happens here.
+ */
+
+export const updateProductDraft = async (productId: string, data: UpdateProductDraftInput) => {
+  if (!Types.ObjectId.isValid(productId)) {
+    throw new Error('INVALID_PRODUCT_ID');
+  }
+
+  const product = await Product.findOne({
+    _id: productId,
+    status: 'draft',
+  });
+
+  if (!product) {
+    throw new Error('PRODUCT_DRAFT_NOT_FOUND');
+  }
+
+  /*
+   * Resolve images only when supplied.
+   */
+  const resolvedImages = await resolveProductImages(data.images);
+
+  /*
+   * Validate brand if supplied.
+   */
+  if (data.brand) {
+    const brandExists = await Brand.exists({
+      _id: data.brand,
+      isActive: true,
+    });
+
+    if (!brandExists) {
+      throw new Error('BRAND_NOT_FOUND');
+    }
+  }
+
+  /*
+   * Validate category if supplied.
+   */
+  if (data.category) {
+    const categoryExists = await Category.exists({
+      _id: data.category,
+      isActive: true,
+    });
+
+    if (!categoryExists) {
+      throw new Error('CATEGORY_NOT_FOUND');
+    }
+  }
+
+  /*
+   * Validate slug uniqueness.
+   */
+  if (data.slug && data.slug !== product.slug) {
+    const existingSlug = await Product.exists({
+      slug: data.slug,
+      _id: {
+        $ne: productId,
+      },
+    });
+
+    if (existingSlug) {
+      throw new Error('PRODUCT_SLUG_ALREADY_EXISTS');
+    }
+  }
+
+  /*
+   * Images handled separately.
+   */
+  const { images: _images, ...productData } = data;
+
+  /*
+   * Never allow lifecycle transition
+   * through draft update.
+   */
+  delete (
+    productData as {
+      status?: unknown;
+    }
+  ).status;
+
+  Object.assign(product, productData);
+
+  /*
+   * Explicitly preserve draft state.
+   */
+  product.status = 'draft';
+
+  /*
+   * Update images when supplied.
+   */
+  if (resolvedImages !== undefined) {
+    product.set('images', resolvedImages);
+  }
+
+  /*
+   * No Variant operation.
+   */
+
+  return product.save();
+};
+
+/*
+ * ============================================================
+ * PUBLISH PRODUCT
+ * ============================================================
+ *
+ * DRAFT → ACTIVE
+ *
+ * Product fields are strictly validated.
+ *
+ * At least one active ProductVariant
+ * must exist.
+ *
+ * This function does NOT create/update variants.
+ */
+
+export const publishProduct = async (productId: string) => {
+  if (!Types.ObjectId.isValid(productId)) {
+    throw new Error('INVALID_PRODUCT_ID');
+  }
+
+  const session = await startSession();
+
+  try {
+    session.startTransaction();
+
+    /*
+     * ----------------------------------------------------------
+     * ONLY DRAFTS CAN BE PUBLISHED
+     * ----------------------------------------------------------
+     */
+    const product = await Product.findOne({
+      _id: productId,
+      status: 'draft',
+    }).session(session);
+
+    if (!product) {
+      throw new Error('PRODUCT_DRAFT_NOT_FOUND');
+    }
+
+    /*
+     * ----------------------------------------------------------
+     * STRICT PRODUCT VALIDATION
+     * ----------------------------------------------------------
+     */
+    const validation = publishProductValidator.safeParse({
+      name: product.name,
+      slug: product.slug,
+      shortDescription: product.shortDescription,
+      description: product.description,
+      brand: product.brand?.toString(),
+      category: product.category?.toString(),
+      condition: product.condition,
+      videoUrl: product.videoUrl,
+      images: product.images.map((image) => ({
+        mediaId: image.mediaId.toString(),
+        alt: image.alt,
+        isPrimary: image.isPrimary,
+        sortOrder: image.sortOrder,
+      })),
+      attributes: product.attributes ? Object.fromEntries(product.attributes) : {},
+      initialSoldCount: product.initialSoldCount,
+    });
+
+    if (!validation.success) {
+      throw new Error('PRODUCT_DRAFT_INCOMPLETE');
+    }
+
+    /*
+     * ----------------------------------------------------------
+     * VALIDATE BRAND
+     * ----------------------------------------------------------
+     */
+    const brandExists = await Brand.exists({
+      _id: product.brand,
+      isActive: true,
+    }).session(session);
+
+    if (!brandExists) {
+      throw new Error('BRAND_NOT_FOUND');
+    }
+
+    /*
+     * ----------------------------------------------------------
+     * VALIDATE CATEGORY
+     * ----------------------------------------------------------
+     */
+    const categoryExists = await Category.exists({
+      _id: product.category,
+      isActive: true,
+    }).session(session);
+
+    if (!categoryExists) {
+      throw new Error('CATEGORY_NOT_FOUND');
+    }
+
+    /*
+     * ----------------------------------------------------------
+     * VALIDATE ACTIVE VARIANT
+     * ----------------------------------------------------------
+     */
+    const activeVariant = await ProductVariant.exists({
+      product: product._id,
+      isActive: true,
+    }).session(session);
+
+    if (!activeVariant) {
+      throw new Error('PRODUCT_VARIANT_REQUIRED');
+    }
+
+    /*
+     * ----------------------------------------------------------
+     * PUBLISH
+     * ----------------------------------------------------------
+     */
+    product.status = 'active';
+
+    await product.save({ session });
+
+    await session.commitTransaction();
+
+    return product;
+  } catch (error) {
+    if (session.inTransaction()) {
+      await session.abortTransaction();
+    }
+
+    throw error;
+  } finally {
+    await session.endSession();
+  }
+};
+
+/*
+ * ============================================================
+ * DELETE / DEACTIVATE PRODUCT
+ * ============================================================
+ *
+ * ACTIVE → INACTIVE
+ *
+ * Child active variants are also deactivated.
+ */
+
+export const deleteProduct = async (productId: string) => {
+  if (!Types.ObjectId.isValid(productId)) {
+    throw new Error('INVALID_PRODUCT_ID');
+  }
+
+  const session = await startSession();
+
+  try {
+    session.startTransaction();
+
+    const product = await Product.findOne({
+      _id: productId,
+      status: 'active',
+    }).session(session);
+
+    if (!product) {
+      throw new Error('PRODUCT_NOT_FOUND');
+    }
+
+    product.status = 'inactive';
+
+    await product.save({ session });
+
+    /*
+     * Deactivate all active child variants atomically.
+     */
     await ProductVariant.updateMany(
       {
         product: productId,
@@ -820,72 +1166,56 @@ export const updateProduct = async (productId: string, data: UpdateProductInput)
           isActive: false,
         },
       },
+      { session },
     );
+
+    await session.commitTransaction();
+
+    return product;
+  } catch (error) {
+    await session.abortTransaction();
+    throw error;
+  } finally {
+    await session.endSession();
   }
-
-  /*
-   * Separate images because they
-   * need .set() for Mongoose DocumentArray.
-   */
-  const { images: _images, ...productData } = data;
-
-  Object.assign(product, productData);
-
-  /*
-   * Resolve and assign product images.
-   */
-  if (resolvedImages !== undefined) {
-    product.set('images', resolvedImages);
-  }
-
-  /*
-   * Product update does NOT modify variants.
-   *
-   * Variant CRUD remains handled by
-   * productVariant.service.ts.
-   */
-
-  return product.save();
 };
 
 /*
  * ============================================================
- * DELETE / DEACTIVATE PRODUCT
+ * DELETE PRODUCT DRAFT
  * ============================================================
+ *
+ * DRAFT → PERMANENT DELETE
+ *
+ * Drafts have never been published,
+ * so they can be permanently removed.
  */
 
-export const deleteProduct = async (productId: string) => {
+export const deleteProductDraft = async (productId: string) => {
   if (!Types.ObjectId.isValid(productId)) {
     throw new Error('INVALID_PRODUCT_ID');
   }
 
   const product = await Product.findOne({
     _id: productId,
-    status: 'active',
+    status: 'draft',
   });
 
   if (!product) {
-    throw new Error('PRODUCT_NOT_FOUND');
+    throw new Error('PRODUCT_DRAFT_NOT_FOUND');
   }
 
-  product.status = 'inactive';
-
-  await product.save();
+  await Product.deleteOne({
+    _id: productId,
+    status: 'draft',
+  });
 
   /*
-   * Deactivate all child variants.
+   * Normally a draft has no variants.
+   *
+   * We intentionally do not touch ProductVariant here.
+   * Variant lifecycle remains its own responsibility.
    */
-  await ProductVariant.updateMany(
-    {
-      product: productId,
-      isActive: true,
-    },
-    {
-      $set: {
-        isActive: false,
-      },
-    },
-  );
 
   return product;
 };
@@ -894,37 +1224,56 @@ export const deleteProduct = async (productId: string) => {
  * ============================================================
  * REACTIVATE PRODUCT
  * ============================================================
+ *
+ * INACTIVE → ACTIVE
+ *
+ * Draft cannot be reactivated.
+ * Draft must be published.
  */
-
 export const reactivateProduct = async (productId: string) => {
   if (!Types.ObjectId.isValid(productId)) {
     throw new Error('INVALID_PRODUCT_ID');
   }
 
-  const product = await Product.findOne({
-    _id: productId,
-    status: {
-      $in: ['inactive', 'draft'],
-    },
-  });
+  const session = await startSession();
 
-  if (!product) {
-    throw new Error('PRODUCT_NOT_FOUND');
+  try {
+    session.startTransaction();
+
+    const product = await Product.findOne({
+      _id: productId,
+      status: 'inactive',
+    }).session(session);
+
+    if (!product) {
+      throw new Error('PRODUCT_NOT_FOUND');
+    }
+
+    const activeVariantExists = await ProductVariant.exists({
+      product: product._id,
+      isActive: true,
+    }).session(session);
+
+    if (!activeVariantExists) {
+      throw new Error('PRODUCT_VARIANT_REQUIRED');
+    }
+
+    product.status = 'active';
+
+    await product.save({
+      session,
+    });
+
+    await session.commitTransaction();
+
+    return product;
+  } catch (error) {
+    if (session.inTransaction()) {
+      await session.abortTransaction();
+    }
+
+    throw error;
+  } finally {
+    await session.endSession();
   }
-
-  product.status = 'active';
-
-  await product.save();
-
-  /*
-   * IMPORTANT:
-   *
-   * Product reactivation does NOT automatically
-   * reactivate variants.
-   *
-   * Admin can explicitly reactivate required
-   * variants through ProductVariant management.
-   */
-
-  return product;
 };

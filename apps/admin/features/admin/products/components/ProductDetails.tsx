@@ -158,7 +158,7 @@ export default function ProductDetails({ product }: ProductDetailsProps) {
 
             <InfoItem
               label="Rating"
-              value={`${product.rating.average.toFixed(1)} (${product.rating.count} reviews)`}
+              value={`${Number(product.rating?.average ?? 0).toFixed(1)} (${product.rating?.count ?? 0} reviews)`}
               icon={<Star size={15} />}
             />
 

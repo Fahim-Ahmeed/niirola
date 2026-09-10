@@ -53,7 +53,20 @@ export const initiatePayment = async (
   }
 
   /*
-   * 5. Check existing payment
+   * 5. Validate customer email
+   *
+   * Order stores an immutable shipping-address snapshot.
+   * Payment gateway requires a string email.
+   */
+
+  const customerEmail = order.shippingAddress.email?.trim();
+
+  if (!customerEmail) {
+    throw new Error('CUSTOMER_EMAIL_REQUIRED');
+  }
+
+  /*
+   * 6. Check existing payment
    */
   const existingPayment = await Payment.findOne({
     order: order._id,
@@ -107,7 +120,7 @@ export const initiatePayment = async (
   }
 
   /*
-   * 6. Create or reuse payment
+   * 7. Create or reuse payment
    */
   let payment;
 
@@ -131,7 +144,7 @@ export const initiatePayment = async (
 
   try {
     /*
-     * 7. Initiate payment through gateway
+     * 8. Initiate payment through gateway
      */
     const paymentResult = await gateway.initiatePayment({
       paymentId: payment._id.toString(),
@@ -144,13 +157,13 @@ export const initiatePayment = async (
 
       customerName: `${order.shippingAddress.firstName} ${order.shippingAddress.lastName}`.trim(),
 
-      customerEmail: order.shippingAddress.email,
+      customerEmail,
 
       customerPhone: order.shippingAddress.phone,
     });
 
     /*
-     * 8. Store gateway transaction ID
+     * 9. Store gateway transaction ID
      */
     if (paymentResult.transactionId) {
       payment.transactionId = paymentResult.transactionId;
@@ -159,7 +172,7 @@ export const initiatePayment = async (
     }
 
     /*
-     * 9. Return payment result
+     * 10. Return payment result
      */
     return paymentResult;
   } catch (error) {
@@ -240,7 +253,6 @@ export const verifyPayment = async (
    */
   const order = await Order.findOne({
     _id: payment.order,
-
     user: userId,
   });
 
@@ -460,7 +472,6 @@ const completePaymentTransaction = async (
      */
     const currentPayment = await Payment.findOne({
       _id: paymentId,
-
       user: userId,
     }).session(session);
 
@@ -501,7 +512,6 @@ const completePaymentTransaction = async (
      */
     const currentOrder = await Order.findOne({
       _id: currentPayment.order,
-
       user: currentPayment.user,
     }).session(session);
 
@@ -718,6 +728,13 @@ export const processCancelledPayment = async (transactionId: string): Promise<vo
 
   await payment.save();
 };
+
+/*
+ * ============================================================
+ * GET PAYMENT BY TRANSACTION ID
+ * ============================================================
+ */
+
 export const getPaymentByTransactionId = async (userId: string, transactionId: string) => {
   if (!Types.ObjectId.isValid(userId)) {
     throw new Error('INVALID_USER_ID');

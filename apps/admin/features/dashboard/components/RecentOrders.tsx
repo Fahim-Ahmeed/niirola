@@ -26,12 +26,22 @@ const formatCurrency = (amount: number): string => {
   }).format(amount);
 };
 
-const formatDate = (date: string): string => {
+const formatDate = (date?: string | null): string => {
+  if (!date) {
+    return '—';
+  }
+
+  const parsedDate = new Date(date);
+
+  if (Number.isNaN(parsedDate.getTime())) {
+    return '—';
+  }
+
   return new Intl.DateTimeFormat('en-BD', {
     day: 'numeric',
     month: 'short',
     year: 'numeric',
-  }).format(new Date(date));
+  }).format(parsedDate);
 };
 
 const getStatusConfig = (status: string) => {
@@ -98,7 +108,6 @@ export default function RecentOrders({ orders }: RecentOrdersProps) {
   return (
     <section className="overflow-hidden rounded-2xl border border-[#E1E7E2] bg-white">
       {/* Header */}
-
       <div className="flex items-center justify-between gap-4 border-b border-[#E8ECE9] px-5 py-4 sm:px-6">
         <div>
           <h2 className="text-base font-semibold text-[#164536]">Recent Orders</h2>
@@ -116,7 +125,6 @@ export default function RecentOrders({ orders }: RecentOrdersProps) {
       </div>
 
       {/* Empty state */}
-
       {orders.length === 0 ? (
         <div className="flex min-h-72 flex-col items-center justify-center px-6 text-center">
           <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[#E8F1EC] text-[#1F5C45]">
@@ -132,7 +140,6 @@ export default function RecentOrders({ orders }: RecentOrdersProps) {
       ) : (
         <>
           {/* Desktop table */}
-
           <div className="hidden overflow-x-auto md:block">
             <table className="w-full text-left">
               <thead>
@@ -164,6 +171,10 @@ export default function RecentOrders({ orders }: RecentOrdersProps) {
                   const status = getStatusConfig(order.status);
                   const StatusIcon = status.icon;
 
+                  const customerName = order.user?.name ?? 'Unknown Customer';
+
+                  const customerEmail = order.user?.email ?? 'No email available';
+
                   const itemCount = order.items.reduce((total, item) => total + item.quantity, 0);
 
                   return (
@@ -172,16 +183,16 @@ export default function RecentOrders({ orders }: RecentOrdersProps) {
                         <div className="min-w-0">
                           <p
                             className="max-w-40 truncate text-sm font-semibold text-[#263A31]"
-                            title={order.user.name}
+                            title={customerName}
                           >
-                            {order.user.name}
+                            {customerName}
                           </p>
 
                           <p
                             className="mt-0.5 max-w-48 truncate text-xs text-[#8A9990]"
-                            title={order.user.email}
+                            title={customerEmail}
                           >
-                            {order.user.email}
+                            {customerEmail}
                           </p>
                         </div>
                       </td>
@@ -195,7 +206,7 @@ export default function RecentOrders({ orders }: RecentOrdersProps) {
                           className="mt-0.5 max-w-40 truncate text-xs text-[#8A9990]"
                           title={order.items[0]?.name}
                         >
-                          {order.items[0]?.name}
+                          {order.items[0]?.name ?? 'No item information'}
                           {order.items.length > 1 ? ` +${order.items.length - 1}` : ''}
                         </p>
                       </td>
@@ -233,11 +244,14 @@ export default function RecentOrders({ orders }: RecentOrdersProps) {
           </div>
 
           {/* Mobile cards */}
-
           <div className="divide-y divide-[#EEF1EF] md:hidden">
             {orders.map((order) => {
               const status = getStatusConfig(order.status);
               const StatusIcon = status.icon;
+
+              const customerName = order.user?.name ?? 'Unknown Customer';
+
+              const customerEmail = order.user?.email ?? 'No email available';
 
               const itemCount = order.items.reduce((total, item) => total + item.quantity, 0);
 
@@ -246,10 +260,10 @@ export default function RecentOrders({ orders }: RecentOrdersProps) {
                   <div className="flex items-start justify-between gap-4">
                     <div className="min-w-0">
                       <p className="truncate text-sm font-semibold text-[#263A31]">
-                        {order.user.name}
+                        {customerName}
                       </p>
 
-                      <p className="mt-0.5 truncate text-xs text-[#8A9990]">{order.user.email}</p>
+                      <p className="mt-0.5 truncate text-xs text-[#8A9990]">{customerEmail}</p>
                     </div>
 
                     <span

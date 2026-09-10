@@ -72,21 +72,9 @@ const productVariantBaseSchema = z.object({
     .regex(/^[A-Za-z0-9_-]+$/, 'SKU must contain only letters, numbers, hyphens, and underscores')
     .transform((value) => value.toUpperCase()),
 
-  /*
-   * Regular / old price
-   */
-
   price: z.number().min(0, 'Price cannot be negative'),
 
-  /*
-   * Current / selling price
-   */
-
   discountPrice: z.number().min(0, 'Selling price cannot be negative').optional(),
-
-  /*
-   * Admin-only buying cost
-   */
 
   buyingPrice: z.number().min(0, 'Buying price cannot be negative'),
 
@@ -95,6 +83,13 @@ const productVariantBaseSchema = z.object({
   lowStockThreshold: z.number().int().min(0, 'Low stock threshold cannot be negative').default(5),
 
   unitName: z.string().trim().max(30, 'Unit name must not exceed 30 characters').optional(),
+
+  /*
+   * Shipping weight.
+   *
+   * Internal unit: grams
+   */
+  weight: z.number().int().min(1, 'Weight must be greater than 0'),
 
   attributes: attributesSchema,
 
@@ -134,6 +129,7 @@ export const createProductVariantValidator = productVariantBaseSchema.superRefin
  */
 
 export const updateProductVariantValidator = productVariantBaseSchema
+  .omit({ product: true })
   .partial()
   .superRefine((data, ctx) => {
     if (
@@ -143,8 +139,8 @@ export const updateProductVariantValidator = productVariantBaseSchema
     ) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
-        message: 'Selling price cannot be greater than regular price',
         path: ['discountPrice'],
+        message: 'Selling price cannot be greater than price',
       });
     }
 
@@ -155,8 +151,8 @@ export const updateProductVariantValidator = productVariantBaseSchema
     ) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
-        message: 'Buying price should not be greater than regular price',
         path: ['buyingPrice'],
+        message: 'Buying price cannot be greater than price',
       });
     }
   });

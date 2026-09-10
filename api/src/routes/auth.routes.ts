@@ -3,8 +3,11 @@ import { checkLoginAttempt } from '../middlewares/login-attempt.middleware';
 import {
   register,
   login,
+  adminLogin,
   googleLogin,
   getMe,
+  getAdminMe,
+  adminLogout,
   verifyEmail,
   logout,
   resendVerification,
@@ -22,9 +25,9 @@ import {
   forgotPasswordRateLimiter,
   resetPasswordRateLimiter,
 } from '../middlewares/rate-limit.middleware';
-
+import { adminAuthMiddleware } from '../middlewares/admin-auth.middleware';
 const router = Router();
-
+router.post('/admin/login', loginRateLimiter, checkLoginAttempt, adminLogin);
 router.post('/register', registerRateLimiter, register);
 
 router.post('/login', loginRateLimiter, checkLoginAttempt, login);
@@ -32,6 +35,8 @@ router.post('/login', loginRateLimiter, checkLoginAttempt, login);
 router.post('/google', googleLoginRateLimiter, googleLogin);
 
 router.get('/me', authMiddleware, getMe);
+router.get('/admin/me', adminAuthMiddleware, getAdminMe);
+router.post('/admin/logout', adminAuthMiddleware, adminLogout);
 
 router.get('/verify-email', verifyEmail);
 

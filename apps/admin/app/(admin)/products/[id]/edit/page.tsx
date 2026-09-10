@@ -3,18 +3,22 @@
 import { ArrowLeft } from 'lucide-react';
 import { useParams, useRouter } from 'next/navigation';
 import { toast } from 'sonner';
-
+import ProductVariantSection from '@/features/admin/products/components/ProductVariantSection';
 import ProductForm from '@/features/admin/products/components/ProductForm';
 import ProductLoadingState from '@/features/admin/products/components/ProductLoadingState';
 import useProduct from '@/features/admin/products/hooks/useProduct';
+
 import {
+  useUpdateProductDraftMutation,
   useUpdateProductMutation,
+  type UpdateProductDraftPayload,
   type UpdateProductPayload,
 } from '@/features/admin/products/api/product.api';
 
 import { useBrands } from '@/features/admin/brands/hooks/useBrands';
 import { useCategories } from '@/features/admin/categories/hooks/useCategories';
 import useMedia from '@/features/admin/media/hooks/useMedia';
+
 import type { ProductImageSelection } from '@/features/admin/products/components/ProductImageSelector';
 
 function getEntityId(value: unknown): string {
@@ -53,6 +57,8 @@ export default function ProductEditPage() {
   const { mediaItems, isLoading: isMediaLoading } = useMedia('niirola/products');
 
   const [updateProduct, { isLoading: isUpdating }] = useUpdateProductMutation();
+
+  const [updateProductDraft, { isLoading: isUpdatingDraft }] = useUpdateProductDraftMutation();
 
   const isLoading = isProductLoading || isBrandsLoading || isCategoriesLoading || isMediaLoading;
 
@@ -114,6 +120,8 @@ export default function ProductEditPage() {
     );
   }
 
+  const isDraft = product.status === 'draft';
+
   const initialImages: ProductImageSelection[] =
     product.images?.map((image) => ({
       mediaId: image.mediaId,
@@ -123,14 +131,14 @@ export default function ProductEditPage() {
     })) ?? [];
 
   const initialData = {
-    name: product.name,
-    slug: product.slug,
+    name: product.name ?? '',
+    slug: product.slug ?? '',
     shortDescription: product.shortDescription ?? '',
-    description: product.description,
+    description: product.description ?? '',
     brand: getEntityId(product.brand),
     category: getEntityId(product.category),
     status: product.status,
-    condition: product.condition,
+    condition: product.condition ?? 'new',
     videoUrl: product.videoUrl ?? '',
     images: initialImages,
     attributes:
@@ -141,16 +149,41 @@ export default function ProductEditPage() {
         : {},
   };
 
-  const handleSubmit = async (payload: UpdateProductPayload) => {
+  /*
+   * ============================================================
+   * UPDATE ACTIVE / INACTIVE PRODUCT
+   * ============================================================
+   */
+
+  const handleUpdateProduct = async (payload: UpdateProductPayload) => {
     await updateProduct({
       id: productId,
       data: payload,
     }).unwrap();
 
-    toast.success('Product updated successfully');
+    toast.success('Product updated successfully.');
 
     router.push(`/products/${productId}`);
   };
+
+  /*
+   * ============================================================
+   * UPDATE DATABASE DRAFT
+   * ============================================================
+   */
+
+  const handleUpdateDraft = async (payload: UpdateProductDraftPayload) => {
+    await updateProductDraft({
+      id: productId,
+      data: payload,
+    }).unwrap();
+
+    toast.success('Product draft updated successfully.');
+
+    router.push(`/products/${productId}`);
+  };
+
+  const isSubmitting = isUpdating || isUpdatingDraft;
 
   return (
     <main className="space-y-6">
@@ -166,10 +199,14 @@ export default function ProductEditPage() {
       </div>
 
       <div>
-        <h1 className="text-2xl font-bold text-[#164536]">Edit Product</h1>
+        <h1 className="text-2xl font-bold text-[#164536]">
+          {isDraft ? 'Edit Product Draft' : 'Edit Product'}
+        </h1>
 
         <p className="mt-1 text-sm text-[#7A8981]">
-          Update product information, settings, attributes, and images.
+          {isDraft
+            ? 'Continue working on the product draft. You can complete the product details before publishing.'
+            : 'Update product information, settings, attributes, and images.'}
         </p>
       </div>
 
@@ -182,10 +219,12 @@ export default function ProductEditPage() {
         categories={categories}
         mediaItems={mediaItems}
         isMediaLoading={isMediaLoading}
-        isSubmitting={isUpdating}
-        onSubmit={handleSubmit}
+        isSubmitting={isSubmitting}
+        onSubmit={handleUpdateProduct}
+        onSaveDraft={isDraft ? handleUpdateDraft : undefined}
         onCancel={() => router.push(`/products/${productId}`)}
       />
+      {!isDraft && <ProductVariantSection productId={productId} />}
     </main>
   );
 }

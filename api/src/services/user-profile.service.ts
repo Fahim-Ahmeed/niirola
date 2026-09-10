@@ -9,7 +9,7 @@ export const getUserProfileOverview = async (userId: string) => {
   const objectUserId = new Types.ObjectId(userId);
 
   const user = await User.findById(objectUserId).select(
-    'name email role authProvider profileImage isEmailVerified isActive createdAt updatedAt',
+    'name email role profileImage isEmailVerified isActive createdAt updatedAt',
   );
 
   if (!user) {
@@ -77,7 +77,6 @@ export const getUserProfileOverview = async (userId: string) => {
       name: user.name,
       email: user.email,
       role: user.role,
-      authProvider: user.authProvider,
       profileImage: user.profileImage,
       isEmailVerified: user.isEmailVerified,
       isActive: user.isActive,

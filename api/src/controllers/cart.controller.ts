@@ -1,16 +1,14 @@
-import { Request, Response } from 'express';
+import { Response } from 'express';
+
 import {
   addToCart,
-  getCart,
+  getMyCart,
   updateCartItem,
   removeCartItem,
   clearCart,
 } from '../services/cart.service';
-import { AuthenticatedRequest } from '../middlewares/auth.middleware';
 
-type CartItemParams = {
-  variantId: string;
-};
+import { AuthenticatedRequest } from '../middlewares/auth.middleware';
 
 export const addToCartController = async (req: AuthenticatedRequest, res: Response) => {
   const userId = req.user!.userId;
@@ -27,7 +25,7 @@ export const addToCartController = async (req: AuthenticatedRequest, res: Respon
 export const getCartController = async (req: AuthenticatedRequest, res: Response) => {
   const userId = req.user!.userId;
 
-  const cart = await getCart(userId);
+  const cart = await getMyCart(userId);
 
   res.status(200).json({
     success: true,
@@ -35,13 +33,20 @@ export const getCartController = async (req: AuthenticatedRequest, res: Response
   });
 };
 
-export const updateCartItemController = async (
-  req: AuthenticatedRequest & Request<CartItemParams>,
-  res: Response,
-) => {
+export const updateCartItemController = async (req: AuthenticatedRequest, res: Response) => {
   const userId = req.user!.userId;
 
-  const cart = await updateCartItem(userId, req.params.variantId, req.body);
+  const cart = await updateCartItem(
+    userId,
+    {
+      type: req.body.type,
+      variantId: req.body.variantId,
+      bundleId: req.body.bundleId,
+    },
+    {
+      quantity: req.body.quantity,
+    },
+  );
 
   res.status(200).json({
     success: true,
@@ -50,13 +55,14 @@ export const updateCartItemController = async (
   });
 };
 
-export const removeCartItemController = async (
-  req: AuthenticatedRequest & Request<CartItemParams>,
-  res: Response,
-) => {
+export const removeCartItemController = async (req: AuthenticatedRequest, res: Response) => {
   const userId = req.user!.userId;
 
-  const cart = await removeCartItem(userId, req.params.variantId);
+  const cart = await removeCartItem(userId, {
+    type: req.body.type,
+    variantId: req.body.variantId,
+    bundleId: req.body.bundleId,
+  });
 
   res.status(200).json({
     success: true,

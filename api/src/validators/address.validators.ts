@@ -1,5 +1,10 @@
 import { z } from 'zod';
 
+const objectIdSchema = z
+  .string()
+  .trim()
+  .regex(/^[0-9a-fA-F]{24}$/, 'Invalid ObjectId');
+
 export const createAddressValidator = z.object({
   firstName: z.string().trim().min(1, 'First name is required'),
 
@@ -7,11 +12,13 @@ export const createAddressValidator = z.object({
 
   phone: z.string().trim().min(1, 'Phone number is required'),
 
-  division: z.string().trim().min(1, 'Division is required'),
+  division: objectIdSchema,
 
-  district: z.string().trim().min(1, 'District is required'),
+  district: objectIdSchema,
 
-  area: z.string().trim().min(1, 'Area is required'),
+  upazila: objectIdSchema,
+
+  area: objectIdSchema,
 
   addressLine: z.string().trim().min(1, 'Address is required'),
 
@@ -29,11 +36,13 @@ export const updateAddressValidator = z.object({
 
   phone: z.string().trim().min(1, 'Phone number is required').optional(),
 
-  division: z.string().trim().min(1, 'Division is required').optional(),
+  division: objectIdSchema.optional(),
 
-  district: z.string().trim().min(1, 'District is required').optional(),
+  district: objectIdSchema.optional(),
 
-  area: z.string().trim().min(1, 'Area is required').optional(),
+  upazila: objectIdSchema.optional(),
+
+  area: objectIdSchema.optional(),
 
   addressLine: z.string().trim().min(1, 'Address is required').optional(),
 
@@ -44,6 +53,12 @@ export const updateAddressValidator = z.object({
   isDefault: z.boolean().optional(),
 });
 
+export const addressIdParamValidator = z.object({
+  id: objectIdSchema,
+});
+
 export type CreateAddressInput = z.infer<typeof createAddressValidator>;
 
 export type UpdateAddressInput = z.infer<typeof updateAddressValidator>;
+
+export type AddressIdParamInput = z.infer<typeof addressIdParamValidator>;

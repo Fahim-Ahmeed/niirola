@@ -1,6 +1,10 @@
 import { z } from 'zod';
 
-const objectIdSchema = z.string().regex(/^[0-9a-fA-F]{24}$/, 'Invalid ID');
+const objectIdSchema = z
+  .string()
+  .trim()
+  .regex(/^[0-9a-fA-F]{24}$/, 'Invalid ID');
+
 const buyNowSchema = z.object({
   productId: objectIdSchema,
   variantId: objectIdSchema,
@@ -10,6 +14,9 @@ const buyNowSchema = z.object({
 export const checkoutValidator = z
   .object({
     addressId: objectIdSchema,
+
+    paymentMethod: z.enum(['PREPAID', 'COD']),
+
     buyNow: buyNowSchema.optional(),
   })
   .strict();

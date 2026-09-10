@@ -301,14 +301,16 @@ export default function ProductImageSelector({
         )}
       </div>
 
-      <MediaPickerModal
-        open={isPickerOpen}
-        mediaItems={mediaItems}
-        selectedMediaIds={selectedIds}
-        isLoading={isLoading}
-        onClose={() => setIsPickerOpen(false)}
-        onConfirm={handlePickerConfirm}
-      />
+      {isPickerOpen && (
+        <MediaPickerModal
+          open
+          mediaItems={mediaItems}
+          selectedMediaIds={selectedIds}
+          isLoading={isLoading}
+          onClose={() => setIsPickerOpen(false)}
+          onConfirm={handlePickerConfirm}
+        />
+      )}
     </>
   );
 }

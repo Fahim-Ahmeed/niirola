@@ -14,7 +14,7 @@ export const authMiddleware = (
   next: NextFunction,
 ): void => {
   try {
-    const token = req.cookies?.accessToken;
+    const token = req.cookies?.customerAccessToken;
 
     if (!token) {
       res.status(401).json({ success: false, message: 'Authentication required' });

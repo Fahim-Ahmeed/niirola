@@ -10,8 +10,7 @@ import {
   reactivateProductVariantController,
 } from '../controllers/product-variant.controller';
 
-import { authMiddleware } from '../middlewares/auth.middleware';
-import { adminMiddleware } from '../middlewares/admin.middleware';
+import { adminAuthMiddleware } from '../middlewares/admin-auth.middleware';
 import { validate } from '../middlewares/validate.middleware';
 
 import {
@@ -27,27 +26,30 @@ const router = Router();
  * ============================================================
  */
 
-router.get('/admin', authMiddleware, adminMiddleware, getAdminProductVariantsController);
+// GET /product-variants/admin
+router.get('/admin', adminAuthMiddleware, getAdminProductVariantsController);
 
+// POST /product-variants
 router.post(
   '/',
-  authMiddleware,
-  adminMiddleware,
+  adminAuthMiddleware,
   validate(createProductVariantValidator),
   createProductVariantController,
 );
 
-router.post('/:id/reactivate', authMiddleware, adminMiddleware, reactivateProductVariantController);
+// POST /product-variants/:id/reactivate
+router.post('/:id/reactivate', adminAuthMiddleware, reactivateProductVariantController);
 
+// PATCH /product-variants/:id
 router.patch(
   '/:id',
-  authMiddleware,
-  adminMiddleware,
+  adminAuthMiddleware,
   validate(updateProductVariantValidator),
   updateProductVariantController,
 );
 
-router.delete('/:id', authMiddleware, adminMiddleware, deleteProductVariantController);
+// DELETE /product-variants/:id
+router.delete('/:id', adminAuthMiddleware, deleteProductVariantController);
 
 /*
  * ============================================================
@@ -55,8 +57,10 @@ router.delete('/:id', authMiddleware, adminMiddleware, deleteProductVariantContr
  * ============================================================
  */
 
+// GET /product-variants
 router.get('/', getProductVariantsController);
 
+// GET /product-variants/:id
 router.get('/:id', getProductVariantByIdController);
 
 export default router;

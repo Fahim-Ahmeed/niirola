@@ -145,5 +145,7 @@ brandSchema.index({
   isActive: 1,
   name: 1,
 });
-
+brandSchema.index({
+  'logo.mediaId': 1,
+});
 export const Brand = model('Brand', brandSchema);

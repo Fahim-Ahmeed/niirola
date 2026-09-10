@@ -1,198 +1,152 @@
 import { z } from 'zod';
 
-const objectIdSchema = z.string().regex(/^[0-9a-fA-F]{24}$/, 'Invalid ID');
+/* -------------------------------------------------------------------------- */
+/* Shared                                                                     */
+/* -------------------------------------------------------------------------- */
 
-/*
- * ============================================================
- * PRODUCT IMAGE
- * ============================================================
- */
+export const objectIdSchema = z.string().regex(/^[0-9a-fA-F]{24}$/, 'Invalid ObjectId');
 
-const productImageSchema = z.object({
+/* -------------------------------------------------------------------------- */
+/* Product Image                                                              */
+/* -------------------------------------------------------------------------- */
+
+export const productImageSchema = z.object({
   mediaId: objectIdSchema,
 
-  alt: z.string().trim().max(200, 'Alt text must not exceed 200 characters').optional(),
+  alt: z.string().trim().max(200).optional(),
 
   isPrimary: z.boolean().default(false),
 
-  sortOrder: z.number().int().min(0, 'Sort order cannot be negative').default(0),
+  sortOrder: z.number().int().min(0).default(0),
 });
 
-/*
- * ============================================================
- * PRODUCT IMAGE VALIDATION
- * ============================================================
- */
+/* -------------------------------------------------------------------------- */
+/* Product Images Validation                                                  */
+/* -------------------------------------------------------------------------- */
 
-const validateProductImages = (
-  images: Array<z.infer<typeof productImageSchema>>,
-  ctx: z.RefinementCtx,
-) => {
+export const validateProductImages = (images: z.infer<typeof productImageSchema>[]) => {
   if (images.length === 0) {
-    ctx.addIssue({
-      code: z.ZodIssueCode.custom,
-      message: 'At least one product image is required',
-      path: ['images'],
-    });
-
-    return;
-  }
-
-  const primaryImages = images.filter((image) => image.isPrimary);
-
-  if (primaryImages.length !== 1) {
-    ctx.addIssue({
-      code: z.ZodIssueCode.custom,
-      message: 'Exactly one primary product image is required',
-      path: ['images'],
-    });
+    return false;
   }
 
   const mediaIds = images.map((image) => image.mediaId);
 
-  if (new Set(mediaIds).size !== mediaIds.length) {
-    ctx.addIssue({
-      code: z.ZodIssueCode.custom,
-      message: 'Duplicate product images are not allowed',
-      path: ['images'],
-    });
+  const uniqueMediaIds = new Set(mediaIds);
+
+  if (uniqueMediaIds.size !== mediaIds.length) {
+    return false;
   }
+
+  const primaryImages = images.filter((image) => image.isPrimary);
+
+  return primaryImages.length === 1;
 };
 
-/*
- * ============================================================
- * PRODUCT ATTRIBUTES
- * ============================================================
- *
- * Examples:
- * {
- *   skinType: "All Skin Types",
- *   ingredients: "Vitamin C, Hyaluronic Acid",
- *   countryOfOrigin: "South Korea",
- *   expiry: "36 Months"
- * }
- */
+/* -------------------------------------------------------------------------- */
+/* Attributes                                                                 */
+/* -------------------------------------------------------------------------- */
 
-const attributesSchema = z.record(z.string().trim().min(1), z.string().trim().min(1)).default({});
+export const attributesSchema = z.record(z.string(), z.string().trim().min(1));
 
-/*
- * ============================================================
- * YOUTUBE URL
- * ============================================================
- */
+/* -------------------------------------------------------------------------- */
+/* YouTube URL                                                                */
+/* -------------------------------------------------------------------------- */
 
 const youtubeUrlSchema = z
   .string()
   .trim()
-  .url('Invalid video URL')
+  .url()
   .refine(
-    (value) => {
+    (url) => {
       try {
-        const url = new URL(value);
+        const parsedUrl = new URL(url);
 
         return (
-          url.hostname === 'youtube.com' ||
-          url.hostname === 'www.youtube.com' ||
-          url.hostname === 'youtu.be' ||
-          url.hostname === 'www.youtu.be'
+          parsedUrl.hostname === 'youtube.com' ||
+          parsedUrl.hostname === 'www.youtube.com' ||
+          parsedUrl.hostname === 'youtu.be' ||
+          parsedUrl.hostname === 'www.youtu.be'
         );
       } catch {
         return false;
       }
     },
     {
-      message: 'Video URL must be a valid YouTube URL',
+      message: 'Invalid YouTube URL',
     },
   );
 
-/*
- * ============================================================
- * VARIANT IMAGE
- * ============================================================
- */
+/* -------------------------------------------------------------------------- */
+/* Variant Image                                                              */
+/* -------------------------------------------------------------------------- */
 
-const variantImageSchema = z.object({
+export const variantImageSchema = z.object({
   mediaId: objectIdSchema,
 
-  alt: z.string().trim().max(200, 'Alt text must not exceed 200 characters').optional(),
+  alt: z.string().trim().max(200).optional(),
 
   isPrimary: z.boolean().default(false),
 
-  sortOrder: z.number().int().min(0, 'Sort order cannot be negative').default(0),
+  sortOrder: z.number().int().min(0).default(0),
 });
 
-/*
- * ============================================================
- * VARIANT IMAGE VALIDATION
- * ============================================================
- *
+/* -------------------------------------------------------------------------- */
+/* Variant Images Validation                                                  */
+/* -------------------------------------------------------------------------- */
+
+/**
  * Variant images are optional.
  *
  * If images are provided:
- * - Exactly one must be primary
- * - Duplicate media IDs are not allowed
+ * - At least one image must exist
+ * - No duplicate media IDs
+ * - Exactly one primary image
  */
-
-const validateVariantImages = (
-  images: Array<z.infer<typeof variantImageSchema>>,
-  ctx: z.RefinementCtx,
-) => {
+export const validateVariantImages = (images: z.infer<typeof variantImageSchema>[]) => {
   if (images.length === 0) {
-    return;
-  }
-
-  const primaryImages = images.filter((image) => image.isPrimary);
-
-  if (primaryImages.length !== 1) {
-    ctx.addIssue({
-      code: z.ZodIssueCode.custom,
-      message: 'Exactly one primary variant image is required',
-      path: ['images'],
-    });
+    return false;
   }
 
   const mediaIds = images.map((image) => image.mediaId);
 
-  if (new Set(mediaIds).size !== mediaIds.length) {
-    ctx.addIssue({
-      code: z.ZodIssueCode.custom,
-      message: 'Duplicate variant images are not allowed',
-      path: ['images'],
-    });
+  const uniqueMediaIds = new Set(mediaIds);
+
+  if (uniqueMediaIds.size !== mediaIds.length) {
+    return false;
   }
+
+  const primaryImages = images.filter((image) => image.isPrimary);
+
+  return primaryImages.length === 1;
 };
 
-/*
- * ============================================================
- * INITIAL PRODUCT VARIANT
- * ============================================================
- *
- * Used only when creating a Product.
- *
- * ProductVariant remains the actual sellable/inventory entity.
- *
- * Example:
- * {
- *   sku: "LIP-RED-001",
- *   price: 1200,
- *   discountPrice: 999,
- *   buyingPrice: 650,
- *   stockQuantity: 25,
- *   lowStockThreshold: 5,
- *   unitName: "Pcs",
- *   attributes: {
- *     shade: "Ruby Red"
- *   }
- * }
- */
+/* -------------------------------------------------------------------------- */
+/* Product Variant                                                            */
+/* -------------------------------------------------------------------------- */
 
-const productVariantInputSchema = z
+/**
+ * Variant validation remains here for COMPLETE product creation.
+ *
+ * Important:
+ * This does NOT mean Product owns Variant CRUD.
+ *
+ * ProductVariant still has its own:
+ * - model
+ * - service
+ * - controller
+ * - routes
+ * - CRUD
+ *
+ * This schema is only used when the complete Product creation endpoint
+ * creates Product + initial Variants together.
+ */
+export const createProductVariantSchema = z
   .object({
     sku: z
       .string()
       .trim()
       .min(1, 'SKU is required')
-      .max(100, 'SKU must not exceed 100 characters')
+      .max(100, 'SKU cannot exceed 100 characters')
       .transform((value) => value.toUpperCase()),
 
     price: z.number().min(0, 'Price cannot be negative'),
@@ -205,68 +159,68 @@ const productVariantInputSchema = z
 
     lowStockThreshold: z.number().int().min(0, 'Low stock threshold cannot be negative').default(5),
 
-    unitName: z.string().trim().max(30, 'Unit name must not exceed 30 characters').optional(),
+    unitName: z.string().trim().max(30, 'Unit name cannot exceed 30 characters').optional(),
 
-    attributes: attributesSchema,
+    attributes: attributesSchema.default({}),
 
-    images: z.array(variantImageSchema).superRefine(validateVariantImages).default([]),
+    images: z
+      .array(variantImageSchema)
+      .default([])
+      .superRefine((images, ctx) => {
+        if (images.length === 0) {
+          return;
+        }
+
+        if (!validateVariantImages(images)) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            message: 'Variant must have exactly one primary image and no duplicate images',
+          });
+        }
+      }),
 
     isActive: z.boolean().default(true),
   })
-  .superRefine((variant, ctx) => {
-    /*
-     * Discount price cannot be greater than regular price.
-     */
-
-    if (variant.discountPrice !== undefined && variant.discountPrice > variant.price) {
+  .superRefine((data, ctx) => {
+    if (data.discountPrice !== undefined && data.discountPrice > data.price) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
-        message: 'Discount price cannot be greater than price',
         path: ['discountPrice'],
+        message: 'Discount price cannot exceed price',
       });
     }
 
-    /*
-     * Buying price cannot be greater than regular price.
-     */
-
-    if (variant.buyingPrice > variant.price) {
+    if (data.buyingPrice > data.price) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
-        message: 'Buying price cannot be greater than price',
         path: ['buyingPrice'],
+        message: 'Buying price cannot exceed price',
       });
     }
   });
 
-/*
- * ============================================================
- * CREATE PRODUCT
- * ============================================================
- */
+/* -------------------------------------------------------------------------- */
+/* Complete Product Fields                                                    */
+/* -------------------------------------------------------------------------- */
 
-export const createProductValidator = z.object({
+const completeProductFields = {
   name: z
     .string()
     .trim()
     .min(2, 'Product name must be at least 2 characters')
-    .max(150, 'Product name must not exceed 150 characters'),
+    .max(150, 'Product name cannot exceed 150 characters'),
 
   slug: z
     .string()
     .trim()
     .min(2, 'Slug must be at least 2 characters')
-    .max(180, 'Slug must not exceed 180 characters')
+    .max(180, 'Slug cannot exceed 180 characters')
     .regex(
       /^[a-z0-9]+(?:-[a-z0-9]+)*$/,
-      'Slug must contain only lowercase letters, numbers, and hyphens',
+      'Slug must contain only lowercase letters, numbers and hyphens',
     ),
 
-  shortDescription: z
-    .string()
-    .trim()
-    .max(500, 'Short description must not exceed 500 characters')
-    .optional(),
+  shortDescription: z.string().trim().max(500).optional(),
 
   description: z.string().trim().min(10, 'Description must be at least 10 characters'),
 
@@ -274,53 +228,157 @@ export const createProductValidator = z.object({
 
   category: objectIdSchema,
 
-  status: z.enum(['active', 'inactive', 'draft']).default('active'),
-
-  condition: z.enum(['new', 'box_packed']).default('new'),
+  condition: z.enum(['new', 'box_packed']),
 
   videoUrl: youtubeUrlSchema.optional(),
 
-  images: z.array(productImageSchema).superRefine(validateProductImages),
+  images: z
+    .array(productImageSchema)
+    .min(1, 'At least one product image is required')
+    .refine(validateProductImages, {
+      message: 'Product must have exactly one primary image and no duplicate images',
+    }),
 
   attributes: attributesSchema,
 
-  initialSoldCount: z.number().int().min(0, 'Initial sold count cannot be negative').default(0),
+  initialSoldCount: z.number().min(0).default(0),
+};
 
-  /*
-   * At least one variant is required when creating a product.
-   *
-   * This is the initial set of sellable/inventory variants.
-   */
-  variants: z.array(productVariantInputSchema).min(1, 'At least one product variant is required'),
+/* -------------------------------------------------------------------------- */
+/* Complete Product Creation                                                  */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * Complete product creation.
+ *
+ * Product + initial variants are created together.
+ *
+ * Draft creation is intentionally separate and does NOT require variants.
+ */
+export const createProductValidator = z.object({
+  ...completeProductFields,
+
+  variants: z.array(createProductVariantSchema).min(1, 'At least one product variant is required'),
 });
 
-/*
- * ============================================================
- * UPDATE PRODUCT
- * ============================================================
+/* -------------------------------------------------------------------------- */
+/* Complete Product Update                                                    */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * Normal product field update.
  *
  * Variants are intentionally excluded.
+ * Status is intentionally excluded.
  *
- * Product information and ProductVariant/inventory information
- * are separate responsibilities.
+ * Variant updates are handled by ProductVariant service.
+ */
+export const updateProductValidator = z.object(completeProductFields).partial();
+
+/* -------------------------------------------------------------------------- */
+/* Product Draft Creation                                                     */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * Draft can be incomplete.
  *
- * Variant updates should use ProductVariant service/endpoints.
+ * Variants are intentionally NOT included.
+ *
+ * Product draft and ProductVariant remain separate resources.
  */
+export const createProductDraftValidator = z.object({
+  name: z.string().trim().max(150).optional(),
 
-export const updateProductValidator = createProductValidator
-  .omit({
-    variants: true,
-  })
-  .partial();
+  slug: z
+    .string()
+    .trim()
+    .max(180)
+    .regex(
+      /^[a-z0-9]+(?:-[a-z0-9]+)*$/,
+      'Slug must contain only lowercase letters, numbers and hyphens',
+    )
+    .optional(),
 
-/*
- * ============================================================
- * TYPES
- * ============================================================
+  shortDescription: z.string().trim().max(500).optional(),
+
+  description: z.string().trim().optional(),
+
+  brand: objectIdSchema.optional(),
+
+  category: objectIdSchema.optional(),
+
+  condition: z.enum(['new', 'box_packed']).optional(),
+
+  videoUrl: youtubeUrlSchema.optional(),
+
+  images: z.array(productImageSchema).default([]),
+
+  attributes: attributesSchema.default({}),
+
+  initialSoldCount: z.number().min(0).default(0),
+});
+
+/* -------------------------------------------------------------------------- */
+/* Product Draft Update                                                       */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * Used by draft autosave/update.
+ *
+ * Partial + permissive.
+ *
+ * Variants are intentionally excluded.
  */
+export const updateProductDraftValidator = createProductDraftValidator.partial();
+
+/* -------------------------------------------------------------------------- */
+/* Publish Product Validator                                                  */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * Product fields required before publishing.
+ *
+ * Variant validation is handled separately by ProductVariant.
+ *
+ * Publishing additionally checks in the service that the Product
+ * has at least one active ProductVariant.
+ */
+export const publishProductValidator = z.object({
+  name: completeProductFields.name,
+
+  slug: completeProductFields.slug,
+
+  shortDescription: completeProductFields.shortDescription,
+
+  description: completeProductFields.description,
+
+  brand: completeProductFields.brand,
+
+  category: completeProductFields.category,
+
+  condition: completeProductFields.condition,
+
+  videoUrl: completeProductFields.videoUrl,
+
+  images: completeProductFields.images,
+
+  attributes: completeProductFields.attributes,
+
+  initialSoldCount: completeProductFields.initialSoldCount,
+});
+
+/* -------------------------------------------------------------------------- */
+/* Types                                                                      */
+/* -------------------------------------------------------------------------- */
+
+export type CreateProductVariantInput = z.infer<typeof createProductVariantSchema>;
 
 export type CreateProductInput = z.infer<typeof createProductValidator>;
 
 export type UpdateProductInput = z.infer<typeof updateProductValidator>;
 
-export type CreateProductVariantInput = z.infer<typeof productVariantInputSchema>;
+export type CreateProductDraftInput = z.infer<typeof createProductDraftValidator>;
+
+export type UpdateProductDraftInput = z.infer<typeof updateProductDraftValidator>;
+
+export type PublishProductInput = z.infer<typeof publishProductValidator>;

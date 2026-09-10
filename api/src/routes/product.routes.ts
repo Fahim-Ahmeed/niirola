@@ -2,20 +2,28 @@ import { Router } from 'express';
 
 import {
   createProductController,
+  createProductDraftController,
   getProductsController,
   getProductByIdController,
   getProductBySlugController,
   updateProductController,
+  updateProductDraftController,
+  publishProductController,
   deleteProductController,
+  deleteProductDraftController,
   getAdminProductsController,
   reactivateProductController,
 } from '../controllers/product.controller';
 
-import { authMiddleware } from '../middlewares/auth.middleware';
-import { adminMiddleware } from '../middlewares/admin.middleware';
+import { adminAuthMiddleware } from '../middlewares/admin-auth.middleware';
 import { validate } from '../middlewares/validate.middleware';
 
-import { createProductValidator, updateProductValidator } from '../validators/product.validators';
+import {
+  createProductValidator,
+  updateProductValidator,
+  createProductDraftValidator,
+  updateProductDraftValidator,
+} from '../validators/product.validators';
 
 const router = Router();
 
@@ -25,39 +33,110 @@ const router = Router();
  * ============================================================
  */
 
-/*
- * GET /products
- *
- * Optional:
- * ?category=category-slug
- */
 router.get('/', getProductsController);
 
 router.get('/slug/:slug', getProductBySlugController);
 
-router.get('/admin', authMiddleware, adminMiddleware, getAdminProductsController);
+/*
+ * ============================================================
+ * ADMIN PRODUCT ROUTES
+ * ============================================================
+ */
 
+/*
+ * ADMIN - GET PRODUCTS
+ *
+ * ?status=active
+ * ?status=inactive
+ * ?status=draft
+ * ?status=all
+ */
+router.get('/admin', adminAuthMiddleware, getAdminProductsController);
+
+/*
+ * ADMIN - CREATE COMPLETE PRODUCT
+ *
+ * Creates Product + initial Variants.
+ */
+router.post('/', adminAuthMiddleware, validate(createProductValidator), createProductController);
+
+/*
+ * ADMIN - CREATE PRODUCT DRAFT
+ *
+ * Creates Product only.
+ *
+ * Variants are managed separately.
+ */
 router.post(
-  '/',
-  authMiddleware,
-  adminMiddleware,
-  validate(createProductValidator),
-  createProductController,
+  '/drafts',
+  adminAuthMiddleware,
+  validate(createProductDraftValidator),
+  createProductDraftController,
 );
 
+/*
+ * ADMIN - UPDATE PRODUCT DRAFT
+ *
+ * Only draft products can be updated through this endpoint.
+ */
+router.patch(
+  '/:id/draft',
+  adminAuthMiddleware,
+  validate(updateProductDraftValidator),
+  updateProductDraftController,
+);
+
+/*
+ * ADMIN - PUBLISH PRODUCT
+ *
+ * DRAFT -> ACTIVE
+ *
+ * No body required.
+ */
+router.post('/:id/publish', adminAuthMiddleware, publishProductController);
+
+/*
+ * ADMIN - UPDATE PRODUCT
+ *
+ * Product information only.
+ *
+ * Status is NOT changed here.
+ * Variants are managed separately.
+ */
 router.patch(
   '/:id',
-  authMiddleware,
-  adminMiddleware,
+  adminAuthMiddleware,
   validate(updateProductValidator),
   updateProductController,
 );
 
-router.delete('/:id', authMiddleware, adminMiddleware, deleteProductController);
+/*
+ * ADMIN - DELETE / DEACTIVATE PRODUCT
+ *
+ * ACTIVE -> INACTIVE
+ */
+router.delete('/:id', adminAuthMiddleware, deleteProductController);
 
-router.post('/:id/reactivate', authMiddleware, adminMiddleware, reactivateProductController);
+/*
+ * ADMIN - DELETE PRODUCT DRAFT
+ *
+ * DRAFT -> PERMANENT DELETE
+ */
+router.delete('/:id/draft', adminAuthMiddleware, deleteProductDraftController);
+
+/*
+ * ADMIN - REACTIVATE PRODUCT
+ *
+ * INACTIVE -> ACTIVE
+ */
+router.post('/:id/reactivate', adminAuthMiddleware, reactivateProductController);
+
+/*
+ * ============================================================
+ * PUBLIC PRODUCT DETAIL
+ * ============================================================
+ */
 
 router.get('/:id', getProductByIdController);
-router.post('/:id/reactivate', authMiddleware, adminMiddleware, reactivateProductController);
 
 export default router;

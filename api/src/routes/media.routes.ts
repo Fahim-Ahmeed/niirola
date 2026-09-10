@@ -8,8 +8,7 @@ import {
   uploadMediaController,
 } from '../controllers/media.controller';
 
-import { authMiddleware } from '../middlewares/auth.middleware';
-import { adminMiddleware } from '../middlewares/admin.middleware';
+import { adminAuthMiddleware } from '../middlewares/admin-auth.middleware';
 import { uploadImage } from '../middlewares/upload.middleware';
 import { validate } from '../middlewares/validate.middleware';
 
@@ -31,7 +30,7 @@ const router = Router();
  * - Pagination
  * - Filter by folder
  */
-router.get('/', authMiddleware, adminMiddleware, getMediaController);
+router.get('/', adminAuthMiddleware, getMediaController);
 
 /**
  * POST /media/upload
@@ -43,8 +42,7 @@ router.get('/', authMiddleware, adminMiddleware, getMediaController);
  */
 router.post(
   '/upload',
-  authMiddleware,
-  adminMiddleware,
+  adminAuthMiddleware,
   uploadImage.single('file'),
   validate(uploadMediaValidator),
   uploadMediaController,
@@ -56,7 +54,7 @@ router.post(
  * Admin:
  * - Get single media asset
  */
-router.get('/:id', authMiddleware, adminMiddleware, getMediaByIdController);
+router.get('/:id', adminAuthMiddleware, getMediaByIdController);
 
 /**
  * PATCH /media/:id
@@ -65,13 +63,7 @@ router.get('/:id', authMiddleware, adminMiddleware, getMediaByIdController);
  * - Update media metadata
  * - Currently altText
  */
-router.patch(
-  '/:id',
-  authMiddleware,
-  adminMiddleware,
-  validate(updateMediaValidator),
-  updateMediaController,
-);
+router.patch('/:id', adminAuthMiddleware, validate(updateMediaValidator), updateMediaController);
 
 /**
  * DELETE /media/:id
@@ -81,6 +73,6 @@ router.patch(
  * - Removes Cloudinary asset
  * - Removes Media Library record
  */
-router.delete('/:id', authMiddleware, adminMiddleware, deleteMediaController);
+router.delete('/:id', adminAuthMiddleware, deleteMediaController);
 
 export default router;

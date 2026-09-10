@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 
+import MediaPagination from './MediaPagination';
 import MediaEmptyState from './MediaEmptyState';
 import MediaGrid from './MediaGrid';
 import MediaLoadingState from './MediaLoadingState';
@@ -15,8 +16,20 @@ import useMedia from '../hooks/useMedia';
 export default function MediaPageContent() {
   const [isUploadModalOpen, setIsUploadModalOpen] = useState(false);
 
-  const { mediaItems, isLoading, error, refetch, folder, setFolder, uploadMedia, isUploading } =
-    useMedia();
+  const {
+    mediaItems,
+    pagination,
+    isLoading,
+    error,
+    refetch,
+    folder,
+    setFolder,
+    uploadMedia,
+    isUploading,
+    nextPage,
+    goToPage,
+    previousPage,
+  } = useMedia();
 
   const handleUpload = async (formData: FormData) => {
     await uploadMedia(formData);
@@ -47,7 +60,10 @@ export default function MediaPageContent() {
   if (isLoading) {
     return (
       <main className="space-y-6">
-        <MediaPageHeader totalMedia={0} onUpload={() => setIsUploadModalOpen(true)} />
+        <MediaPageHeader
+          totalMedia={pagination.total}
+          onUpload={() => setIsUploadModalOpen(true)}
+        />
 
         <MediaToolbar folder={folder} onFolderChange={handleFolderChange} onReset={handleReset} />
 
@@ -66,7 +82,10 @@ export default function MediaPageContent() {
   if (error) {
     return (
       <main className="space-y-6">
-        <MediaPageHeader totalMedia={0} onUpload={() => setIsUploadModalOpen(true)} />
+        <MediaPageHeader
+          totalMedia={pagination.total}
+          onUpload={() => setIsUploadModalOpen(true)}
+        />
 
         <MediaToolbar folder={folder} onFolderChange={handleFolderChange} onReset={handleReset} />
 
@@ -108,7 +127,7 @@ export default function MediaPageContent() {
 
   return (
     <main className="space-y-6">
-      <MediaPageHeader totalMedia={mediaItems.length} onUpload={() => setIsUploadModalOpen(true)} />
+      <MediaPageHeader totalMedia={pagination.total} onUpload={() => setIsUploadModalOpen(true)} />
 
       <MediaToolbar folder={folder} onFolderChange={handleFolderChange} onReset={handleReset} />
 
@@ -118,7 +137,17 @@ export default function MediaPageContent() {
           onUpload={folder ? undefined : () => setIsUploadModalOpen(true)}
         />
       ) : (
-        <MediaGrid mediaItems={mediaItems} onSelect={handleSelect} onView={handleView} />
+        <>
+          <MediaGrid mediaItems={mediaItems} onSelect={handleSelect} onView={handleView} />
+
+          <MediaPagination
+            page={pagination.page}
+            totalPages={pagination.totalPages}
+            onPrevious={previousPage}
+            onNext={nextPage}
+            onPageChange={goToPage}
+          />
+        </>
       )}
 
       <MediaUploadModal

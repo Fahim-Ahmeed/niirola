@@ -6,7 +6,12 @@ import { Plus, Trash2 } from 'lucide-react';
 
 import type { AdminMedia } from '@/features/admin/media/types/media.types';
 
-import type { CreateProductPayload, UpdateProductPayload } from '../api/product.api';
+import type {
+  CreateProductDraftPayload,
+  CreateProductPayload,
+  UpdateProductDraftPayload,
+  UpdateProductPayload,
+} from '../api/product.api';
 
 import ProductImageSelector from './ProductImageSelector';
 import type { ProductImageSelection } from './ProductImageSelector';
@@ -53,12 +58,14 @@ type ProductFormCreateProps = ProductFormBaseProps & {
   mode: 'create';
   initialData?: Partial<ProductFormInitialData>;
   onSubmit: (payload: CreateProductPayload) => Promise<void> | void;
+  onSaveDraft?: (payload: CreateProductDraftPayload) => Promise<void> | void;
 };
 
 type ProductFormEditProps = ProductFormBaseProps & {
   mode: 'edit';
   initialData: ProductFormInitialData;
   onSubmit: (payload: UpdateProductPayload) => Promise<void> | void;
+  onSaveDraft?: (payload: UpdateProductDraftPayload) => Promise<void> | void;
 };
 
 type ProductFormProps = ProductFormCreateProps | ProductFormEditProps;
@@ -189,7 +196,7 @@ const parseNumber = (value: string): number => {
 
 /*
  * ----------------------------------------------------------
- * DRAFT STATE
+ * LOCAL DRAFT STATE
  * ----------------------------------------------------------
  */
 
@@ -254,14 +261,6 @@ const getInitialState = (
  * ----------------------------------------------------------
  * HYDRATION GATE
  * ----------------------------------------------------------
- *
- * localStorage only exists in the browser.
- *
- * We wait until the client is hydrated before rendering the
- * actual form. This allows draft restoration to happen during
- * initial state creation without using setState inside an
- * effect.
- * ----------------------------------------------------------
  */
 
 const emptySubscribe = () => () => {};
@@ -276,21 +275,24 @@ const getClientHydrationSnapshot = () => true;
  * ----------------------------------------------------------
  */
 
-function ProductFormContent(props: ProductFormProps) {
-  const {
-    mode,
-    initialData,
-    brands,
-    categories,
-    mediaItems = [],
-    isMediaLoading = false,
-    isSubmitting = false,
-    onSubmit,
-    onCancel,
-    draftId,
-  } = props;
-
+function ProductFormContent({
+  mode,
+  initialData,
+  brands,
+  categories,
+  mediaItems = [],
+  isMediaLoading = false,
+  isSubmitting = false,
+  onSubmit,
+  onCancel,
+  draftId,
+  ...rest
+}: ProductFormProps) {
   const isEditMode = mode === 'edit';
+
+  const onSaveDraft = 'onSaveDraft' in rest ? rest.onSaveDraft : undefined;
+
+  const isDatabaseDraft = isEditMode && initialData?.status === 'draft';
 
   /*
    * --------------------------------------------------------
@@ -323,8 +325,6 @@ function ProductFormContent(props: ProductFormProps) {
    * PRODUCT SETTINGS
    * --------------------------------------------------------
    */
-
-  const [status, setStatus] = useState<'active' | 'inactive' | 'draft'>(initialState.status);
 
   const [condition, setCondition] = useState<'new' | 'box_packed'>(initialState.condition);
 
@@ -390,18 +390,7 @@ function ProductFormContent(props: ProductFormProps) {
 
   /*
    * --------------------------------------------------------
-   * AUTO SAVE DRAFT
-   * --------------------------------------------------------
-   *
-   * This effect ONLY synchronizes React state → localStorage.
-   *
-   * It never calls setState.
-   *
-   * Therefore it does not create the previous cascading render
-   * warning.
-   *
-   * 500ms debounce prevents localStorage from being written on
-   * every single keystroke.
+   * AUTO SAVE LOCAL DRAFT
    * --------------------------------------------------------
    */
 
@@ -419,7 +408,7 @@ function ProductFormContent(props: ProductFormProps) {
           description,
           brand,
           category,
-          status,
+          status: isDatabaseDraft ? 'draft' : isEditMode ? 'active' : 'draft',
           condition,
           videoUrl,
           images,
@@ -441,13 +430,13 @@ function ProductFormContent(props: ProductFormProps) {
     description,
     brand,
     category,
-    status,
     condition,
     videoUrl,
     images,
     attributeEntries,
     variants,
     isEditMode,
+    isDatabaseDraft,
     draftId,
     isSubmitting,
   ]);
@@ -551,7 +540,15 @@ function ProductFormContent(props: ProductFormProps) {
 
   /*
    * --------------------------------------------------------
-   * VALIDATION
+   * STRICT VALIDATION
+   * --------------------------------------------------------
+   *
+   * Used only for:
+   *
+   * Create Product
+   * Active/Inactive Product Update
+   *
+   * Database Draft Update intentionally does NOT use this.
    * --------------------------------------------------------
    */
 
@@ -594,10 +591,61 @@ function ProductFormContent(props: ProductFormProps) {
       }
     }
 
+    /*
+     * Only complete product creation needs
+     * variant validation.
+     *
+     * Product editing manages variants separately.
+     */
+
     if (!isEditMode) {
       if (variants.length === 0) {
         nextErrors.variants = 'At least one product variant is required';
       }
+
+      /*
+       * ------------------------------------------------------
+       * DUPLICATE SKU VALIDATION
+       * ------------------------------------------------------
+       */
+
+      const skuIndexes = new Map<string, number[]>();
+
+      variants.forEach((variant, index) => {
+        const sku = variant.sku.trim().toUpperCase();
+
+        if (!sku) {
+          return;
+        }
+
+        const indexes = skuIndexes.get(sku) ?? [];
+        indexes.push(index);
+        skuIndexes.set(sku, indexes);
+      });
+
+      skuIndexes.forEach((indexes) => {
+        if (indexes.length > 1) {
+          indexes.forEach((index) => {
+            nextErrors[`variant-${index}-sku`] = `Variant ${index + 1}: SKU must be unique`;
+          });
+        }
+      });
+
+      /*
+       * ------------------------------------------------------
+       * ACTIVE VARIANT VALIDATION
+       * ------------------------------------------------------
+       */
+
+      if (variants.length > 0 && !variants.some((variant) => variant.isActive)) {
+        nextErrors.variants = 'At least one active product variant is required';
+      }
+
+      /*
+       * ------------------------------------------------------
+       * INDIVIDUAL VARIANT VALIDATION
+       * ------------------------------------------------------
+       */
 
       variants.forEach((variant, index) => {
         if (!variant.sku.trim()) {
@@ -687,12 +735,77 @@ function ProductFormContent(props: ProductFormProps) {
 
   /*
    * --------------------------------------------------------
-   * SUBMIT
+   * BUILD DRAFT PAYLOAD
+   * --------------------------------------------------------
+   */
+
+  const buildDraftPayload = (): CreateProductDraftPayload => ({
+    name: name.trim() || undefined,
+    slug: slug.trim() || undefined,
+    shortDescription: shortDescription.trim() || undefined,
+    description: description.trim() || undefined,
+    brand: brand || undefined,
+    category: category || undefined,
+    condition,
+    videoUrl: videoUrl.trim() || undefined,
+
+    images: images.map((image) => ({
+      mediaId: image.mediaId,
+      alt: image.alt?.trim() || undefined,
+      isPrimary: image.isPrimary,
+      sortOrder: image.sortOrder,
+    })),
+
+    attributes: buildAttributes(attributeEntries),
+  });
+
+  /*
+   * --------------------------------------------------------
+   * SAVE DATABASE DRAFT
+   * --------------------------------------------------------
+   *
+   * Works for:
+   *
+   * Create Draft
+   * Edit Draft
+   *
+   * No strict validation.
+   * --------------------------------------------------------
+   */
+
+  const handleSaveDraft = async () => {
+    if (!onSaveDraft) {
+      return;
+    }
+
+    const payload = buildDraftPayload();
+
+    await onSaveDraft(payload);
+  };
+
+  /*
+   * --------------------------------------------------------
+   * SUBMIT COMPLETE PRODUCT / UPDATE PRODUCT
    * --------------------------------------------------------
    */
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+
+    /*
+     * Database draft edit uses the permissive
+     * Update Draft operation instead of normal
+     * Product update.
+     */
+
+    if (isDatabaseDraft) {
+      await handleSaveDraft();
+      return;
+    }
+
+    /*
+     * Normal Create / Edit uses strict validation.
+     */
 
     if (!validate()) {
       return;
@@ -707,7 +820,6 @@ function ProductFormContent(props: ProductFormProps) {
       description: description.trim(),
       brand,
       category,
-      status,
       condition,
       videoUrl: videoUrl.trim() || undefined,
 
@@ -721,6 +833,10 @@ function ProductFormContent(props: ProductFormProps) {
       attributes: cleanedAttributes,
     };
 
+    /*
+     * Active / Inactive Product Edit
+     */
+
     if (isEditMode) {
       const payload: UpdateProductPayload = basePayload;
 
@@ -729,14 +845,37 @@ function ProductFormContent(props: ProductFormProps) {
       return;
     }
 
+    /*
+     * Complete Product Creation
+     */
+
     const payload: CreateProductPayload = {
       ...basePayload,
+      status: 'active',
       initialSoldCount: 0,
       variants: variants.map(toVariantPayload),
     };
 
     await onSubmit(payload);
   };
+
+  /*
+   * --------------------------------------------------------
+   * BUTTON LABELS
+   * --------------------------------------------------------
+   */
+
+  const submitLabel = isDatabaseDraft
+    ? 'Update Draft'
+    : isEditMode
+      ? 'Update Product'
+      : 'Create Product';
+
+  const submittingLabel = isDatabaseDraft
+    ? 'Updating Draft...'
+    : isEditMode
+      ? 'Updating Product...'
+      : 'Creating Product...';
 
   /*
    * --------------------------------------------------------
@@ -932,32 +1071,11 @@ function ProductFormContent(props: ProductFormProps) {
           <h2 className="text-lg font-semibold text-[#164536]">Product Settings</h2>
 
           <p className="mt-1 text-sm text-[#6F8075]">
-            Control product availability and additional product information.
+            Configure product condition and additional product information.
           </p>
         </div>
 
         <div className="grid gap-6 md:grid-cols-2">
-          <div>
-            <label
-              htmlFor="product-status"
-              className="mb-2 block text-sm font-medium text-[#164536]"
-            >
-              Status
-            </label>
-
-            <select
-              id="product-status"
-              value={status}
-              onChange={(event) => setStatus(event.target.value as 'active' | 'inactive' | 'draft')}
-              disabled={isSubmitting}
-              className="h-11 w-full rounded-xl border border-[#DCE5DF] bg-white px-4 text-sm text-[#164536] outline-none transition focus:border-[#1F5C45] focus:ring-2 focus:ring-[#1F5C45]/10 disabled:cursor-not-allowed disabled:bg-[#F6F8F7]"
-            >
-              <option value="active">Active</option>
-              <option value="inactive">Inactive</option>
-              <option value="draft">Draft</option>
-            </select>
-          </div>
-
           <div>
             <label
               htmlFor="product-condition"
@@ -974,6 +1092,7 @@ function ProductFormContent(props: ProductFormProps) {
               className="h-11 w-full rounded-xl border border-[#DCE5DF] bg-white px-4 text-sm text-[#164536] outline-none transition focus:border-[#1F5C45] focus:ring-2 focus:ring-[#1F5C45]/10 disabled:cursor-not-allowed disabled:bg-[#F6F8F7]"
             >
               <option value="new">New</option>
+
               <option value="box_packed">Box Packed</option>
             </select>
           </div>
@@ -1168,18 +1287,23 @@ function ProductFormContent(props: ProductFormProps) {
           </button>
         )}
 
+        {onSaveDraft && !isDatabaseDraft && !isEditMode && (
+          <button
+            type="button"
+            onClick={() => void handleSaveDraft()}
+            disabled={isSubmitting}
+            className="inline-flex h-11 items-center justify-center rounded-xl border border-[#CFE0D5] bg-[#E8F1EC] px-5 text-sm font-semibold text-[#1F5C45] transition hover:bg-[#DCEBE2] disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            {isSubmitting ? 'Saving...' : 'Save Draft'}
+          </button>
+        )}
+
         <button
           type="submit"
           disabled={isSubmitting}
           className="inline-flex h-11 items-center justify-center rounded-xl bg-[#1F5C45] px-6 text-sm font-semibold text-white transition hover:bg-[#164536] focus:outline-none focus:ring-2 focus:ring-[#1F5C45]/30 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
         >
-          {isSubmitting
-            ? isEditMode
-              ? 'Updating Product...'
-              : 'Creating Product...'
-            : isEditMode
-              ? 'Update Product'
-              : 'Create Product'}
+          {isSubmitting ? submittingLabel : submitLabel}
         </button>
       </div>
     </form>

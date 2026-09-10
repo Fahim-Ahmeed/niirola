@@ -32,8 +32,23 @@ export default function ResetPasswordForm() {
       return;
     }
 
-    if (password.length < 6) {
-      setError('Password must be at least 6 characters.');
+    if (password.length < 8) {
+      setError('Password must be at least 8 characters.');
+      return;
+    }
+
+    if (password.length > 128) {
+      setError('Password must not exceed 128 characters.');
+      return;
+    }
+
+    if (!/[A-Za-z]/.test(password)) {
+      setError('Password must contain at least one letter.');
+      return;
+    }
+
+    if (!/[0-9]/.test(password)) {
+      setError('Password must contain at least one number.');
       return;
     }
 

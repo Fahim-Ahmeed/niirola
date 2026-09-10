@@ -12,8 +12,7 @@ import {
   activateBrandController,
 } from '../controllers/brand.controller';
 
-import { authMiddleware } from '../middlewares/auth.middleware';
-import { adminMiddleware } from '../middlewares/admin.middleware';
+import { adminAuthMiddleware } from '../middlewares/admin-auth.middleware';
 import { validate } from '../middlewares/validate.middleware';
 
 import { createBrandValidator, updateBrandValidator } from '../validators/brand.validators';
@@ -35,34 +34,22 @@ router.get('/slug/:slug', getBrandBySlugController);
    ========================================================= */
 
 // GET /brands/admin
-router.get('/admin', authMiddleware, adminMiddleware, getAdminBrandsController);
+router.get('/admin', adminAuthMiddleware, getAdminBrandsController);
 
 // GET /brands/admin/:id
-router.get('/admin/:id', authMiddleware, adminMiddleware, getAdminBrandByIdController);
+router.get('/admin/:id', adminAuthMiddleware, getAdminBrandByIdController);
 
 // POST /brands
-router.post(
-  '/',
-  authMiddleware,
-  adminMiddleware,
-  validate(createBrandValidator),
-  createBrandController,
-);
+router.post('/', adminAuthMiddleware, validate(createBrandValidator), createBrandController);
 
 // PATCH /brands/:id
-router.patch(
-  '/:id',
-  authMiddleware,
-  adminMiddleware,
-  validate(updateBrandValidator),
-  updateBrandController,
-);
+router.patch('/:id', adminAuthMiddleware, validate(updateBrandValidator), updateBrandController);
 
 // PATCH /brands/:id/deactivate
-router.patch('/:id/deactivate', authMiddleware, adminMiddleware, deactivateBrandController);
+router.patch('/:id/deactivate', adminAuthMiddleware, deactivateBrandController);
 
 // PATCH /brands/:id/activate
-router.patch('/:id/activate', authMiddleware, adminMiddleware, activateBrandController);
+router.patch('/:id/activate', adminAuthMiddleware, activateBrandController);
 
 /* =========================================================
    PUBLIC - SINGLE BRAND

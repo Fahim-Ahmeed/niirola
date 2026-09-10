@@ -9,12 +9,15 @@ import { useBrands } from '@/features/admin/brands/hooks/useBrands';
 import { useCategories } from '@/features/admin/categories/hooks/useCategories';
 import useMedia from '@/features/admin/media/hooks/useMedia';
 
-import type { CreateProductPayload } from '@/features/admin/products/api/product.api';
+import type {
+  CreateProductDraftPayload,
+  CreateProductPayload,
+} from '@/features/admin/products/api/product.api';
 
 export default function CreateProductPage() {
   const router = useRouter();
 
-  const { createProduct, isCreating } = useProducts();
+  const { createProduct, isCreating, createProductDraft, isCreatingDraft } = useProducts();
 
   const { brands, isLoading: isBrandsLoading } = useBrands();
 
@@ -22,13 +25,37 @@ export default function CreateProductPage() {
 
   const { mediaItems, isLoading: isMediaLoading } = useMedia('niirola/products');
 
+  /*
+   * ============================================================
+   * CREATE COMPLETE PRODUCT
+   * ============================================================
+   */
+
   const handleSubmit = async (payload: CreateProductPayload) => {
     await createProduct(payload);
 
     router.push('/products');
   };
 
-  const isSubmitting = isCreating || isBrandsLoading || isCategoriesLoading;
+  /*
+   * ============================================================
+   * SAVE PRODUCT DB DRAFT
+   * ============================================================
+   */
+
+  const handleSaveDraft = async (payload: CreateProductDraftPayload) => {
+    await createProductDraft(payload);
+
+    router.push('/products');
+  };
+
+  /*
+   * ============================================================
+   * SUBMITTING
+   * ============================================================
+   */
+
+  const isSubmitting = isCreating || isCreatingDraft || isBrandsLoading || isCategoriesLoading;
 
   return (
     <main className="space-y-6">
@@ -48,6 +75,7 @@ export default function CreateProductPage() {
         isMediaLoading={isMediaLoading}
         isSubmitting={isSubmitting}
         onSubmit={handleSubmit}
+        onSaveDraft={handleSaveDraft}
         onCancel={() => router.push('/products')}
       />
     </main>

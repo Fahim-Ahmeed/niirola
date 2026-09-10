@@ -7,9 +7,17 @@ import { generateAccessToken } from '../utils/jwt';
 const googleClient = new OAuth2Client(env.googleClientId);
 
 export const loginWithGoogle = async (idToken: string) => {
+  // ------------------------------------
+  // Google Client Configuration
+  // ------------------------------------
+
   if (!env.googleClientId) {
     throw new Error('GOOGLE_CLIENT_ID_NOT_CONFIGURED');
   }
+
+  // ------------------------------------
+  // Verify Google ID Token
+  // ------------------------------------
 
   const ticket = await googleClient.verifyIdToken({
     idToken,
@@ -35,9 +43,10 @@ export const loginWithGoogle = async (idToken: string) => {
     throw new Error('GOOGLE_EMAIL_NOT_VERIFIED');
   }
 
+  const normalizedEmail = email.toLowerCase();
+
   // ------------------------------------
-  // First: find existing Google account
-  // by Google's stable ID.
+  // First: Find account by Google ID
   // ------------------------------------
 
   let user = await User.findOne({
@@ -45,6 +54,15 @@ export const loginWithGoogle = async (idToken: string) => {
   });
 
   if (user) {
+    // ------------------------------------
+    // Admin accounts cannot use
+    // Customer Google Login
+    // ------------------------------------
+
+    if (user.role !== 'customer') {
+      throw new Error('CUSTOMER_ACCESS_REQUIRED');
+    }
+
     if (!user.isActive) {
       throw new Error('ACCOUNT_INACTIVE');
     }
@@ -53,7 +71,7 @@ export const loginWithGoogle = async (idToken: string) => {
     // Sync Google profile image
     // ------------------------------------
     //
-    // Do not overwrite a user-uploaded image.
+    // Never overwrite a user-uploaded image.
     //
 
     if (
@@ -71,25 +89,45 @@ export const loginWithGoogle = async (idToken: string) => {
     }
   } else {
     // ------------------------------------
-    // Existing local account with same email
+    // Check existing account by email
     // ------------------------------------
+    //
+    // One email = one User document.
+    //
+    // Do NOT silently create another user.
+    //
 
     const existingUser = await User.findOne({
-      email: email.toLowerCase(),
+      email: normalizedEmail,
     });
 
     if (existingUser) {
-      throw new Error('EMAIL_ALREADY_REGISTERED');
+      // ------------------------------------
+      // Existing Admin account
+      // ------------------------------------
+
+      if (existingUser.role === 'admin') {
+        throw new Error('CUSTOMER_ACCESS_REQUIRED');
+      }
+
+      // ------------------------------------
+      // Existing Customer without Google ID
+      // ------------------------------------
+      //
+      // Do not silently link Google account.
+      // Explicit account-linking can be added later.
+      //
+
+      throw new Error('GOOGLE_ACCOUNT_LINK_REQUIRED');
     }
 
     // ------------------------------------
-    // Create new Google user
+    // Create new Customer Google account
     // ------------------------------------
 
     user = await User.create({
       name,
-      email: email.toLowerCase(),
-      authProvider: 'google',
+      email: normalizedEmail,
       googleId,
       isEmailVerified: true,
       isActive: true,
@@ -105,13 +143,17 @@ export const loginWithGoogle = async (idToken: string) => {
   }
 
   // ------------------------------------
-  // Generate Access Token
+  // Generate Customer Access Token
   // ------------------------------------
 
   const accessToken = generateAccessToken({
     userId: user._id.toString(),
     role: user.role,
   });
+
+  // ------------------------------------
+  // Response
+  // ------------------------------------
 
   return {
     accessToken,
@@ -121,7 +163,6 @@ export const loginWithGoogle = async (idToken: string) => {
       name: user.name,
       email: user.email,
       role: user.role,
-      authProvider: user.authProvider,
       profileImage: user.profileImage ?? null,
       isEmailVerified: user.isEmailVerified,
       isActive: user.isActive,

@@ -1,9 +1,9 @@
 'use client';
 
-import { Eye, MoreHorizontal, Pencil, RotateCcw, Trash2 } from 'lucide-react';
+import { Eye, MoreHorizontal, Pencil, RotateCcw, Send, Trash2 } from 'lucide-react';
+import Image from 'next/image';
 
 import type { AdminProduct } from '../types/product.types';
-import Image from 'next/image';
 
 interface ProductListProps {
   products: AdminProduct[];
@@ -12,6 +12,8 @@ interface ProductListProps {
   onEdit?: (product: AdminProduct) => void;
   onDelete?: (product: AdminProduct) => void;
   onReactivate?: (product: AdminProduct) => void;
+  onPublish?: (product: AdminProduct) => void;
+  onDeleteDraft?: (product: AdminProduct) => void;
 }
 
 const STATUS_STYLES = {
@@ -41,6 +43,8 @@ export default function ProductList({
   onEdit,
   onDelete,
   onReactivate,
+  onPublish,
+  onDeleteDraft,
 }: ProductListProps) {
   if (isLoading) {
     return null;
@@ -101,7 +105,7 @@ export default function ProductList({
                             className="object-cover"
                           />
                         ) : (
-                          <div className="flex h-full w-full items-center justify-center">
+                          <div className="flex h-full w-full items-center justify-center text-xs text-[#8A9990]">
                             No Image
                           </div>
                         )}
@@ -109,10 +113,12 @@ export default function ProductList({
 
                       <div className="min-w-0">
                         <p className="truncate text-sm font-semibold text-[#263A31]">
-                          {product.name}
+                          {product.name || 'Untitled Product'}
                         </p>
 
-                        <p className="mt-0.5 truncate text-xs text-[#8A9990]">{product.slug}</p>
+                        <p className="mt-0.5 truncate text-xs text-[#8A9990]">
+                          {product.slug || 'No slug'}
+                        </p>
                       </div>
                     </div>
                   </td>
@@ -159,6 +165,7 @@ export default function ProductList({
                         </button>
                       )}
 
+                      {/* ACTIVE → INACTIVE */}
                       {product.status === 'active' && onDelete && (
                         <button
                           type="button"
@@ -170,6 +177,7 @@ export default function ProductList({
                         </button>
                       )}
 
+                      {/* INACTIVE → ACTIVE */}
                       {product.status === 'inactive' && onReactivate && (
                         <button
                           type="button"
@@ -178,6 +186,30 @@ export default function ProductList({
                           className="rounded-lg p-2 text-[#6F8075] transition hover:bg-[#E8F1EC] hover:text-[#1F5C45]"
                         >
                           <RotateCcw size={17} />
+                        </button>
+                      )}
+
+                      {/* DRAFT → ACTIVE */}
+                      {product.status === 'draft' && onPublish && (
+                        <button
+                          type="button"
+                          onClick={() => onPublish(product)}
+                          aria-label={`Publish ${product.name}`}
+                          className="rounded-lg p-2 text-[#6F8075] transition hover:bg-[#E8F1EC] hover:text-[#1F5C45]"
+                        >
+                          <Send size={17} />
+                        </button>
+                      )}
+
+                      {/* DRAFT → PERMANENT DELETE */}
+                      {product.status === 'draft' && onDeleteDraft && (
+                        <button
+                          type="button"
+                          onClick={() => onDeleteDraft(product)}
+                          aria-label={`Delete draft ${product.name}`}
+                          className="rounded-lg p-2 text-[#6F8075] transition hover:bg-[#F6E9E7] hover:text-[#B9827D]"
+                        >
+                          <Trash2 size={17} />
                         </button>
                       )}
 

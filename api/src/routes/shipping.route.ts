@@ -10,8 +10,7 @@ import {
   removeShippingAreaController,
 } from '../controllers/shipping.controller';
 
-import { authMiddleware } from '../middlewares/auth.middleware';
-import { adminMiddleware } from '../middlewares/admin.middleware';
+import { adminAuthMiddleware } from '../middlewares/admin-auth.middleware';
 import { validate } from '../middlewares/validate.middleware';
 
 import {
@@ -22,16 +21,15 @@ import {
 const router = Router();
 
 // Get all shipping zones
-router.get('/', authMiddleware, adminMiddleware, getShippingZonesController);
+router.get('/', adminAuthMiddleware, getShippingZonesController);
 
 // Get single shipping zone
-router.get('/:id', authMiddleware, adminMiddleware, getShippingZoneByIdController);
+router.get('/:id', adminAuthMiddleware, getShippingZoneByIdController);
 
 // Create shipping zone
 router.post(
   '/',
-  authMiddleware,
-  adminMiddleware,
+  adminAuthMiddleware,
   validate(createShippingZoneValidator),
   createShippingZoneController,
 );
@@ -39,18 +37,18 @@ router.post(
 // Update shipping zone
 router.patch(
   '/:id',
-  authMiddleware,
-  adminMiddleware,
+  adminAuthMiddleware,
   validate(updateShippingZoneValidator),
   updateShippingZoneController,
 );
 
-//add shipping area
-router.post('/:id/areas', authMiddleware, adminMiddleware, addShippingAreaController);
+// Add shipping area
+router.post('/:id/areas', adminAuthMiddleware, addShippingAreaController);
 
 // Delete shipping zone
-router.delete('/:id', authMiddleware, adminMiddleware, deleteShippingZoneController);
-//remove shipping area
-router.delete('/:id/areas/:area', authMiddleware, adminMiddleware, removeShippingAreaController);
+router.delete('/:id', adminAuthMiddleware, deleteShippingZoneController);
+
+// Remove shipping area
+router.delete('/:id/areas/:area', adminAuthMiddleware, removeShippingAreaController);
 
 export default router;

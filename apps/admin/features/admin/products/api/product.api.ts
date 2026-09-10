@@ -1,6 +1,13 @@
 import { baseApi } from '@/store/api/baseApi';
+
 import type { ProductCreationVariantPayload } from '../variants/types/product-variant.types';
 import type { AdminProduct, AdminProductsResponse, ProductStatus } from '../types/product.types';
+
+/*
+ * ============================================================
+ * PAYLOAD TYPES
+ * ============================================================
+ */
 
 export interface ProductImagePayload {
   mediaId: string;
@@ -9,6 +16,12 @@ export interface ProductImagePayload {
   sortOrder?: number;
 }
 
+/*
+ * Complete product creation.
+ *
+ * This is used when creating a fully valid product together
+ * with its initial variants.
+ */
 export interface CreateProductPayload {
   name: string;
   slug: string;
@@ -30,13 +43,53 @@ export interface CreateProductPayload {
   variants: ProductCreationVariantPayload[];
 }
 
-export type UpdateProductPayload = Partial<Omit<CreateProductPayload, 'variants'>>;
+/*
+ * Normal product update.
+ *
+ * Status is intentionally excluded.
+ *
+ * Product lifecycle must be handled through dedicated
+ * operations:
+ *
+ * ACTIVE -> INACTIVE      : deleteProduct
+ * INACTIVE -> ACTIVE      : reactivateProduct
+ * DRAFT -> ACTIVE         : publishProduct
+ */
+export type UpdateProductPayload = Partial<Omit<CreateProductPayload, 'variants' | 'status'>>;
+
+/*
+ * Product DB draft payload.
+ *
+ * Drafts can be incomplete, therefore all fields are optional.
+ *
+ * Variants are intentionally excluded because Product and
+ * ProductVariant are separate domains.
+ */
+export type CreateProductDraftPayload = Partial<
+  Omit<CreateProductPayload, 'status' | 'initialSoldCount' | 'variants'>
+>;
+
+export type UpdateProductDraftPayload = Partial<
+  Omit<CreateProductPayload, 'status' | 'initialSoldCount' | 'variants'>
+>;
+
+/*
+ * ============================================================
+ * RESPONSE TYPES
+ * ============================================================
+ */
 
 export interface ProductResponse {
   success: boolean;
   message: string;
   data: AdminProduct;
 }
+
+/*
+ * ============================================================
+ * PRODUCT API
+ * ============================================================
+ */
 
 export const productApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
@@ -52,7 +105,9 @@ export const productApi = baseApi.injectEndpoints({
         method: 'GET',
         params: { status },
       }),
+
       transformResponse: (response: AdminProductsResponse) => response.data,
+
       providesTags: (result) =>
         result
           ? [
@@ -60,9 +115,17 @@ export const productApi = baseApi.injectEndpoints({
                 type: 'Product' as const,
                 id: product._id,
               })),
-              { type: 'Product' as const, id: 'LIST' },
+              {
+                type: 'Product' as const,
+                id: 'LIST',
+              },
             ]
-          : [{ type: 'Product' as const, id: 'LIST' }],
+          : [
+              {
+                type: 'Product' as const,
+                id: 'LIST',
+              },
+            ],
     }),
 
     /*
@@ -76,14 +139,27 @@ export const productApi = baseApi.injectEndpoints({
         url: `/product/${id}`,
         method: 'GET',
       }),
+
       transformResponse: (response: ProductResponse) => response.data,
-      providesTags: (_result, _error, id) => [{ type: 'Product', id }],
+
+      providesTags: (_result, _error, id) => [
+        {
+          type: 'Product',
+          id,
+        },
+      ],
     }),
 
     /*
      * ============================================================
-     * CREATE
+     * CREATE COMPLETE PRODUCT
      * ============================================================
+     *
+     * Creates:
+     * - Product
+     * - Initial ProductVariants
+     *
+     * This remains the complete product creation flow.
      */
 
     createProduct: builder.mutation<ProductResponse, CreateProductPayload>({
@@ -92,13 +168,114 @@ export const productApi = baseApi.injectEndpoints({
         method: 'POST',
         body,
       }),
-      invalidatesTags: [{ type: 'Product', id: 'LIST' }],
+
+      invalidatesTags: [
+        {
+          type: 'Product',
+          id: 'LIST',
+        },
+      ],
     }),
 
     /*
      * ============================================================
-     * UPDATE
+     * CREATE PRODUCT DB DRAFT
      * ============================================================
+     *
+     * Draft can be incomplete.
+     *
+     * Product only.
+     * No variants.
+     */
+
+    createProductDraft: builder.mutation<ProductResponse, CreateProductDraftPayload>({
+      query: (body) => ({
+        url: '/product/drafts',
+        method: 'POST',
+        body,
+      }),
+
+      invalidatesTags: [
+        {
+          type: 'Product',
+          id: 'LIST',
+        },
+      ],
+    }),
+
+    /*
+     * ============================================================
+     * UPDATE PRODUCT DB DRAFT
+     * ============================================================
+     *
+     * Only an existing draft can use this endpoint.
+     *
+     * Product only.
+     * No variants.
+     */
+
+    updateProductDraft: builder.mutation<
+      ProductResponse,
+      {
+        id: string;
+        data: UpdateProductDraftPayload;
+      }
+    >({
+      query: ({ id, data }) => ({
+        url: `/product/${id}/draft`,
+        method: 'PATCH',
+        body: data,
+      }),
+
+      invalidatesTags: (_result, _error, { id }) => [
+        {
+          type: 'Product',
+          id,
+        },
+        {
+          type: 'Product',
+          id: 'LIST',
+        },
+      ],
+    }),
+
+    /*
+     * ============================================================
+     * PUBLISH PRODUCT DRAFT
+     * ============================================================
+     *
+     * DRAFT -> ACTIVE
+     *
+     * Backend performs strict publish validation and verifies
+     * that the product has at least one active variant.
+     */
+
+    publishProduct: builder.mutation<ProductResponse, string>({
+      query: (id) => ({
+        url: `/product/${id}/publish`,
+        method: 'POST',
+      }),
+
+      invalidatesTags: (_result, _error, id) => [
+        {
+          type: 'Product',
+          id,
+        },
+        {
+          type: 'Product',
+          id: 'LIST',
+        },
+      ],
+    }),
+
+    /*
+     * ============================================================
+     * UPDATE PRODUCT
+     * ============================================================
+     *
+     * Normal update.
+     *
+     * Status cannot be changed here.
      */
 
     updateProduct: builder.mutation<
@@ -113,16 +290,25 @@ export const productApi = baseApi.injectEndpoints({
         method: 'PATCH',
         body: data,
       }),
+
       invalidatesTags: (_result, _error, { id }) => [
-        { type: 'Product', id },
-        { type: 'Product', id: 'LIST' },
+        {
+          type: 'Product',
+          id,
+        },
+        {
+          type: 'Product',
+          id: 'LIST',
+        },
       ],
     }),
 
     /*
      * ============================================================
-     * DELETE / DEACTIVATE
+     * DELETE / DEACTIVATE PRODUCT
      * ============================================================
+     *
+     * ACTIVE -> INACTIVE
      */
 
     deleteProduct: builder.mutation<ProductResponse, string>({
@@ -130,22 +316,50 @@ export const productApi = baseApi.injectEndpoints({
         url: `/product/${id}`,
         method: 'DELETE',
       }),
+
       invalidatesTags: (_result, _error, id) => [
-        { type: 'Product', id },
-        { type: 'Product', id: 'LIST' },
+        {
+          type: 'Product',
+          id,
+        },
+        {
+          type: 'Product',
+          id: 'LIST',
+        },
       ],
     }),
 
     /*
      * ============================================================
-     * REACTIVATE
+     * REACTIVATE PRODUCT
      * ============================================================
+     *
+     * INACTIVE -> ACTIVE
+     *
+     * This does NOT reactivate inactive variants automatically.
      */
 
     reactivateProduct: builder.mutation<ProductResponse, string>({
       query: (id) => ({
         url: `/product/${id}/reactivate`,
         method: 'POST',
+      }),
+
+      invalidatesTags: (_result, _error, id) => [
+        {
+          type: 'Product',
+          id,
+        },
+        {
+          type: 'Product',
+          id: 'LIST',
+        },
+      ],
+    }),
+    deleteProductDraft: builder.mutation<ProductResponse, string>({
+      query: (id) => ({
+        url: `/product/${id}/draft`,
+        method: 'DELETE',
       }),
       invalidatesTags: (_result, _error, id) => [
         { type: 'Product', id },
@@ -155,11 +369,24 @@ export const productApi = baseApi.injectEndpoints({
   }),
 });
 
+/*
+ * ============================================================
+ * GENERATED HOOKS
+ * ============================================================
+ */
+
 export const {
   useGetAdminProductsQuery,
   useGetProductByIdQuery,
+
   useCreateProductMutation,
+  useCreateProductDraftMutation,
+
   useUpdateProductMutation,
+  useUpdateProductDraftMutation,
+  useDeleteProductDraftMutation,
+  usePublishProductMutation,
+
   useDeleteProductMutation,
   useReactivateProductMutation,
 } = productApi;

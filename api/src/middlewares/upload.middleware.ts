@@ -9,7 +9,9 @@ const storage = multer.memoryStorage();
 
 const fileFilter: multer.Options['fileFilter'] = (_req, file, cb) => {
   if (!ALLOWED_MIME_TYPES.has(file.mimetype)) {
-    cb(new Error('Invalid file type. Only JPEG, PNG, WebP, and AVIF are allowed.'));
+    const error = new Error('INVALID_MEDIA_FILE_TYPE');
+
+    cb(error);
 
     return;
   }

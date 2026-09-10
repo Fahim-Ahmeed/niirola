@@ -1,44 +1,12 @@
-import { Schema, model, Types } from 'mongoose';
+import { model, Schema, Types, type InferSchemaType } from 'mongoose';
 
-/*
- * ============================================================
- * ORDER STATUS
- * ============================================================
- */
+/* =========================================================
+ * ORDER ITEM COMPONENT
+ * Used only for BUNDLE order items.
+ * Stores immutable component snapshot.
+ * ========================================================= */
 
-export const ORDER_STATUSES = [
-  'pending',
-  'confirmed',
-  'processing',
-  'shipped',
-  'out_for_delivery',
-  'delivered',
-  'cancelled',
-] as const;
-
-export type OrderStatus = (typeof ORDER_STATUSES)[number];
-
-/*
- * ============================================================
- * TRACKING UPDATE SOURCE
- * ============================================================
- *
- * SYSTEM   → payment / checkout / automated action
- * ADMIN    → admin manually updated the order
- * CUSTOMER → customer cancelled the order
- */
-
-export const TRACKING_UPDATE_SOURCES = ['SYSTEM', 'ADMIN', 'CUSTOMER'] as const;
-
-export type TrackingUpdateSource = (typeof TRACKING_UPDATE_SOURCES)[number];
-
-/*
- * ============================================================
- * ORDER ITEM
- * ============================================================
- */
-
-const orderItemSchema = new Schema(
+const orderItemComponentSchema = new Schema(
   {
     product: {
       type: Types.ObjectId,
@@ -52,10 +20,84 @@ const orderItemSchema = new Schema(
       required: true,
     },
 
+    productName: {
+      type: String,
+      required: true,
+      trim: true,
+      maxlength: 200,
+    },
+
+    variantSku: {
+      type: String,
+      required: true,
+      trim: true,
+      uppercase: true,
+      maxlength: 100,
+    },
+
+    unitPrice: {
+      type: Number,
+      required: true,
+      min: 0,
+    },
+
+    quantity: {
+      type: Number,
+      required: true,
+      min: 1,
+    },
+
+    weight: {
+      type: Number,
+      required: true,
+      min: 0,
+    },
+  },
+  {
+    _id: false,
+  },
+);
+
+/* =========================================================
+ * ORDER ITEM
+ *
+ * PRODUCT:
+ *   product + variant
+ *
+ * BUNDLE:
+ *   bundle + components[]
+ *
+ * price = unit selling price of the order item
+ * ========================================================= */
+
+const orderItemSchema = new Schema(
+  {
+    type: {
+      type: String,
+      enum: ['PRODUCT', 'BUNDLE'],
+      required: true,
+    },
+
+    product: {
+      type: Types.ObjectId,
+      ref: 'Product',
+    },
+
+    variant: {
+      type: Types.ObjectId,
+      ref: 'ProductVariant',
+    },
+
+    bundle: {
+      type: Types.ObjectId,
+      ref: 'Bundle',
+    },
+
     name: {
       type: String,
       required: true,
       trim: true,
+      maxlength: 200,
     },
 
     sku: {
@@ -63,6 +105,7 @@ const orderItemSchema = new Schema(
       required: true,
       trim: true,
       uppercase: true,
+      maxlength: 100,
     },
 
     price: {
@@ -76,17 +119,25 @@ const orderItemSchema = new Schema(
       required: true,
       min: 1,
     },
+
+    components: {
+      type: [orderItemComponentSchema],
+      default: [],
+    },
   },
   {
     _id: false,
   },
 );
 
-/*
- * ============================================================
- * SHIPPING ADDRESS
- * ============================================================
- */
+/* =========================================================
+ * SHIPPING ADDRESS SNAPSHOT
+ *
+ * This is intentionally embedded inside Order.
+ *
+ * User can later edit/delete their saved address without
+ * changing historical order information.
+ * ========================================================= */
 
 const shippingAddressSchema = new Schema(
   {
@@ -94,42 +145,68 @@ const shippingAddressSchema = new Schema(
       type: String,
       required: true,
       trim: true,
+      maxlength: 100,
     },
 
     lastName: {
       type: String,
-      required: true,
       trim: true,
+      maxlength: 100,
     },
 
     email: {
       type: String,
-      required: true,
-      lowercase: true,
       trim: true,
+      lowercase: true,
+      maxlength: 200,
     },
 
     phone: {
       type: String,
       required: true,
       trim: true,
+      maxlength: 30,
     },
 
     division: {
-      type: String,
+      type: Types.ObjectId,
       required: true,
-      trim: true,
     },
 
     district: {
+      type: Types.ObjectId,
+      required: true,
+    },
+
+    upazila: {
+      type: Types.ObjectId,
+      required: true,
+    },
+
+    area: {
+      type: Types.ObjectId,
+    },
+
+    divisionName: {
       type: String,
       required: true,
       trim: true,
     },
 
-    area: {
+    districtName: {
       type: String,
       required: true,
+      trim: true,
+    },
+
+    upazilaName: {
+      type: String,
+      required: true,
+      trim: true,
+    },
+
+    areaName: {
+      type: String,
       trim: true,
     },
 
@@ -137,11 +214,25 @@ const shippingAddressSchema = new Schema(
       type: String,
       required: true,
       trim: true,
+      maxlength: 500,
     },
 
     postalCode: {
       type: String,
       trim: true,
+      maxlength: 20,
+    },
+
+    latitude: {
+      type: Number,
+      min: -90,
+      max: 90,
+    },
+
+    longitude: {
+      type: Number,
+      min: -180,
+      max: 180,
     },
   },
   {
@@ -149,17 +240,119 @@ const shippingAddressSchema = new Schema(
   },
 );
 
-/*
- * ============================================================
- * TRACKING HISTORY
- * ============================================================
- */
+/* =========================================================
+ * SHIPPING POLICY SNAPSHOT
+ *
+ * Stores the exact shipping policy applied when the order
+ * was created.
+ *
+ * Future policy changes must not affect old orders.
+ * ========================================================= */
+
+const shippingPolicySnapshotSchema = new Schema(
+  {
+    type: {
+      type: String,
+      enum: ['STANDARD', 'FREE', 'FREE_OVER_THRESHOLD'],
+      required: true,
+    },
+
+    thresholdAmount: {
+      type: Number,
+      min: 0,
+    },
+
+    customerCharge: {
+      type: Number,
+      required: true,
+      min: 0,
+    },
+
+    reason: {
+      type: String,
+      enum: [
+        'STANDARD_RATE',
+        'FREE_SHIPPING',
+        'ORDER_VALUE_THRESHOLD',
+        'PROMOTION',
+        'ADMIN_OVERRIDE',
+      ],
+      required: true,
+    },
+  },
+  {
+    _id: false,
+  },
+);
+
+/* =========================================================
+ * ORDER RISK SNAPSHOT
+ *
+ * Risk engine can later update this object.
+ * ========================================================= */
+
+const orderRiskSchema = new Schema(
+  {
+    level: {
+      type: String,
+      enum: ['LOW', 'MEDIUM', 'HIGH'],
+      required: true,
+      default: 'LOW',
+    },
+
+    score: {
+      type: Number,
+      min: 0,
+      max: 100,
+      required: true,
+      default: 0,
+    },
+
+    status: {
+      type: String,
+      enum: ['PENDING', 'APPROVED', 'REVIEWED', 'BLOCKED'],
+      required: true,
+      default: 'PENDING',
+    },
+
+    reasons: {
+      type: [String],
+      default: [],
+    },
+
+    reviewedBy: {
+      type: Types.ObjectId,
+      ref: 'User',
+    },
+
+    reviewedAt: {
+      type: Date,
+    },
+  },
+  {
+    _id: false,
+  },
+);
+
+/* =========================================================
+ * ORDER TRACKING HISTORY
+ *
+ * This tracks ORDER-level status changes.
+ *
+ * Courier shipment tracking will be handled separately
+ * by Shipment.trackingHistory.
+ * ========================================================= */
 
 const trackingHistorySchema = new Schema(
   {
     status: {
       type: String,
-      enum: ORDER_STATUSES,
+      required: true,
+    },
+
+    source: {
+      type: String,
+      enum: ['SYSTEM', 'ADMIN', 'CUSTOMER'],
       required: true,
     },
 
@@ -178,14 +371,6 @@ const trackingHistorySchema = new Schema(
     updatedBy: {
       type: Types.ObjectId,
       ref: 'User',
-      default: null,
-    },
-
-    source: {
-      type: String,
-      enum: TRACKING_UPDATE_SOURCES,
-      required: true,
-      default: 'SYSTEM',
     },
   },
   {
@@ -193,28 +378,40 @@ const trackingHistorySchema = new Schema(
   },
 );
 
-/*
- * ============================================================
+/* =========================================================
  * ORDER
- * ============================================================
- */
+ * ========================================================= */
 
 const orderSchema = new Schema(
   {
+    /* -----------------------------------------------------
+     * CUSTOMER
+     * ----------------------------------------------------- */
+
     user: {
       type: Types.ObjectId,
       ref: 'User',
       required: true,
+      index: true,
     },
+
+    /* -----------------------------------------------------
+     * ORDER ITEMS
+     * ----------------------------------------------------- */
 
     items: {
       type: [orderItemSchema],
       required: true,
+
       validate: {
-        validator: (items: unknown[]) => items.length > 0,
+        validator: (items: unknown[]): boolean => items.length >= 1,
         message: 'Order must contain at least one item',
       },
     },
+
+    /* -----------------------------------------------------
+     * SHIPPING
+     * ----------------------------------------------------- */
 
     shippingAddress: {
       type: shippingAddressSchema,
@@ -222,27 +419,37 @@ const orderSchema = new Schema(
     },
 
     shippingZone: {
-      type: String,
-      enum: ['INSIDE_DHAKA', 'OUTSIDE_DHAKA'],
+      type: Types.ObjectId,
+      ref: 'ShippingZone',
       required: true,
     },
 
-    deliveryCharge: {
+    shippingPolicy: {
+      type: shippingPolicySnapshotSchema,
+      required: true,
+    },
+
+    customerShippingCharge: {
       type: Number,
       required: true,
       min: 0,
     },
 
-    estimatedDeliveryDays: {
-      type: String,
-      required: true,
-      trim: true,
-    },
+    /* -----------------------------------------------------
+     * ORDER PRICING
+     * ----------------------------------------------------- */
 
     subtotal: {
       type: Number,
       required: true,
       min: 0,
+    },
+
+    discountAmount: {
+      type: Number,
+      required: true,
+      min: 0,
+      default: 0,
     },
 
     totalAmount: {
@@ -251,67 +458,118 @@ const orderSchema = new Schema(
       min: 0,
     },
 
-    /*
-     * ========================================================
-     * CURRENT ORDER STATUS
-     * ========================================================
-     */
+    /* -----------------------------------------------------
+     * PAYMENT
+     * ----------------------------------------------------- */
+
+    paymentMethod: {
+      type: String,
+      enum: ['PREPAID', 'COD'],
+      required: true,
+    },
+
+    advanceAmount: {
+      type: Number,
+      required: true,
+      min: 0,
+      default: 0,
+    },
+
+    paidAmount: {
+      type: Number,
+      required: true,
+      min: 0,
+      default: 0,
+    },
+
+    codAmount: {
+      type: Number,
+      required: true,
+      min: 0,
+      default: 0,
+    },
+
+    /* -----------------------------------------------------
+     * ORDER STATUS
+     * ----------------------------------------------------- */
 
     status: {
       type: String,
-      enum: ORDER_STATUSES,
+      enum: [
+        'pending',
+        'confirmed',
+        'processing',
+        'shipped',
+        'out_for_delivery',
+        'delivered',
+        'cancelled',
+      ],
+      required: true,
       default: 'pending',
+      index: true,
     },
 
-    /*
-     * ========================================================
-     * DELIVERY / TRACKING INFORMATION
-     * ========================================================
-     */
+    /* -----------------------------------------------------
+     * RISK
+     * ----------------------------------------------------- */
 
-    trackingNumber: {
-      type: String,
-      trim: true,
-      uppercase: true,
-      default: null,
+    risk: {
+      type: orderRiskSchema,
+
+      default: () => ({
+        level: 'LOW',
+        score: 0,
+        status: 'PENDING',
+        reasons: [],
+      }),
     },
 
-    carrier: {
-      type: String,
-      trim: true,
-      default: null,
-    },
-
-    estimatedDeliveryDate: {
-      type: Date,
-      default: null,
-    },
-
-    /*
-     * ========================================================
-     * STATUS HISTORY
-     * ========================================================
-     */
+    /* -----------------------------------------------------
+     * ORDER STATUS HISTORY
+     * ----------------------------------------------------- */
 
     trackingHistory: {
       type: [trackingHistorySchema],
       default: [],
     },
   },
+
   {
     timestamps: true,
   },
 );
 
-/*
- * ============================================================
+/* =========================================================
  * INDEXES
- * ============================================================
- */
+ * ========================================================= */
 
-orderSchema.index({ user: 1 });
-orderSchema.index({ status: 1 });
-orderSchema.index({ trackingNumber: 1 });
-orderSchema.index({ createdAt: -1 });
+// Customer order listing/filtering
+orderSchema.index({
+  user: 1,
+  status: 1,
+});
+
+// Latest orders first
+orderSchema.index({
+  createdAt: -1,
+});
+
+// Admin risk management
+orderSchema.index({
+  'risk.level': 1,
+  'risk.status': 1,
+});
+
+/* =========================================================
+ * MODEL
+ * ========================================================= */
 
 export const Order = model('Order', orderSchema);
+
+/* =========================================================
+ * TYPES
+ * ========================================================= */
+
+export type OrderDocument = InferSchemaType<typeof orderSchema> & {
+  _id: Types.ObjectId;
+};

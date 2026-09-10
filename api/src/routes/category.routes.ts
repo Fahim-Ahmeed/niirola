@@ -1,4 +1,5 @@
 import { Router } from 'express';
+
 import {
   createCategoryController,
   getCategoriesController,
@@ -7,9 +8,10 @@ import {
   deleteCategoryController,
   getCategoryBySlugController,
 } from '../controllers/category.controller';
-import { authMiddleware } from '../middlewares/auth.middleware';
-import { adminMiddleware } from '../middlewares/admin.middleware';
+
+import { adminAuthMiddleware } from '../middlewares/admin-auth.middleware';
 import { validate } from '../middlewares/validate.middleware';
+
 import {
   createCategoryValidator,
   updateCategoryValidator,
@@ -18,27 +20,24 @@ import {
 const router = Router();
 
 // Public routes
+
 router.get('/', getCategoriesController);
+
 router.get('/slug/:slug', getCategoryBySlugController);
+
 router.get('/:id', getCategoryByIdController);
 
 // Admin routes
-router.post(
-  '/',
-  authMiddleware,
-  adminMiddleware,
-  validate(createCategoryValidator),
-  createCategoryController,
-);
+
+router.post('/', adminAuthMiddleware, validate(createCategoryValidator), createCategoryController);
 
 router.patch(
   '/:id',
-  authMiddleware,
-  adminMiddleware,
+  adminAuthMiddleware,
   validate(updateCategoryValidator),
   updateCategoryController,
 );
 
-router.delete('/:id', authMiddleware, adminMiddleware, deleteCategoryController);
+router.delete('/:id', adminAuthMiddleware, deleteCategoryController);
 
 export default router;

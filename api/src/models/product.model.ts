@@ -33,34 +33,23 @@ const productImageSchema = new Schema(
 
     sortOrder: {
       type: Number,
-      default: 0,
       min: 0,
+      default: 0,
     },
   },
-  {
-    _id: false,
-  },
+  { _id: false },
 );
 
 const productSchema = new Schema(
   {
-    /*
-     * ============================================================
-     * BASIC INFORMATION
-     * ============================================================
-     */
-
     name: {
       type: String,
-      required: true,
       trim: true,
       maxlength: 150,
     },
 
     slug: {
       type: String,
-      required: true,
-      unique: true,
       lowercase: true,
       trim: true,
       maxlength: 180,
@@ -74,31 +63,18 @@ const productSchema = new Schema(
 
     description: {
       type: String,
-      required: true,
       trim: true,
     },
 
     brand: {
       type: Types.ObjectId,
       ref: 'Brand',
-      required: true,
     },
 
     category: {
       type: Types.ObjectId,
       ref: 'Category',
-      required: true,
     },
-
-    /*
-     * ============================================================
-     * PRODUCT STATUS
-     * ============================================================
-     *
-     * active   -> visible to customers
-     * inactive -> hidden but still exists
-     * draft    -> not ready for publishing
-     */
 
     status: {
       type: String,
@@ -107,52 +83,21 @@ const productSchema = new Schema(
       required: true,
     },
 
-    /*
-     * ============================================================
-     * PRODUCT CONDITION
-     * ============================================================
-     */
-
     condition: {
       type: String,
       enum: ['new', 'box_packed'],
       default: 'new',
     },
 
-    /*
-     * ============================================================
-     * PRODUCT VIDEO
-     * ============================================================
-     */
-
     videoUrl: {
       type: String,
       trim: true,
     },
 
-    /*
-     * ============================================================
-     * MEDIA
-     * ============================================================
-     */
-
     images: {
       type: [productImageSchema],
       default: [],
     },
-
-    /*
-     * ============================================================
-     * PRODUCT ATTRIBUTES
-     * ============================================================
-     *
-     * Examples:
-     *
-     * Skin Type       -> Dry, Oily, Combination
-     * Ingredients     -> Vitamin C, Niacinamide
-     * Country         -> Korea
-     * Expiry          -> 2028
-     */
 
     attributes: {
       type: Map,
@@ -160,25 +105,11 @@ const productSchema = new Schema(
       default: {},
     },
 
-    /*
-     * ============================================================
-     * SALES / SOCIAL PROOF
-     * ============================================================
-     */
-
     initialSoldCount: {
       type: Number,
       min: 0,
       default: 0,
     },
-
-    /*
-     * ============================================================
-     * RATING
-     * ============================================================
-     *
-     * Updated by Review module.
-     */
 
     rating: {
       average: {
@@ -200,16 +131,46 @@ const productSchema = new Schema(
   },
 );
 
-/*
- * ============================================================
- * INDEXES
- * ============================================================
+/**
+ * Product indexes
  */
-
 productSchema.index({ brand: 1 });
 productSchema.index({ category: 1 });
 productSchema.index({ status: 1 });
-productSchema.index({ status: 1, category: 1 });
-productSchema.index({ status: 1, brand: 1 });
+productSchema.index({
+  'images.mediaId': 1,
+});
+productSchema.index({
+  status: 1,
+  category: 1,
+});
+
+productSchema.index({
+  status: 1,
+  brand: 1,
+});
+
+/**
+ * Slug must be unique only when a real slug exists.
+ *
+ * Draft products are allowed to have:
+ * - no slug
+ * - undefined slug
+ * - empty slug is prevented at validation layer
+ *
+ * Active/inactive products with a slug must be unique.
+ */
+productSchema.index(
+  { slug: 1 },
+  {
+    unique: true,
+    partialFilterExpression: {
+      slug: {
+        $exists: true,
+        $type: 'string',
+      },
+    },
+  },
+);
 
 export const Product = model('Product', productSchema);

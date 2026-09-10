@@ -68,5 +68,7 @@ const categorySchema = new Schema(
 );
 
 categorySchema.index({ isActive: 1 });
-
+categorySchema.index({
+  'image.mediaId': 1,
+});
 export const Category = model('Category', categorySchema);

@@ -4,6 +4,7 @@ export interface ApiErrorResponse {
   success?: boolean;
   message?: string;
   error?: string;
+  code?: string;
   errors?: Record<string, string | string[]>;
 }
 
@@ -19,6 +20,17 @@ export const getApiErrorMessage = (error: unknown): string | null => {
   if (typeof error.data === 'object' && error.data !== null) {
     const data = error.data as ApiErrorResponse;
 
+    /*
+     * Prefer explicit error code.
+     */
+    if (typeof data.code === 'string') {
+      return data.code;
+    }
+
+    /*
+     * Current backend may return the error code
+     * through the message field.
+     */
     if (typeof data.message === 'string') {
       return data.message;
     }

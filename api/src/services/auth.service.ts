@@ -1,7 +1,11 @@
 import bcrypt from 'bcrypt';
+
 import PasswordResetToken from '../models/password-reset-token.model';
 import User from '../models/user.model';
+
+import { env } from '../config/env';
 import { generateAccessToken } from '../utils/jwt';
+
 import {
   RegisterInput,
   LoginInput,
@@ -9,19 +13,19 @@ import {
   ForgotPasswordInput,
   ResetPasswordInput,
 } from '../validators/auth.validators';
+
 import {
   createPasswordResetToken,
   deletePasswordResetToken,
   verifyPasswordResetToken,
 } from './password-reset.service';
+
 import {
   createEmailVerificationToken,
   deleteEmailVerificationToken,
 } from './email-verification.service';
 
 import { sendVerificationEmail, sendPasswordResetEmail } from './email.service';
-
-import { env } from '../config/env';
 
 const SALT_ROUNDS = 12;
 
@@ -44,6 +48,7 @@ export const registerUser = async (data: RegisterInput) => {
     name: data.name,
     email: data.email,
     password: hashedPassword,
+    role: 'customer',
   });
 
   // ------------------------------------
@@ -61,11 +66,11 @@ export const registerUser = async (data: RegisterInput) => {
       verificationUrl,
     });
   } catch {
-    // Email sending failed → remove verification token
     await deleteEmailVerificationToken(user._id.toString());
 
     throw new Error('VERIFICATION_EMAIL_FAILED');
   }
+
   // ------------------------------------
   // Registration Response
   // ------------------------------------
@@ -82,7 +87,7 @@ export const registerUser = async (data: RegisterInput) => {
 };
 
 // ------------------------------------
-// Login User
+// Customer Login
 // ------------------------------------
 
 export const loginUser = async (data: LoginInput) => {
@@ -94,8 +99,13 @@ export const loginUser = async (data: LoginInput) => {
     throw new Error('INVALID_CREDENTIALS');
   }
 
-  if (user.authProvider !== 'local') {
-    throw new Error('INVALID_CREDENTIALS');
+  // ------------------------------------
+  // Customer App must not accept Admin
+  // accounts through email/password login
+  // ------------------------------------
+
+  if (user.role !== 'customer') {
+    throw new Error('CUSTOMER_ACCESS_REQUIRED');
   }
 
   if (!user.password) {
@@ -103,6 +113,7 @@ export const loginUser = async (data: LoginInput) => {
   }
 
   const isPasswordValid = await bcrypt.compare(data.password, user.password);
+
   if (!isPasswordValid) {
     throw new Error('INVALID_CREDENTIALS');
   }
@@ -110,6 +121,7 @@ export const loginUser = async (data: LoginInput) => {
   if (!user.isActive) {
     throw new Error('ACCOUNT_INACTIVE');
   }
+
   if (!user.isEmailVerified) {
     throw new Error('EMAIL_NOT_VERIFIED');
   }
@@ -131,6 +143,65 @@ export const loginUser = async (data: LoginInput) => {
     },
   };
 };
+
+// ------------------------------------
+// Admin Login
+// ------------------------------------
+
+export const loginAdmin = async (data: LoginInput) => {
+  const user = await User.findOne({
+    email: data.email,
+  }).select('+password');
+
+  if (!user) {
+    throw new Error('INVALID_CREDENTIALS');
+  }
+
+  // ------------------------------------
+  // Admin role check
+  // ------------------------------------
+
+  if (user.role !== 'admin') {
+    throw new Error('ADMIN_ACCESS_REQUIRED');
+  }
+
+  if (!user.password) {
+    throw new Error('INVALID_CREDENTIALS');
+  }
+
+  const isPasswordValid = await bcrypt.compare(data.password, user.password);
+
+  if (!isPasswordValid) {
+    throw new Error('INVALID_CREDENTIALS');
+  }
+
+  if (!user.isActive) {
+    throw new Error('ACCOUNT_INACTIVE');
+  }
+
+  if (!user.isEmailVerified) {
+    throw new Error('EMAIL_NOT_VERIFIED');
+  }
+
+  const accessToken = generateAccessToken({
+    userId: user._id.toString(),
+    role: user.role,
+  });
+
+  return {
+    accessToken,
+    user: {
+      id: user._id,
+      name: user.name,
+      email: user.email,
+      role: user.role,
+      profileImage: user.profileImage ?? null,
+      isEmailVerified: user.isEmailVerified,
+      isActive: user.isActive,
+    },
+  };
+};
+
 // ------------------------------------
 // Resend Verification Email
 // ------------------------------------
@@ -152,10 +223,8 @@ export const resendVerificationEmail = async (data: ResendVerificationInput) => 
     throw new Error('ACCOUNT_INACTIVE');
   }
 
-  // Remove previous verification token
   await deleteEmailVerificationToken(user._id.toString());
 
-  // Create new verification token
   const verificationToken = await createEmailVerificationToken(user._id.toString());
 
   const verificationUrl = `${env.customerAppUrl}/verify-email?token=${verificationToken}`;
@@ -167,7 +236,6 @@ export const resendVerificationEmail = async (data: ResendVerificationInput) => 
       verificationUrl,
     });
   } catch {
-    // Email failed → remove newly created token
     await deleteEmailVerificationToken(user._id.toString());
 
     throw new Error('VERIFICATION_EMAIL_FAILED');
@@ -178,6 +246,11 @@ export const resendVerificationEmail = async (data: ResendVerificationInput) => 
     email: user.email,
   };
 };
+
+// ------------------------------------
+// Forgot Password
+// ------------------------------------
+
 export const forgotPassword = async (data: ForgotPasswordInput) => {
   const user = await User.findOne({
     email: data.email,
@@ -210,6 +283,11 @@ export const forgotPassword = async (data: ForgotPasswordInput) => {
     throw new Error('PASSWORD_RESET_EMAIL_FAILED');
   }
 };
+
+// ------------------------------------
+// Reset Password
+// ------------------------------------
+
 export const resetPassword = async (data: ResetPasswordInput) => {
   const { user, resetToken } = await verifyPasswordResetToken(data.token);
 

@@ -1,15 +1,27 @@
 import type { RequestHandler } from 'express';
 import { z } from 'zod';
 
-export const validate = <T extends z.ZodType>(schema: T): RequestHandler => {
+type ValidationTarget = 'body' | 'query' | 'params';
+
+export const validate = <T extends z.ZodType>(
+  schema: T,
+  target: ValidationTarget = 'body',
+): RequestHandler => {
   return (req, _res, next) => {
-    const result = schema.safeParse(req.body);
+    const input = req[target];
+    const result = schema.safeParse(input);
 
     if (!result.success) {
       return next(result.error);
     }
 
-    req.body = result.data;
+    if (target === 'body') {
+      req.body = result.data;
+    } else if (target === 'query') {
+      Object.assign(req.query, result.data);
+    } else {
+      Object.assign(req.params, result.data);
+    }
 
     next();
   };

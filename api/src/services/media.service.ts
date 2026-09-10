@@ -5,9 +5,12 @@ import {
   uploadImageToCloudinary,
   type CloudinaryUploadResult,
 } from './cloudinary.service';
-
+import { Category } from '../models/category.model';
+import { Brand } from '../models/brand.model';
+import { Review } from '../models/review.model';
 import type { UpdateMediaInput } from '../validators/media.validators';
-
+import { Banner } from '../models/banner.model';
+import User from '../models/user.model';
 import { Media, type MediaFolder } from '../models/media.model';
 import { Product } from '../models/product.model';
 import { ProductVariant } from '../models/product-variant.model';
@@ -150,30 +153,70 @@ export const deleteMedia = async (mediaId: string) => {
     throw new Error('MEDIA_NOT_FOUND');
   }
 
-  /*
-   * Prevent deletion when the media is still referenced
-   * by a Product or ProductVariant.
-   */
-  const [productUsingMedia, variantUsingMedia] = await Promise.all([
+  const [
+    productUsingMedia,
+    variantUsingMedia,
+    categoryUsingMedia,
+    brandUsingMedia,
+    bannerUsingMedia,
+    reviewUsingMedia,
+    userUsingMedia,
+  ] = await Promise.all([
+    // Product images
     Product.exists({
-      'images.publicId': media.publicId,
+      'images.mediaId': media._id,
     }),
 
+    // Product variant images
     ProductVariant.exists({
-      'images.publicId': media.publicId,
+      'images.mediaId': media._id,
+    }),
+
+    // Category image
+    Category.exists({
+      'image.mediaId': media._id,
+    }),
+
+    // Brand logo
+    Brand.exists({
+      'logo.mediaId': media._id,
+    }),
+
+    // Banner desktop/mobile images
+    Banner.exists({
+      $or: [
+        {
+          'desktopImage.mediaId': media._id,
+        },
+        {
+          'mobileImage.mediaId': media._id,
+        },
+      ],
+    }),
+
+    // Review images
+    Review.exists({
+      'images.mediaId': media._id,
+    }),
+
+    // User profile image
+    User.exists({
+      'profileImage.mediaId': media._id,
     }),
   ]);
 
-  if (productUsingMedia || variantUsingMedia) {
+  if (
+    productUsingMedia ||
+    variantUsingMedia ||
+    categoryUsingMedia ||
+    brandUsingMedia ||
+    bannerUsingMedia ||
+    reviewUsingMedia ||
+    userUsingMedia
+  ) {
     throw new Error('MEDIA_IN_USE');
   }
 
-  /*
-   * Delete Cloudinary asset first.
-   *
-   * If Cloudinary fails, keep the MongoDB Media record
-   * so the system does not lose track of the asset.
-   */
   try {
     await deleteFromCloudinary(media.publicId, media.resourceType);
   } catch (error) {
@@ -187,10 +230,6 @@ export const deleteMedia = async (mediaId: string) => {
     throw new Error('MEDIA_DELETE_FAILED');
   }
 
-  /*
-   * Cloudinary deletion succeeded.
-   * Now remove the Media document from MongoDB.
-   */
   await Media.deleteOne({
     _id: media._id,
   });

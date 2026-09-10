@@ -1,8 +1,7 @@
 import { Router } from 'express';
 
 import { getAdminDashboardController } from '../controllers/dashboard.controller';
-import { authMiddleware } from '../middlewares/auth.middleware';
-import { adminMiddleware } from '../middlewares/admin.middleware';
+import { adminAuthMiddleware } from '../middlewares/admin-auth.middleware';
 
 const router = Router();
 
@@ -11,13 +10,11 @@ const router = Router();
  * ADMIN DASHBOARD
  * ============================================================
  *
- * Authentication
- *      ↓
- * Admin authorization
+ * Admin authentication + authorization
  *      ↓
  * Dashboard controller
  */
 
-router.get('/', authMiddleware, adminMiddleware, getAdminDashboardController);
+router.get('/', adminAuthMiddleware, getAdminDashboardController);
 
 export default router;

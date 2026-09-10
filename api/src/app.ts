@@ -9,24 +9,45 @@ import { env } from './config/env';
 
 const app = express();
 
-app.use(express.json());
+app.use(
+  express.json({
+    verify: (req, _res, buf) => {
+      /**
+       * Preserve the exact raw request body.
+       *
+       * Courier webhook signature verification may require
+       * the original request bytes rather than JSON.stringify(req.body).
+       */
+      (
+        req as express.Request & {
+          rawBody?: Buffer;
+        }
+      ).rawBody = Buffer.from(buf);
+    },
+  }),
+);
+
 app.use(express.urlencoded({ extended: true }));
 
 /*
  * CORS
  *
- * Payment gateway callbacks are server-to-server requests.
+ * Payment gateway callbacks and courier webhooks are
+ * server-to-server requests.
  * They do not need browser CORS validation.
  */
 app.use((req, res, next) => {
-  const paymentCallbackPaths = [
+  const serverToServerPaths = [
     '/api/v1/payment/success',
     '/api/v1/payment/fail',
     '/api/v1/payment/cancel',
     '/api/v1/payment/ipn',
+    '/api/v1/courier-webhooks',
   ];
 
-  if (paymentCallbackPaths.includes(req.path)) {
+  const isServerToServerRequest = serverToServerPaths.some((path) => req.path.startsWith(path));
+
+  if (isServerToServerRequest) {
     next();
     return;
   }

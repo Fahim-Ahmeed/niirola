@@ -182,19 +182,21 @@ export default function CategoryCreatePageContent() {
 
       {/* MEDIA PICKER */}
 
-      <MediaPickerModal
-        open={isPickerOpen}
-        mediaItems={mediaItems}
-        selectedMediaIds={selectedMediaId ? [selectedMediaId] : []}
-        isLoading={isMediaLoading}
-        title="Select category image"
-        description="Choose one image from your Media Library."
-        emptyTitle="No category images available"
-        emptyDescription="Upload an image to the Media Library first, then return here to select it."
-        confirmLabel="Use selected image"
-        onClose={() => setIsPickerOpen(false)}
-        onConfirm={handlePickerConfirm}
-      />
+      {isPickerOpen && (
+        <MediaPickerModal
+          open
+          mediaItems={mediaItems}
+          selectedMediaIds={selectedMediaId ? [selectedMediaId] : []}
+          isLoading={isMediaLoading}
+          title="Select category image"
+          description="Choose one image from your Media Library."
+          emptyTitle="No category images available"
+          emptyDescription="Upload an image to the Media Library first, then return here to select it."
+          confirmLabel="Use selected image"
+          onClose={() => setIsPickerOpen(false)}
+          onConfirm={handlePickerConfirm}
+        />
+      )}
     </>
   );
 }

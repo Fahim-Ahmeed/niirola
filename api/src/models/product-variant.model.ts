@@ -153,7 +153,19 @@ const productVariantSchema = new Schema(
       of: String,
       default: {},
     },
+    /*
+     * ============================================================
+     * SHIPPING
+     * ============================================================
+     *
+     * Shipping weight is stored internally in grams.
+     */
 
+    weight: {
+      type: Number,
+      required: true,
+      min: 1,
+    },
     /*
      * ============================================================
      * VARIANT MEDIA
@@ -192,5 +204,7 @@ productVariantSchema.index({ product: 1, isActive: 1 });
 productVariantSchema.index({ price: 1 });
 productVariantSchema.index({ stockQuantity: 1 });
 productVariantSchema.index({ isActive: 1, stockQuantity: 1 });
-
+productVariantSchema.index({
+  'images.mediaId': 1,
+});
 export const ProductVariant = model('ProductVariant', productVariantSchema);
