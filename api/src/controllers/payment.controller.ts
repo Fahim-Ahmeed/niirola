@@ -3,17 +3,29 @@ import { RequestHandler, Response } from 'express';
 import { AuthenticatedRequest } from '../middlewares/auth.middleware';
 
 import {
-  initiatePayment,
-  processPaymentCallback,
-  processFailedPayment,
-  processCancelledPayment,
-  verifyPayment,
   getPaymentByTransactionId,
+  initiatePayment,
+  processCancelledPayment,
+  processFailedPayment,
+  processPaymentCallback,
 } from '../services/payment.service';
 
 import { SSLCommerzGateway } from '../services/payment/gateways/sslcommerz.gateway';
 
 import { env } from '../config/env';
+
+/*
+ * ============================================================
+ * PAYMENT GATEWAY
+ * ============================================================
+ *
+ * Currently SSLCommerz is the implemented gateway.
+ *
+ * When bKash is implemented, gateway selection should move
+ * behind the payment gateway factory/adapter layer rather than
+ * adding gateway-specific logic to controllers.
+ * ============================================================
+ */
 
 const sslCommerzGateway = new SSLCommerzGateway();
 
@@ -27,6 +39,23 @@ const sslCommerzGateway = new SSLCommerzGateway();
  * Initiate Payment
  *
  * Customer-authenticated endpoint.
+ *
+ * Supported flows:
+ *
+ * 1. SSLCOMMERZ / BKASH
+ *    - payable amount = full order total
+ *
+ * 2. COD with configured advance
+ *    - payable amount = order.advanceAmount
+ *
+ * Normal COD does not create an online payment.
+ *
+ * The payment service remains responsible for:
+ * - order ownership
+ * - payment method validation
+ * - payable amount calculation
+ * - gateway validation
+ * - duplicate payment protection
  */
 export const initiatePaymentController = async (req: AuthenticatedRequest, res: Response) => {
   const userId = req.user!.userId;
@@ -43,35 +72,17 @@ export const initiatePaymentController = async (req: AuthenticatedRequest, res: 
 };
 
 /*
- * Verify Payment
- *
- * Customer-authenticated verification endpoint.
- */
-export const verifyPaymentController = async (req: AuthenticatedRequest, res: Response) => {
-  const userId = req.user!.userId;
-
-  const { paymentId } = req.body;
-
-  const result = await verifyPayment(userId, paymentId, sslCommerzGateway);
-
-  res.status(200).json({
-    success: true,
-    message: 'Payment verified successfully',
-    data: result,
-  });
-};
-
-/*
  * ============================================================
  * SSLCommerz SUCCESS CALLBACK
  * ============================================================
  *
  * SSLCommerz sends:
  *
- * tran_id = Niirola transaction ID
+ * tran_id = Niirola internal transaction ID
  * val_id  = SSLCommerz validation ID
  *
- * Backend verifies the payment first.
+ * Backend verifies the payment through the gateway before
+ * changing Payment or Order state.
  *
  * Only after successful verification:
  *
@@ -80,7 +91,7 @@ export const verifyPaymentController = async (req: AuthenticatedRequest, res: Re
  * Stock   -> deducted
  * Cart    -> cleared
  *
- * Then customer is redirected to frontend.
+ * Then customer is redirected to the frontend.
  */
 export const successPaymentController: RequestHandler = async (req, res) => {
   console.log('SSLCommerz SUCCESS callback');
@@ -102,9 +113,10 @@ export const successPaymentController: RequestHandler = async (req, res) => {
   /*
    * Customer-facing redirect.
    *
-   * Do NOT send raw SSLCommerz response
-   * through the frontend URL.
+   * Do not expose the raw SSLCommerz response through
+   * the frontend URL.
    */
+
   const redirectUrl = new URL('/payment/success', env.customerAppUrl);
 
   if (result.transactionId) {
@@ -136,9 +148,6 @@ export const failPaymentController: RequestHandler = async (req, res) => {
 
   await processFailedPayment(tran_id);
 
-  /*
-   * Redirect customer to frontend.
-   */
   const redirectUrl = new URL('/payment/fail', env.customerAppUrl);
 
   redirectUrl.searchParams.set('transactionId', tran_id);
@@ -168,9 +177,6 @@ export const cancelPaymentController: RequestHandler = async (req, res) => {
 
   await processCancelledPayment(tran_id);
 
-  /*
-   * Redirect customer to frontend.
-   */
   const redirectUrl = new URL('/payment/cancel', env.customerAppUrl);
 
   redirectUrl.searchParams.set('transactionId', tran_id);
@@ -186,6 +192,10 @@ export const cancelPaymentController: RequestHandler = async (req, res) => {
  * IPN is server-to-server.
  *
  * No frontend redirect.
+ *
+ * The same authoritative payment callback service is used
+ * so that success and IPN follow the same verification and
+ * order/payment completion rules.
  */
 export const ipnPaymentController: RequestHandler = async (req, res) => {
   console.log('SSLCommerz IPN callback');
@@ -210,6 +220,17 @@ export const ipnPaymentController: RequestHandler = async (req, res) => {
     data: result,
   });
 };
+
+/*
+ * ============================================================
+ * GET PAYMENT
+ * ============================================================
+ *
+ * Customer can only access their own payment.
+ *
+ * Ownership validation remains inside
+ * payment.service.ts.
+ */
 export const getPaymentByTransactionIdController = async (
   req: AuthenticatedRequest,
   res: Response,

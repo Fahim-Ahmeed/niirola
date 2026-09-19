@@ -1,38 +1,96 @@
 import { Router } from 'express';
 
 import {
-  initiatePaymentController,
-  successPaymentController,
-  failPaymentController,
   cancelPaymentController,
-  ipnPaymentController,
-  verifyPaymentController,
+  failPaymentController,
   getPaymentByTransactionIdController,
+  initiatePaymentController,
+  ipnPaymentController,
+  successPaymentController,
 } from '../controllers/payment.controller';
 
-import { authMiddleware } from '../middlewares/auth.middleware';
-
 import { asyncHandler } from '../middlewares/async-handler';
+import { authMiddleware } from '../middlewares/auth.middleware';
 
 const router = Router();
 
 /*
- * Customer payment initiation
+ * ============================================================
+ * CUSTOMER PAYMENT
+ * ============================================================
+ *
+ * Customer-authenticated payment operations.
+ *
+ * /initiate
+ * - Full online payment for SSLCOMMERZ / BKASH
+ * - COD advance payment when configured
+ *
+ * Payment verification is handled by the gateway callback/IPN
+ * flow. There is no customer-side /verify endpoint.
+ * ============================================================
  */
+
 router.post('/initiate', authMiddleware, asyncHandler(initiatePaymentController));
-router.post('/verify', authMiddleware, asyncHandler(verifyPaymentController));
 
+/*
+ * ============================================================
+ * SSLCommerz CALLBACKS
+ * ============================================================
+ *
+ * These endpoints are intentionally public because SSLCommerz
+ * calls them without the customer's authentication cookie/JWT.
+ *
+ * The payment service performs gateway verification before
+ * changing Payment or Order state.
+ *
+ * POST is used because the controllers read callback data from
+ * req.body.
+ * ============================================================
+ */
+
+/*
+ * SUCCESS
+ */
 router.post('/success', asyncHandler(successPaymentController));
-router.get('/success', asyncHandler(successPaymentController));
 
+/*
+ * FAIL
+ */
 router.post('/fail', asyncHandler(failPaymentController));
-router.get('/fail', asyncHandler(failPaymentController));
 
+/*
+ * CANCEL
+ */
 router.post('/cancel', asyncHandler(cancelPaymentController));
-router.get('/cancel', asyncHandler(cancelPaymentController));
+
+/*
+ * ============================================================
+ * SSLCommerz IPN
+ * ============================================================
+ *
+ * Server-to-server payment notification.
+ *
+ * No customer authentication.
+ * No frontend redirect.
+ *
+ * This is also processed through the same authoritative
+ * payment verification flow and must remain idempotent.
+ * ============================================================
+ */
 
 router.post('/ipn', asyncHandler(ipnPaymentController));
-router.get('/ipn', asyncHandler(ipnPaymentController));
+
+/*
+ * ============================================================
+ * PAYMENT LOOKUP
+ * ============================================================
+ *
+ * Customer can only access their own payment.
+ *
+ * Ownership validation remains inside payment.service.ts.
+ * ============================================================
+ */
+
 router.get(
   '/transaction/:transactionId',
   authMiddleware,

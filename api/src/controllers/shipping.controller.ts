@@ -6,8 +6,6 @@ import {
   getShippingZoneById,
   updateShippingZone,
   deleteShippingZone,
-  addShippingArea,
-  removeShippingArea,
 } from '../services/shipping.service';
 
 type ShippingZoneParams = {
@@ -67,31 +65,6 @@ export const deleteShippingZoneController = async (
   res.status(200).json({
     success: true,
     message: 'Shipping zone deleted successfully',
-    data: shippingZone,
-  });
-};
-export const addShippingAreaController = async (
-  req: Request<ShippingZoneParams>,
-  res: Response,
-) => {
-  const shippingZone = await addShippingArea(req.params.id, req.body);
-
-  res.status(200).json({
-    success: true,
-    message: 'Shipping area added successfully',
-    data: shippingZone,
-  });
-};
-
-export const removeShippingAreaController = async (
-  req: Request<ShippingZoneParams & { area: string }>,
-  res: Response,
-) => {
-  const shippingZone = await removeShippingArea(req.params.id, req.params.area);
-
-  res.status(200).json({
-    success: true,
-    message: 'Shipping area removed successfully',
     data: shippingZone,
   });
 };

@@ -1,314 +1,258 @@
-import { Types } from 'mongoose';
+import { ClientSession, Types } from 'mongoose';
 
-import { Area, District, Division, ShippingZone, Upazila } from '../models';
+import { ShippingZone } from '../models';
 
 import {
   CreateShippingZoneInput,
   UpdateShippingZoneInput,
-  AddShippingAreaInput,
 } from '../validators/shipping.validators';
 
-type ShippingAddressInput = {
-  division: string;
-  district: string;
-  upazila?: string;
-  area: string;
+/*
+ * ============================================================
+ * TYPES
+ * ============================================================
+ */
+
+export type ShippingZoneType = 'INSIDE_DHAKA' | 'DHAKA_SUBURBAN' | 'OUTSIDE_DHAKA';
+
+/**
+ * Input used when resolving Niirola's customer-facing
+ * shipping configuration.
+ *
+ * The zone type must come from the courier/provider
+ * classification layer.
+ */
+export type ShippingZoneResolutionInput = {
+  type: ShippingZoneType;
 };
 
-const validateObjectId = (id: string, fieldName: string) => {
-  if (!Types.ObjectId.isValid(id)) {
-    throw new Error(`INVALID_${fieldName.toUpperCase()}_ID`);
+/*
+ * ============================================================
+ * VALIDATION HELPERS
+ * ============================================================
+ */
+
+const validateObjectId = (value: string, field: string) => {
+  if (!Types.ObjectId.isValid(value)) {
+    throw new Error(`Invalid ${field} ID`);
   }
 };
 
-const resolveAddressLocationNames = async (address: ShippingAddressInput) => {
-  validateObjectId(address.division, 'division');
-  validateObjectId(address.district, 'district');
-  validateObjectId(address.area, 'area');
+/*
+ * ============================================================
+ * CREATE
+ * ============================================================
+ */
 
-  const division = await Division.findOne({
-    _id: address.division,
-    isActive: true,
-  }).lean();
-
-  if (!division) {
-    throw new Error('DIVISION_NOT_FOUND');
-  }
-
-  const district = await District.findOne({
-    _id: address.district,
-    division: division._id,
-    isActive: true,
-  }).lean();
-
-  if (!district) {
-    throw new Error('DISTRICT_NOT_FOUND');
-  }
-
-  let upazila = null;
-
-  if (address.upazila) {
-    validateObjectId(address.upazila, 'upazila');
-
-    upazila = await Upazila.findOne({
-      _id: address.upazila,
-      district: district._id,
-      isActive: true,
-    }).lean();
-
-    if (!upazila) {
-      throw new Error('UPAZILA_NOT_FOUND');
-    }
-  }
-
-  const area = await Area.findOne({
-    _id: address.area,
-    ...(upazila ? { upazila: upazila._id } : {}),
-    isActive: true,
-  }).lean();
-
-  if (!area) {
-    throw new Error('AREA_NOT_FOUND');
-  }
-
-  return {
-    divisionName: division.name,
-    districtName: district.name,
-    upazilaName: upazila?.name,
-    areaName: area.name,
-  };
-};
-
-export const createShippingZone = async (data: CreateShippingZoneInput) => {
+export const createShippingZone = async (
+  input: CreateShippingZoneInput,
+  session?: ClientSession,
+) => {
   const existingZone = await ShippingZone.findOne({
-    type: data.type,
-  });
+    type: input.type,
+  }).session(session ?? null);
 
   if (existingZone) {
     throw new Error('SHIPPING_ZONE_ALREADY_EXISTS');
   }
 
-  if (data.type === 'INSIDE_DHAKA') {
-    if (
-      data.division?.trim().toLowerCase() !== 'dhaka' ||
-      data.district?.trim().toLowerCase() !== 'dhaka'
-    ) {
-      throw new Error('INVALID_INSIDE_DHAKA_LOCATION');
-    }
-
-    if (!data.areas || data.areas.length === 0) {
-      throw new Error('SHIPPING_AREAS_REQUIRED');
-    }
-  }
-
-  if (data.type === 'OUTSIDE_DHAKA') {
-    if (
-      data.division?.trim().toLowerCase() === 'dhaka' &&
-      data.district?.trim().toLowerCase() === 'dhaka'
-    ) {
-      throw new Error('INVALID_OUTSIDE_DHAKA_LOCATION');
-    }
-  }
-
-  const shippingZone = await ShippingZone.create(data);
-
-  return shippingZone;
-};
-
-export const getShippingZones = async () => {
-  return ShippingZone.find().sort({
-    createdAt: -1,
+  const zone = new ShippingZone({
+    name: input.name,
+    type: input.type,
+    deliveryCharge: input.deliveryCharge,
+    estimatedDelivery: {
+      minDays: input.estimatedDelivery.minDays,
+      maxDays: input.estimatedDelivery.maxDays,
+    },
+    isActive: input.isActive ?? true,
   });
+
+  await zone.save({ session });
+
+  return zone.toObject();
 };
 
-export const getShippingZoneById = async (shippingZoneId: string) => {
-  if (!Types.ObjectId.isValid(shippingZoneId)) {
-    throw new Error('INVALID_SHIPPING_ZONE_ID');
-  }
+/*
+ * ============================================================
+ * GET ALL
+ * ============================================================
+ */
 
-  const shippingZone = await ShippingZone.findById(shippingZoneId);
+export const getShippingZones = async (
+  options?: {
+    includeInactive?: boolean;
+  },
+  session?: ClientSession,
+) => {
+  const filter = options?.includeInactive ? {} : { isActive: true };
 
-  if (!shippingZone) {
+  return ShippingZone.find(filter)
+    .sort({ type: 1 })
+    .session(session ?? null)
+    .lean();
+};
+
+/*
+ * ============================================================
+ * GET BY ID
+ * ============================================================
+ */
+
+export const getShippingZoneById = async (zoneId: string, session?: ClientSession) => {
+  validateObjectId(zoneId, 'shipping zone');
+
+  const zone = await ShippingZone.findById(zoneId)
+    .session(session ?? null)
+    .lean();
+
+  if (!zone) {
     throw new Error('SHIPPING_ZONE_NOT_FOUND');
   }
 
-  return shippingZone;
+  return zone;
 };
 
-export const updateShippingZone = async (shippingZoneId: string, data: UpdateShippingZoneInput) => {
-  if (!Types.ObjectId.isValid(shippingZoneId)) {
-    throw new Error('INVALID_SHIPPING_ZONE_ID');
-  }
+/*
+ * ============================================================
+ * UPDATE
+ * ============================================================
+ */
 
-  const shippingZone = await ShippingZone.findById(shippingZoneId);
+export const updateShippingZone = async (
+  zoneId: string,
+  input: UpdateShippingZoneInput,
+  session?: ClientSession,
+) => {
+  validateObjectId(zoneId, 'shipping zone');
 
-  if (!shippingZone) {
+  const zone = await ShippingZone.findById(zoneId).session(session ?? null);
+
+  if (!zone) {
     throw new Error('SHIPPING_ZONE_NOT_FOUND');
   }
 
-  if (data.type && data.type !== shippingZone.type) {
+  /*
+   * If the zone type is changed, make sure another
+   * zone does not already use that type.
+   */
+  if (input.type && input.type !== zone.type) {
     const existingZone = await ShippingZone.findOne({
-      type: data.type,
-      _id: { $ne: shippingZoneId },
-    });
+      type: input.type,
+      _id: { $ne: zone._id },
+    }).session(session ?? null);
 
     if (existingZone) {
       throw new Error('SHIPPING_ZONE_ALREADY_EXISTS');
     }
+
+    zone.type = input.type;
   }
 
-  const nextType = data.type ?? shippingZone.type;
-  const nextDivision = data.division ?? shippingZone.division;
-  const nextDistrict = data.district ?? shippingZone.district;
-  const nextAreas = data.areas ?? shippingZone.areas;
-
-  if (nextType === 'INSIDE_DHAKA') {
-    if (
-      nextDivision?.trim().toLowerCase() !== 'dhaka' ||
-      nextDistrict?.trim().toLowerCase() !== 'dhaka'
-    ) {
-      throw new Error('INVALID_INSIDE_DHAKA_LOCATION');
-    }
-
-    if (!nextAreas || nextAreas.length === 0) {
-      throw new Error('SHIPPING_AREAS_REQUIRED');
-    }
+  if (input.name !== undefined) {
+    zone.name = input.name;
   }
 
-  if (nextType === 'OUTSIDE_DHAKA') {
-    if (
-      nextDivision?.trim().toLowerCase() === 'dhaka' &&
-      nextDistrict?.trim().toLowerCase() === 'dhaka'
-    ) {
-      throw new Error('INVALID_OUTSIDE_DHAKA_LOCATION');
-    }
+  if (input.deliveryCharge !== undefined) {
+    zone.deliveryCharge = input.deliveryCharge;
   }
 
-  Object.assign(shippingZone, data);
+  if (input.estimatedDelivery !== undefined) {
+    zone.estimatedDelivery = {
+      minDays: input.estimatedDelivery.minDays,
+      maxDays: input.estimatedDelivery.maxDays,
+    };
+  }
 
-  await shippingZone.save();
+  if (input.isActive !== undefined) {
+    zone.isActive = input.isActive;
+  }
 
-  return shippingZone;
+  await zone.save({ session });
+
+  return zone.toObject();
 };
 
-export const deleteShippingZone = async (shippingZoneId: string) => {
-  if (!Types.ObjectId.isValid(shippingZoneId)) {
-    throw new Error('INVALID_SHIPPING_ZONE_ID');
-  }
+/*
+ * ============================================================
+ * DELETE
+ * ============================================================
+ */
 
-  const shippingZone = await ShippingZone.findById(shippingZoneId);
+export const deleteShippingZone = async (zoneId: string, session?: ClientSession) => {
+  validateObjectId(zoneId, 'shipping zone');
 
-  if (!shippingZone) {
+  const zone = await ShippingZone.findByIdAndDelete(zoneId, { session });
+
+  if (!zone) {
     throw new Error('SHIPPING_ZONE_NOT_FOUND');
   }
 
-  await ShippingZone.deleteOne({
-    _id: shippingZoneId,
-  });
-
-  return shippingZone;
+  return {
+    success: true,
+    deletedZoneId: zone._id.toString(),
+  };
 };
 
-export const addShippingArea = async (shippingZoneId: string, area: AddShippingAreaInput) => {
-  if (!Types.ObjectId.isValid(shippingZoneId)) {
-    throw new Error('INVALID_SHIPPING_ZONE_ID');
-  }
+/*
+ * ============================================================
+ * RESOLVE CUSTOMER SHIPPING CONFIG
+ * ============================================================
+ *
+ * IMPORTANT:
+ *
+ * This function does NOT determine whether an address is
+ * inside Dhaka, suburban, or outside Dhaka.
+ *
+ * That classification must come from the courier/provider
+ * serviceability layer.
+ *
+ * This function only maps the already-resolved zone type
+ * to Niirola's configured customer-facing shipping policy.
+ * ============================================================
+ */
 
-  const shippingZone = await ShippingZone.findById(shippingZoneId);
-
-  if (!shippingZone) {
-    throw new Error('SHIPPING_ZONE_NOT_FOUND');
-  }
-
-  if (shippingZone.type !== 'INSIDE_DHAKA') {
-    throw new Error('AREA_MANAGEMENT_ONLY_FOR_INSIDE_DHAKA');
-  }
-
-  const normalizedArea = area.area.trim();
-
-  const areaExists = shippingZone.areas.some(
-    (existingArea: string) => existingArea.toLowerCase() === normalizedArea.toLowerCase(),
-  );
-
-  if (areaExists) {
-    throw new Error('SHIPPING_AREA_ALREADY_EXISTS');
-  }
-
-  shippingZone.areas.push(normalizedArea);
-
-  await shippingZone.save();
-
-  return shippingZone;
-};
-
-export const removeShippingArea = async (shippingZoneId: string, area: string) => {
-  if (!Types.ObjectId.isValid(shippingZoneId)) {
-    throw new Error('INVALID_SHIPPING_ZONE_ID');
-  }
-
-  const shippingZone = await ShippingZone.findById(shippingZoneId);
-
-  if (!shippingZone) {
-    throw new Error('SHIPPING_ZONE_NOT_FOUND');
-  }
-
-  if (shippingZone.type !== 'INSIDE_DHAKA') {
-    throw new Error('AREA_MANAGEMENT_ONLY_FOR_INSIDE_DHAKA');
-  }
-
-  const normalizedArea = area.trim().toLowerCase();
-
-  const areaExists = shippingZone.areas.some(
-    (existingArea: string) => existingArea.toLowerCase() === normalizedArea,
-  );
-
-  if (!areaExists) {
-    throw new Error('SHIPPING_AREA_NOT_FOUND');
-  }
-
-  shippingZone.areas = shippingZone.areas.filter(
-    (existingArea: string) => existingArea.toLowerCase() !== normalizedArea,
-  );
-
-  await shippingZone.save();
-
-  return shippingZone;
-};
-
-export const resolveShippingZone = async (address: ShippingAddressInput) => {
-  const { divisionName, districtName, areaName } = await resolveAddressLocationNames(address);
-
-  const division = divisionName.trim().toLowerCase();
-  const district = districtName.trim().toLowerCase();
-  const area = areaName.trim().toLowerCase();
-
-  const shippingZones = await ShippingZone.find({
+export const resolveShippingZone = async (
+  input: ShippingZoneResolutionInput,
+  session?: ClientSession,
+) => {
+  const zone = await ShippingZone.findOne({
+    type: input.type,
     isActive: true,
-  });
+  })
+    .session(session ?? null)
+    .lean();
 
-  for (const zone of shippingZones) {
-    if (zone.type === 'INSIDE_DHAKA') {
-      const zoneDivision = zone.division?.trim().toLowerCase();
-
-      const zoneDistrict = zone.district?.trim().toLowerCase();
-
-      const areaMatched = zone.areas.some(
-        (shippingArea: string) => shippingArea.trim().toLowerCase() === area,
-      );
-
-      if (zoneDivision === division && zoneDistrict === district && areaMatched) {
-        return zone;
-      }
-    }
-
-    if (zone.type === 'OUTSIDE_DHAKA') {
-      const isDhaka = division === 'dhaka' && district === 'dhaka';
-
-      if (!isDhaka) {
-        return zone;
-      }
-    }
+  if (!zone) {
+    throw new Error('SHIPPING_ZONE_NOT_FOUND');
   }
 
-  throw new Error('SHIPPING_ZONE_NOT_FOUND');
+  return zone;
+};
+
+/*
+ * ============================================================
+ * GET ACTIVE SHIPPING ZONE BY TYPE
+ * ============================================================
+ *
+ * Useful for checkout/shipping-policy services that already
+ * know the resolved zone type.
+ * ============================================================
+ */
+
+export const getActiveShippingZoneByType = async (
+  type: ShippingZoneType,
+  session?: ClientSession,
+) => {
+  const zone = await ShippingZone.findOne({
+    type,
+    isActive: true,
+  })
+    .session(session ?? null)
+    .lean();
+
+  if (!zone) {
+    throw new Error('SHIPPING_ZONE_NOT_FOUND');
+  }
+
+  return zone;
 };

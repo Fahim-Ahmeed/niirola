@@ -1,14 +1,15 @@
 "use client";
+
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { AlertCircle, ArrowLeft, CheckCircle2, CreditCard, Package, XCircle } from "lucide-react";
 import { use, useState } from "react";
 
-import { useCancelOrder, useOrder } from "@/features/order/hooks/useOrder";
-import { useInitiatePayment } from "@/features/payment/hooks/usePayment";
 import OrderTracking from "@/features/order/components/OrderTracking";
+import { useCancelOrder, useOrder, useOrderTracking } from "@/features/order/hooks/useOrder";
+import { useInitiatePayment } from "@/features/payment/hooks/usePayment";
 
-import type { OrderStatus } from "@/features/order/types/order.types";
+import type { OrderStatus, PaymentStatus } from "@/features/order/types/order.types";
 
 /*
  * ============================================================
@@ -72,12 +73,32 @@ const formatStatus = (status: OrderStatus) => {
 
 /*
  * ============================================================
+ * FORMAT PAYMENT STATUS
+ * ============================================================
+ */
+
+const formatPaymentStatus = (status?: PaymentStatus | null) => {
+  if (!status) {
+    return "Not available";
+  }
+
+  return status.charAt(0).toUpperCase() + status.slice(1);
+};
+
+/*
+ * ============================================================
  * FORMAT DATE
  * ============================================================
  */
 
 const formatDate = (date: string) => {
-  return new Date(date).toLocaleDateString("en-BD", {
+  const parsedDate = new Date(date);
+
+  if (Number.isNaN(parsedDate.getTime())) {
+    return "Date unavailable";
+  }
+
+  return parsedDate.toLocaleDateString("en-BD", {
     year: "numeric",
     month: "short",
     day: "numeric",
@@ -86,7 +107,100 @@ const formatDate = (date: string) => {
 
 /*
  * ============================================================
- * ORDER DETAILS PAGE
+ * FORMAT PAYMENT METHOD
+ * ============================================================
+ */
+
+const formatPaymentMethod = (paymentMethod: "COD" | "SSLCOMMERZ" | "BKASH") => {
+  switch (paymentMethod) {
+    case "COD":
+      return "Cash on Delivery";
+
+    case "SSLCOMMERZ":
+      return "SSLCommerz";
+
+    case "BKASH":
+      return "bKash";
+
+    default:
+      return paymentMethod;
+  }
+};
+
+/*
+ * ============================================================
+ * PAYMENT HELPERS
+ * ============================================================
+ */
+
+/**
+ * Determines whether the order still has an outstanding payment
+ * that the customer can initiate.
+ *
+ * Normal COD:
+ * - advanceAmount = 0
+ * - no online payment is required
+ *
+ * COD with advance:
+ * - advanceAmount > 0
+ * - advance must be paid before the order can be confirmed
+ *
+ * Online payment:
+ * - total order amount must be paid
+ */
+
+const canPayOrder = (
+  order: {
+    status: OrderStatus;
+    paymentMethod: "COD" | "SSLCOMMERZ" | "BKASH";
+    advanceAmount: number;
+    paidAmount: number;
+    totalAmount: number;
+  },
+  payment: {
+    status: PaymentStatus;
+  } | null
+) => {
+  if (order.status !== "pending") {
+    return false;
+  }
+
+  if (payment?.status === "paid" || payment?.status === "pending") {
+    return false;
+  }
+
+  if (order.paymentMethod === "COD") {
+    return order.advanceAmount > 0 && order.paidAmount < order.advanceAmount;
+  }
+
+  return order.paidAmount < order.totalAmount;
+};
+
+/*
+ * ============================================================
+ * PAYMENT CTA LABEL
+ * ============================================================
+ */
+
+const getPaymentButtonLabel = (paymentMethod: "COD" | "SSLCOMMERZ" | "BKASH") => {
+  switch (paymentMethod) {
+    case "COD":
+      return "Pay Advance";
+
+    case "SSLCOMMERZ":
+      return "Pay Now";
+
+    case "BKASH":
+      return "Pay with bKash";
+
+    default:
+      return "Pay Now";
+  }
+};
+
+/*
+ * ============================================================
+ * ORDER [ID] COMPONENT
  * ============================================================
  */
 
@@ -96,56 +210,66 @@ export default function OrderDetailsPage({ params }: OrderDetailsPageProps) {
   const searchParams = useSearchParams();
 
   /*
-   * ============================================================
+   * ==========================================================
    * LOCAL STATE
-   * ============================================================
+   * ==========================================================
    */
 
   const [showCancelModal, setShowCancelModal] = useState(false);
+
   const [cancelSuccess, setCancelSuccess] = useState(false);
+
   const [cancelError, setCancelError] = useState(false);
+
   const [paymentErrorMessage, setPaymentErrorMessage] = useState("");
 
   /*
-   * ============================================================
+   * ==========================================================
    * ORDER CREATED SUCCESS
-   * ============================================================
-   *
-   * Checkout redirects to:
-   *
-   * /order/:id?created=true
+   * ==========================================================
    */
 
   const orderCreated = searchParams.get("created") === "true";
 
   /*
-   * ============================================================
+   * ==========================================================
    * ORDER
-   * ============================================================
+   * ==========================================================
    */
 
   const { order, payment, isLoading, isError, refetch } = useOrder(id);
 
   /*
-   * ============================================================
+   * ==========================================================
+   * ORDER TRACKING
+   * ==========================================================
+   *
+   * Shipment-specific information comes from the tracking
+   * endpoint rather than the Order document.
+   */
+
+  const { tracking, isLoading: isTrackingLoading } = useOrderTracking(id);
+
+  /*
+   * ==========================================================
    * CANCEL ORDER
-   * ============================================================
+   * ==========================================================
    */
 
   const { cancelOrder, isCancelling } = useCancelOrder();
 
   /*
-   * ============================================================
+   * ==========================================================
    * PAYMENT
-   * ============================================================
+   * ==========================================================
    */
 
   const { initiatePayment, isLoading: isInitiating } = useInitiatePayment();
 
   /*
-   * ============================================================
+   * ==========================================================
    * CANCEL ORDER
-   * ============================================================
+   * ==========================================================
    */
 
   const handleCancelOrder = async () => {
@@ -157,6 +281,7 @@ export default function OrderDetailsPage({ params }: OrderDetailsPageProps) {
       await refetch();
 
       setShowCancelModal(false);
+
       setCancelSuccess(true);
     } catch {
       setCancelError(true);
@@ -164,9 +289,9 @@ export default function OrderDetailsPage({ params }: OrderDetailsPageProps) {
   };
 
   /*
-   * ============================================================
+   * ==========================================================
    * PAY NOW
-   * ============================================================
+   * ==========================================================
    */
 
   const handlePayNow = async () => {
@@ -176,32 +301,32 @@ export default function OrderDetailsPage({ params }: OrderDetailsPageProps) {
       return;
     }
 
-    /*
-     * Order must still be pending.
-     */
-
     if (order.status !== "pending") {
       setPaymentErrorMessage("This order is no longer available for payment.");
 
       return;
     }
 
-    /*
-     * Already paid protection.
-     */
-
-    if (payment?.status === "paid") {
-      setPaymentErrorMessage("This order has already been paid.");
+    if (order.paymentMethod === "COD" && order.advanceAmount <= 0) {
+      setPaymentErrorMessage("This order does not require an advance payment.");
 
       return;
     }
 
-    /*
-     * Payment already initiated protection.
-     */
+    if (payment?.status === "paid") {
+      setPaymentErrorMessage("This payment has already been completed.");
+
+      return;
+    }
 
     if (payment?.status === "pending") {
       setPaymentErrorMessage("A payment is already in progress for this order.");
+
+      return;
+    }
+
+    if (!canPayOrder(order, payment)) {
+      setPaymentErrorMessage("There is no outstanding payment available for this order.");
 
       return;
     }
@@ -211,35 +336,13 @@ export default function OrderDetailsPage({ params }: OrderDetailsPageProps) {
         orderId: order._id,
       }).unwrap();
 
-      /*
-       * Expected backend response:
-       *
-       * {
-       *   success: true,
-       *   message: "Payment initiated successfully",
-       *   data: {
-       *     gateway: "sslcommerz",
-       *     paymentUrl: "...",
-       *     transactionId: "..."
-       *   }
-       * }
-       */
-
       if (!response.data?.paymentUrl) {
         throw new Error("PAYMENT_URL_NOT_FOUND");
       }
 
-      /*
-       * Redirect customer to SSLCommerz.
-       */
-
       window.location.href = response.data.paymentUrl;
     } catch (error: unknown) {
       let message = "Unable to initiate payment. Please try again.";
-
-      /*
-       * RTK Query API error
-       */
 
       if (typeof error === "object" && error !== null) {
         const apiError = error as {
@@ -256,10 +359,6 @@ export default function OrderDetailsPage({ params }: OrderDetailsPageProps) {
         }
       }
 
-      /*
-       * Local payment URL error
-       */
-
       if (error instanceof Error && error.message === "PAYMENT_URL_NOT_FOUND") {
         message = "Payment gateway URL was not received. Please try again.";
       }
@@ -269,9 +368,9 @@ export default function OrderDetailsPage({ params }: OrderDetailsPageProps) {
   };
 
   /*
-   * ============================================================
+   * ==========================================================
    * LOADING
-   * ============================================================
+   * ==========================================================
    */
 
   if (isLoading) {
@@ -297,9 +396,9 @@ export default function OrderDetailsPage({ params }: OrderDetailsPageProps) {
   }
 
   /*
-   * ============================================================
+   * ==========================================================
    * ERROR
-   * ============================================================
+   * ==========================================================
    */
 
   if (isError || !order) {
@@ -337,18 +436,18 @@ export default function OrderDetailsPage({ params }: OrderDetailsPageProps) {
     );
   }
 
+  const shouldShowPayNow = canPayOrder(order, payment);
+
   /*
-   * ============================================================
+   * ==========================================================
    * MAIN
-   * ============================================================
+   * ==========================================================
    */
 
   return (
     <>
       <main className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6 lg:px-8">
-        {/* ======================================================
-            BACK
-            ====================================================== */}
+        {/* BACK */}
 
         <Link
           href="/order"
@@ -358,9 +457,7 @@ export default function OrderDetailsPage({ params }: OrderDetailsPageProps) {
           Back to Orders
         </Link>
 
-        {/* ======================================================
-            ORDER CREATED SUCCESS
-            ====================================================== */}
+        {/* ORDER CREATED SUCCESS */}
 
         {orderCreated && (
           <div className="mt-6 flex items-start gap-3 rounded-2xl border border-[#CFE3D7] bg-[#E8F1EC] p-4">
@@ -379,9 +476,7 @@ export default function OrderDetailsPage({ params }: OrderDetailsPageProps) {
           </div>
         )}
 
-        {/* ======================================================
-            HEADER
-            ====================================================== */}
+        {/* HEADER */}
 
         <div className="mt-6 rounded-2xl border border-[#E8ECE8] bg-white p-5 sm:p-6">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
@@ -411,9 +506,7 @@ export default function OrderDetailsPage({ params }: OrderDetailsPageProps) {
           </div>
         </div>
 
-        {/* ======================================================
-            CANCEL SUCCESS
-            ====================================================== */}
+        {/* CANCEL SUCCESS */}
 
         {cancelSuccess && order.status === "cancelled" && (
           <div className="mt-6 flex items-start gap-3 rounded-2xl border border-[#CFE3D7] bg-[#E8F1EC] p-4">
@@ -429,14 +522,10 @@ export default function OrderDetailsPage({ params }: OrderDetailsPageProps) {
           </div>
         )}
 
-        {/* ======================================================
-            CONTENT
-            ====================================================== */}
+        {/* CONTENT */}
 
         <div className="mt-6 grid gap-6 lg:grid-cols-3">
-          {/* ====================================================
-              ORDER ITEMS
-              ==================================================== */}
+          {/* ORDER ITEMS */}
 
           <section className="rounded-2xl border border-[#E8ECE8] bg-white p-5 sm:p-6 lg:col-span-2">
             <h2 className="text-base font-semibold text-[#1F2923]">Order Items</h2>
@@ -471,14 +560,14 @@ export default function OrderDetailsPage({ params }: OrderDetailsPageProps) {
             </div>
           </section>
 
-          {/* ====================================================
-              ORDER SUMMARY
-              ==================================================== */}
+          {/* ORDER SUMMARY */}
 
           <section className="rounded-2xl border border-[#E8ECE8] bg-white p-5 sm:p-6">
             <h2 className="text-base font-semibold text-[#1F2923]">Order Summary</h2>
 
             <div className="mt-5 space-y-3">
+              {/* SUBTOTAL */}
+
               <div className="flex items-center justify-between text-sm">
                 <span className="text-[#7A8A80]">Subtotal</span>
 
@@ -487,13 +576,30 @@ export default function OrderDetailsPage({ params }: OrderDetailsPageProps) {
                 </span>
               </div>
 
+              {/* DISCOUNT */}
+
+              {order.discountAmount > 0 && (
+                <div className="flex items-center justify-between text-sm">
+                  <span className="text-[#7A8A80]">Discount</span>
+
+                  <span className="font-medium text-[#2F6B4F]">
+                    -৳
+                    {order.discountAmount.toLocaleString("en-BD")}
+                  </span>
+                </div>
+              )}
+
+              {/* DELIVERY */}
+
               <div className="flex items-center justify-between text-sm">
                 <span className="text-[#7A8A80]">Delivery</span>
 
                 <span className="font-medium text-[#334139]">
-                  ৳{order.deliveryCharge.toLocaleString("en-BD")}
+                  ৳{order.customerShippingCharge.toLocaleString("en-BD")}
                 </span>
               </div>
+
+              {/* TOTAL */}
 
               <div className="border-t border-[#E8ECE8] pt-3">
                 <div className="flex items-center justify-between">
@@ -506,17 +612,57 @@ export default function OrderDetailsPage({ params }: OrderDetailsPageProps) {
               </div>
             </div>
 
-            {/* PAYMENT STATUS */}
+            {/* PAYMENT SUMMARY */}
 
             <div className="mt-6 rounded-xl bg-[#F8FBF9] p-4">
-              <p className="text-xs text-[#7A8A80]">Payment Status</p>
+              <p className="text-xs text-[#7A8A80]">Payment Method</p>
 
-              <p className="mt-1 text-sm font-medium capitalize text-[#334139]">
-                {payment?.status ?? "Not available"}
+              <p className="mt-1 text-sm font-medium text-[#334139]">
+                {formatPaymentMethod(order.paymentMethod)}
               </p>
 
+              <div className="mt-3 border-t border-[#E8ECE8] pt-3">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="text-[#7A8A80]">Payment Status</span>
+
+                  <span className="font-medium text-[#334139]">
+                    {formatPaymentStatus(payment?.status)}
+                  </span>
+                </div>
+              </div>
+
+              {/* COD / PAYMENT BREAKDOWN */}
+
+              {order.paymentMethod === "COD" && (
+                <div className="mt-3 space-y-2 border-t border-[#E8ECE8] pt-3">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="text-[#7A8A80]">Advance</span>
+
+                    <span className="font-medium text-[#334139]">
+                      ৳{order.advanceAmount.toLocaleString("en-BD")}
+                    </span>
+                  </div>
+
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="text-[#7A8A80]">Paid</span>
+
+                    <span className="font-medium text-[#2F6B4F]">
+                      ৳{order.paidAmount.toLocaleString("en-BD")}
+                    </span>
+                  </div>
+
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="text-[#7A8A80]">Cash on Delivery</span>
+
+                    <span className="font-semibold text-[#334139]">
+                      ৳{order.codAmount.toLocaleString("en-BD")}
+                    </span>
+                  </div>
+                </div>
+              )}
+
               {payment?.gateway && (
-                <p className="mt-1 text-xs capitalize text-[#8A968F]">Gateway: {payment.gateway}</p>
+                <p className="mt-2 text-xs capitalize text-[#8A968F]">Gateway: {payment.gateway}</p>
               )}
             </div>
 
@@ -524,7 +670,7 @@ export default function OrderDetailsPage({ params }: OrderDetailsPageProps) {
 
             {paymentErrorMessage && (
               <div className="mt-4 rounded-xl border border-[#E8C9C6] bg-[#FDF0EF] p-4">
-                <p className="text-sm font-medium text-[#B44A43]">Payment failed</p>
+                <p className="text-sm font-medium text-[#B44A43]">Unable to initiate payment</p>
 
                 <p className="mt-1 text-xs leading-5 text-[#8F514C]">{paymentErrorMessage}</p>
               </div>
@@ -541,30 +687,28 @@ export default function OrderDetailsPage({ params }: OrderDetailsPageProps) {
 
             {/* PAY NOW */}
 
-            {order.status === "pending" &&
-              payment?.status !== "paid" &&
-              payment?.status !== "pending" && (
-                <div className="mt-4">
-                  <button
-                    type="button"
-                    onClick={handlePayNow}
-                    disabled={isInitiating}
-                    className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#2F6B4F] px-5 py-3 text-sm font-medium text-white transition-colors hover:bg-[#24543E] disabled:cursor-not-allowed disabled:opacity-60"
-                  >
-                    {isInitiating ? (
-                      <>
-                        <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" />
-                        Initiating Payment...
-                      </>
-                    ) : (
-                      <>
-                        <CreditCard size={17} />
-                        Pay Now
-                      </>
-                    )}
-                  </button>
-                </div>
-              )}
+            {shouldShowPayNow && (
+              <div className="mt-4">
+                <button
+                  type="button"
+                  onClick={handlePayNow}
+                  disabled={isInitiating}
+                  className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#2F6B4F] px-5 py-3 text-sm font-medium text-white transition-colors hover:bg-[#24543E] disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  {isInitiating ? (
+                    <>
+                      <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" />
+                      Initiating Payment...
+                    </>
+                  ) : (
+                    <>
+                      <CreditCard size={17} />
+                      {getPaymentButtonLabel(order.paymentMethod)}
+                    </>
+                  )}
+                </button>
+              </div>
+            )}
 
             {/* PAYMENT IN PROGRESS */}
 
@@ -577,9 +721,7 @@ export default function OrderDetailsPage({ params }: OrderDetailsPageProps) {
           </section>
         </div>
 
-        {/* ======================================================
-            SHIPPING ADDRESS
-            ====================================================== */}
+        {/* SHIPPING ADDRESS */}
 
         <section className="mt-6 rounded-2xl border border-[#E8ECE8] bg-white p-5 sm:p-6">
           <h2 className="text-base font-semibold text-[#1F2923]">Shipping Address</h2>
@@ -621,79 +763,113 @@ export default function OrderDetailsPage({ params }: OrderDetailsPageProps) {
               <p className="text-xs text-[#8A968F]">Address</p>
 
               <p className="mt-1 text-sm leading-6 text-[#334139]">
-                {order.shippingAddress.addressLine}, {order.shippingAddress.area},{" "}
-                {order.shippingAddress.district}, {order.shippingAddress.division}
+                {order.shippingAddress.addressLine}
+                {order.shippingAddress.areaName ? `, ${order.shippingAddress.areaName}` : ""}
+                {order.shippingAddress.upazilaName ? `, ${order.shippingAddress.upazilaName}` : ""}
+                {order.shippingAddress.districtName
+                  ? `, ${order.shippingAddress.districtName}`
+                  : ""}
+                {order.shippingAddress.divisionName
+                  ? `, ${order.shippingAddress.divisionName}`
+                  : ""}
                 {order.shippingAddress.postalCode ? ` - ${order.shippingAddress.postalCode}` : ""}
               </p>
             </div>
           </div>
         </section>
 
-        {/* ======================================================
-            DELIVERY INFORMATION
-            ====================================================== */}
+        {/* DELIVERY INFORMATION */}
 
         <section className="mt-6 rounded-2xl border border-[#E8ECE8] bg-white p-5 sm:p-6">
           <h2 className="text-base font-semibold text-[#1F2923]">Delivery Information</h2>
 
-          <div className="mt-4 grid gap-5 sm:grid-cols-2">
-            <div>
-              <p className="text-xs text-[#8A968F]">Estimated Delivery</p>
+          {isTrackingLoading ? (
+            <div className="mt-4 grid gap-4 sm:grid-cols-2">
+              {[1, 2, 3, 4].map((item) => (
+                <div key={item} className="animate-pulse rounded-xl bg-[#F8FBF9] p-4">
+                  <div className="h-3 w-28 rounded bg-[#E8ECE8]" />
 
-              <p className="mt-1 text-sm font-medium text-[#334139]">
-                {order.estimatedDeliveryDays}
-              </p>
+                  <div className="mt-2 h-4 w-40 rounded bg-[#EEF2EF]" />
+                </div>
+              ))}
             </div>
+          ) : tracking ? (
+            <div className="mt-4 grid gap-5 sm:grid-cols-2">
+              {/* ORDER STATUS */}
 
-            <div>
-              <p className="text-xs text-[#8A968F]">Order Status</p>
+              <div>
+                <p className="text-xs text-[#8A968F]">Order Status</p>
 
-              <p className="mt-1 text-sm font-medium text-[#334139]">
-                {formatStatus(order.status)}
-              </p>
-            </div>
+                <p className="mt-1 text-sm font-medium text-[#334139]">
+                  {formatStatus(tracking.status)}
+                </p>
+              </div>
 
-            {order.carrier && (
+              {/* CARRIER */}
+
               <div>
                 <p className="text-xs text-[#8A968F]">Carrier</p>
 
-                <p className="mt-1 text-sm font-medium text-[#334139]">{order.carrier}</p>
+                <p className="mt-1 text-sm font-medium text-[#334139]">
+                  {tracking.carrier ?? "Not assigned yet"}
+                </p>
               </div>
-            )}
 
-            {order.trackingNumber && (
+              {/* TRACKING NUMBER */}
+
               <div>
                 <p className="text-xs text-[#8A968F]">Tracking Number</p>
 
                 <p className="mt-1 break-all text-sm font-medium text-[#334139]">
-                  {order.trackingNumber}
+                  {tracking.trackingNumber ?? "Not available yet"}
                 </p>
               </div>
-            )}
 
-            {order.estimatedDeliveryDate && (
+              {/* ESTIMATED DELIVERY DATE */}
+
               <div>
                 <p className="text-xs text-[#8A968F]">Estimated Delivery Date</p>
 
                 <p className="mt-1 text-sm font-medium text-[#334139]">
-                  {formatDate(order.estimatedDeliveryDate)}
+                  {tracking.estimatedDeliveryDate
+                    ? formatDate(tracking.estimatedDeliveryDate)
+                    : "Not available yet"}
                 </p>
               </div>
-            )}
-          </div>
+
+              {/* SHIPMENT NOT ASSIGNED MESSAGE */}
+
+              {!tracking.trackingNumber && !tracking.carrier && !tracking.estimatedDeliveryDate && (
+                <div className="sm:col-span-2 rounded-xl bg-[#F8FBF9] p-4">
+                  <p className="text-sm font-medium text-[#334139]">Shipment not assigned yet.</p>
+
+                  <p className="mt-1 text-xs leading-5 text-[#7A8A80]">
+                    Tracking information and estimated delivery date will appear here once your
+                    shipment is assigned.
+                  </p>
+                </div>
+              )}
+            </div>
+          ) : (
+            <div className="mt-4 rounded-xl bg-[#F8FBF9] p-4">
+              <p className="text-sm font-medium text-[#334139]">
+                Delivery information is not available yet.
+              </p>
+
+              <p className="mt-1 text-xs leading-5 text-[#7A8A80]">
+                Tracking information will appear here once the shipment is assigned and available.
+              </p>
+            </div>
+          )}
         </section>
 
-        {/* ======================================================
-            ORDER TRACKING
-            ====================================================== */}
+        {/* ORDER TRACKING */}
 
         <div className="mt-6">
           <OrderTracking orderId={id} />
         </div>
 
-        {/* ======================================================
-            CANCEL ORDER
-            ====================================================== */}
+        {/* CANCEL ORDER */}
 
         {order.status === "pending" && (
           <div className="mt-6 flex justify-end">
@@ -712,9 +888,7 @@ export default function OrderDetailsPage({ params }: OrderDetailsPageProps) {
           </div>
         )}
 
-        {/* ======================================================
-            CANCEL ERROR
-            ====================================================== */}
+        {/* CANCEL ERROR */}
 
         {cancelError && (
           <div className="mt-4 flex justify-end">
@@ -725,9 +899,7 @@ export default function OrderDetailsPage({ params }: OrderDetailsPageProps) {
         )}
       </main>
 
-      {/* ========================================================
-          CANCEL CONFIRMATION MODAL
-          ======================================================== */}
+      {/* CANCEL CONFIRMATION MODAL */}
 
       {showCancelModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4">

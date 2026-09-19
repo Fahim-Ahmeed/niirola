@@ -1,6 +1,7 @@
 import { Request, Response, NextFunction } from 'express';
 import { ZodError } from 'zod';
 import multer from 'multer';
+
 import { sendError } from '../utils/response';
 
 const errorStatusMap: Record<string, number> = {
@@ -70,6 +71,15 @@ const errorStatusMap: Record<string, number> = {
   INVALID_ADDRESS_ID: 400,
   ADDRESS_NOT_FOUND: 404,
   DEFAULT_ADDRESS_REQUIRED: 400,
+
+  // Location hierarchy validation
+  AREA_REQUIRED_FOR_UPAZILA: 400,
+  AREA_NOT_ALLOWED_FOR_THANA: 400,
+  AREA_NOT_FOUND: 404,
+  PARENT_LOCATION_NOT_FOUND: 404,
+  INVALID_AREA_PARENT_LOCATION_TYPE: 400,
+  PARENT_DISTRICT_INACTIVE: 400,
+  PARENT_DIVISION_INACTIVE: 400,
 
   // ============================================================
   // Shipping

@@ -31,6 +31,32 @@ export const paymentMethodSchema = z.enum(['PREPAID', 'COD']);
 export type PaymentMethod = z.infer<typeof paymentMethodSchema>;
 
 /* -------------------------------------------------------------------------- */
+/*                              Payment Status                                */
+/* -------------------------------------------------------------------------- */
+
+export const paymentStatusSchema = z.enum(['pending', 'paid', 'failed', 'cancelled', 'refunded']);
+
+export type PaymentStatus = z.infer<typeof paymentStatusSchema>;
+
+/* -------------------------------------------------------------------------- */
+/*                             Shipment Status                                */
+/* -------------------------------------------------------------------------- */
+
+export const shipmentStatusSchema = z.enum([
+  'pending',
+  'created',
+  'picked_up',
+  'in_transit',
+  'out_for_delivery',
+  'delivered',
+  'cancelled',
+  'returned',
+  'failed',
+]);
+
+export type ShipmentStatus = z.infer<typeof shipmentStatusSchema>;
+
+/* -------------------------------------------------------------------------- */
 /*                          Order Item Component                              */
 /*                                                                            */
 /* NOTE:                                                                      */
@@ -251,6 +277,37 @@ export const updateOrderStatusValidator = z.object({
 });
 
 export type UpdateOrderStatusInput = z.infer<typeof updateOrderStatusValidator>;
+
+/* -------------------------------------------------------------------------- */
+/*                         Admin Order List Query                             */
+/* -------------------------------------------------------------------------- */
+
+export const adminOrderQueryValidator = z.object({
+  page: z.coerce
+    .number()
+    .int('Page must be an integer')
+    .min(1, 'Page must be at least 1')
+    .default(1),
+
+  limit: z.coerce
+    .number()
+    .int('Limit must be an integer')
+    .min(1, 'Limit must be at least 1')
+    .max(100, 'Limit cannot exceed 100')
+    .default(20),
+
+  status: orderStatusSchema.optional(),
+
+  paymentMethod: paymentMethodSchema.optional(),
+
+  paymentStatus: paymentStatusSchema.optional(),
+
+  shipmentStatus: shipmentStatusSchema.optional(),
+
+  search: z.string().trim().max(200).optional(),
+});
+
+export type AdminOrderQueryInput = z.infer<typeof adminOrderQueryValidator>;
 
 /* -------------------------------------------------------------------------- */
 /*                              Cancel Order                                  */

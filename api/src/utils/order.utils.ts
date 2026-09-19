@@ -4,18 +4,32 @@ import { OrderStatus } from '../validators/order.validators';
  * ============================================================
  * VALID ORDER STATUS TRANSITIONS
  * ============================================================
+ *
+ * Order status is intentionally separated from shipment
+ * lifecycle.
+ *
+ * Shipment-driven statuses:
+ *
+ *   shipped
+ *   out_for_delivery
+ *   delivered
+ *
+ * are not manually reachable through the generic
+ * updateOrderStatus() flow.
+ *
+ * They are updated by shipment lifecycle synchronization.
  */
 
 const allowedTransitions: Record<OrderStatus, OrderStatus[]> = {
   pending: ['cancelled'],
 
-  confirmed: ['processing', 'cancelled'],
+  confirmed: ['processing'],
 
-  processing: ['shipped', 'cancelled'],
+  processing: [],
 
-  shipped: ['out_for_delivery'],
+  shipped: [],
 
-  out_for_delivery: ['delivered'],
+  out_for_delivery: [],
 
   delivered: [],
 

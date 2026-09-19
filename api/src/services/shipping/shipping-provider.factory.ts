@@ -1,56 +1,32 @@
 import type { CourierProviderCode } from '../../types/shipping.types';
 
-import type { ShippingProvider } from './shipping-provider';
+import type { ShippingProvider, ShippingProviderConfig } from './shipping-provider';
 
 import { PathaoAdapter } from './providers/pathao/pathao.adapter';
 
-/**
- * Shipping Provider Factory
- *
- * Only providers with an implemented adapter should be
- * registered here.
- *
- * Future providers:
- * - STEADFAST
- * - REDX
- * - PAPERFLY
- *
- * can be added once their adapters are implemented.
- */
 class ShippingProviderFactory {
-  private readonly providers: Map<CourierProviderCode, ShippingProvider>;
+  private readonly registeredProviders = new Set<CourierProviderCode>(['PATHAO']);
 
-  constructor() {
-    this.providers = new Map<CourierProviderCode, ShippingProvider>([
-      ['PATHAO', new PathaoAdapter()],
-    ]);
-  }
-
-  /**
-   * Resolve a shipping provider adapter by provider code.
-   */
-  getProvider(providerCode: CourierProviderCode): ShippingProvider {
-    const provider = this.providers.get(providerCode);
-
-    if (!provider) {
+  getProvider(providerCode: CourierProviderCode, config: ShippingProviderConfig): ShippingProvider {
+    if (!this.registeredProviders.has(providerCode)) {
       throw new Error(`Shipping provider adapter not found for ${providerCode}`);
     }
 
-    return provider;
+    switch (providerCode) {
+      case 'PATHAO':
+        return new PathaoAdapter(config);
+
+      default:
+        throw new Error(`Shipping provider adapter not found for ${providerCode}`);
+    }
   }
 
-  /**
-   * Check whether an adapter is registered.
-   */
   hasProvider(providerCode: CourierProviderCode): boolean {
-    return this.providers.has(providerCode);
+    return this.registeredProviders.has(providerCode);
   }
 
-  /**
-   * Return all registered provider codes.
-   */
   getProviderCodes(): CourierProviderCode[] {
-    return Array.from(this.providers.keys());
+    return Array.from(this.registeredProviders);
   }
 }
 

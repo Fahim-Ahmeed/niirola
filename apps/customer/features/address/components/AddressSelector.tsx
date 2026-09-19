@@ -12,6 +12,10 @@ interface AddressSelectorProps {
   isLoading?: boolean;
 }
 
+const getParentLocationLabel = (type: Address["parentLocationType"]) => {
+  return type === "UPAZILA" ? "Upazila" : "Thana";
+};
+
 export default function AddressSelector({
   addresses,
   selectedAddressId,
@@ -62,6 +66,8 @@ export default function AddressSelector({
         <div className="mt-5 grid gap-4 sm:grid-cols-2">
           {addresses.map((address) => {
             const isSelected = selectedAddressId === address._id;
+
+            const parentLocationLabel = getParentLocationLabel(address.parentLocationType);
 
             return (
               <button
@@ -138,8 +144,15 @@ export default function AddressSelector({
 
                 {/* ADDRESS */}
 
-                <p className="mt-2 text-xs leading-5 text-[#7A8A80]">
-                  {address.addressLine}, {address.area}, {address.district}, {address.division}
+                <p className="mt-2 text-xs leading-5 text-[#7A8A80]">{address.addressLine}</p>
+
+                {/* LOCATION */}
+
+                <p className="mt-1 text-xs leading-5 text-[#7A8A80]">
+                  {address.areaName && <>{address.areaName}, </>}
+                  {address.parentLocationName}
+                  <span className="text-[#9AA59E]"> ({parentLocationLabel})</span>,{" "}
+                  {address.districtName}
                   {address.postalCode ? ` - ${address.postalCode}` : ""}
                 </p>
               </button>
@@ -157,6 +170,7 @@ export default function AddressSelector({
           mt-4
           flex
           w-full
+          cursor-pointer
           items-center
           justify-center
           gap-2

@@ -17,6 +17,10 @@ interface AddressListProps {
   isSettingDefault?: boolean;
 }
 
+const getParentLocationLabel = (type: Address["parentLocationType"]) => {
+  return type === "UPAZILA" ? "Upazila" : "Thana";
+};
+
 export default function AddressList({
   addresses,
   selectedAddressId,
@@ -179,6 +183,7 @@ export default function AddressList({
             <Plus size={16} strokeWidth={1.8} />
 
             <span className="hidden sm:inline">Add New</span>
+
             <span className="sm:hidden">Add</span>
           </button>
         )}
@@ -189,6 +194,8 @@ export default function AddressList({
       <div className="mt-5 space-y-3">
         {addresses.map((address) => {
           const isSelected = selectedId === address._id;
+
+          const parentLocationLabel = getParentLocationLabel(address.parentLocationType);
 
           return (
             <div
@@ -236,6 +243,8 @@ export default function AddressList({
                   {/* ADDRESS DETAILS */}
 
                   <div className="min-w-0 flex-1">
+                    {/* NAME + BADGES */}
+
                     <div className="flex flex-wrap items-center gap-2">
                       <h3 className="text-sm font-semibold text-[#1F2923]">
                         {address.firstName} {address.lastName}
@@ -253,14 +262,41 @@ export default function AddressList({
                       )}
                     </div>
 
+                    {/* PHONE */}
+
                     <p className="mt-1 text-sm text-[#55655B]">{address.phone}</p>
+
+                    {/* ADDRESS LINE */}
 
                     <p className="mt-2 text-sm leading-5 text-[#6F8075]">{address.addressLine}</p>
 
-                    <p className="mt-0.5 text-sm leading-5 text-[#6F8075]">
-                      {address.area}, {address.district}, {address.division}
-                      {address.postalCode ? ` - ${address.postalCode}` : ""}
-                    </p>
+                    {/* LOCATION */}
+
+                    <div className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-sm leading-5 text-[#6F8075]">
+                      {address.areaName && (
+                        <>
+                          <span>{address.areaName}</span>
+
+                          <span aria-hidden="true">,</span>
+                        </>
+                      )}
+
+                      <span>{address.parentLocationName}</span>
+
+                      <span className="text-xs text-[#9AA59E]">({parentLocationLabel})</span>
+
+                      <span aria-hidden="true">,</span>
+
+                      <span>{address.districtName}</span>
+
+                      {address.postalCode && (
+                        <>
+                          <span aria-hidden="true">,</span>
+
+                          <span>{address.postalCode}</span>
+                        </>
+                      )}
+                    </div>
                   </div>
                 </div>
               </button>
@@ -295,18 +331,18 @@ export default function AddressList({
                     onClick={() => onSetDefault(address._id)}
                     disabled={isSettingDefault}
                     className="
-                      inline-flex
-                      cursor-pointer
-                      items-center
-                      gap-1.5
-                      text-xs
-                      font-medium
-                      text-[#6F8075]
-                      transition-colors
-                      hover:text-[#2F6B4F]
-                      disabled:cursor-not-allowed
-                      disabled:opacity-50
-                    "
+                        inline-flex
+                        cursor-pointer
+                        items-center
+                        gap-1.5
+                        text-xs
+                        font-medium
+                        text-[#6F8075]
+                        transition-colors
+                        hover:text-[#2F6B4F]
+                        disabled:cursor-not-allowed
+                        disabled:opacity-50
+                      "
                   >
                     <Star size={14} strokeWidth={1.8} />
 

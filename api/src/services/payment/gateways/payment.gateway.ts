@@ -1,8 +1,9 @@
-export type PaymentGatewayName = 'sslcommerz' | 'stripe';
+export type PaymentGatewayName = 'sslcommerz' | 'bkash';
 
 export interface PaymentInitInput {
   paymentId: string;
   orderId: string;
+
   amount: number;
   currency: string;
 

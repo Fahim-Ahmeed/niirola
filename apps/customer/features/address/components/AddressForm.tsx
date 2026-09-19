@@ -3,6 +3,12 @@
 import { FormEvent, useState } from "react";
 import { X } from "lucide-react";
 
+import {
+  useGetAllDistrictsQuery,
+  useGetAreasQuery,
+  useGetDistrictLocationsQuery,
+} from "@/features/location/api/locationApi";
+
 import type {
   Address,
   AddressLabel,
@@ -12,34 +18,47 @@ import type {
 
 interface AddressFormProps {
   onSubmit: (data: CreateAddressPayload | UpdateAddressPayload) => Promise<void>;
+
   onCancel: () => void;
+
   isSubmitting?: boolean;
+
   editingAddress?: Address | null;
 }
 
 interface FormState {
   firstName: string;
   lastName: string;
+  email: string;
   phone: string;
-  division: string;
+
   district: string;
+  parentLocation: string;
   area: string;
+
   addressLine: string;
   postalCode: string;
+
   label: AddressLabel;
+
   isDefault: boolean;
 }
 
 const initialForm: FormState = {
   firstName: "",
   lastName: "",
+  email: "",
   phone: "",
-  division: "",
+
   district: "",
+  parentLocation: "",
   area: "",
+
   addressLine: "",
   postalCode: "",
+
   label: "Home",
+
   isDefault: false,
 };
 
@@ -51,18 +70,41 @@ function getInitialForm(editingAddress?: Address | null): FormState {
   return {
     firstName: editingAddress.firstName,
     lastName: editingAddress.lastName,
+    email: editingAddress.email,
     phone: editingAddress.phone,
-    division: editingAddress.division,
+
     district: editingAddress.district,
-    area: editingAddress.area,
+    parentLocation: editingAddress.parentLocation,
+    area: editingAddress.area ?? "",
+
     addressLine: editingAddress.addressLine,
     postalCode: editingAddress.postalCode ?? "",
+
     label: editingAddress.label,
+
     isDefault: editingAddress.isDefault,
   };
 }
 
-export default function AddressForm({
+/*
+ * ==========================================
+ * ADDRESS FORM WRAPPER
+ * ==========================================
+ */
+
+export default function AddressForm(props: AddressFormProps) {
+  const { editingAddress = null } = props;
+
+  return <AddressFormContent key={editingAddress?._id ?? "new-address"} {...props} />;
+}
+
+/*
+ * ==========================================
+ * ADDRESS FORM CONTENT
+ * ==========================================
+ */
+
+function AddressFormContent({
   onSubmit,
   onCancel,
   isSubmitting = false,
@@ -74,6 +116,79 @@ export default function AddressForm({
 
   /*
    * ==========================================
+   * LOCATION QUERIES
+   * ==========================================
+   */
+
+  const {
+    data: districtsResponse,
+    isLoading: isDistrictsLoading,
+    isError: isDistrictsError,
+  } = useGetAllDistrictsQuery();
+
+  const {
+    data: districtLocationsResponse,
+    isLoading: isDistrictLocationsLoading,
+    isError: isDistrictLocationsError,
+  } = useGetDistrictLocationsQuery(form.district, {
+    skip: !form.district,
+  });
+
+  const districts = districtsResponse?.data ?? [];
+
+  const upazilas = districtLocationsResponse?.data?.upazilas ?? [];
+
+  const thanas = districtLocationsResponse?.data?.thanas ?? [];
+
+  const locations = [
+    ...upazilas.map((location) => ({
+      ...location,
+      type: "UPAZILA" as const,
+    })),
+
+    ...thanas.map((location) => ({
+      ...location,
+      type: "THANA" as const,
+    })),
+  ].sort((a, b) => a.name.localeCompare(b.name));
+
+  const selectedLocation = locations.find((location) => location._id === form.parentLocation);
+
+  const selectedLocationType = selectedLocation?.type ?? "";
+
+  /*
+   * ==========================================
+   * AREAS
+   * ==========================================
+   */
+
+  const {
+    data: areasResponse,
+    isLoading: isAreasLoading,
+    isError: isAreasError,
+  } = useGetAreasQuery(form.parentLocation, {
+    skip: !form.parentLocation || selectedLocationType !== "UPAZILA",
+  });
+
+  const areas = areasResponse?.data ?? [];
+
+  /*
+   * ==========================================
+   * DEFAULT ADDRESS STATE
+   * ==========================================
+   *
+   * Existing default addresses cannot be
+   * changed to non-default through the normal
+   * address edit flow.
+   *
+   * Default switching is handled separately
+   * through PATCH /addresses/:id/default.
+   */
+
+  const isEditingDefaultAddress = Boolean(editingAddress?.isDefault);
+
+  /*
+   * ==========================================
    * UPDATE FIELD
    * ==========================================
    */
@@ -82,6 +197,33 @@ export default function AddressForm({
     setForm((current) => ({
       ...current,
       [field]: value,
+    }));
+
+    setError("");
+  };
+
+  /*
+   * ==========================================
+   * LOCATION CHANGE HANDLERS
+   * ==========================================
+   */
+
+  const handleDistrictChange = (districtId: string) => {
+    setForm((current) => ({
+      ...current,
+      district: districtId,
+      parentLocation: "",
+      area: "",
+    }));
+
+    setError("");
+  };
+
+  const handleParentLocationChange = (parentLocationId: string) => {
+    setForm((current) => ({
+      ...current,
+      parentLocation: parentLocationId,
+      area: "",
     }));
 
     setError("");
@@ -101,34 +243,181 @@ export default function AddressForm({
     if (
       !form.firstName.trim() ||
       !form.lastName.trim() ||
+      !form.email.trim() ||
       !form.phone.trim() ||
-      !form.division.trim() ||
-      !form.district.trim() ||
-      !form.area.trim() ||
+      !form.district ||
+      !form.parentLocation ||
       !form.addressLine.trim()
     ) {
       setError("Please fill in all required fields.");
+
+      return;
+    }
+
+    /*
+     * UPAZILA requires Area.
+     */
+
+    if (selectedLocationType === "UPAZILA" && !form.area) {
+      setError("Please select your area.");
+
       return;
     }
 
     try {
-      await onSubmit({
+      /*
+       * ==========================================
+       * CREATE
+       * ==========================================
+       */
+
+      if (!editingAddress) {
+        const payload: CreateAddressPayload = {
+          firstName: form.firstName.trim(),
+
+          lastName: form.lastName.trim(),
+
+          email: form.email.trim().toLowerCase(),
+
+          phone: form.phone.trim(),
+
+          district: form.district,
+
+          parentLocation: form.parentLocation,
+
+          ...(selectedLocationType === "UPAZILA"
+            ? {
+                area: form.area,
+              }
+            : {}),
+
+          addressLine: form.addressLine.trim(),
+
+          postalCode: form.postalCode.trim() || undefined,
+
+          label: form.label,
+
+          isDefault: form.isDefault,
+        };
+
+        await onSubmit(payload);
+
+        return;
+      }
+
+      /*
+       * ==========================================
+       * UPDATE
+       * ==========================================
+       *
+       * IMPORTANT:
+       *
+       * Do NOT send isDefault when the current
+       * default state is unchanged.
+       *
+       * This prevents:
+       *
+       * DEFAULT_ADDRESS_REQUIRED
+       *
+       * when simply editing an existing address.
+       */
+
+      const payload: UpdateAddressPayload = {
         firstName: form.firstName.trim(),
+
         lastName: form.lastName.trim(),
+
+        email: form.email.trim().toLowerCase(),
+
         phone: form.phone.trim(),
-        division: form.division.trim(),
-        district: form.district.trim(),
-        area: form.area.trim(),
+
+        district: form.district,
+
+        parentLocation: form.parentLocation,
+
+        ...(selectedLocationType === "UPAZILA"
+          ? {
+              area: form.area,
+            }
+          : {}),
+
         addressLine: form.addressLine.trim(),
+
         postalCode: form.postalCode.trim() || undefined,
+
         label: form.label,
-        isDefault: form.isDefault,
-      });
+      };
+
+      /*
+       * Only send isDefault when changing a
+       * non-default address into the default one.
+       *
+       * Unsetting the current default is not
+       * supported through this update flow.
+       */
+
+      if (!editingAddress.isDefault && form.isDefault) {
+        payload.isDefault = true;
+      }
+
+      await onSubmit(payload);
     } catch (submitError) {
       console.error("Failed to save address:", submitError);
+
       setError("Unable to save address. Please try again.");
     }
   };
+
+  /*
+   * ==========================================
+   * SELECT CLASS
+   * ==========================================
+   */
+
+  const selectClassName = `
+    mt-2
+    h-11
+    w-full
+    rounded-xl
+    border
+    border-[#D4DCD6]
+    bg-white
+    px-3.5
+    text-sm
+    text-[#1F2923]
+    outline-none
+    transition-colors
+    focus:border-[#2F6B4F]
+    disabled:cursor-not-allowed
+    disabled:bg-[#F3F6F4]
+    disabled:text-[#9AA59E]
+  `;
+
+  const inputClassName = `
+    mt-2
+    h-11
+    w-full
+    rounded-xl
+    border
+    border-[#D4DCD6]
+    bg-white
+    px-3.5
+    text-sm
+    text-[#1F2923]
+    outline-none
+    transition-colors
+    placeholder:text-[#A0ACA4]
+    focus:border-[#2F6B4F]
+    disabled:bg-[#F3F6F4]
+  `;
+
+  /*
+   * ==========================================
+   * LOCATION ERROR
+   * ==========================================
+   */
+
+  const locationError = isDistrictsError || isDistrictLocationsError || isAreasError;
 
   return (
     <section className="rounded-2xl border border-[#E8ECE8] bg-white p-5 sm:p-6">
@@ -191,23 +480,7 @@ export default function AddressForm({
               onChange={(event) => updateField("firstName", event.target.value)}
               disabled={isSubmitting}
               placeholder="First name"
-              className="
-                mt-2
-                h-11
-                w-full
-                rounded-xl
-                border
-                border-[#D4DCD6]
-                bg-white
-                px-3.5
-                text-sm
-                text-[#1F2923]
-                outline-none
-                transition-colors
-                placeholder:text-[#A0ACA4]
-                focus:border-[#2F6B4F]
-                disabled:bg-[#F3F6F4]
-              "
+              className={inputClassName}
             />
           </div>
 
@@ -223,25 +496,27 @@ export default function AddressForm({
               onChange={(event) => updateField("lastName", event.target.value)}
               disabled={isSubmitting}
               placeholder="Last name"
-              className="
-                mt-2
-                h-11
-                w-full
-                rounded-xl
-                border
-                border-[#D4DCD6]
-                bg-white
-                px-3.5
-                text-sm
-                text-[#1F2923]
-                outline-none
-                transition-colors
-                placeholder:text-[#A0ACA4]
-                focus:border-[#2F6B4F]
-                disabled:bg-[#F3F6F4]
-              "
+              className={inputClassName}
             />
           </div>
+        </div>
+
+        {/* EMAIL */}
+
+        <div>
+          <label htmlFor="email" className="text-sm font-medium text-[#334139]">
+            Email Address
+          </label>
+
+          <input
+            id="email"
+            type="email"
+            value={form.email}
+            onChange={(event) => updateField("email", event.target.value)}
+            disabled={isSubmitting}
+            placeholder="you@example.com"
+            className={inputClassName}
+          />
         </div>
 
         {/* PHONE */}
@@ -258,126 +533,110 @@ export default function AddressForm({
             onChange={(event) => updateField("phone", event.target.value)}
             disabled={isSubmitting}
             placeholder="01XXXXXXXXX"
-            className="
-              mt-2
-              h-11
-              w-full
-              rounded-xl
-              border
-              border-[#D4DCD6]
-              bg-white
-              px-3.5
-              text-sm
-              text-[#1F2923]
-              outline-none
-              transition-colors
-              placeholder:text-[#A0ACA4]
-              focus:border-[#2F6B4F]
-              disabled:bg-[#F3F6F4]
-            "
+            className={inputClassName}
           />
         </div>
 
         {/* LOCATION */}
 
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div>
-            <label htmlFor="division" className="text-sm font-medium text-[#334139]">
-              Division
-            </label>
-
-            <input
-              id="division"
-              type="text"
-              value={form.division}
-              onChange={(event) => updateField("division", event.target.value)}
-              disabled={isSubmitting}
-              placeholder="e.g. Dhaka"
-              className="
-                mt-2
-                h-11
-                w-full
-                rounded-xl
-                border
-                border-[#D4DCD6]
-                bg-white
-                px-3.5
-                text-sm
-                text-[#1F2923]
-                outline-none
-                transition-colors
-                placeholder:text-[#A0ACA4]
-                focus:border-[#2F6B4F]
-                disabled:bg-[#F3F6F4]
-              "
-            />
-          </div>
-
-          <div>
-            <label htmlFor="district" className="text-sm font-medium text-[#334139]">
-              District
-            </label>
-
-            <input
-              id="district"
-              type="text"
-              value={form.district}
-              onChange={(event) => updateField("district", event.target.value)}
-              disabled={isSubmitting}
-              placeholder="e.g. Dhaka"
-              className="
-                mt-2
-                h-11
-                w-full
-                rounded-xl
-                border
-                border-[#D4DCD6]
-                bg-white
-                px-3.5
-                text-sm
-                text-[#1F2923]
-                outline-none
-                transition-colors
-                placeholder:text-[#A0ACA4]
-                focus:border-[#2F6B4F]
-                disabled:bg-[#F3F6F4]
-              "
-            />
-          </div>
-        </div>
-
-        {/* AREA */}
-
         <div>
-          <label htmlFor="area" className="text-sm font-medium text-[#334139]">
-            Area
-          </label>
+          <div className="mb-3">
+            <p className="text-sm font-medium text-[#334139]">Delivery Location</p>
 
-          <input
-            id="area"
-            type="text"
-            value={form.area}
-            onChange={(event) => updateField("area", event.target.value)}
-            disabled={isSubmitting}
-            placeholder="e.g. Mirpur"
-            className="
-              mt-2
-              h-11
-              w-full
-              rounded-xl
-              border
-              border-[#D4DCD6]
-              bg-white
-              px-3.5
-              text-sm
-              text-[#1F2923]
-              outline-none
-              transition-colors
-              placeholder:text-[#A0ACA4]
-              focus:border-[#2F6B4F]
-              disabled:bg-[#F3F6F4]
-            "
-          />
+            <p className="mt-1 text-xs text-[#7A8A80]">
+              Select your district and delivery location.
+            </p>
+          </div>
+
+          <div className="space-y-4">
+            {/* DISTRICT */}
+
+            <div>
+              <label htmlFor="district" className="text-sm font-medium text-[#334139]">
+                District
+              </label>
+
+              <select
+                id="district"
+                value={form.district}
+                onChange={(event) => handleDistrictChange(event.target.value)}
+                disabled={isSubmitting || isDistrictsLoading}
+                className={selectClassName}
+              >
+                <option value="">
+                  {isDistrictsLoading ? "Loading districts..." : "Select district"}
+                </option>
+
+                {districts.map((district) => (
+                  <option key={district._id} value={district._id}>
+                    {district.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {/* LOCATION */}
+
+            <div>
+              <label htmlFor="parentLocation" className="text-sm font-medium text-[#334139]">
+                Upazila / Thana
+              </label>
+
+              <select
+                id="parentLocation"
+                value={form.parentLocation}
+                onChange={(event) => handleParentLocationChange(event.target.value)}
+                disabled={isSubmitting || !form.district || isDistrictLocationsLoading}
+                className={selectClassName}
+              >
+                <option value="">
+                  {!form.district
+                    ? "Select district first"
+                    : isDistrictLocationsLoading
+                      ? "Loading locations..."
+                      : "Select upazila or thana"}
+                </option>
+
+                {locations.map((location) => (
+                  <option key={location._id} value={location._id}>
+                    {location.name} — {location.type === "UPAZILA" ? "Upazila" : "Thana"}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {/* AREA */}
+
+            {selectedLocationType === "UPAZILA" && (
+              <div>
+                <label htmlFor="area" className="text-sm font-medium text-[#334139]">
+                  Area
+                </label>
+
+                <select
+                  id="area"
+                  value={form.area}
+                  onChange={(event) => updateField("area", event.target.value)}
+                  disabled={isSubmitting || !form.parentLocation || isAreasLoading}
+                  className={selectClassName}
+                >
+                  <option value="">{isAreasLoading ? "Loading areas..." : "Select area"}</option>
+
+                  {areas.map((area) => (
+                    <option key={area._id} value={area._id}>
+                      {area.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+          </div>
+
+          {locationError && (
+            <p className="mt-3 rounded-xl bg-[#FDF0EF] px-4 py-3 text-sm text-[#B44A43]">
+              Unable to load location information. Please try again.
+            </p>
+          )}
         </div>
 
         {/* ADDRESS */}
@@ -393,7 +652,11 @@ export default function AddressForm({
             onChange={(event) => updateField("addressLine", event.target.value)}
             disabled={isSubmitting}
             rows={3}
-            placeholder="House, road, apartment, floor, etc."
+            placeholder={
+              selectedLocationType === "THANA"
+                ? "House, road, apartment, floor, landmark, etc."
+                : "House, road, apartment, floor, etc."
+            }
             className="
               mt-2
               w-full
@@ -414,6 +677,12 @@ export default function AddressForm({
               disabled:bg-[#F3F6F4]
             "
           />
+
+          {selectedLocationType === "THANA" && (
+            <p className="mt-1.5 text-xs text-[#7A8A80]">
+              Include your detailed locality, road, landmark, or other useful delivery details.
+            </p>
+          )}
         </div>
 
         {/* POSTAL CODE */}
@@ -431,23 +700,7 @@ export default function AddressForm({
             onChange={(event) => updateField("postalCode", event.target.value)}
             disabled={isSubmitting}
             placeholder="Postal code"
-            className="
-              mt-2
-              h-11
-              w-full
-              rounded-xl
-              border
-              border-[#D4DCD6]
-              bg-white
-              px-3.5
-              text-sm
-              text-[#1F2923]
-              outline-none
-              transition-colors
-              placeholder:text-[#A0ACA4]
-              focus:border-[#2F6B4F]
-              disabled:bg-[#F3F6F4]
-            "
+            className={inputClassName}
           />
         </div>
 
@@ -475,6 +728,8 @@ export default function AddressForm({
                     text-sm
                     font-medium
                     transition-colors
+                    disabled:cursor-not-allowed
+                    disabled:opacity-50
                     ${
                       isSelected
                         ? "border-[#2F6B4F] bg-[#E8F1EC] text-[#2F6B4F]"
@@ -491,13 +746,17 @@ export default function AddressForm({
 
         {/* DEFAULT */}
 
-        <label className="flex cursor-pointer items-start gap-3">
+        <label
+          className={`flex items-start gap-3 ${
+            isEditingDefaultAddress ? "cursor-not-allowed" : "cursor-pointer"
+          }`}
+        >
           <input
             type="checkbox"
             checked={form.isDefault}
             onChange={(event) => updateField("isDefault", event.target.checked)}
-            disabled={isSubmitting}
-            className="mt-0.5 h-4 w-4 cursor-pointer accent-[#2F6B4F]"
+            disabled={isSubmitting || isEditingDefaultAddress}
+            className="mt-0.5 h-4 w-4 cursor-pointer accent-[#2F6B4F] disabled:cursor-not-allowed"
           />
 
           <span>
@@ -506,7 +765,9 @@ export default function AddressForm({
             </span>
 
             <span className="mt-0.5 block text-xs text-[#7A8A80]">
-              This address will be selected automatically next time.
+              {isEditingDefaultAddress
+                ? "This is your current default address. To change your default address, select another address."
+                : "This address will be selected automatically next time."}
             </span>
           </span>
         </label>

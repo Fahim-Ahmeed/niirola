@@ -1,15 +1,20 @@
 import { Router } from 'express';
 
 import {
+  getAllDistrictsController,
   getAreasController,
+  getDistrictLocationsController,
   getDistrictsController,
   getDivisionsController,
+  getThanasController,
   getUpazilasController,
 } from '../controllers/location.controller';
 
 import {
   getAreasQuerySchema,
+  getDistrictLocationsQuerySchema,
   getDistrictsQuerySchema,
+  getThanasQuerySchema,
   getUpazilasQuerySchema,
 } from '../validators/location.validators';
 
@@ -17,29 +22,49 @@ import { validate } from '../middlewares/validate.middleware';
 
 const router = Router();
 
-/**
- * GET /locations/divisions
- *
- * Returns all active divisions.
- */
+/* -------------------------------------------------------------------------- */
+/*                               Divisions                                    */
+/* -------------------------------------------------------------------------- */
+
 router.get('/divisions', getDivisionsController);
 
-/**
- * GET /locations/districts?divisionId=<divisionId>
- *
- * Returns all active districts under a division.
- */
+/* -------------------------------------------------------------------------- */
+/*                                Districts                                   */
+/* -------------------------------------------------------------------------- */
+
 router.get('/districts', validate(getDistrictsQuerySchema, 'query'), getDistrictsController);
-/**
- * GET /locations/upazilas?districtId=<districtId>
- *
- * Returns all active upazilas under a district.
- */
+
+/* -------------------------------------------------------------------------- */
+/*                         Combined District Locations                        */
+/* -------------------------------------------------------------------------- */
+
+router.get(
+  '/district-locations',
+  validate(getDistrictLocationsQuerySchema, 'query'),
+  getDistrictLocationsController,
+);
+
+/* -------------------------------------------------------------------------- */
+/*                              Upazilas                                      */
+/* -------------------------------------------------------------------------- */
+
 router.get('/upazilas', validate(getUpazilasQuerySchema, 'query'), getUpazilasController);
-/**
- * GET /locations/areas?upazilaId=<upazilaId>
- *
- * Returns all active areas under an upazila.
- */
+
+/* -------------------------------------------------------------------------- */
+/*                                Thanas                                      */
+/* -------------------------------------------------------------------------- */
+
+router.get('/thanas', validate(getThanasQuerySchema, 'query'), getThanasController);
+
+/* -------------------------------------------------------------------------- */
+/*                                  Areas                                     */
+/* -------------------------------------------------------------------------- */
+
 router.get('/areas', validate(getAreasQuerySchema, 'query'), getAreasController);
+
+router.get('/districts', getAllDistrictsController);
+
+router.get('/all-districts', getAllDistrictsController);
+
+router.get('/districts', validate(getDistrictsQuerySchema, 'query'), getDistrictsController);
 export default router;

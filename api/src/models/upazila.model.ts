@@ -21,7 +21,15 @@ const upazilaSchema = new Schema(
       required: true,
       uppercase: true,
       trim: true,
-      maxlength: 20,
+      maxlength: 30,
+    },
+
+    type: {
+      type: String,
+      enum: ['UPAZILA', 'THANA'],
+      required: true,
+      default: 'UPAZILA',
+      index: true,
     },
 
     isActive: {
@@ -40,20 +48,34 @@ const upazilaSchema = new Schema(
 /* -------------------------------------------------------------------------- */
 
 /**
- * An Upazila name only needs to be unique inside its district.
+ * An administrative unit name only needs to be unique
+ * inside its district and type.
+ *
+ * This allows the same name to exist as:
+ *
+ * - an UPAZILA
+ * - a THANA
+ *
+ * inside the same district when necessary.
  */
 upazilaSchema.index(
-  { district: 1, name: 1 },
+  {
+    district: 1,
+    type: 1,
+    name: 1,
+  },
   {
     unique: true,
   },
 );
 
 /**
- * Upazila code is unique globally.
+ * Administrative unit code is globally unique.
  */
 upazilaSchema.index(
-  { code: 1 },
+  {
+    code: 1,
+  },
   {
     unique: true,
   },
@@ -62,10 +84,27 @@ upazilaSchema.index(
 /**
  * Optimized for cascading dropdown:
  *
- * District → active Upazilas → sorted by name
+ * District
+ *   → active administrative units
+ *   → sorted by name
  */
 upazilaSchema.index({
   district: 1,
+  isActive: 1,
+  name: 1,
+});
+
+/**
+ * Optimized for:
+ *
+ * District
+ *   → type
+ *   → active units
+ *   → sorted by name
+ */
+upazilaSchema.index({
+  district: 1,
+  type: 1,
   isActive: 1,
   name: 1,
 });

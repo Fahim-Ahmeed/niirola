@@ -1,126 +1,61 @@
 import { z } from 'zod';
 
-const objectIdSchema = z.string().regex(/^[0-9a-fA-F]{24}$/, 'Invalid ID');
+const environmentSchema = z.enum(['sandbox', 'production']);
 
-/**
- * Provider environment
- */
-export const courierEnvironmentSchema = z.enum(['sandbox', 'production']);
+const logoSchema = z
+  .object({
+    mediaId: z.string().optional(),
+    url: z.string().trim().optional(),
+    publicId: z.string().trim().optional(),
+  })
+  .optional();
 
-export type CourierEnvironment = z.infer<typeof courierEnvironmentSchema>;
+const apiConfigSchema = z
+  .object({
+    baseUrl: z.string().trim().url().optional(),
 
-/**
- * API configuration
- *
- * All fields are optional because different
- * courier providers may use different
- * authentication mechanisms.
- */
-export const courierApiConfigSchema = z.object({
-  baseUrl: z.string().trim().url('Invalid courier API base URL').optional(),
+    apiKey: z.string().trim().optional(),
 
-  apiKey: z.string().trim().min(1).optional(),
+    apiSecret: z.string().trim().optional(),
 
-  apiSecret: z.string().trim().min(1).optional(),
+    username: z.string().trim().optional(),
 
-  username: z.string().trim().min(1).optional(),
+    password: z.string().trim().optional(),
 
-  password: z.string().trim().min(1).optional(),
+    clientId: z.string().trim().optional(),
 
-  storeId: z.string().trim().min(1).optional(),
+    clientSecret: z.string().trim().optional(),
 
-  environment: courierEnvironmentSchema.default('sandbox'),
+    accessToken: z.string().trim().optional(),
+
+    storeId: z.string().trim().optional(),
+
+    environment: environmentSchema.optional(),
+  })
+  .optional();
+
+const settingsSchema = z.record(z.string(), z.unknown()).optional();
+
+/* -------------------------------------------------------------------------- */
+/*                                ID Validator                                */
+/* -------------------------------------------------------------------------- */
+
+export const courierProviderIdValidator = z.object({
+  id: z.string().trim().min(1, 'Courier provider ID is required'),
 });
 
-export type CourierApiConfigInput = z.infer<typeof courierApiConfigSchema>;
+/* -------------------------------------------------------------------------- */
+/*                           Create Courier Provider                          */
+/* -------------------------------------------------------------------------- */
 
-/**
- * Provider logo
- */
-export const courierProviderLogoSchema = z.object({
-  mediaId: objectIdSchema.optional(),
+export const createCourierProviderSchema = z.object({
+  name: z.string().trim().min(1, 'Courier provider name is required').max(100),
 
-  url: z.string().trim().url('Invalid logo URL').optional(),
-
-  publicId: z.string().trim().min(1).optional(),
-});
-
-export type CourierProviderLogoInput = z.infer<typeof courierProviderLogoSchema>;
-
-/**
- * Provider settings
- *
- * Provider-specific configuration is intentionally
- * flexible because every courier may expose
- * different operational settings.
- */
-export const courierProviderSettingsSchema = z.record(z.string(), z.unknown());
-
-export type CourierProviderSettingsInput = z.infer<typeof courierProviderSettingsSchema>;
-
-/**
- * Create Courier Provider
- */
-export const createCourierProviderValidator = z.object({
-  name: z.string().trim().min(1, 'Provider name is required').max(100),
-
-  code: z
-    .string()
-    .trim()
-    .min(1, 'Provider code is required')
-    .max(50)
-    .regex(
-      /^[A-Za-z0-9_-]+$/,
-      'Provider code can only contain letters, numbers, underscores and hyphens',
-    ),
+  code: z.string().trim().toUpperCase().min(1, 'Courier provider code is required').max(50),
 
   description: z.string().trim().max(500).optional(),
 
-  logo: courierProviderLogoSchema.optional(),
-
-  supportsCOD: z.boolean().default(true),
-
-  supportsTracking: z.boolean().default(true),
-
-  supportsWebhook: z.boolean().default(false),
-
-  priority: z
-    .number()
-    .int('Priority must be an integer')
-    .nonnegative('Priority cannot be negative')
-    .default(0),
-
-  isActive: z.boolean().default(true),
-
-  apiConfig: courierApiConfigSchema.optional(),
-
-  settings: courierProviderSettingsSchema.optional(),
-});
-
-export type CreateCourierProviderInput = z.infer<typeof createCourierProviderValidator>;
-
-/**
- * Update Courier Provider
- *
- * All fields are optional.
- */
-export const updateCourierProviderValidator = z.object({
-  name: z.string().trim().min(1, 'Provider name is required').max(100).optional(),
-
-  code: z
-    .string()
-    .trim()
-    .min(1, 'Provider code is required')
-    .max(50)
-    .regex(
-      /^[A-Za-z0-9_-]+$/,
-      'Provider code can only contain letters, numbers, underscores and hyphens',
-    )
-    .optional(),
-
-  description: z.string().trim().max(500).optional(),
-
-  logo: courierProviderLogoSchema.nullable().optional(),
+  logo: logoSchema,
 
   supportsCOD: z.boolean().optional(),
 
@@ -128,60 +63,130 @@ export const updateCourierProviderValidator = z.object({
 
   supportsWebhook: z.boolean().optional(),
 
-  priority: z
-    .number()
-    .int('Priority must be an integer')
-    .nonnegative('Priority cannot be negative')
-    .optional(),
+  priority: z.number().min(0, 'Priority cannot be negative').optional(),
 
+  /**
+   * Controls eligibility for AUTO shipment assignment.
+   */
+  autoAssignmentEnabled: z.boolean().optional(),
+
+  /**
+   * General provider availability.
+   */
   isActive: z.boolean().optional(),
 
-  apiConfig: courierApiConfigSchema.partial().optional(),
+  apiConfig: apiConfigSchema,
 
-  settings: courierProviderSettingsSchema.optional(),
+  settings: settingsSchema,
 });
 
-export type UpdateCourierProviderInput = z.infer<typeof updateCourierProviderValidator>;
+/**
+ * Controller-compatible alias.
+ */
+export const createCourierProviderValidator = createCourierProviderSchema;
+
+/* -------------------------------------------------------------------------- */
+/*                           Update Courier Provider                          */
+/* -------------------------------------------------------------------------- */
+
+export const updateCourierProviderSchema = z
+  .object({
+    name: z.string().trim().min(1, 'Courier provider name cannot be empty').max(100).optional(),
+
+    code: z
+      .string()
+      .trim()
+      .toUpperCase()
+      .min(1, 'Courier provider code cannot be empty')
+      .max(50)
+      .optional(),
+
+    description: z.string().trim().max(500).optional(),
+
+    logo: logoSchema,
+
+    supportsCOD: z.boolean().optional(),
+
+    supportsTracking: z.boolean().optional(),
+
+    supportsWebhook: z.boolean().optional(),
+
+    priority: z.number().min(0, 'Priority cannot be negative').optional(),
+
+    /**
+     * Controls eligibility for AUTO shipment assignment.
+     */
+    autoAssignmentEnabled: z.boolean().optional(),
+
+    isActive: z.boolean().optional(),
+
+    apiConfig: apiConfigSchema,
+
+    settings: settingsSchema,
+  })
+  .refine((data) => Object.keys(data).length > 0, {
+    message: 'At least one field is required for update',
+  });
 
 /**
- * Courier Provider ID
+ * Controller-compatible alias.
  */
-export const courierProviderIdValidator = z.object({
-  id: objectIdSchema,
-});
+export const updateCourierProviderValidator = updateCourierProviderSchema;
 
-export type CourierProviderIdInput = z.infer<typeof courierProviderIdValidator>;
+/* -------------------------------------------------------------------------- */
+/*                       Toggle Courier Provider Status                      */
+/* -------------------------------------------------------------------------- */
 
-/**
- * Toggle Provider Status
- */
-export const toggleCourierProviderStatusValidator = z.object({
+export const toggleCourierProviderStatusSchema = z.object({
   isActive: z.boolean(),
 });
 
-export type ToggleCourierProviderStatusInput = z.infer<typeof toggleCourierProviderStatusValidator>;
-
 /**
- * Update Provider Credentials
- *
- * Kept separate from general provider update
- * so sensitive credential changes can have
- * their own endpoint and authorization policy.
+ * Controller-compatible alias.
  */
-export const updateCourierCredentialsValidator = z.object({
-  apiKey: z.string().trim().min(1).optional(),
+export const toggleCourierProviderStatusValidator = toggleCourierProviderStatusSchema;
 
-  apiSecret: z.string().trim().min(1).optional(),
+/* -------------------------------------------------------------------------- */
+/*                    Update Courier Provider Credentials                     */
+/* -------------------------------------------------------------------------- */
 
-  username: z.string().trim().min(1).optional(),
+export const updateCourierProviderCredentialsSchema = z.object({
+  baseUrl: z.string().trim().url().optional(),
 
-  password: z.string().trim().min(1).optional(),
+  apiKey: z.string().trim().optional(),
 
-  storeId: z.string().trim().min(1).optional(),
+  apiSecret: z.string().trim().optional(),
 
-  baseUrl: z.string().trim().url('Invalid courier API base URL').optional(),
+  username: z.string().trim().optional(),
 
-  environment: courierEnvironmentSchema.optional(),
+  password: z.string().trim().optional(),
+
+  clientId: z.string().trim().optional(),
+
+  clientSecret: z.string().trim().optional(),
+
+  accessToken: z.string().trim().optional(),
+
+  storeId: z.string().trim().optional(),
+
+  environment: environmentSchema.optional(),
 });
 
-export type UpdateCourierCredentialsInput = z.infer<typeof updateCourierCredentialsValidator>;
+/**
+ * Controller-compatible alias.
+ */
+export const updateCourierCredentialsValidator = updateCourierProviderCredentialsSchema;
+
+/* -------------------------------------------------------------------------- */
+/*                                  Types                                     */
+/* -------------------------------------------------------------------------- */
+
+export type CreateCourierProviderInput = z.infer<typeof createCourierProviderSchema>;
+
+export type UpdateCourierProviderInput = z.infer<typeof updateCourierProviderSchema>;
+
+export type ToggleCourierProviderStatusInput = z.infer<typeof toggleCourierProviderStatusSchema>;
+
+export type UpdateCourierProviderCredentialsInput = z.infer<
+  typeof updateCourierProviderCredentialsSchema
+>;

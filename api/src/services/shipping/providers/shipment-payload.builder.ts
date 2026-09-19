@@ -62,7 +62,8 @@ export function buildShipmentPayload(options: BuildShipmentPayloadOptions): Crea
      * BUNDLE ORDER ITEM
      *
      * Bundle is sent as one commercial shipment item.
-     * Parcel weight is calculated from immutable component
+     *
+     * Parcel weight comes from immutable component
      * snapshots stored on the order.
      * ===================================================== */
 
@@ -101,6 +102,18 @@ export function buildShipmentPayload(options: BuildShipmentPayloadOptions): Crea
     throw new Error('Recipient name is required');
   }
 
+  if (!order.shippingAddress.parentLocation) {
+    throw new Error('Recipient parent location is required');
+  }
+
+  if (!order.shippingAddress.parentLocationType) {
+    throw new Error('Recipient parent location type is required');
+  }
+
+  if (!order.shippingAddress.parentLocationName) {
+    throw new Error('Recipient parent location name is required');
+  }
+
   return {
     orderId: order._id.toString(),
 
@@ -111,9 +124,21 @@ export function buildShipmentPayload(options: BuildShipmentPayloadOptions): Crea
 
       division: order.shippingAddress.division.toString(),
 
+      divisionName: order.shippingAddress.divisionName,
+
       district: order.shippingAddress.district.toString(),
 
-      area: order.shippingAddress.area?.toString() ?? '',
+      districtName: order.shippingAddress.districtName,
+
+      parentLocation: order.shippingAddress.parentLocation.toString(),
+
+      parentLocationType: order.shippingAddress.parentLocationType,
+
+      parentLocationName: order.shippingAddress.parentLocationName,
+
+      area: order.shippingAddress.area?.toString(),
+
+      areaName: order.shippingAddress.areaName ?? undefined,
 
       addressLine: order.shippingAddress.addressLine,
 
@@ -123,6 +148,8 @@ export function buildShipmentPayload(options: BuildShipmentPayloadOptions): Crea
     items,
 
     amount: order.totalAmount,
+
+    codAmount: isCOD ? order.codAmount : 0,
 
     weight,
 

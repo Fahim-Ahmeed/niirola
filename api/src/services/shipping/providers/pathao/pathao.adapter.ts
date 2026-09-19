@@ -1,178 +1,209 @@
-import { shippingConfig } from '../../../../config/shipping.config';
-
 import type {
   CalculateShippingRatePayload,
   CalculateShippingRateResult,
   CancelShipmentResult,
+  CheckServiceabilityPayload,
+  CheckServiceabilityResult,
   CreateShipmentPayload,
   CreateShipmentResult,
   GetShipmentStatusResult,
   NormalizedWebhookEvent,
+  ReconcileShipmentPayload,
+  ReconcileShipmentResult,
   ShippingProvider,
 } from '../../shipping-provider';
-
+import type { ShippingProviderConfig } from '../../shipping-provider';
+import { PathaoAuth } from './pathao.auth';
 import type { CourierProviderCode, ShipmentStatus } from '../../../../types/shipping.types';
 
-interface PathaoCreateOrderResponse {
-  message?: string;
+import {
+  extractPathaoErrorMessage,
+  mapCreateShipmentToPathao,
+  mapPathaoCreateOrderResponse,
+} from './pathao.mapper';
 
-  data?: {
-    consignment_id?: string;
-    merchant_order_id?: string;
-    order_status?: string;
-    delivery_fee?: number;
-    tracking_code?: string;
-  };
-
-  [key: string]: unknown;
-}
+import type { PathaoCreateOrderResponse } from './pathao.mapper';
 
 class PathaoAdapter implements ShippingProvider {
   readonly code: CourierProviderCode = 'PATHAO';
+  private readonly pathaoAuth: PathaoAuth;
+  constructor(config: ShippingProviderConfig) {
+    this.pathaoAuth = new PathaoAuth(config);
+  }
+  /* ------------------------------------------------------------------------ */
+  /* CREATE SHIPMENT                                                          */
+  /* ------------------------------------------------------------------------ */
 
-  private readonly config = shippingConfig.pathao;
-
-  /**
-   * Create a parcel/order in Pathao.
-   *
-   * Pathao currently accepts the complete recipient address and
-   * resolves the delivery area itself.
-   */
   async createShipment(payload: CreateShipmentPayload): Promise<CreateShipmentResult> {
-    const url = `${this.config.baseUrl}/aladdin/api/v1/orders`;
+    const { baseUrl, storeId, accessToken } = this.pathaoAuth.getConfig();
 
-    const itemDescription = payload.items
-      .map((item) => `${item.name} x${item.quantity}`)
-      .join(', ');
+    if (!baseUrl) {
+      throw new Error('PATHAO_BASE_URL_NOT_CONFIGURED');
+    }
+
+    if (!accessToken) {
+      throw new Error('PATHAO_ACCESS_TOKEN_NOT_CONFIGURED');
+    }
+
+    if (!Number.isInteger(storeId) || storeId <= 0) {
+      throw new Error('INVALID_PATHAO_STORE_ID');
+    }
 
     /**
-     * Our internal weight is grams.
-     * Pathao expects kilograms.
-     *
-     * Example:
-     * 500g → "0.5"
-     * 1000g → "1"
+     * Pathao-specific endpoint stays inside the
+     * Pathao provider implementation.
      */
-    const weightInKg = payload.weight / 1000;
+    const url = `${baseUrl.replace(/\/+$/, '')}` + '/aladdin/api/v1/orders';
 
-    if (weightInKg <= 0) {
-      throw new Error('Parcel weight must be greater than 0');
+    const requestBody = mapCreateShipmentToPathao(payload, storeId);
+
+    let response: Response;
+
+    try {
+      response = await fetch(url, {
+        method: 'POST',
+
+        headers: {
+          'Content-Type': 'application/json',
+
+          Authorization: `Bearer ${accessToken}`,
+        },
+
+        body: JSON.stringify(requestBody),
+      });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Unknown network error';
+
+      throw new Error(`PATHAO_REQUEST_FAILED: ${message}`);
     }
 
-    const response = await fetch(url, {
-      method: 'POST',
+    /*
+     * Pathao normally returns JSON, but an upstream
+     * failure can still return an unexpected/empty body.
+     */
+    let responseBody: PathaoCreateOrderResponse;
 
-      headers: {
-        'Content-Type': 'application/json',
-
-        Authorization: `Bearer ${this.config.accessToken}`,
-      },
-
-      body: JSON.stringify({
-        store_id: Number(this.config.storeId),
-
-        merchant_order_id: payload.orderId,
-
-        recipient_name: payload.recipient.name,
-
-        recipient_phone: payload.recipient.phone,
-
-        recipient_address: this.buildRecipientAddress(payload),
-
-        /**
-         * 48 = standard delivery according
-         * to the documented merchant API example.
-         */
-        delivery_type: 48,
-
-        /**
-         * 2 = parcel.
-         */
-        item_type: 2,
-
-        special_instruction: '',
-
-        item_quantity: payload.items.reduce((total, item) => total + item.quantity, 0),
-
-        item_weight: weightInKg.toString(),
-
-        item_description: itemDescription || 'Niirola order',
-
-        /**
-         * For prepaid orders there is nothing
-         * for Pathao to collect.
-         *
-         * For COD orders, this becomes the
-         * amount Pathao should collect.
-         */
-        amount_to_collect: payload.isCOD ? payload.amount : 0,
-      }),
-    });
-
-    const responseBody = (await response.json()) as PathaoCreateOrderResponse;
+    try {
+      responseBody = (await response.json()) as PathaoCreateOrderResponse;
+    } catch {
+      throw new Error(`PATHAO_INVALID_RESPONSE_STATUS_${response.status}`);
+    }
 
     if (!response.ok) {
-      throw new Error(this.extractErrorMessage(responseBody, response.status));
+      throw new Error(extractPathaoErrorMessage(responseBody, response.status));
     }
 
-    const data = responseBody.data;
-
-    if (!data) {
-      throw new Error('Pathao returned an invalid create shipment response');
-    }
+    const result = mapPathaoCreateOrderResponse(responseBody, payload.orderId);
 
     return {
       success: true,
 
       providerCode: this.code,
 
-      shipmentId: data.merchant_order_id ?? payload.orderId,
+      shipmentId: result.shipmentId,
 
-      consignmentId: data.consignment_id,
+      consignmentId: result.consignmentId,
 
-      trackingNumber: data.tracking_code ?? data.consignment_id,
+      trackingNumber: result.trackingNumber,
 
-      shippingCost: typeof data.delivery_fee === 'number' ? data.delivery_fee : undefined,
+      shippingCost: result.shippingCost,
 
       rawResponse: responseBody,
 
-      message: responseBody.message ?? 'Pathao shipment created successfully',
+      message: result.message,
     };
   }
 
-  /**
-   * Tracking endpoint should be implemented once
-   * the exact merchant tracking API contract is locked.
-   */
+  /* ------------------------------------------------------------------------ */
+  /* SHIPMENT STATUS                                                          */
+  /* ------------------------------------------------------------------------ */
+
   async getShipmentStatus(_identifier: string): Promise<GetShipmentStatusResult> {
-    throw new Error('Pathao shipment tracking is not implemented yet');
+    throw new Error('PATHAO_SHIPMENT_TRACKING_NOT_IMPLEMENTED');
   }
 
-  /**
-   * Cancellation endpoint should be implemented
-   * after locking the exact Pathao merchant API contract.
-   */
+  /* ------------------------------------------------------------------------ */
+  /* CANCEL SHIPMENT                                                          */
+  /* ------------------------------------------------------------------------ */
+
   async cancelShipment(_identifier: string): Promise<CancelShipmentResult> {
-    throw new Error('Pathao shipment cancellation is not implemented yet');
+    throw new Error('PATHAO_SHIPMENT_CANCELLATION_NOT_IMPLEMENTED');
   }
 
-  /**
-   * Pathao delivery charge is currently better handled
-   * by the ShippingRate layer unless we explicitly integrate
-   * a live rate API.
-   */
+  /* ------------------------------------------------------------------------ */
+  /* CALCULATE RATE                                                           */
+  /* ------------------------------------------------------------------------ */
+
   async calculateRate(
     _payload: CalculateShippingRatePayload,
   ): Promise<CalculateShippingRateResult> {
-    throw new Error('Pathao live rate calculation is not implemented yet');
+    throw new Error('PATHAO_LIVE_RATE_CALCULATION_NOT_IMPLEMENTED');
   }
 
-  /**
-   * Normalize Pathao status into Niirola's shipment status.
-   *
-   * Provider status values can evolve, so unknown values
-   * should not silently become DELIVERED or another terminal state.
-   */
+  /* ------------------------------------------------------------------------ */
+  /* SERVICEABILITY                                                           */
+  /* ------------------------------------------------------------------------ */
+
+  async checkServiceability(
+    _payload: CheckServiceabilityPayload,
+  ): Promise<CheckServiceabilityResult> {
+    /**
+     * IMPORTANT:
+     *
+     * We intentionally do not call a fake Pathao
+     * pre-order serviceability endpoint here.
+     *
+     * Pathao's current order API can resolve the delivery
+     * area from the complete recipient address during
+     * order creation.
+     *
+     * Therefore this capability is currently unsupported
+     * as a separate pre-order operation.
+     *
+     * The actual Pathao location resolution happens during:
+     *
+     *   createShipment()
+     *        ↓
+     *   recipient_address
+     *        ↓
+     *   Pathao
+     */
+    throw new Error('PATHAO_PRE_ORDER_SERVICEABILITY_NOT_SUPPORTED');
+  }
+
+  /* ------------------------------------------------------------------------ */
+  /* SHIPMENT RECONCILIATION                                                  */
+  /* ------------------------------------------------------------------------ */
+
+  async reconcileShipment(_payload: ReconcileShipmentPayload): Promise<ReconcileShipmentResult> {
+    /**
+     * IMPORTANT:
+     *
+     * Do not invent a Pathao reconciliation endpoint here.
+     *
+     * Automatic failover is only safe when Niirola can
+     * reliably determine whether the previous createShipment()
+     * request actually created a shipment.
+     *
+     * Until a verified Pathao API capability exists for:
+     *
+     * - merchant reference lookup, or
+     * - shipment/consignment lookup,
+     *
+     * this adapter explicitly reports reconciliation as
+     * unsupported.
+     *
+     * The assignment layer must therefore NOT assume that
+     * an ambiguous Pathao request failed simply because
+     * the HTTP request failed locally.
+     */
+    throw new Error('PATHAO_SHIPMENT_RECONCILIATION_NOT_SUPPORTED');
+  }
+
+  /* ------------------------------------------------------------------------ */
+  /* STATUS NORMALIZATION                                                     */
+  /* ------------------------------------------------------------------------ */
+
   normalizeStatus(providerStatus: string): ShipmentStatus {
     const status = providerStatus
       .trim()
@@ -184,14 +215,18 @@ class PathaoAdapter implements ShippingProvider {
       case 'pickup_request':
       case 'picked':
       case 'picked_up':
+      case 'pickup':
         return 'PICKED_UP';
 
       case 'in_transit':
       case 'transit':
+      case 'at_the_sorting_hub':
+      case 'received_at_last_mile_hub':
         return 'IN_TRANSIT';
 
       case 'out_for_delivery':
       case 'out_delivery':
+      case 'assigned_for_delivery':
         return 'OUT_FOR_DELIVERY';
 
       case 'delivered':
@@ -199,50 +234,56 @@ class PathaoAdapter implements ShippingProvider {
 
       case 'cancelled':
       case 'canceled':
+      case 'pickup_cancelled':
         return 'CANCELLED';
 
       case 'returned':
+      case 'return':
+      case 'paid_return':
+      case 'returned_to_merchant':
+      case 'return_in_transit':
         return 'RETURNED';
 
       case 'failed':
+      case 'pickup_failed':
+      case 'delivery_failed':
+      case 'on_hold':
         return 'FAILED';
 
-      case 'created':
       case 'pending':
+      case 'created':
+      case 'assigned_for_pickup':
+      case 'pickup_assigned':
+        return 'CREATED';
+
       default:
+        /**
+         * Unknown provider states must never silently
+         * become a successful or terminal state.
+         *
+         * CREATED is the safest non-terminal fallback
+         * until an explicit provider mapping is added.
+         */
         return 'CREATED';
     }
   }
 
-  /**
-   * Webhook verification will be implemented after
-   * locking the exact webhook signature/payload contract.
-   */
+  /* ------------------------------------------------------------------------ */
+  /* WEBHOOK                                                                  */
+  /* ------------------------------------------------------------------------ */
+
   async verifyWebhook(
     _payload: unknown,
     _headers: Record<string, string | string[] | undefined>,
   ): Promise<NormalizedWebhookEvent> {
-    throw new Error('Pathao webhook verification is not implemented yet');
-  }
-
-  private buildRecipientAddress(payload: CreateShipmentPayload): string {
-    return [
-      payload.recipient.addressLine,
-      payload.recipient.area,
-      payload.recipient.district,
-      payload.recipient.division,
-      payload.recipient.postalCode,
-    ]
-      .filter(Boolean)
-      .join(', ');
-  }
-
-  private extractErrorMessage(body: PathaoCreateOrderResponse, statusCode: number): string {
-    if (typeof body.message === 'string') {
-      return `Pathao API error: ${body.message}`;
-    }
-
-    return `Pathao API request failed with status ${statusCode}`;
+    /**
+     * Webhook signature/authentication is intentionally
+     * handled by the centralized CourierWebhookVerifier.
+     *
+     * Provider-specific webhook normalization will happen
+     * in the webhook adapter/service layer.
+     */
+    throw new Error('PATHAO_WEBHOOK_VERIFICATION_HANDLED_EXTERNALLY');
   }
 }
 

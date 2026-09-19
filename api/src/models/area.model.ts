@@ -2,7 +2,16 @@ import { model, models, Schema, Types } from 'mongoose';
 
 const areaSchema = new Schema(
   {
-    upazila: {
+    /**
+     * Area belongs to either:
+     *
+     * - an administrative Upazila
+     * - a Police Thana
+     *
+     * Both are stored in the Upazila collection and
+     * distinguished by Upazila.type.
+     */
+    parentLocation: {
       type: Types.ObjectId,
       ref: 'Upazila',
       required: true,
@@ -40,10 +49,20 @@ const areaSchema = new Schema(
 /* -------------------------------------------------------------------------- */
 
 /**
- * An Area name only needs to be unique inside its Upazila.
+ * An Area name only needs to be unique inside its parent location.
+ *
+ * Example:
+ *
+ * Dhanmondi
+ *   └── College Road
+ *
+ * Mirpur
+ *   └── College Road
+ *
+ * Both are valid because they have different parents.
  */
 areaSchema.index(
-  { upazila: 1, name: 1 },
+  { parentLocation: 1, name: 1 },
   {
     unique: true,
   },
@@ -62,10 +81,12 @@ areaSchema.index(
 /**
  * Optimized for cascading dropdown:
  *
- * Upazila → active Areas → sorted by name
+ * Parent Location
+ *   → active Areas
+ *   → sorted by name
  */
 areaSchema.index({
-  upazila: 1,
+  parentLocation: 1,
   isActive: 1,
   name: 1,
 });

@@ -1,61 +1,222 @@
-export interface BuyNowPayload {
+/*
+ * ============================================================
+ * CHECKOUT PAYMENT METHOD
+ * ============================================================
+ */
+
+export type CheckoutPaymentMethod = "COD" | "SSLCOMMERZ" | "BKASH";
+
+/*
+ * ============================================================
+ * BUY NOW PAYLOAD
+ * ============================================================
+ */
+
+export interface CheckoutBuyNowPayload {
   productId: string;
+
   variantId: string;
+
   quantity: number;
 }
+
+/*
+ * ============================================================
+ * CHECKOUT PAYLOAD
+ * ============================================================
+ *
+ * Customer sends only:
+ *
+ * - addressId
+ * - paymentMethod
+ * - optional buyNow
+ *
+ * Financial values are never sent from the frontend.
+ * ============================================================
+ */
 
 export interface CheckoutPayload {
   addressId: string;
-  buyNow?: BuyNowPayload;
+
+  paymentMethod: CheckoutPaymentMethod;
+
+  buyNow?: CheckoutBuyNowPayload;
 }
 
-export interface CheckoutOrderItem {
+/*
+ * ============================================================
+ * CHECKOUT ORDER ITEM
+ * ============================================================
+ */
+
+export interface CheckoutPreviewItem {
+  type: "PRODUCT";
+
   product: string;
+
   variant: string;
+
   name: string;
+
   sku: string;
+
   price: number;
+
   quantity: number;
+
+  total: number;
 }
 
-export interface CheckoutShippingAddress {
-  firstName: string;
-  lastName: string;
-  email: string;
-  phone: string;
-  division: string;
-  district: string;
-  area: string;
-  addressLine: string;
-  postalCode?: string;
-}
+/*
+ * ============================================================
+ * CHECKOUT SHIPPING ZONE
+ * ============================================================
+ *
+ * Must match the server-authoritative checkout response.
+ *
+ * The backend currently returns:
+ *
+ * shippingZone: {
+ *   id,
+ *   type,
+ *   name,
+ *   deliveryCharge,
+ *   estimatedDelivery: {
+ *     minDays,
+ *     maxDays
+ *   }
+ * }
+ * ============================================================
+ */
 
-export interface CheckoutOrder {
-  _id: string;
-  user: string;
+export type CheckoutShippingZoneType = "INSIDE_DHAKA" | "DHAKA_SUBURBAN" | "OUTSIDE_DHAKA";
 
-  items: CheckoutOrderItem[];
+export interface CheckoutPreviewShippingZone {
+  id: string;
 
-  shippingAddress: CheckoutShippingAddress;
+  type: CheckoutShippingZoneType;
 
-  shippingZone: "INSIDE_DHAKA" | "OUTSIDE_DHAKA";
+  name: string;
 
   deliveryCharge: number;
 
-  estimatedDeliveryDays: string;
+  estimatedDelivery: {
+    minDays: number;
+
+    maxDays: number;
+  };
+}
+
+/*
+ * ============================================================
+ * CHECKOUT COD ADVANCE
+ * ============================================================
+ */
+
+export interface CheckoutPreviewCodAdvance {
+  required: boolean;
+
+  amount: number;
+
+  codAmount: number;
+}
+
+/*
+ * ============================================================
+ * CHECKOUT FREE DELIVERY
+ * ============================================================
+ */
+
+export interface CheckoutPreviewFreeDelivery {
+  eligible: boolean;
+}
+
+/*
+ * ============================================================
+ * CHECKOUT PREVIEW
+ * ============================================================
+ *
+ * Server-authoritative quote used by the checkout UI.
+ *
+ * These values are DISPLAY values only.
+ *
+ * They must never be sent back to the server as checkout input.
+ * ============================================================
+ */
+
+export interface CheckoutPreview {
+  items: CheckoutPreviewItem[];
 
   subtotal: number;
 
+  discountAmount: number;
+
+  shippingZone: CheckoutPreviewShippingZone;
+
+  standardShippingCharge: number;
+
+  customerShippingCharge: number;
+
+  freeDelivery: CheckoutPreviewFreeDelivery;
+
   totalAmount: number;
 
-  status: string;
+  paymentMethod: CheckoutPaymentMethod;
 
-  createdAt?: string;
-  updatedAt?: string;
+  codAdvance: CheckoutPreviewCodAdvance;
 }
+
+/*
+ * ============================================================
+ * CHECKOUT PREVIEW RESPONSE
+ * ============================================================
+ */
+
+export interface CheckoutPreviewResponse {
+  success: boolean;
+
+  message: string;
+
+  data: CheckoutPreview;
+}
+
+/*
+ * ============================================================
+ * CREATE CHECKOUT RESPONSE
+ * ============================================================
+ *
+ * Keep this flexible for now because the actual Order model
+ * contains more fields than the checkout preview.
+ *
+ * If the existing project already has a dedicated Order type,
+ * this can later be replaced with that exact type.
+ * ============================================================
+ */
 
 export interface CheckoutResponse {
   success: boolean;
+
   message: string;
-  data: CheckoutOrder;
+
+  data: {
+    _id: string;
+
+    status: string;
+
+    paymentMethod: CheckoutPaymentMethod;
+
+    subtotal: number;
+
+    discountAmount: number;
+
+    customerShippingCharge: number;
+
+    totalAmount: number;
+
+    advanceAmount: number;
+
+    paidAmount: number;
+
+    codAmount: number;
+  };
 }

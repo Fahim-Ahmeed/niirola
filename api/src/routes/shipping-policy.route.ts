@@ -1,24 +1,13 @@
 import { Router } from 'express';
 
-import {
-  getShippingPolicy,
-  updateShippingPolicyController,
-} from '../controllers/shipping-policy.controller';
-
-import { adminAuthMiddleware } from '../middlewares/admin-auth.middleware';
+import { getShippingPolicy } from '../controllers/shipping-policy.controller';
 
 const router = Router();
 
-/* -------------------------------------------------------------------------- */
-/*                              Public                                        */
-/* -------------------------------------------------------------------------- */
-
+/**
+ * Public
+ * Returns the single active shipping policy.
+ */
 router.get('/', getShippingPolicy);
-
-/* -------------------------------------------------------------------------- */
-/*                                Admin                                       */
-/* -------------------------------------------------------------------------- */
-
-router.patch('/', adminAuthMiddleware, updateShippingPolicyController);
 
 export default router;

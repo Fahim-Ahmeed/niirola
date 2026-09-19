@@ -4,54 +4,85 @@ import { Address, Area, District, Division, Upazila, User } from '../models';
 
 import { CreateAddressInput, UpdateAddressInput } from '../validators/address.validators';
 
+/* -------------------------------------------------------------------------- */
+/*                              Common Helpers                                */
+/* -------------------------------------------------------------------------- */
+
 const validateObjectId = (id: string, fieldName: string) => {
   if (!Types.ObjectId.isValid(id)) {
     throw new Error(`INVALID_${fieldName.toUpperCase()}_ID`);
   }
 };
 
+/* -------------------------------------------------------------------------- */
+/*                          Resolved Location Data                             */
+/* -------------------------------------------------------------------------- */
+
 interface ResolvedLocation {
   division: {
     _id: Types.ObjectId;
     name: string;
   };
+
   district: {
     _id: Types.ObjectId;
     name: string;
   };
-  upazila: {
+
+  parentLocation: {
     _id: Types.ObjectId;
     name: string;
+    type: 'UPAZILA' | 'THANA';
   };
+
   area: {
     _id: Types.ObjectId;
     name: string;
-  };
+  } | null;
 }
 
+/* -------------------------------------------------------------------------- */
+/*                         Location Hierarchy Resolver                         */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * Resolve and validate the complete customer address hierarchy.
+ *
+ * Customer provides:
+ *
+ *   district
+ *      ↓
+ *   parentLocation
+ *      ├── UPAZILA → area required
+ *      └── THANA   → area not allowed
+ *
+ * Division is NOT provided by the customer.
+ *
+ * The backend resolves Division from the selected District.
+ *
+ * This keeps the frontend contract simple while ensuring
+ * the stored address always contains the authoritative
+ * Division snapshot.
+ */
 const resolveLocationHierarchy = async (
-  divisionId: string,
   districtId: string,
-  upazilaId: string,
-  areaId: string,
+  parentLocationId: string,
+  areaId?: string,
 ): Promise<ResolvedLocation> => {
-  validateObjectId(divisionId, 'division');
   validateObjectId(districtId, 'district');
-  validateObjectId(upazilaId, 'upazila');
-  validateObjectId(areaId, 'area');
 
-  const division = await Division.findOne({
-    _id: divisionId,
-    isActive: true,
-  }).lean();
+  validateObjectId(parentLocationId, 'parent_location');
 
-  if (!division) {
-    throw new Error('DIVISION_NOT_FOUND');
+  if (areaId !== undefined) {
+    validateObjectId(areaId, 'area');
   }
+
+  /* ------------------------------------------------------------------------ */
+  /*                                District                                  */
+  /* ------------------------------------------------------------------------ */
 
   const district = await District.findOne({
     _id: districtId,
-    division: division._id,
     isActive: true,
   }).lean();
 
@@ -59,24 +90,101 @@ const resolveLocationHierarchy = async (
     throw new Error('DISTRICT_NOT_FOUND');
   }
 
-  const upazila = await Upazila.findOne({
-    _id: upazilaId,
-    district: district._id,
+  /* ------------------------------------------------------------------------ */
+  /*                                Division                                  */
+  /* ------------------------------------------------------------------------ */
+
+  /**
+   * Division is resolved from the District.
+   *
+   * Never trust a Division ID coming from the
+   * customer frontend.
+   */
+  const division = await Division.findOne({
+    _id: district.division,
     isActive: true,
   }).lean();
 
-  if (!upazila) {
-    throw new Error('UPAZILA_NOT_FOUND');
+  if (!division) {
+    throw new Error('DIVISION_NOT_FOUND');
   }
 
-  const area = await Area.findOne({
-    _id: areaId,
-    upazila: upazila._id,
+  /* ------------------------------------------------------------------------ */
+  /*                            Parent Location                               */
+  /* ------------------------------------------------------------------------ */
+
+  const parentLocation = await Upazila.findOne({
+    _id: parentLocationId,
+    district: district._id,
+    type: {
+      $in: ['UPAZILA', 'THANA'],
+    },
     isActive: true,
   }).lean();
 
-  if (!area) {
-    throw new Error('AREA_NOT_FOUND');
+  if (!parentLocation) {
+    throw new Error('PARENT_LOCATION_NOT_FOUND');
+  }
+
+  /* ------------------------------------------------------------------------ */
+  /*                              UPAZILA Rules                               */
+  /* ------------------------------------------------------------------------ */
+
+  if (parentLocation.type === 'UPAZILA') {
+    /**
+     * An UPAZILA address must have an Area.
+     */
+    if (!areaId) {
+      throw new Error('AREA_REQUIRED_FOR_UPAZILA');
+    }
+
+    const area = await Area.findOne({
+      _id: areaId,
+      parentLocation: parentLocation._id,
+      isActive: true,
+    }).lean();
+
+    if (!area) {
+      throw new Error('AREA_NOT_FOUND');
+    }
+
+    return {
+      division: {
+        _id: division._id,
+        name: division.name,
+      },
+
+      district: {
+        _id: district._id,
+        name: district.name,
+      },
+
+      parentLocation: {
+        _id: parentLocation._id,
+        name: parentLocation.name,
+        type: parentLocation.type,
+      },
+
+      area: {
+        _id: area._id,
+        name: area.name,
+      },
+    };
+  }
+
+  /* ------------------------------------------------------------------------ */
+  /*                              THANA Rules                                 */
+  /* ------------------------------------------------------------------------ */
+
+  /**
+   * We currently do not have authoritative
+   * Thana → Area data.
+   *
+   * Therefore Area must not be supplied for
+   * a THANA address.
+   */
+  if (areaId !== undefined) {
+    throw new Error('AREA_NOT_ALLOWED_FOR_THANA');
   }
 
   return {
@@ -84,41 +192,54 @@ const resolveLocationHierarchy = async (
       _id: division._id,
       name: division.name,
     },
+
     district: {
       _id: district._id,
       name: district.name,
     },
-    upazila: {
-      _id: upazila._id,
-      name: upazila.name,
+
+    parentLocation: {
+      _id: parentLocation._id,
+      name: parentLocation.name,
+      type: parentLocation.type,
     },
-    area: {
-      _id: area._id,
-      name: area.name,
-    },
+
+    area: null,
   };
 };
+
+/* -------------------------------------------------------------------------- */
+/*                              Create Address                                */
+/* -------------------------------------------------------------------------- */
 
 export const createAddress = async (userId: string, data: CreateAddressInput) => {
   validateObjectId(userId, 'user');
 
-  const user = await User.findById(userId).select('email');
+  const user = await User.findById(userId).select('email').lean();
 
   if (!user) {
     throw new Error('USER_NOT_FOUND');
   }
 
-  const location = await resolveLocationHierarchy(
-    data.division,
-    data.district,
-    data.upazila,
-    data.area,
-  );
+  /*
+   * Division is intentionally NOT passed here.
+   *
+   * Backend resolves Division from District.
+   */
+  const location = await resolveLocationHierarchy(data.district, data.parentLocation, data.area);
+
+  /* ------------------------------------------------------------------------ */
+  /*                            Default Address                               */
+  /* ------------------------------------------------------------------------ */
 
   const addressCount = await Address.countDocuments({
     user: userId,
   });
 
+  /**
+   * The first address of a user is always
+   * the default address.
+   */
   const isDefault = addressCount === 0 ? true : (data.isDefault ?? false);
 
   if (isDefault) {
@@ -135,6 +256,10 @@ export const createAddress = async (userId: string, data: CreateAddressInput) =>
     );
   }
 
+  /* ------------------------------------------------------------------------ */
+  /*                              Create Address                              */
+  /* ------------------------------------------------------------------------ */
+
   const address = await Address.create({
     user: userId,
 
@@ -143,26 +268,39 @@ export const createAddress = async (userId: string, data: CreateAddressInput) =>
     email: user.email,
     phone: data.phone,
 
+    /*
+     * Authoritative location snapshot.
+     */
     division: location.division._id,
     divisionName: location.division.name,
 
     district: location.district._id,
     districtName: location.district.name,
 
-    upazila: location.upazila._id,
-    upazilaName: location.upazila.name,
+    parentLocation: location.parentLocation._id,
 
-    area: location.area._id,
-    areaName: location.area.name,
+    parentLocationType: location.parentLocation.type,
+
+    parentLocationName: location.parentLocation.name,
+
+    area: location.area?._id ?? null,
+    areaName: location.area?.name ?? null,
 
     addressLine: data.addressLine,
+
     postalCode: data.postalCode,
+
     label: data.label,
+
     isDefault,
   });
 
   return address;
 };
+
+/* -------------------------------------------------------------------------- */
+/*                              Get Addresses                                 */
+/* -------------------------------------------------------------------------- */
 
 export const getAddresses = async (userId: string) => {
   validateObjectId(userId, 'user');
@@ -175,8 +313,13 @@ export const getAddresses = async (userId: string) => {
   });
 };
 
+/* -------------------------------------------------------------------------- */
+/*                            Get Address By ID                               */
+/* -------------------------------------------------------------------------- */
+
 export const getAddressById = async (userId: string, addressId: string) => {
   validateObjectId(userId, 'user');
+
   validateObjectId(addressId, 'address');
 
   const address = await Address.findOne({
@@ -191,12 +334,17 @@ export const getAddressById = async (userId: string, addressId: string) => {
   return address;
 };
 
+/* -------------------------------------------------------------------------- */
+/*                              Update Address                                */
+/* -------------------------------------------------------------------------- */
+
 export const updateAddress = async (
   userId: string,
   addressId: string,
   data: UpdateAddressInput,
 ) => {
   validateObjectId(userId, 'user');
+
   validateObjectId(addressId, 'address');
 
   const address = await Address.findOne({
@@ -208,47 +356,84 @@ export const updateAddress = async (
     throw new Error('ADDRESS_NOT_FOUND');
   }
 
-  const locationChanged =
-    data.division !== undefined ||
-    data.district !== undefined ||
-    data.upazila !== undefined ||
-    data.area !== undefined;
+  /* ------------------------------------------------------------------------ */
+  /*                          Location Validation                             */
+  /* ------------------------------------------------------------------------ */
 
+  const locationChanged =
+    data.district !== undefined || data.parentLocation !== undefined || data.area !== undefined;
+
+  /**
+   * Location is treated as one logical hierarchy.
+   *
+   * Unlike the old implementation, Division is
+   * never required from the client.
+   *
+   * If any location field changes, we construct
+   * the effective hierarchy using:
+   *
+   *   incoming value → existing value
+   *
+   * This allows PATCH semantics for non-location
+   * fields while still validating the complete
+   * location hierarchy whenever location changes.
+   */
   if (locationChanged) {
-    if (
-      data.division === undefined ||
-      data.district === undefined ||
-      data.upazila === undefined ||
-      data.area === undefined
-    ) {
-      throw new Error('COMPLETE_LOCATION_REQUIRED');
+    const districtId = data.district ?? address.district.toString();
+
+    const parentLocationId = data.parentLocation ?? address.parentLocation.toString();
+
+    let areaId: string | undefined;
+
+    if (data.area !== undefined) {
+      /*
+       * Explicitly supplied Area.
+       */
+      areaId = data.area;
+    } else if (address.area && address.parentLocationType === 'UPAZILA') {
+      /*
+       * Preserve the existing Area when the
+       * update does not explicitly change it.
+       */
+      areaId = address.area.toString();
     }
 
-    const location = await resolveLocationHierarchy(
-      data.division,
-      data.district,
-      data.upazila,
-      data.area,
-    );
+    const location = await resolveLocationHierarchy(districtId, parentLocationId, areaId);
+
+    /* ---------------------------------------------------------------------- */
+    /*                         Apply Location Snapshot                         */
+    /* ---------------------------------------------------------------------- */
 
     address.division = location.division._id;
+
     address.divisionName = location.division.name;
 
     address.district = location.district._id;
+
     address.districtName = location.district.name;
 
-    address.upazila = location.upazila._id;
-    address.upazilaName = location.upazila.name;
+    address.parentLocation = location.parentLocation._id;
 
-    address.area = location.area._id;
-    address.areaName = location.area.name;
+    address.parentLocationType = location.parentLocation.type;
+
+    address.parentLocationName = location.parentLocation.name;
+
+    address.area = location.area?._id ?? null;
+
+    address.areaName = location.area?.name ?? null;
   }
+
+  /* ------------------------------------------------------------------------ */
+  /*                              Default State                               */
+  /* ------------------------------------------------------------------------ */
 
   if (data.isDefault === true) {
     await Address.updateMany(
       {
         user: userId,
-        _id: { $ne: addressId },
+        _id: {
+          $ne: addressId,
+        },
         isDefault: true,
       },
       {
@@ -259,9 +444,19 @@ export const updateAddress = async (
     );
   }
 
+  /**
+   * A user's current default address cannot
+   * be explicitly changed to non-default.
+   *
+   * Another address must become default first.
+   */
   if (data.isDefault === false && address.isDefault) {
     throw new Error('DEFAULT_ADDRESS_REQUIRED');
   }
+
+  /* ------------------------------------------------------------------------ */
+  /*                              Contact Fields                              */
+  /* ------------------------------------------------------------------------ */
 
   if (data.firstName !== undefined) {
     address.firstName = data.firstName;
@@ -274,6 +469,10 @@ export const updateAddress = async (
   if (data.phone !== undefined) {
     address.phone = data.phone;
   }
+
+  /* ------------------------------------------------------------------------ */
+  /*                              Address Fields                              */
+  /* ------------------------------------------------------------------------ */
 
   if (data.addressLine !== undefined) {
     address.addressLine = data.addressLine;
@@ -291,13 +490,22 @@ export const updateAddress = async (
     address.isDefault = data.isDefault;
   }
 
+  /* ------------------------------------------------------------------------ */
+  /*                                  Save                                    */
+  /* ------------------------------------------------------------------------ */
+
   await address.save();
 
   return address;
 };
 
+/* -------------------------------------------------------------------------- */
+/*                              Delete Address                                */
+/* -------------------------------------------------------------------------- */
+
 export const deleteAddress = async (userId: string, addressId: string) => {
   validateObjectId(userId, 'user');
+
   validateObjectId(addressId, 'address');
 
   const address = await Address.findOne({
@@ -316,6 +524,11 @@ export const deleteAddress = async (userId: string, addressId: string) => {
     user: userId,
   });
 
+  /**
+   * If the deleted address was the default,
+   * promote the most recently created
+   * remaining address.
+   */
   if (wasDefault) {
     const nextAddress = await Address.findOne({
       user: userId,
@@ -325,6 +538,7 @@ export const deleteAddress = async (userId: string, addressId: string) => {
 
     if (nextAddress) {
       nextAddress.isDefault = true;
+
       await nextAddress.save();
     }
   }
@@ -332,8 +546,13 @@ export const deleteAddress = async (userId: string, addressId: string) => {
   return address;
 };
 
+/* -------------------------------------------------------------------------- */
+/*                            Set Default Address                             */
+/* -------------------------------------------------------------------------- */
+
 export const setDefaultAddress = async (userId: string, addressId: string) => {
   validateObjectId(userId, 'user');
+
   validateObjectId(addressId, 'address');
 
   const address = await Address.findOne({

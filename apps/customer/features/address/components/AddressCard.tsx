@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useState } from "react";
+import { type ChangeEvent, type FormEvent, useMemo, useState } from "react";
 import { X } from "lucide-react";
 
 import type {
@@ -8,6 +8,17 @@ import type {
   AddressLabel,
   CreateAddressPayload,
 } from "@/features/address/types/address.types";
+
+import {
+  useGetAllDistrictsQuery,
+  useGetAreasQuery,
+  useGetDistrictLocationsQuery,
+} from "@/features/location/api/locationApi";
+
+import type {
+  DistrictLocationItem,
+  ParentLocationType,
+} from "@/features/location/types/location.types";
 
 interface AddressFormProps {
   onSubmit: (data: CreateAddressPayload) => Promise<void>;
@@ -19,12 +30,19 @@ interface AddressFormProps {
 interface FormState {
   firstName: string;
   lastName: string;
+  email: string;
   phone: string;
-  division: string;
+
   district: string;
+
+  parentLocation: string;
+  parentLocationType: ParentLocationType | "";
+
   area: string;
+
   addressLine: string;
   postalCode: string;
+
   label: AddressLabel;
   isDefault: boolean;
 }
@@ -32,12 +50,19 @@ interface FormState {
 const initialForm: FormState = {
   firstName: "",
   lastName: "",
+  email: "",
   phone: "",
-  division: "",
+
   district: "",
+
+  parentLocation: "",
+  parentLocationType: "",
+
   area: "",
+
   addressLine: "",
   postalCode: "",
+
   label: "Home",
   isDefault: false,
 };
@@ -45,15 +70,26 @@ const initialForm: FormState = {
 const getFormFromAddress = (address: Address): FormState => ({
   firstName: address.firstName,
   lastName: address.lastName,
+  email: address.email,
   phone: address.phone,
-  division: address.division,
+
   district: address.district,
-  area: address.area,
+
+  parentLocation: address.parentLocation,
+  parentLocationType: address.parentLocationType,
+
+  area: address.area ?? "",
+
   addressLine: address.addressLine,
   postalCode: address.postalCode ?? "",
+
   label: address.label,
   isDefault: address.isDefault,
 });
+
+const getLocationLabel = (type: ParentLocationType): string => {
+  return type === "UPAZILA" ? "Upazila" : "Thana";
+};
 
 export default function AddressForm({
   onSubmit,
@@ -63,14 +99,8 @@ export default function AddressForm({
 }: AddressFormProps) {
   /*
    * =====================================================
-   * INITIAL FORM
+   * FORM STATE
    * =====================================================
-   *
-   * The initial state is derived from editingAddress only
-   * when the component is mounted.
-   *
-   * The parent should remount this component when switching
-   * between add/edit modes.
    */
 
   const [form, setForm] = useState<FormState>(() =>
@@ -78,6 +108,56 @@ export default function AddressForm({
   );
 
   const [error, setError] = useState("");
+
+  /*
+   * =====================================================
+   * LOCATION DATA
+   * =====================================================
+   *
+   * Customer flow:
+   *
+   * District
+   *    ↓
+   * Location
+   *    ├── Upazila → Area
+   *    └── Thana
+   *
+   * Division is intentionally not selected here.
+   */
+
+  const { data: districtsData, isLoading: isDistrictsLoading } = useGetAllDistrictsQuery();
+
+  const { data: districtLocationsData, isLoading: isDistrictLocationsLoading } =
+    useGetDistrictLocationsQuery(form.district, {
+      skip: !form.district,
+    });
+
+  const { data: areasData, isLoading: isAreasLoading } = useGetAreasQuery(form.parentLocation, {
+    skip: !form.parentLocation || form.parentLocationType !== "UPAZILA",
+  });
+
+  const districts = districtsData?.data ?? [];
+
+  const locations = useMemo<DistrictLocationItem[]>(() => {
+    const upazilas = districtLocationsData?.data?.upazilas ?? [];
+
+    const thanas = districtLocationsData?.data?.thanas ?? [];
+
+    return [...upazilas, ...thanas];
+  }, [districtLocationsData]);
+
+  const areas = areasData?.data ?? [];
+
+  /*
+   * =====================================================
+   * SELECTED LOCATION
+   * =====================================================
+   */
+
+  const selectedLocation = useMemo(
+    () => locations.find((location) => location._id === form.parentLocation),
+    [locations, form.parentLocation]
+  );
 
   /*
    * =====================================================
@@ -94,6 +174,53 @@ export default function AddressForm({
 
   /*
    * =====================================================
+   * DISTRICT CHANGE
+   * =====================================================
+   */
+
+  const handleDistrictChange = (event: ChangeEvent<HTMLSelectElement>) => {
+    const districtId = event.target.value;
+
+    setForm((current) => ({
+      ...current,
+
+      district: districtId,
+
+      parentLocation: "",
+      parentLocationType: "",
+
+      area: "",
+    }));
+
+    setError("");
+  };
+
+  /*
+   * =====================================================
+   * PARENT LOCATION CHANGE
+   * =====================================================
+   */
+
+  const handleParentLocationChange = (event: ChangeEvent<HTMLSelectElement>) => {
+    const parentLocationId = event.target.value;
+
+    const location = locations.find((item) => item._id === parentLocationId);
+
+    setForm((current) => ({
+      ...current,
+
+      parentLocation: parentLocationId,
+
+      parentLocationType: location?.type ?? "",
+
+      area: "",
+    }));
+
+    setError("");
+  };
+
+  /*
+   * =====================================================
    * SUBMIT
    * =====================================================
    */
@@ -103,32 +230,96 @@ export default function AddressForm({
 
     setError("");
 
+    const firstName = form.firstName.trim();
+    const lastName = form.lastName.trim();
+    const email = form.email.trim();
+    const phone = form.phone.trim();
+
+    const district = form.district.trim();
+    const parentLocation = form.parentLocation.trim();
+
+    const area = form.area.trim();
+
+    const addressLine = form.addressLine.trim();
+
+    const postalCode = form.postalCode.trim();
+
+    /*
+     * Basic required fields.
+     */
+
     if (
-      !form.firstName.trim() ||
-      !form.lastName.trim() ||
-      !form.phone.trim() ||
-      !form.division.trim() ||
-      !form.district.trim() ||
-      !form.area.trim() ||
-      !form.addressLine.trim()
+      !firstName ||
+      !lastName ||
+      !email ||
+      !phone ||
+      !district ||
+      !parentLocation ||
+      !form.parentLocationType ||
+      !addressLine
     ) {
       setError("Please fill in all required fields.");
+
+      return;
+    }
+
+    /*
+     * Basic email validation.
+     */
+
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      setError("Please enter a valid email address.");
+
+      return;
+    }
+
+    /*
+     * UPAZILA requires Area.
+     */
+
+    if (form.parentLocationType === "UPAZILA" && !area) {
+      setError("Please select an area.");
+
+      return;
+    }
+
+    /*
+     * THANA must not send Area.
+     */
+
+    if (form.parentLocationType === "THANA" && area) {
+      setError("Area is not applicable for a Thana address.");
+
       return;
     }
 
     try {
-      await onSubmit({
-        firstName: form.firstName.trim(),
-        lastName: form.lastName.trim(),
-        phone: form.phone.trim(),
-        division: form.division.trim(),
-        district: form.district.trim(),
-        area: form.area.trim(),
-        addressLine: form.addressLine.trim(),
-        postalCode: form.postalCode.trim() || undefined,
+      const payload: CreateAddressPayload = {
+        firstName,
+        lastName,
+        email,
+        phone,
+
+        district,
+
+        parentLocation,
+
+        ...(form.parentLocationType === "UPAZILA" && area
+          ? {
+              area,
+            }
+          : {}),
+
+        addressLine,
+
+        postalCode: postalCode || undefined,
+
         label: form.label,
+
         isDefault: form.isDefault,
-      });
+      };
+
+      await onSubmit(payload);
     } catch (submitError) {
       console.error("Failed to save address:", submitError);
 
@@ -256,6 +447,40 @@ export default function AddressForm({
           </div>
         </div>
 
+        {/* EMAIL */}
+
+        <div>
+          <label htmlFor="email" className="text-sm font-medium text-[#334139]">
+            Email Address
+          </label>
+
+          <input
+            id="email"
+            type="email"
+            value={form.email}
+            onChange={(event) => updateField("email", event.target.value)}
+            disabled={isSubmitting}
+            placeholder="you@example.com"
+            className="
+              mt-2
+              h-11
+              w-full
+              rounded-xl
+              border
+              border-[#D4DCD6]
+              bg-white
+              px-3.5
+              text-sm
+              text-[#1F2923]
+              outline-none
+              transition-colors
+              placeholder:text-[#A0ACA4]
+              focus:border-[#2F6B4F]
+              disabled:bg-[#F3F6F4]
+            "
+          />
+        </div>
+
         {/* PHONE */}
 
         <div>
@@ -290,92 +515,23 @@ export default function AddressForm({
           />
         </div>
 
-        {/* LOCATION */}
-
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div>
-            <label htmlFor="division" className="text-sm font-medium text-[#334139]">
-              Division
-            </label>
-
-            <input
-              id="division"
-              type="text"
-              value={form.division}
-              onChange={(event) => updateField("division", event.target.value)}
-              disabled={isSubmitting}
-              placeholder="e.g. Dhaka"
-              className="
-                mt-2
-                h-11
-                w-full
-                rounded-xl
-                border
-                border-[#D4DCD6]
-                bg-white
-                px-3.5
-                text-sm
-                text-[#1F2923]
-                outline-none
-                transition-colors
-                placeholder:text-[#A0ACA4]
-                focus:border-[#2F6B4F]
-                disabled:bg-[#F3F6F4]
-              "
-            />
-          </div>
-
-          <div>
-            <label htmlFor="district" className="text-sm font-medium text-[#334139]">
-              District
-            </label>
-
-            <input
-              id="district"
-              type="text"
-              value={form.district}
-              onChange={(event) => updateField("district", event.target.value)}
-              disabled={isSubmitting}
-              placeholder="e.g. Dhaka"
-              className="
-                mt-2
-                h-11
-                w-full
-                rounded-xl
-                border
-                border-[#D4DCD6]
-                bg-white
-                px-3.5
-                text-sm
-                text-[#1F2923]
-                outline-none
-                transition-colors
-                placeholder:text-[#A0ACA4]
-                focus:border-[#2F6B4F]
-                disabled:bg-[#F3F6F4]
-              "
-            />
-          </div>
-        </div>
-
-        {/* AREA */}
+        {/* DISTRICT */}
 
         <div>
-          <label htmlFor="area" className="text-sm font-medium text-[#334139]">
-            Area
+          <label htmlFor="district" className="text-sm font-medium text-[#334139]">
+            District
           </label>
 
-          <input
-            id="area"
-            type="text"
-            value={form.area}
-            onChange={(event) => updateField("area", event.target.value)}
-            disabled={isSubmitting}
-            placeholder="e.g. Mirpur"
+          <select
+            id="district"
+            value={form.district}
+            onChange={handleDistrictChange}
+            disabled={isSubmitting || isDistrictsLoading}
             className="
               mt-2
               h-11
               w-full
+              cursor-pointer
               rounded-xl
               border
               border-[#D4DCD6]
@@ -385,12 +541,129 @@ export default function AddressForm({
               text-[#1F2923]
               outline-none
               transition-colors
-              placeholder:text-[#A0ACA4]
               focus:border-[#2F6B4F]
+              disabled:cursor-not-allowed
               disabled:bg-[#F3F6F4]
             "
-          />
+          >
+            <option value="">
+              {isDistrictsLoading ? "Loading districts..." : "Select district"}
+            </option>
+
+            {districts.map((district: { _id: string; name: string }) => (
+              <option key={district._id} value={district._id}>
+                {district.name}
+              </option>
+            ))}
+          </select>
         </div>
+
+        {/* LOCATION */}
+
+        <div>
+          <label htmlFor="parentLocation" className="text-sm font-medium text-[#334139]">
+            Location
+          </label>
+
+          <select
+            id="parentLocation"
+            value={form.parentLocation}
+            onChange={handleParentLocationChange}
+            disabled={isSubmitting || !form.district || isDistrictLocationsLoading}
+            className="
+              mt-2
+              h-11
+              w-full
+              cursor-pointer
+              rounded-xl
+              border
+              border-[#D4DCD6]
+              bg-white
+              px-3.5
+              text-sm
+              text-[#1F2923]
+              outline-none
+              transition-colors
+              focus:border-[#2F6B4F]
+              disabled:cursor-not-allowed
+              disabled:bg-[#F3F6F4]
+            "
+          >
+            <option value="">
+              {!form.district
+                ? "Select district first"
+                : isDistrictLocationsLoading
+                  ? "Loading locations..."
+                  : "Select location"}
+            </option>
+
+            {locations.map((location) => (
+              <option key={location._id} value={location._id}>
+                {location.name} ({getLocationLabel(location.type)})
+              </option>
+            ))}
+          </select>
+
+          {selectedLocation && (
+            <p className="mt-1.5 text-xs text-[#7A8A80]">
+              Selected as {getLocationLabel(selectedLocation.type)}
+            </p>
+          )}
+        </div>
+
+        {/* AREA — UPAZILA ONLY */}
+
+        {form.parentLocationType === "UPAZILA" && (
+          <div>
+            <label htmlFor="area" className="text-sm font-medium text-[#334139]">
+              Area
+            </label>
+
+            <select
+              id="area"
+              value={form.area}
+              onChange={(event) => updateField("area", event.target.value)}
+              disabled={isSubmitting || !form.parentLocation || isAreasLoading}
+              className="
+                mt-2
+                h-11
+                w-full
+                cursor-pointer
+                rounded-xl
+                border
+                border-[#D4DCD6]
+                bg-white
+                px-3.5
+                text-sm
+                text-[#1F2923]
+                outline-none
+                transition-colors
+                focus:border-[#2F6B4F]
+                disabled:cursor-not-allowed
+                disabled:bg-[#F3F6F4]
+              "
+            >
+              <option value="">{isAreasLoading ? "Loading areas..." : "Select area"}</option>
+
+              {areas.map((area) => (
+                <option key={area._id} value={area._id}>
+                  {area.name}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
+
+        {/* THANA INFO */}
+
+        {form.parentLocationType === "THANA" && (
+          <div className="rounded-xl bg-[#F7F9F7] px-4 py-3">
+            <p className="text-xs leading-5 text-[#6F8075]">
+              Area selection is not required for a Thana address. Please provide your detailed
+              locality in the full address below.
+            </p>
+          </div>
+        )}
 
         {/* ADDRESS */}
 

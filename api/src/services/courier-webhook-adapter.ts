@@ -7,19 +7,71 @@ import type {
 
 import type { CourierProviderWebhookData } from '../types/courier-provider.types';
 
+/* =========================================================
+ * ADAPTER CONTEXT
+ * ========================================================= */
+
 export interface CourierWebhookAdapterContext {
   courierProvider: CourierProviderWebhookData;
   payload: CourierWebhookPayload;
   headers: Record<string, string | string[] | undefined>;
 }
 
+/* =========================================================
+ * ADAPTER CONTRACT
+ * =========================================================
+ *
+ * The adapter is responsible for:
+ *
+ * - provider-specific payload parsing
+ * - provider-specific status normalization
+ * - provider-specific identifier resolution
+ * - provider-specific timestamp resolution
+ *
+ * Authentication / signature verification should happen
+ * before normalization in the webhook middleware/provider
+ * verification layer.
+ * ========================================================= */
+
 export interface CourierWebhookAdapter {
   normalize(context: CourierWebhookAdapterContext): NormalizedCourierWebhookInput;
 }
 
-/* -------------------------------------------------------------------------- */
-/* Generic Adapter                                                            */
-/* -------------------------------------------------------------------------- */
+/* =========================================================
+ * SHIPMENT STATUS
+ * ========================================================= */
+
+const SHIPMENT_STATUSES = [
+  'pending',
+  'created',
+  'picked_up',
+  'in_transit',
+  'out_for_delivery',
+  'delivered',
+  'cancelled',
+  'returned',
+  'failed',
+] as const;
+
+type ShipmentStatus = (typeof SHIPMENT_STATUSES)[number];
+
+/* =========================================================
+ * STATUS VALIDATION
+ * ========================================================= */
+
+const isShipmentStatus = (value: string): value is ShipmentStatus => {
+  return SHIPMENT_STATUSES.includes(value as ShipmentStatus);
+};
+
+/* =========================================================
+ * GENERIC ADAPTER
+ * =========================================================
+ *
+ * Generic providers are expected to already expose the
+ * normalized webhook field names.
+ *
+ * Provider-specific authentication is NOT handled here.
+ * ========================================================= */
 
 export class GenericCourierWebhookAdapter implements CourierWebhookAdapter {
   normalize(context: CourierWebhookAdapterContext): NormalizedCourierWebhookInput {
@@ -28,6 +80,10 @@ export class GenericCourierWebhookAdapter implements CourierWebhookAdapter {
     const eventId = payload.eventId;
     const eventType = payload.eventType;
     const status = payload.status;
+
+    /* =======================================================
+     * REQUIRED FIELDS
+     * ======================================================= */
 
     if (typeof eventId !== 'string' || !eventId.trim()) {
       throw new Error('Webhook event ID could not be resolved');
@@ -41,32 +97,68 @@ export class GenericCourierWebhookAdapter implements CourierWebhookAdapter {
       throw new Error('Webhook status could not be resolved');
     }
 
+    const normalizedStatus = status.trim().toLowerCase();
+
+    /**
+     * Generic providers are expected to use our normalized
+     * internal shipment status values.
+     */
+    if (!isShipmentStatus(normalizedStatus)) {
+      throw new Error(`Unsupported webhook shipment status: ${status}`);
+    }
+
+    /* =======================================================
+     * OCCURRED AT
+     * ======================================================= */
+
+    let occurredAt: Date | undefined;
+
+    if (payload.occurredAt !== undefined) {
+      const parsedDate = new Date(String(payload.occurredAt));
+
+      if (Number.isNaN(parsedDate.getTime())) {
+        throw new Error('Invalid webhook occurredAt value');
+      }
+
+      occurredAt = parsedDate;
+    }
+
+    /* =======================================================
+     * NORMALIZED RESULT
+     * ======================================================= */
+
     return {
       eventId: eventId.trim(),
 
       eventType: eventType.trim(),
 
       trackingNumber:
-        typeof payload.trackingNumber === 'string' ? payload.trackingNumber.trim() : undefined,
+        typeof payload.trackingNumber === 'string'
+          ? payload.trackingNumber.trim() || undefined
+          : undefined,
 
       courierReference:
-        typeof payload.courierReference === 'string' ? payload.courierReference.trim() : undefined,
+        typeof payload.courierReference === 'string'
+          ? payload.courierReference.trim() || undefined
+          : undefined,
 
-      status: status as NormalizedCourierWebhookInput['status'],
+      status: normalizedStatus,
 
-      note: typeof payload.note === 'string' ? payload.note.trim() : undefined,
+      note: typeof payload.note === 'string' ? payload.note.trim() || undefined : undefined,
 
-      occurredAt: payload.occurredAt ? new Date(String(payload.occurredAt)) : undefined,
+      occurredAt,
 
       failureReason:
-        typeof payload.failureReason === 'string' ? payload.failureReason.trim() : undefined,
+        typeof payload.failureReason === 'string'
+          ? payload.failureReason.trim() || undefined
+          : undefined,
     };
   }
 }
 
-/* -------------------------------------------------------------------------- */
-/* Pathao Adapter                                                             */
-/* -------------------------------------------------------------------------- */
+/* =========================================================
+ * PATHAO STATUS MAP
+ * ========================================================= */
 
 const PATHAO_STATUS_MAP: Record<string, NormalizedCourierWebhookInput['status']> = {
   created: 'created',
@@ -106,6 +198,10 @@ const PATHAO_STATUS_MAP: Record<string, NormalizedCourierWebhookInput['status']>
   'on hold': 'failed',
 };
 
+/* =========================================================
+ * NORMALIZE PATHAO STATUS
+ * ========================================================= */
+
 const normalizePathaoStatus = (value: string): NormalizedCourierWebhookInput['status'] => {
   const normalized = value.trim().toLowerCase().replace(/_/g, ' ').replace(/\s+/g, ' ');
 
@@ -117,6 +213,27 @@ const normalizePathaoStatus = (value: string): NormalizedCourierWebhookInput['st
 
   return mappedStatus;
 };
+
+/* =========================================================
+ * PATHAO EVENT ID
+ * =========================================================
+ *
+ * Pathao does not provide a dedicated webhook event ID.
+ *
+ * Therefore we create a deterministic identifier from the
+ * stable event information available in the payload.
+ *
+ * Same webhook retry:
+ *
+ *   same source fields
+ *        ↓
+ *   same SHA-256 hash
+ *        ↓
+ *   same event ID
+ *
+ * This works with the webhook service's unique
+ * courierProvider + eventId index.
+ * ========================================================= */
 
 const createPathaoEventId = ({
   consignmentId,
@@ -131,20 +248,11 @@ const createPathaoEventId = ({
   statusSlug?: string;
   updatedAt?: string;
 }) => {
-  /**
-   * Pathao does not provide a dedicated event ID
-   * in the webhook payload.
-   *
-   * Therefore we create a deterministic ID from
-   * stable event fields.
-   *
-   * Same Pathao event retry → same event ID.
-   */
   const source = [
     consignmentId ?? '',
     merchantOrderId ?? '',
-    event,
-    statusSlug ?? '',
+    event.trim().toLowerCase(),
+    statusSlug?.trim().toLowerCase() ?? '',
     updatedAt ?? '',
   ].join('|');
 
@@ -153,33 +261,58 @@ const createPathaoEventId = ({
   return `PATHAO:${hash}`;
 };
 
+/* =========================================================
+ * PATHAO ADAPTER
+ * ========================================================= */
+
 export class PathaoCourierWebhookAdapter implements CourierWebhookAdapter {
   normalize(context: CourierWebhookAdapterContext): NormalizedCourierWebhookInput {
     const payload = context.payload;
 
-    const event = payload.event;
+    /* =======================================================
+     * EVENT
+     * ======================================================= */
 
-    if (typeof event !== 'string' || !event.trim()) {
+    const event = typeof payload.event === 'string' ? payload.event.trim() : '';
+
+    if (!event) {
       throw new Error('Pathao webhook event could not be resolved');
     }
 
+    const normalizedEvent = event.toLowerCase();
+
     /**
-     * Pathao handshake is handled separately
-     * by the middleware/controller.
+     * Pathao handshake is handled before this adapter.
      *
-     * It should never reach this adapter.
+     * It must never be processed as a delivery webhook.
      */
-    if (event === 'webhook_integration') {
+    if (normalizedEvent === 'webhook_integration') {
       throw new Error(
         'Pathao webhook integration handshake cannot be processed as a delivery event',
       );
     }
 
+    /* =======================================================
+     * CONSIGNMENT
+     * ======================================================= */
+
     const consignmentId =
       typeof payload.consignment_id === 'string' ? payload.consignment_id.trim() : undefined;
 
+    if (!consignmentId) {
+      throw new Error('Pathao consignment ID could not be resolved');
+    }
+
+    /* =======================================================
+     * MERCHANT ORDER ID
+     * ======================================================= */
+
     const merchantOrderId =
       typeof payload.merchant_order_id === 'string' ? payload.merchant_order_id.trim() : undefined;
+
+    /* =======================================================
+     * STATUS
+     * ======================================================= */
 
     const orderStatus =
       typeof payload.order_status === 'string' ? payload.order_status.trim() : undefined;
@@ -187,26 +320,20 @@ export class PathaoCourierWebhookAdapter implements CourierWebhookAdapter {
     const orderStatusSlug =
       typeof payload.order_status_slug === 'string' ? payload.order_status_slug.trim() : undefined;
 
-    const updatedAt =
-      typeof payload.updated_at === 'string' ? payload.updated_at.trim() : undefined;
-
-    if (!consignmentId) {
-      throw new Error('Pathao consignment ID could not be resolved');
-    }
-
     if (!orderStatus && !orderStatusSlug) {
       throw new Error('Pathao order status could not be resolved');
     }
 
-    const status = normalizePathaoStatus(orderStatusSlug || orderStatus!);
+    const rawStatus = orderStatusSlug || orderStatus!;
 
-    const eventId = createPathaoEventId({
-      consignmentId,
-      merchantOrderId,
-      event: event.trim(),
-      statusSlug: orderStatusSlug || orderStatus,
-      updatedAt,
-    });
+    const status = normalizePathaoStatus(rawStatus);
+
+    /* =======================================================
+     * UPDATED AT
+     * ======================================================= */
+
+    const updatedAt =
+      typeof payload.updated_at === 'string' ? payload.updated_at.trim() : undefined;
 
     let occurredAt: Date | undefined;
 
@@ -220,56 +347,84 @@ export class PathaoCourierWebhookAdapter implements CourierWebhookAdapter {
       occurredAt = parsedDate;
     }
 
-    const failureStatuses = new Set(['failed', 'cancelled', 'returned']);
+    /* =======================================================
+     * EVENT ID
+     * ======================================================= */
+
+    const eventId = createPathaoEventId({
+      consignmentId,
+      merchantOrderId,
+      event,
+      statusSlug: rawStatus,
+      updatedAt,
+    });
+
+    /* =======================================================
+     * FAILURE / OPERATIONAL REASON
+     * =======================================================
+     *
+     * Only actual failed shipment states receive
+     * failureReason.
+     *
+     * cancelled and returned are operational states,
+     * not necessarily failures.
+     * ======================================================= */
+
+    const failureReason = status === 'failed' ? orderStatus : undefined;
+
+    /* =======================================================
+     * NORMALIZED RESULT
+     * ======================================================= */
 
     return {
       eventId,
 
-      eventType: event.trim(),
+      eventType: event,
 
       /**
-       * Pathao consignment_id is the courier-side
-       * shipment/tracking identifier.
+       * Pathao consignment_id is the courier-side shipment
+       * identifier used by our shipment lookup.
        */
       trackingNumber: consignmentId,
 
       /**
-       * merchant_order_id represents the merchant's
-       * own order reference.
+       * merchant_order_id represents the merchant-side
+       * courier reference.
        */
       courierReference: merchantOrderId,
 
       status,
 
       /**
-       * Keep Pathao's human-readable status as
-       * tracking history note.
+       * Preserve Pathao's human-readable status for
+       * tracking history.
        */
       note: orderStatus,
 
       occurredAt,
 
-      failureReason: failureStatuses.has(status) ? orderStatus : undefined,
+      failureReason,
     };
   }
 }
 
-/* -------------------------------------------------------------------------- */
-/* Adapter Factory                                                            */
-/* -------------------------------------------------------------------------- */
+/* =========================================================
+ * ADAPTER FACTORY
+ * ========================================================= */
 
 export const getCourierWebhookAdapter = (
   courierProvider: CourierProviderWebhookData,
 ): CourierWebhookAdapter => {
   const providerCode = courierProvider.code.toUpperCase();
 
-  if (providerCode === 'GENERIC') {
-    return new GenericCourierWebhookAdapter();
-  }
+  switch (providerCode) {
+    case 'GENERIC':
+      return new GenericCourierWebhookAdapter();
 
-  if (providerCode === 'PATHAO') {
-    return new PathaoCourierWebhookAdapter();
-  }
+    case 'PATHAO':
+      return new PathaoCourierWebhookAdapter();
 
-  throw new Error(`Webhook adapter is not configured for courier provider: ${providerCode}`);
+    default:
+      throw new Error(`Webhook adapter is not configured for courier provider: ${providerCode}`);
+  }
 };

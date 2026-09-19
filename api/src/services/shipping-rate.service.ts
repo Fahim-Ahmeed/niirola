@@ -2,7 +2,9 @@ import { Types } from 'mongoose';
 
 import { CourierProvider } from '../models/courier-provider.model';
 import { ShippingRate } from '../models/shipping-rate.model';
-import {
+import { ShippingZone } from '../models/shipping-zone.model';
+
+import type {
   CalculateShippingRateInput,
   CreateShippingRateInput,
   UpdateShippingRateInput,
@@ -10,6 +12,7 @@ import {
 
 const SHIPPING_RATE_NOT_FOUND = 'Shipping rate not found';
 const COURIER_PROVIDER_NOT_FOUND = 'Courier provider not found';
+const SHIPPING_ZONE_NOT_FOUND = 'Shipping zone not found';
 
 const validateObjectId = (value: string, fieldName: string) => {
   if (!Types.ObjectId.isValid(value)) {
@@ -17,36 +20,126 @@ const validateObjectId = (value: string, fieldName: string) => {
   }
 };
 
-/**
- * Create Shipping Rate
- */
-export const createShippingRate = async (data: CreateShippingRateInput) => {
-  validateObjectId(data.courierProviderId, 'courier provider ID');
+/* =========================================================
+ * VALIDATE SHIPPING CONFIGURATION
+ * ========================================================= */
 
-  validateObjectId(data.shippingZoneId, 'shipping zone ID');
+const validateShippingReferences = async (courierProviderId: string, shippingZoneId: string) => {
+  validateObjectId(courierProviderId, 'courier provider ID');
+  validateObjectId(shippingZoneId, 'shipping zone ID');
 
-  const courierProvider = await CourierProvider.findById(data.courierProviderId);
+  const [courierProvider, shippingZone] = await Promise.all([
+    CourierProvider.findById(courierProviderId),
+    ShippingZone.findById(shippingZoneId),
+  ]);
 
   if (!courierProvider) {
     throw new Error(COURIER_PROVIDER_NOT_FOUND);
   }
 
-  /**
-   * ShippingZone existence is checked here without
-   * importing the model directly.
-   *
-   * The reference is still validated by MongoDB/Mongoose
-   * when the document is created.
+  if (!shippingZone) {
+    throw new Error(SHIPPING_ZONE_NOT_FOUND);
+  }
+
+  return {
+    courierProvider,
+    shippingZone,
+  };
+};
+
+/* =========================================================
+ * VALIDATE WEIGHT RANGE
+ * ========================================================= */
+
+const validateWeightRange = (minWeight: number, maxWeight: number) => {
+  if (!Number.isFinite(minWeight) || minWeight < 0) {
+    throw new Error('Minimum weight must be greater than or equal to 0');
+  }
+
+  if (!Number.isFinite(maxWeight) || maxWeight <= minWeight) {
+    throw new Error('Maximum weight must be greater than minimum weight');
+  }
+};
+
+/* =========================================================
+ * CHECK OVERLAPPING WEIGHT RANGE
+ * =========================================================
+ *
+ * Weight ranges are treated as:
+ *
+ *   minWeight <= weight <= maxWeight
+ *
+ * Adjacent ranges are allowed:
+ *
+ *   0–500
+ *   500–1000
+ *
+ * At the shared boundary, the rate with the higher
+ * minWeight wins because matching queries sort by
+ * minWeight descending.
+ *
+ * Actual overlapping ranges are rejected:
+ *
+ *   0–1000
+ *   500–1500   ❌
+ *
+ * ========================================================= */
+
+const findOverlappingShippingRate = async (params: {
+  courierProviderId: string;
+  shippingZoneId: string;
+  minWeight: number;
+  maxWeight: number;
+  excludeId?: Types.ObjectId;
+}) => {
+  const filter: Record<string, unknown> = {
+    courierProvider: params.courierProviderId,
+    shippingZone: params.shippingZoneId,
+    isActive: true,
+
+    $or: [
+      {
+        minWeight: {
+          $lt: params.maxWeight,
+        },
+        maxWeight: {
+          $gt: params.minWeight,
+        },
+      },
+    ],
+  };
+
+  if (params.excludeId) {
+    filter._id = {
+      $ne: params.excludeId,
+    };
+  }
+
+  return ShippingRate.findOne(filter);
+};
+
+/* =========================================================
+ * CREATE SHIPPING RATE
+ * ========================================================= */
+
+export const createShippingRate = async (data: CreateShippingRateInput) => {
+  await validateShippingReferences(data.courierProviderId, data.shippingZoneId);
+
+  validateWeightRange(data.minWeight, data.maxWeight);
+
+  /*
+   * Prevent overlapping active ranges for the same
+   * courier provider and shipping zone.
    */
-  const existingRate = await ShippingRate.findOne({
-    courierProvider: data.courierProviderId,
-    shippingZone: data.shippingZoneId,
+  const overlappingRate = await findOverlappingShippingRate({
+    courierProviderId: data.courierProviderId,
+    shippingZoneId: data.shippingZoneId,
     minWeight: data.minWeight,
     maxWeight: data.maxWeight,
   });
 
-  if (existingRate) {
-    throw new Error('Shipping rate already exists for this weight range');
+  if (overlappingRate) {
+    throw new Error('Shipping rate overlaps with an existing active weight range');
   }
 
   const shippingRate = await ShippingRate.create({
@@ -64,9 +157,10 @@ export const createShippingRate = async (data: CreateShippingRateInput) => {
   return shippingRate;
 };
 
-/**
- * Get all Shipping Rates
- */
+/* =========================================================
+ * GET ALL SHIPPING RATES
+ * ========================================================= */
+
 export const getAllShippingRates = async (params?: {
   courierProviderId?: string;
   shippingZoneId?: string;
@@ -100,9 +194,10 @@ export const getAllShippingRates = async (params?: {
     });
 };
 
-/**
- * Get Shipping Rate by ID
- */
+/* =========================================================
+ * GET SHIPPING RATE BY ID
+ * ========================================================= */
+
 export const getShippingRateById = async (id: string) => {
   validateObjectId(id, 'shipping rate ID');
 
@@ -117,9 +212,10 @@ export const getShippingRateById = async (id: string) => {
   return shippingRate;
 };
 
-/**
- * Update Shipping Rate
- */
+/* =========================================================
+ * UPDATE SHIPPING RATE
+ * ========================================================= */
+
 export const updateShippingRate = async (id: string, data: UpdateShippingRateInput) => {
   validateObjectId(id, 'shipping rate ID');
 
@@ -129,45 +225,32 @@ export const updateShippingRate = async (id: string, data: UpdateShippingRateInp
     throw new Error(SHIPPING_RATE_NOT_FOUND);
   }
 
-  /**
-   * If courier provider is being changed,
-   * make sure the new provider exists.
-   */
-  if (data.courierProviderId) {
-    validateObjectId(data.courierProviderId, 'courier provider ID');
-
-    const courierProvider = await CourierProvider.findById(data.courierProviderId);
-
-    if (!courierProvider) {
-      throw new Error(COURIER_PROVIDER_NOT_FOUND);
-    }
-  }
-
-  /**
-   * Resolve final values before updating so
-   * cross-field validation works correctly.
-   */
   const finalCourierProvider = data.courierProviderId ?? shippingRate.courierProvider.toString();
 
   const finalShippingZone = data.shippingZoneId ?? shippingRate.shippingZone.toString();
+
+  /*
+   * Validate final references when either reference changes.
+   */
+  await validateShippingReferences(finalCourierProvider, finalShippingZone);
 
   const finalMinWeight = data.minWeight ?? shippingRate.minWeight;
 
   const finalMaxWeight = data.maxWeight ?? shippingRate.maxWeight;
 
-  if (finalMaxWeight <= finalMinWeight) {
-    throw new Error('Maximum weight must be greater than minimum weight');
-  }
+  validateWeightRange(finalMinWeight, finalMaxWeight);
 
-  /**
-   * Handle additional weight configuration.
-   *
-   * null means explicitly clear both values.
-   */
+  /* =======================================================
+   * ADDITIONAL WEIGHT CONFIGURATION
+   * ======================================================= */
+
   let finalAdditionalWeightStep = shippingRate.additionalWeightStep;
 
   let finalAdditionalWeightCost = shippingRate.additionalWeightCost;
 
+  /*
+   * null explicitly clears both fields.
+   */
   if (data.additionalWeightStep === null || data.additionalWeightCost === null) {
     finalAdditionalWeightStep = undefined;
     finalAdditionalWeightCost = undefined;
@@ -181,24 +264,35 @@ export const updateShippingRate = async (id: string, data: UpdateShippingRateInp
     }
   }
 
-  if ((finalAdditionalWeightStep === undefined) !== (finalAdditionalWeightCost === undefined)) {
+  const hasAdditionalWeightStep =
+    finalAdditionalWeightStep !== undefined && finalAdditionalWeightStep !== null;
+
+  const hasAdditionalWeightCost =
+    finalAdditionalWeightCost !== undefined && finalAdditionalWeightCost !== null;
+
+  if (hasAdditionalWeightStep !== hasAdditionalWeightCost) {
     throw new Error('Additional weight step and cost must be provided together');
   }
 
-  /**
-   * Prevent duplicate exact ranges.
-   */
-  const duplicateRate = await ShippingRate.findOne({
-    _id: { $ne: shippingRate._id },
-    courierProvider: finalCourierProvider,
-    shippingZone: finalShippingZone,
+  /* =======================================================
+   * PREVENT OVERLAPPING ACTIVE RANGES
+   * ======================================================= */
+
+  const overlappingRate = await findOverlappingShippingRate({
+    courierProviderId: finalCourierProvider,
+    shippingZoneId: finalShippingZone,
     minWeight: finalMinWeight,
     maxWeight: finalMaxWeight,
+    excludeId: shippingRate._id,
   });
 
-  if (duplicateRate) {
-    throw new Error('Shipping rate already exists for this weight range');
+  if (overlappingRate) {
+    throw new Error('Shipping rate overlaps with an existing active weight range');
   }
+
+  /* =======================================================
+   * APPLY UPDATE
+   * ======================================================= */
 
   if (data.courierProviderId !== undefined) {
     shippingRate.courierProvider = new Types.ObjectId(data.courierProviderId);
@@ -237,9 +331,10 @@ export const updateShippingRate = async (id: string, data: UpdateShippingRateInp
   return shippingRate;
 };
 
-/**
- * Delete Shipping Rate
- */
+/* =========================================================
+ * DELETE SHIPPING RATE
+ * ========================================================= */
+
 export const deleteShippingRate = async (id: string) => {
   validateObjectId(id, 'shipping rate ID');
 
@@ -252,35 +347,77 @@ export const deleteShippingRate = async (id: string) => {
   return shippingRate;
 };
 
-/**
- * Activate / Deactivate Shipping Rate
- */
+/* =========================================================
+ * ACTIVATE / DEACTIVATE SHIPPING RATE
+ * ========================================================= */
+
 export const toggleShippingRateStatus = async (id: string, isActive: boolean) => {
   validateObjectId(id, 'shipping rate ID');
 
-  const shippingRate = await ShippingRate.findByIdAndUpdate(
-    id,
-    { isActive },
-    { new: true, runValidators: true },
-  );
+  const shippingRate = await ShippingRate.findById(id);
 
   if (!shippingRate) {
     throw new Error(SHIPPING_RATE_NOT_FOUND);
   }
 
+  /*
+   * When activating a rate, ensure it does not introduce
+   * an overlap with another active rate.
+   */
+  if (isActive && !shippingRate.isActive) {
+    const overlappingRate = await findOverlappingShippingRate({
+      courierProviderId: shippingRate.courierProvider.toString(),
+      shippingZoneId: shippingRate.shippingZone.toString(),
+      minWeight: shippingRate.minWeight,
+      maxWeight: shippingRate.maxWeight,
+      excludeId: shippingRate._id,
+    });
+
+    if (overlappingRate) {
+      throw new Error(
+        'Cannot activate shipping rate because its weight range overlaps with an existing active rate',
+      );
+    }
+  }
+
+  shippingRate.isActive = isActive;
+
+  await shippingRate.save();
+
   return shippingRate;
 };
 
-/**
- * Find matching Shipping Rate
+/* =========================================================
+ * FIND MATCHING SHIPPING RATE
+ * =========================================================
  *
- * The selected rate must cover the complete shipment weight.
+ * Matching strategy:
+ *
+ * 1. First find a normal rate whose range directly covers
+ *    the complete shipment weight.
+ *
+ * 2. If no direct range exists, find a rate configured with
+ *    additional-weight pricing where:
+ *
+ *      weight >= minWeight
+ *
+ *    That rate becomes the fallback base rate.
+ *
+ * 3. Highest minWeight wins.
  *
  * Example:
- *   rate: 0g - 1000g
- *   shipment: 750g
- *   => matched
- */
+ *
+ *   Rate A: 0–1000g + additional pricing
+ *   Rate B: 1000–2000g
+ *
+ *   1500g → Rate B
+ *
+ * If Rate B does not exist:
+ *
+ *   1500g → Rate A + additional weight cost
+ *
+ * ========================================================= */
+
 export const findMatchingShippingRate = async (
   courierProviderId: string,
   shippingZoneId: string,
@@ -294,29 +431,61 @@ export const findMatchingShippingRate = async (
     throw new Error('Weight must be greater than 0');
   }
 
-  const shippingRate = await ShippingRate.findOne({
+  /* =======================================================
+   * 1. DIRECT RANGE MATCH
+   * ======================================================= */
+
+  const directRate = await ShippingRate.findOne({
     courierProvider: courierProviderId,
     shippingZone: shippingZoneId,
     isActive: true,
     minWeight: { $lte: weight },
     maxWeight: { $gte: weight },
   }).sort({
-    minWeight: 1,
+    minWeight: -1,
   });
 
-  if (!shippingRate) {
-    throw new Error('No active shipping rate found for this weight');
+  if (directRate) {
+    return directRate;
   }
 
-  return shippingRate;
+  /* =======================================================
+   * 2. ADDITIONAL WEIGHT FALLBACK
+   * ======================================================= */
+
+  const additionalWeightRate = await ShippingRate.findOne({
+    courierProvider: courierProviderId,
+    shippingZone: shippingZoneId,
+    isActive: true,
+    minWeight: { $lte: weight },
+    additionalWeightStep: {
+      $exists: true,
+      $ne: null,
+    },
+    additionalWeightCost: {
+      $exists: true,
+      $ne: null,
+    },
+  }).sort({
+    minWeight: -1,
+  });
+
+  if (additionalWeightRate) {
+    return additionalWeightRate;
+  }
+
+  throw new Error('No active shipping rate found for this weight');
 };
 
-/**
- * Calculate Courier Shipping Cost
+/* =========================================================
+ * CALCULATE COURIER SHIPPING COST
+ * =========================================================
  *
  * This calculates the courier's operational cost.
+ *
  * It does NOT calculate the customer's delivery charge.
- */
+ * ========================================================= */
+
 export const calculateShippingRate = async (data: CalculateShippingRateInput) => {
   const { courierProviderId, shippingZoneId, weight, paymentMethod, codAmount } = data;
 
@@ -324,23 +493,10 @@ export const calculateShippingRate = async (data: CalculateShippingRateInput) =>
 
   let shippingCost = shippingRate.baseCost;
 
-  /**
-   * Additional weight calculation
-   *
-   * Example:
-   * base range: 0 - 1000g
-   * additional step: 500g
-   * additional cost: 20
-   *
-   * If weight is beyond maxWeight:
-   * extra weight is charged in steps.
-   *
-   * Note:
-   * The normal matching rate already covers
-   * the selected weight range. Additional pricing
-   * becomes useful when a rate configuration allows
-   * weight beyond its base range.
-   */
+  /* =======================================================
+   * ADDITIONAL WEIGHT
+   * ======================================================= */
+
   if (
     shippingRate.additionalWeightStep &&
     shippingRate.additionalWeightCost &&
@@ -353,11 +509,10 @@ export const calculateShippingRate = async (data: CalculateShippingRateInput) =>
     shippingCost += additionalSteps * shippingRate.additionalWeightCost;
   }
 
-  /**
-   * COD fee
-   *
-   * COD fee is calculated only for COD orders.
-   */
+  /* =======================================================
+   * COD FEE
+   * ======================================================= */
+
   let codFee = 0;
 
   if (paymentMethod === 'COD' && codAmount > 0 && shippingRate.codFeePercent > 0) {
@@ -376,11 +531,44 @@ export const calculateShippingRate = async (data: CalculateShippingRateInput) =>
   };
 };
 
-/**
- * Get available rates for a shipment
+/* =========================================================
+ * GET AVAILABLE SHIPPING RATES
+ * =========================================================
  *
- * Useful for courier selection logic.
- */
+ * Returns:
+ *
+ * 1. Directly matching active rates.
+ *
+ * If none exist:
+ *
+ * 2. Additional-weight fallback rates.
+ *
+ * This keeps courier selection consistent with
+ * findMatchingShippingRate().
+ * ========================================================= */
+
+/* =========================================================
+ * GET AVAILABLE SHIPPING RATES
+ * =========================================================
+ *
+ * For each courier provider:
+ *
+ * 1. Prefer a direct weight-range match.
+ * 2. If no direct match exists, use its additional-weight
+ *    fallback rate.
+ *
+ * This ensures one courier's direct rate does not hide
+ * another courier's valid additional-weight rate.
+ *
+ * Example at 1500g:
+ *
+ *   Courier A → 1000–2000g direct rate
+ *   Courier B → 0–1000g + additional-weight pricing
+ *
+ * Both couriers are returned.
+ *
+ * ========================================================= */
+
 export const getAvailableShippingRates = async (shippingZoneId: string, weight: number) => {
   validateObjectId(shippingZoneId, 'shipping zone ID');
 
@@ -388,16 +576,87 @@ export const getAvailableShippingRates = async (shippingZoneId: string, weight: 
     throw new Error('Weight must be greater than 0');
   }
 
-  const rates = await ShippingRate.find({
+  /* =======================================================
+   * GET ALL ACTIVE RATES FOR THE SHIPPING ZONE
+   * ======================================================= */
+
+  const activeRates = await ShippingRate.find({
     shippingZone: shippingZoneId,
     isActive: true,
-    minWeight: { $lte: weight },
-    maxWeight: { $gte: weight },
   })
     .populate('courierProvider', 'name code isActive')
     .sort({
-      baseCost: 1,
+      courierProvider: 1,
+      minWeight: -1,
     });
 
-  return rates;
+  /* =======================================================
+   * SELECT BEST RATE PER COURIER
+   * ======================================================= */
+
+  const selectedRates = new Map<string, (typeof activeRates)[number]>();
+
+  /*
+   * First pass:
+   * Select direct matching rates.
+   *
+   * Because rates are sorted by minWeight descending,
+   * the first direct rate for a courier is the most specific
+   * applicable rate.
+   */
+
+  for (const rate of activeRates) {
+    const courierProviderId = rate.courierProvider._id.toString();
+
+    const isDirectMatch = rate.minWeight <= weight && rate.maxWeight >= weight;
+
+    if (!isDirectMatch) {
+      continue;
+    }
+
+    if (!selectedRates.has(courierProviderId)) {
+      selectedRates.set(courierProviderId, rate);
+    }
+  }
+
+  /* =======================================================
+   * SECOND PASS:
+   * ADDITIONAL-WEIGHT FALLBACK PER COURIER
+   * ======================================================= */
+
+  for (const rate of activeRates) {
+    const courierProviderId = rate.courierProvider._id.toString();
+
+    /*
+     * A direct rate already exists for this courier,
+     * so its fallback rate must not replace it.
+     */
+    if (selectedRates.has(courierProviderId)) {
+      continue;
+    }
+
+    const hasAdditionalWeightPricing =
+      rate.additionalWeightStep !== undefined &&
+      rate.additionalWeightStep !== null &&
+      rate.additionalWeightCost !== undefined &&
+      rate.additionalWeightCost !== null;
+
+    if (!hasAdditionalWeightPricing) {
+      continue;
+    }
+
+    /*
+     * The rate can act as a fallback when the shipment
+     * weight is at or above its minimum weight.
+     */
+    if (rate.minWeight <= weight) {
+      selectedRates.set(courierProviderId, rate);
+    }
+  }
+
+  /* =======================================================
+   * RETURN SORTED RESULTS
+   * ======================================================= */
+
+  return Array.from(selectedRates.values()).sort((a, b) => a.baseCost - b.baseCost);
 };

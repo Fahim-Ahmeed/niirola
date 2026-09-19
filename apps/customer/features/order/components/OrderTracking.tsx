@@ -69,6 +69,12 @@ const statusConfig: Record<
  * ============================================================
  * STATUS ORDER
  * ============================================================
+ *
+ * These are OrderStatus values.
+ *
+ * Shipment-specific statuses such as:
+ * pending, created, picked_up, in_transit, failed, returned
+ * are intentionally NOT represented here.
  */
 
 const statusSequence: OrderStatus[] = [
@@ -307,6 +313,19 @@ export default function OrderTracking({ orderId, compact = false }: OrderTrackin
 
   /*
    * ============================================================
+   * SHIPMENT ASSIGNMENT
+   * ============================================================
+   *
+   * Shipment fields are optional because an order may be
+   * confirmed/processing before a shipment is assigned.
+   */
+
+  const hasShipmentInfo = Boolean(
+    tracking.trackingNumber || tracking.carrier || tracking.estimatedDeliveryDate
+  );
+
+  /*
+   * ============================================================
    * SORT HISTORY
    * ============================================================
    *
@@ -322,8 +341,6 @@ export default function OrderTracking({ orderId, compact = false }: OrderTrackin
    * ============================================================
    * COMPACT MODE
    * ============================================================
-   *
-   * Used inside the Orders list.
    */
 
   if (compact) {
@@ -353,6 +370,14 @@ export default function OrderTracking({ orderId, compact = false }: OrderTrackin
                 {formatDate(tracking.estimatedDeliveryDate)}
               </span>
             </span>
+          </div>
+        )}
+
+        {!hasShipmentInfo && !isCancelled && (
+          <div className="mt-3 flex items-center gap-2 text-xs text-[#8A968F]">
+            <Truck size={14} />
+
+            <span>Shipment not assigned yet.</span>
           </div>
         )}
       </section>
@@ -434,40 +459,62 @@ export default function OrderTracking({ orderId, compact = false }: OrderTrackin
         </div>
       </div>
 
+      {/* SHIPMENT NOT ASSIGNED */}
+
+      {!isCancelled && !hasShipmentInfo && (
+        <div className="mt-5 flex items-start gap-3 rounded-xl bg-[#F8FBF9] p-4">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white text-[#6F8075]">
+            <Truck size={17} />
+          </div>
+
+          <div>
+            <p className="text-sm font-medium text-[#334139]">Shipment not assigned yet</p>
+
+            <p className="mt-1 text-xs leading-5 text-[#7A8A80]">
+              Tracking number and carrier information will appear here once the shipment is
+              assigned.
+            </p>
+          </div>
+        </div>
+      )}
+
       {/* DELIVERY DETAILS */}
 
-      {!isCancelled &&
-        (tracking.trackingNumber || tracking.carrier || tracking.estimatedDeliveryDate) && (
-          <div className="mt-5 grid gap-3 sm:grid-cols-3">
-            {tracking.trackingNumber && (
-              <div className="rounded-xl bg-[#F8FBF9] p-4">
-                <p className="text-[11px] text-[#8A968F]">Tracking Number</p>
+      {!isCancelled && hasShipmentInfo && (
+        <div className="mt-5 grid gap-3 sm:grid-cols-3">
+          {/* TRACKING NUMBER */}
 
-                <p className="mt-1 break-all text-sm font-medium text-[#334139]">
-                  {tracking.trackingNumber}
-                </p>
-              </div>
-            )}
+          <div className="rounded-xl bg-[#F8FBF9] p-4">
+            <p className="text-[11px] text-[#8A968F]">Tracking Number</p>
 
-            {tracking.carrier && (
-              <div className="rounded-xl bg-[#F8FBF9] p-4">
-                <p className="text-[11px] text-[#8A968F]">Carrier</p>
-
-                <p className="mt-1 text-sm font-medium text-[#334139]">{tracking.carrier}</p>
-              </div>
-            )}
-
-            {tracking.estimatedDeliveryDate && (
-              <div className="rounded-xl bg-[#F8FBF9] p-4">
-                <p className="text-[11px] text-[#8A968F]">Estimated Delivery</p>
-
-                <p className="mt-1 text-sm font-medium text-[#334139]">
-                  {formatDate(tracking.estimatedDeliveryDate)}
-                </p>
-              </div>
-            )}
+            <p className="mt-1 break-all text-sm font-medium text-[#334139]">
+              {tracking.trackingNumber ?? "Not available yet"}
+            </p>
           </div>
-        )}
+
+          {/* CARRIER */}
+
+          <div className="rounded-xl bg-[#F8FBF9] p-4">
+            <p className="text-[11px] text-[#8A968F]">Carrier</p>
+
+            <p className="mt-1 text-sm font-medium text-[#334139]">
+              {tracking.carrier ?? "Not assigned yet"}
+            </p>
+          </div>
+
+          {/* ESTIMATED DELIVERY */}
+
+          <div className="rounded-xl bg-[#F8FBF9] p-4">
+            <p className="text-[11px] text-[#8A968F]">Estimated Delivery</p>
+
+            <p className="mt-1 text-sm font-medium text-[#334139]">
+              {tracking.estimatedDeliveryDate
+                ? formatDate(tracking.estimatedDeliveryDate)
+                : "Not available yet"}
+            </p>
+          </div>
+        </div>
+      )}
 
       {/* PROGRESS */}
 
@@ -486,22 +533,21 @@ export default function OrderTracking({ orderId, compact = false }: OrderTrackin
 
                 <div className="absolute left-[8.33%] right-[8.33%] top-5 h-0.5 bg-[#E8ECE8]" />
 
-                <div
-                  className="absolute left-[8.33%] top-5 h-0.5 bg-[#2F6B4F] transition-all duration-500"
-                  style={{
-                    width:
-                      currentStatusIndex <= 0
-                        ? "0%"
-                        : `${Math.min(
-                            100,
-                            (currentStatusIndex / (statusSequence.length - 1)) * 100
-                          )}%`,
-                  }}
-                />
+                {currentStatusIndex > 0 && (
+                  <div
+                    className="absolute left-[8.33%] top-5 h-0.5 bg-[#2F6B4F] transition-all duration-500"
+                    style={{
+                      width: `calc(${(
+                        (currentStatusIndex / (statusSequence.length - 1)) *
+                        100
+                      ).toFixed(2)}% - 0.33%)`,
+                    }}
+                  />
+                )}
 
                 <div className="relative grid grid-cols-6 gap-2">
                   {statusSequence.map((status, index) => {
-                    const completed = currentStatusIndex >= index && currentStatusIndex > 0;
+                    const completed = currentStatusIndex > index;
 
                     const active = currentStatus === status;
 

@@ -26,11 +26,7 @@ export type ShipmentTrackingSource = z.infer<typeof shipmentTrackingSourceSchema
 export const createShipmentValidator = z.object({
   orderId: objectIdSchema,
 
-  courierProviderId: objectIdSchema,
-
-  shippingRateId: objectIdSchema.optional(),
-
-  packageWeight: z.number().nonnegative('Package weight cannot be negative'),
+  packageWeight: z.number().positive('Package weight must be greater than 0'),
 
   packageCount: z
     .number()

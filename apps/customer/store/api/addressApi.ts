@@ -13,36 +13,15 @@ import type {
 
 export const addressApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
-    /*
-     * ==========================================
-     * GET ALL ADDRESSES
-     * GET /addresses
-     * ==========================================
-     */
-
     getAddresses: builder.query<GetAddressesResponse, void>({
       query: () => "/addresses",
       providesTags: ["Address"],
     }),
 
-    /*
-     * ==========================================
-     * GET SINGLE ADDRESS
-     * GET /addresses/:id
-     * ==========================================
-     */
-
     getAddressById: builder.query<GetAddressResponse, string>({
       query: (addressId) => `/addresses/${addressId}`,
       providesTags: ["Address"],
     }),
-
-    /*
-     * ==========================================
-     * CREATE ADDRESS
-     * POST /addresses
-     * ==========================================
-     */
 
     createAddress: builder.mutation<CreateAddressResponse, CreateAddressPayload>({
       query: (body) => ({
@@ -52,13 +31,6 @@ export const addressApi = baseApi.injectEndpoints({
       }),
       invalidatesTags: ["Address"],
     }),
-
-    /*
-     * ==========================================
-     * UPDATE ADDRESS
-     * PATCH /addresses/:id
-     * ==========================================
-     */
 
     updateAddress: builder.mutation<
       UpdateAddressResponse,
@@ -75,13 +47,6 @@ export const addressApi = baseApi.injectEndpoints({
       invalidatesTags: ["Address"],
     }),
 
-    /*
-     * ==========================================
-     * DELETE ADDRESS
-     * DELETE /addresses/:id
-     * ==========================================
-     */
-
     deleteAddress: builder.mutation<DeleteAddressResponse, string>({
       query: (addressId) => ({
         url: `/addresses/${addressId}`,
@@ -89,13 +54,6 @@ export const addressApi = baseApi.injectEndpoints({
       }),
       invalidatesTags: ["Address"],
     }),
-
-    /*
-     * ==========================================
-     * SET DEFAULT ADDRESS
-     * PATCH /addresses/:id/default
-     * ==========================================
-     */
 
     setDefaultAddress: builder.mutation<SetDefaultAddressResponse, string>({
       query: (addressId) => ({

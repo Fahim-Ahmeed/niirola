@@ -1,14 +1,17 @@
 import { Request, Response } from 'express';
 
 import {
-  getAreasByUpazila,
+  getAreasByParentLocation,
+  getDistrictLocations,
   getDistrictsByDivision,
   getDivisions,
+  getAllDistricts,
+  getThanasByDistrict,
   getUpazilasByDistrict,
 } from '../services/location.service';
 
 /* -------------------------------------------------------------------------- */
-/*                              Get Divisions                                 */
+/*                               Divisions                                    */
 /* -------------------------------------------------------------------------- */
 
 export const getDivisionsController = async (_req: Request, res: Response) => {
@@ -21,7 +24,7 @@ export const getDivisionsController = async (_req: Request, res: Response) => {
 };
 
 /* -------------------------------------------------------------------------- */
-/*                         Get Districts By Division                          */
+/*                                Districts                                   */
 /* -------------------------------------------------------------------------- */
 
 export const getDistrictsController = async (req: Request, res: Response) => {
@@ -38,7 +41,7 @@ export const getDistrictsController = async (req: Request, res: Response) => {
 };
 
 /* -------------------------------------------------------------------------- */
-/*                          Get Upazilas By District                          */
+/*                              Upazilas                                      */
 /* -------------------------------------------------------------------------- */
 
 export const getUpazilasController = async (req: Request, res: Response) => {
@@ -55,18 +58,64 @@ export const getUpazilasController = async (req: Request, res: Response) => {
 };
 
 /* -------------------------------------------------------------------------- */
-/*                            Get Areas By Upazila                            */
+/*                                Thanas                                      */
+/* -------------------------------------------------------------------------- */
+
+export const getThanasController = async (req: Request, res: Response) => {
+  const { districtId } = req.query as {
+    districtId: string;
+  };
+
+  const thanas = await getThanasByDistrict(districtId);
+
+  return res.status(200).json({
+    success: true,
+    data: thanas,
+  });
+};
+
+/* -------------------------------------------------------------------------- */
+/*                         Combined District Locations                        */
+/* -------------------------------------------------------------------------- */
+
+export const getDistrictLocationsController = async (req: Request, res: Response) => {
+  const { districtId } = req.query as {
+    districtId: string;
+  };
+
+  const locations = await getDistrictLocations(districtId);
+
+  return res.status(200).json({
+    success: true,
+    data: locations,
+  });
+};
+
+/* -------------------------------------------------------------------------- */
+/*                                  Areas                                     */
 /* -------------------------------------------------------------------------- */
 
 export const getAreasController = async (req: Request, res: Response) => {
-  const { upazilaId } = req.query as {
-    upazilaId: string;
+  const { parentLocationId } = req.query as {
+    parentLocationId: string;
   };
 
-  const areas = await getAreasByUpazila(upazilaId);
+  const areas = await getAreasByParentLocation(parentLocationId);
 
   return res.status(200).json({
     success: true,
     data: areas,
+  });
+};
+/* -------------------------------------------------------------------------- */
+/*                         All Active Districts                               */
+/* -------------------------------------------------------------------------- */
+
+export const getAllDistrictsController = async (_req: Request, res: Response) => {
+  const districts = await getAllDistricts();
+
+  return res.status(200).json({
+    success: true,
+    data: districts,
   });
 };

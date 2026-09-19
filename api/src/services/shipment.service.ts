@@ -1,11 +1,16 @@
-import { Types } from 'mongoose';
+import { startSession, Types, type ClientSession } from 'mongoose';
 
 import { CourierProvider } from '../models/courier-provider.model';
 import { Order } from '../models/order.model';
+import { ProductVariant } from '../models/product-variant.model';
 import { Shipment } from '../models/shipment.model';
 import { ShippingRate } from '../models/shipping-rate.model';
 
-import {
+import { selectCourier } from './courier-selection.service';
+import { shippingProviderFactory } from './shipping/shipping-provider.factory';
+import { buildShipmentPayload } from './shipping/providers/shipment-payload.builder';
+
+import type {
   CreateShipmentInput,
   ShipmentStatus,
   UpdateShipmentInput,
@@ -24,43 +29,60 @@ const validateObjectId = (value: string, fieldName: string) => {
   }
 };
 
-/**
- * Create a new shipment.
- *
- * - One shipment is created for an order at a time.
- * - The model remains future-compatible with partial shipments.
+/*
+ * ============================================================
+ * SHIPMENT STATUS TRANSITIONS
+ * ============================================================
  */
-export const createShipment = async (data: CreateShipmentInput) => {
-  validateObjectId(data.orderId, 'order ID');
-  validateObjectId(data.courierProviderId, 'courier provider ID');
 
-  if (data.shippingRateId) {
-    validateObjectId(data.shippingRateId, 'shipping rate ID');
+const ALLOWED_STATUS_TRANSITIONS: Record<ShipmentStatus, ShipmentStatus[]> = {
+  pending: ['created', 'cancelled', 'failed'],
+
+  created: ['picked_up', 'cancelled', 'failed'],
+
+  picked_up: ['in_transit', 'failed', 'returned'],
+
+  in_transit: ['out_for_delivery', 'failed', 'returned'],
+
+  out_for_delivery: ['delivered', 'failed', 'returned'],
+
+  delivered: [],
+
+  cancelled: [],
+
+  returned: [],
+
+  failed: [],
+};
+
+const isStatusTransitionAllowed = (currentStatus: ShipmentStatus, nextStatus: ShipmentStatus) => {
+  if (currentStatus === nextStatus) {
+    return true;
   }
 
-  const order = await Order.findById(data.orderId);
+  return ALLOWED_STATUS_TRANSITIONS[currentStatus]?.includes(nextStatus) ?? false;
+};
 
-  if (!order) {
-    throw new Error(ORDER_NOT_FOUND);
+const validateStatusTransition = (currentStatus: ShipmentStatus, nextStatus: ShipmentStatus) => {
+  if (currentStatus === nextStatus) {
+    return;
   }
 
-  /**
-   * Prevent duplicate shipment creation for the same
-   * order in the current  workflow.
-   *
-   * This is service-level protection, not a unique DB
-   * constraint, so multiple shipments can be supported
-   * later for partial shipment.
-   */
-  const existingShipment = await Shipment.findOne({
-    order: order._id,
-  });
-
-  if (existingShipment) {
-    throw new Error(SHIPMENT_ALREADY_EXISTS);
+  if (!isStatusTransitionAllowed(currentStatus, nextStatus)) {
+    throw new Error(`Invalid shipment status transition: ${currentStatus} -> ${nextStatus}`);
   }
+};
 
-  const courierProvider = await CourierProvider.findById(data.courierProviderId);
+/*
+ * ============================================================
+ * COURIER VALIDATION
+ * ============================================================
+ */
+
+const validateCourierProvider = async (courierProviderId: string) => {
+  validateObjectId(courierProviderId, 'courier provider ID');
+
+  const courierProvider = await CourierProvider.findById(courierProviderId);
 
   if (!courierProvider) {
     throw new Error(COURIER_PROVIDER_NOT_FOUND);
@@ -74,70 +96,870 @@ export const createShipment = async (data: CreateShipmentInput) => {
     throw new Error('Courier provider does not support tracking');
   }
 
-  let shippingRate = null;
+  return courierProvider;
+};
 
-  if (data.shippingRateId) {
-    shippingRate = await ShippingRate.findById(data.shippingRateId);
+/*
+ * ============================================================
+ * SHIPPING RATE VALIDATION
+ * ============================================================
+ */
 
-    if (!shippingRate) {
-      throw new Error(SHIPPING_RATE_NOT_FOUND);
+const validateShippingRate = async ({
+  shippingRateId,
+  courierProviderId,
+  shippingZoneId,
+  packageWeight,
+}: {
+  shippingRateId: string;
+  courierProviderId: Types.ObjectId;
+  shippingZoneId: Types.ObjectId;
+  packageWeight: number;
+}) => {
+  validateObjectId(shippingRateId, 'shipping rate ID');
+
+  const shippingRate = await ShippingRate.findById(shippingRateId);
+
+  if (!shippingRate) {
+    throw new Error(SHIPPING_RATE_NOT_FOUND);
+  }
+
+  if (!shippingRate.isActive) {
+    throw new Error('Shipping rate is not active');
+  }
+
+  if (shippingRate.courierProvider.toString() !== courierProviderId.toString()) {
+    throw new Error('Shipping rate does not belong to selected courier provider');
+  }
+
+  if (shippingRate.shippingZone.toString() !== shippingZoneId.toString()) {
+    throw new Error('Shipping rate does not belong to order shipping zone');
+  }
+
+  const isDirectMatch =
+    shippingRate.minWeight <= packageWeight && shippingRate.maxWeight >= packageWeight;
+
+  const additionalWeightStep = shippingRate.additionalWeightStep;
+
+  const additionalWeightCost = shippingRate.additionalWeightCost;
+
+  const hasAdditionalWeightPricing =
+    additionalWeightStep !== undefined &&
+    additionalWeightStep !== null &&
+    additionalWeightCost !== undefined &&
+    additionalWeightCost !== null;
+
+  const isAdditionalWeightMatch =
+    hasAdditionalWeightPricing && shippingRate.minWeight <= packageWeight;
+
+  if (!isDirectMatch && !isAdditionalWeightMatch) {
+    throw new Error('Package weight does not match shipping rate');
+  }
+
+  if (
+    additionalWeightStep !== undefined &&
+    additionalWeightStep !== null &&
+    additionalWeightCost !== undefined &&
+    additionalWeightCost !== null
+  ) {
+    if (additionalWeightStep <= 0) {
+      throw new Error('Additional weight step must be greater than 0');
     }
 
-    if (!shippingRate.isActive) {
-      throw new Error('Shipping rate is not active');
-    }
-
-    if (shippingRate.courierProvider.toString() !== courierProvider._id.toString()) {
-      throw new Error('Shipping rate does not belong to selected courier provider');
-    }
-
-    if (shippingRate.shippingZone.toString() !== order.shippingZone.toString()) {
-      throw new Error('Shipping rate does not belong to order shipping zone');
-    }
-
-    if (
-      data.packageWeight <= shippingRate.minWeight ||
-      data.packageWeight > shippingRate.maxWeight
-    ) {
-      throw new Error('Package weight does not match shipping rate');
+    if (additionalWeightCost < 0) {
+      throw new Error('Additional weight cost must be greater than or equal to 0');
     }
   }
 
-  const shipment = await Shipment.create({
-    order: order._id,
-    courierProvider: courierProvider._id,
-    shippingRate: shippingRate?._id,
-
-    packageWeight: data.packageWeight,
-    packageCount: data.packageCount,
-
-    status: 'pending',
-
-    estimatedDeliveryDate: data.estimatedDeliveryDate,
-
-    trackingHistory: [
-      {
-        status: 'pending',
-        source: 'SYSTEM',
-        note: 'Shipment created',
-        occurredAt: new Date(),
-      },
-    ],
-  });
-
-  return shipment;
+  return shippingRate;
 };
 
-/**
- * Get shipment by ID.
+/*
+ * ============================================================
+ * TRACKING HISTORY
+ * ============================================================
  */
+
+const appendTrackingHistory = (
+  shipment: InstanceType<typeof Shipment>,
+  data: {
+    status: ShipmentStatus;
+    source: UpdateShipmentStatusInput['source'];
+    note?: string;
+    failureReason?: string;
+  },
+  previousStatus: ShipmentStatus,
+) => {
+  shipment.trackingHistory.push({
+    status: data.status,
+
+    source: data.source,
+
+    note: data.note ?? `Shipment status changed from ${previousStatus} to ${data.status}`,
+
+    occurredAt: new Date(),
+  });
+};
+
+/*
+ * ============================================================
+ * SHIPMENT TIMESTAMPS
+ * ============================================================
+ */
+
+const applyStatusTimestamps = (shipment: InstanceType<typeof Shipment>, status: ShipmentStatus) => {
+  if (status === 'picked_up' && !shipment.pickupAt) {
+    shipment.set('pickupAt', new Date());
+  }
+
+  if (status === 'delivered' && !shipment.deliveredAt) {
+    shipment.set('deliveredAt', new Date());
+  }
+};
+
+/*
+ * ============================================================
+ * SHIPMENT → ORDER STATUS
+ * ============================================================
+ */
+
+const getOrderStatusFromShipmentStatus = (
+  shipmentStatus: ShipmentStatus,
+  currentOrderStatus: string,
+) => {
+  switch (shipmentStatus) {
+    case 'pending':
+    case 'created':
+      if (currentOrderStatus === 'confirmed') {
+        return 'processing' as const;
+      }
+
+      return null;
+
+    case 'picked_up':
+    case 'in_transit':
+      return 'shipped' as const;
+
+    case 'out_for_delivery':
+      return 'out_for_delivery' as const;
+
+    case 'delivered':
+      return 'delivered' as const;
+
+    case 'cancelled':
+    case 'returned':
+    case 'failed':
+      return null;
+
+    default:
+      return null;
+  }
+};
+
+/*
+ * ============================================================
+ * SHIPMENT → ORDER STATUS SYNCHRONIZATION
+ * ============================================================
+ */
+
+const syncOrderStatusFromShipment = async ({
+  shipment,
+  shipmentStatus,
+  source,
+  session,
+}: {
+  shipment: InstanceType<typeof Shipment>;
+
+  shipmentStatus: ShipmentStatus;
+
+  source: UpdateShipmentStatusInput['source'];
+
+  session: ClientSession;
+}) => {
+  const order = await Order.findById(shipment.order).session(session);
+
+  if (!order) {
+    throw new Error(ORDER_NOT_FOUND);
+  }
+
+  const nextOrderStatus = getOrderStatusFromShipmentStatus(shipmentStatus, order.status);
+
+  if (!nextOrderStatus) {
+    return order;
+  }
+
+  if (order.status === nextOrderStatus) {
+    return order;
+  }
+
+  order.status = nextOrderStatus;
+
+  const orderTrackingSource = source === 'ADMIN' ? 'ADMIN' : 'SYSTEM';
+
+  order.trackingHistory.push({
+    status: nextOrderStatus,
+
+    source: orderTrackingSource,
+
+    note: `Order status synchronized from shipment status: ${shipmentStatus}`,
+
+    timestamp: new Date(),
+  });
+
+  await order.save({
+    session,
+  });
+
+  return order;
+};
+
+/*
+ * ============================================================
+ * PRODUCT DATA FOR SHIPMENT PAYLOAD
+ * ============================================================
+ *
+ * PRODUCT items:
+ *   ProductVariant → current weight
+ *
+ * BUNDLE items:
+ *   immutable component snapshots
+ *
+ * Bundle components do not require
+ * ProductVariant lookup.
+ * ============================================================
+ */
+
+const getShipmentProductData = async (order: InstanceType<typeof Order>) => {
+  const productVariantPairs = order.items
+    .filter((item) => item.type === 'PRODUCT' && item.product && item.variant)
+    .map((item) => ({
+      productId: item.product!.toString(),
+
+      variantId: item.variant!.toString(),
+    }));
+
+  if (productVariantPairs.length === 0) {
+    return [];
+  }
+
+  const uniqueVariantIds = Array.from(new Set(productVariantPairs.map((item) => item.variantId)));
+
+  const variants = await ProductVariant.find({
+    _id: {
+      $in: uniqueVariantIds,
+    },
+
+    isActive: true,
+  })
+    .select('_id product sku weight')
+    .lean();
+
+  const variantMap = new Map(
+    variants.map((variant) => [`${variant.product.toString()}:${variant._id.toString()}`, variant]),
+  );
+
+  return productVariantPairs.map((pair) => {
+    const variant = variantMap.get(`${pair.productId}:${pair.variantId}`);
+
+    if (!variant) {
+      throw new Error(`Product variant not found for shipment: ${pair.variantId}`);
+    }
+
+    if (!Number.isFinite(variant.weight) || variant.weight <= 0) {
+      throw new Error(`Invalid shipment weight for product variant ${variant.sku}`);
+    }
+
+    return {
+      productId: pair.productId,
+
+      variantId: pair.variantId,
+
+      name: variant.sku,
+
+      sku: variant.sku,
+
+      weight: variant.weight,
+    };
+  });
+};
+
+/*
+ * ============================================================
+ * CREATE SHIPMENT
+ * ============================================================
+ *
+ * Courier and shipping rate are NOT supplied by the
+ * create-shipment request anymore.
+ *
+ * They are selected automatically using:
+ *
+ * Order.shippingZone
+ *        +
+ * package weight
+ *        +
+ * payment method
+ *        +
+ * remaining COD amount
+ *
+ * Therefore CreateShipmentInput only needs:
+ *
+ * orderId
+ * packageWeight
+ * packageCount
+ * estimatedDeliveryDate
+ * ============================================================
+ */
+
+export const createShipment = async (data: CreateShipmentInput) => {
+  validateObjectId(data.orderId, 'order ID');
+
+  return createShipmentForOrder(data.orderId, {
+    packageWeight: data.packageWeight,
+
+    packageCount: data.packageCount,
+
+    estimatedDeliveryDate: data.estimatedDeliveryDate,
+  });
+};
+export const createPendingShipment = async ({
+  orderId,
+  courierProviderId,
+  shippingRateId,
+  packageWeight,
+  packageCount = 1,
+  estimatedDeliveryDate,
+}: {
+  orderId: string;
+  courierProviderId: string;
+  shippingRateId: string;
+  packageWeight: number;
+  packageCount?: number;
+  estimatedDeliveryDate?: Date;
+}) => {
+  validateObjectId(orderId, 'order ID');
+
+  if (!Number.isFinite(packageWeight) || packageWeight <= 0) {
+    throw new Error('Package weight must be greater than 0');
+  }
+
+  if (!Number.isInteger(packageCount) || packageCount <= 0) {
+    throw new Error('Package count must be greater than 0');
+  }
+
+  const order = await Order.findById(orderId);
+
+  if (!order) {
+    throw new Error(ORDER_NOT_FOUND);
+  }
+
+  if (order.status !== 'confirmed' && order.status !== 'processing') {
+    throw new Error(`Shipment cannot be created for order status: ${order.status}`);
+  }
+
+  if (!order.shippingZone) {
+    throw new Error('Order shipping zone is required');
+  }
+
+  const existingShipment = await Shipment.findOne({
+    order: order._id,
+  });
+
+  if (existingShipment) {
+    throw new Error(SHIPMENT_ALREADY_EXISTS);
+  }
+
+  const courierProvider = await validateCourierProvider(courierProviderId);
+
+  const shippingRate = await validateShippingRate({
+    shippingRateId,
+    courierProviderId: courierProvider._id,
+    shippingZoneId: order.shippingZone,
+    packageWeight,
+  });
+
+  try {
+    return await Shipment.create({
+      order: order._id,
+
+      courierProvider: courierProvider._id,
+
+      shippingRate: shippingRate._id,
+
+      packageWeight,
+
+      packageCount,
+
+      status: 'pending',
+
+      estimatedDeliveryDate,
+
+      trackingHistory: [
+        {
+          status: 'pending',
+
+          source: 'SYSTEM',
+
+          note: 'Shipment reserved before courier assignment',
+
+          occurredAt: new Date(),
+        },
+      ],
+    });
+  } catch (error) {
+    if (
+      error instanceof Error &&
+      'code' in error &&
+      (
+        error as {
+          code?: number;
+        }
+      ).code === 11000
+    ) {
+      throw new Error(SHIPMENT_ALREADY_EXISTS);
+    }
+
+    throw error;
+  }
+};
+/*
+ * ============================================================
+ * CREATE SHIPMENT FOR ORDER
+ * ============================================================
+ *
+ * Automatic operational flow:
+ *
+ * Order
+ *   ↓
+ * Build shipment payload
+ *   ↓
+ * Calculate parcel weight
+ *   ↓
+ * Select courier
+ *   ↓
+ * Reserve local shipment
+ *   ↓
+ * Create courier shipment
+ *   ↓
+ * Save provider response
+ *   ↓
+ * pending → created
+ *   ↓
+ * confirmed → processing
+ *
+ * IMPORTANT:
+ *
+ * customerShippingCharge:
+ *   Niirola customer-facing delivery charge
+ *
+ * shippingRate.calculatedCost:
+ *   courier operational cost
+ *
+ * codAmount:
+ *   remaining amount courier collects
+ *
+ * These three values are intentionally separate.
+ * ============================================================
+ */
+
+export const createShipmentForOrder = async (
+  orderId: string,
+  options?: {
+    packageWeight?: number;
+    packageCount?: number;
+    estimatedDeliveryDate?: Date;
+  },
+) => {
+  validateObjectId(orderId, 'order ID');
+
+  const order = await Order.findById(orderId);
+
+  if (!order) {
+    throw new Error(ORDER_NOT_FOUND);
+  }
+
+  /*
+   * Shipment can only be created when
+   * the order is operationally ready.
+   */
+  if (order.status !== 'confirmed' && order.status !== 'processing') {
+    throw new Error(`Shipment cannot be created for order status: ${order.status}`);
+  }
+
+  /*
+   * One shipment per order.
+   */
+  const existingShipment = await Shipment.findOne({
+    order: order._id,
+  });
+
+  if (existingShipment) {
+    throw new Error(SHIPMENT_ALREADY_EXISTS);
+  }
+
+  /*
+   * Shipping zone is the Niirola customer-policy
+   * classification already resolved during checkout.
+   */
+  if (!order.shippingZone) {
+    throw new Error('Order shipping zone is required');
+  }
+
+  /*
+   * Load current ProductVariant weights.
+   *
+   * Bundle component weights remain inside
+   * the immutable order snapshot.
+   */
+  const productData = await getShipmentProductData(order);
+
+  /*
+   * Build provider-neutral shipment payload.
+   *
+   * This calculates the actual parcel weight
+   * from the order contents.
+   */
+  const shipmentPayload = buildShipmentPayload({
+    order,
+
+    products: productData,
+
+    isCOD: order.paymentMethod === 'COD',
+  });
+
+  /*
+   * If caller supplied packageWeight,
+   * it must agree with the calculated weight.
+   *
+   * The calculated order weight remains authoritative.
+   */
+  if (options?.packageWeight !== undefined) {
+    if (!Number.isFinite(options.packageWeight) || options.packageWeight <= 0) {
+      throw new Error('Package weight must be greater than 0');
+    }
+
+    if (Math.abs(options.packageWeight - shipmentPayload.weight) > 0.001) {
+      throw new Error('Provided package weight does not match calculated order weight');
+    }
+  }
+
+  const packageWeight = shipmentPayload.weight;
+
+  const packageCount = options?.packageCount ?? 1;
+
+  if (!Number.isInteger(packageCount) || packageCount <= 0) {
+    throw new Error('Package count must be greater than 0');
+  }
+
+  /*
+   * ==========================================================
+   * PAYMENT / COD
+   * ==========================================================
+   */
+
+  const isCOD = order.paymentMethod === 'COD';
+
+  const paymentMethod = isCOD ? 'COD' : 'PREPAID';
+
+  const codAmount = isCOD ? order.codAmount : 0;
+
+  if (isCOD && codAmount <= 0) {
+    throw new Error('COD order must have a positive COD amount');
+  }
+
+  if (!isCOD && order.codAmount !== 0) {
+    throw new Error('Prepaid order cannot have a COD amount');
+  }
+
+  /*
+   * Defensive verification:
+   *
+   * The amount sent to courier must be the
+   * remaining COD amount after any Niirola
+   * advance payment.
+   */
+  if (shipmentPayload.codAmount !== codAmount) {
+    throw new Error('Shipment COD amount does not match order COD amount');
+  }
+
+  /*
+   * ==========================================================
+   * COURIER SELECTION
+   * ==========================================================
+   *
+   * selectCourier() uses:
+   *
+   * - shipping zone
+   * - package weight
+   * - payment method
+   * - remaining COD amount
+   *
+   * It selects based on operational courier cost.
+   *
+   * It does NOT use Niirola's customer-facing
+   * delivery charge.
+   */
+
+  const selectedCourier = await selectCourier({
+    shippingZoneId: order.shippingZone.toString(),
+
+    weight: packageWeight,
+
+    paymentMethod,
+
+    codAmount,
+  });
+
+  /*
+   * ==========================================================
+   * PROVIDER
+   * ==========================================================
+   *
+   * IMPORTANT:
+   *
+   * selectedCourier.courierProvider.code
+   * is already CourierProviderCode.
+   *
+   * Do NOT pass courierProviderId here.
+   */
+
+  const courierProvider = await CourierProvider.findById(selectedCourier.courierProvider.id)
+    .select(
+      '_id name code supportsCOD supportsTracking supportsWebhook priority ' +
+        '+apiConfig.baseUrl ' +
+        '+apiConfig.apiKey ' +
+        '+apiConfig.apiSecret ' +
+        '+apiConfig.username ' +
+        '+apiConfig.password ' +
+        '+apiConfig.clientId ' +
+        '+apiConfig.clientSecret ' +
+        '+apiConfig.accessToken ' +
+        '+apiConfig.storeId ' +
+        '+apiConfig.environment',
+    )
+    .lean();
+
+  if (!courierProvider) {
+    throw new Error(COURIER_PROVIDER_NOT_FOUND);
+  }
+
+  if (!courierProvider.isActive) {
+    throw new Error('Courier provider is not active');
+  }
+
+  const providerConfig = {
+    baseUrl: courierProvider.apiConfig?.baseUrl,
+    apiKey: courierProvider.apiConfig?.apiKey,
+    apiSecret: courierProvider.apiConfig?.apiSecret,
+    username: courierProvider.apiConfig?.username,
+    password: courierProvider.apiConfig?.password,
+    clientId: courierProvider.apiConfig?.clientId,
+    clientSecret: courierProvider.apiConfig?.clientSecret,
+    accessToken: courierProvider.apiConfig?.accessToken,
+    storeId: courierProvider.apiConfig?.storeId,
+    environment: courierProvider.apiConfig?.environment,
+  };
+
+  const provider = shippingProviderFactory.getProvider(courierProvider.code, providerConfig);
+  /*
+   * ==========================================================
+   * LOCAL SHIPMENT RESERVATION
+   * ==========================================================
+   *
+   * Reserve before external API call.
+   *
+   * Shipment unique order index remains the final
+   * concurrency safeguard.
+   */
+
+  let shipment: InstanceType<typeof Shipment> | null = null;
+
+  try {
+    shipment = await Shipment.create({
+      order: order._id,
+
+      courierProvider: selectedCourier.courierProvider.id,
+
+      shippingRate: selectedCourier.shippingRate.id,
+
+      packageWeight,
+
+      packageCount,
+
+      status: 'pending',
+
+      estimatedDeliveryDate: options?.estimatedDeliveryDate,
+
+      trackingHistory: [
+        {
+          status: 'pending',
+
+          source: 'SYSTEM',
+
+          note: 'Shipment reserved before courier assignment',
+
+          occurredAt: new Date(),
+        },
+      ],
+    });
+  } catch (error) {
+    if (
+      error instanceof Error &&
+      'code' in error &&
+      (
+        error as {
+          code?: number;
+        }
+      ).code === 11000
+    ) {
+      throw new Error(SHIPMENT_ALREADY_EXISTS);
+    }
+
+    throw error;
+  }
+
+  /*
+   * ==========================================================
+   * CREATE COURIER SHIPMENT
+   * ==========================================================
+   *
+   * External API call intentionally happens outside
+   * MongoDB transaction.
+   */
+
+  try {
+    const providerResult = await provider.createShipment(shipmentPayload);
+
+    if (!providerResult.success) {
+      throw new Error(
+        providerResult.message ?? `${providerResult.providerCode} shipment creation failed`,
+      );
+    }
+
+    /*
+     * ========================================================
+     * SAVE PROVIDER RESPONSE
+     * ========================================================
+     */
+
+    if (providerResult.trackingNumber) {
+      shipment.set('trackingNumber', providerResult.trackingNumber);
+    }
+
+    if (providerResult.consignmentId) {
+      shipment.set('courierReference', providerResult.consignmentId);
+    } else if (providerResult.shipmentId) {
+      shipment.set('courierReference', providerResult.shipmentId);
+    }
+
+    shipment.set('courierResponse', providerResult.rawResponse);
+
+    shipment.set('lastSyncedAt', new Date());
+
+    const previousStatus = shipment.status as ShipmentStatus;
+
+    shipment.set('status', 'created');
+
+    appendTrackingHistory(
+      shipment,
+      {
+        status: 'created',
+
+        source: 'SYSTEM',
+
+        note: providerResult.message ?? `${providerResult.providerCode} shipment created`,
+      },
+      previousStatus,
+    );
+
+    /*
+     * ========================================================
+     * PERSIST SHIPMENT + ORDER STATUS
+     * ========================================================
+     *
+     * Shipment created:
+     *
+     * confirmed → processing
+     *
+     * Do NOT move to shipped here.
+     *
+     * shipped happens when courier reports:
+     *
+     * picked_up / in_transit
+     */
+
+    const session = await startSession();
+
+    try {
+      await session.withTransaction(async () => {
+        await shipment!.save({
+          session,
+        });
+
+        await syncOrderStatusFromShipment({
+          shipment: shipment!,
+
+          shipmentStatus: 'created',
+
+          source: 'SYSTEM',
+
+          session,
+        });
+      });
+    } finally {
+      await session.endSession();
+    }
+
+    return shipment;
+  } catch (error) {
+    /*
+     * ========================================================
+     * COURIER FAILURE
+     * ========================================================
+     *
+     * Remove pending reservation so the shipment
+     * can be retried.
+     *
+     * Provider-side idempotency/reconciliation should
+     * later use merchant_order_id/reference to handle
+     * the rare case where the courier accepted the
+     * request but the response was lost.
+     */
+
+    try {
+      await Shipment.deleteOne({
+        _id: shipment._id,
+
+        status: 'pending',
+      });
+    } catch {
+      /*
+       * Never hide the original courier error.
+       */
+    }
+
+    throw error;
+  }
+};
+
+/*
+ * ============================================================
+ * GET SHIPMENT BY ID
+ * ============================================================
+ */
+
 export const getShipmentById = async (shipmentId: string) => {
   validateObjectId(shipmentId, 'shipment ID');
 
   const shipment = await Shipment.findById(shipmentId)
     .populate('courierProvider', 'name code supportsCOD supportsTracking supportsWebhook priority')
-    .populate('shippingRate', 'shippingZone minWeight maxWeight baseCost codFeePercent')
-    .populate('order', 'subtotal discountAmount totalAmount paymentMethod status shippingZone');
+    .populate(
+      'shippingRate',
+      'shippingZone minWeight maxWeight baseCost additionalWeightStep additionalWeightCost codFeePercent',
+    )
+    .populate(
+      'order',
+      'subtotal discountAmount totalAmount paymentMethod status shippingZone customerShippingCharge codAmount advanceAmount',
+    );
 
   if (!shipment) {
     throw new Error(SHIPMENT_NOT_FOUND);
@@ -146,12 +968,12 @@ export const getShipmentById = async (shipmentId: string) => {
   return shipment;
 };
 
-/**
- * Get shipment by order ID.
- *
- * returns the first/current shipment.
- * Future partial-shipment flow can return multiple shipments.
+/*
+ * ============================================================
+ * GET SHIPMENT BY ORDER ID
+ * ============================================================
  */
+
 export const getShipmentByOrderId = async (orderId: string) => {
   validateObjectId(orderId, 'order ID');
 
@@ -162,7 +984,10 @@ export const getShipmentByOrderId = async (orderId: string) => {
       createdAt: -1,
     })
     .populate('courierProvider', 'name code supportsCOD supportsTracking supportsWebhook priority')
-    .populate('shippingRate', 'shippingZone minWeight maxWeight baseCost codFeePercent');
+    .populate(
+      'shippingRate',
+      'shippingZone minWeight maxWeight baseCost additionalWeightStep additionalWeightCost codFeePercent',
+    );
 
   if (!shipment) {
     throw new Error(SHIPMENT_NOT_FOUND);
@@ -171,9 +996,12 @@ export const getShipmentByOrderId = async (orderId: string) => {
   return shipment;
 };
 
-/**
- * Get all shipments.
+/*
+ * ============================================================
+ * GET ALL SHIPMENTS
+ * ============================================================
  */
+
 export const getAllShipments = async (filters?: {
   status?: ShipmentStatus;
   courierProviderId?: string;
@@ -198,44 +1026,591 @@ export const getAllShipments = async (filters?: {
       createdAt: -1,
     })
     .populate('courierProvider', 'name code supportsCOD supportsTracking supportsWebhook priority')
-    .populate('order', 'subtotal discountAmount totalAmount paymentMethod status');
+    .populate(
+      'order',
+      'subtotal discountAmount totalAmount paymentMethod status shippingZone customerShippingCharge codAmount advanceAmount',
+    );
 };
 
-/**
- * Update shipment.
+/*
+ * ============================================================
+ * UPDATE SHIPMENT
+ * ============================================================
+ *
+ * Manual admin update can still change courier/rate.
+ *
+ * This is different from shipment creation.
+ *
+ * Creation:
+ *   automatic courier selection
+ *
+ * Update:
+ *   admin can manually change operational assignment
+ * ============================================================
  */
+
 export const updateShipment = async (shipmentId: string, data: UpdateShipmentInput) => {
   validateObjectId(shipmentId, 'shipment ID');
 
-  const shipment = await Shipment.findById(shipmentId);
+  const session = await startSession();
 
-  if (!shipment) {
-    throw new Error(SHIPMENT_NOT_FOUND);
+  try {
+    let updatedShipment: InstanceType<typeof Shipment> | null = null;
+
+    await session.withTransaction(async () => {
+      const shipment = await Shipment.findById(shipmentId).session(session);
+
+      if (!shipment) {
+        throw new Error(SHIPMENT_NOT_FOUND);
+      }
+
+      const order = await Order.findById(shipment.order).session(session);
+
+      if (!order) {
+        throw new Error(ORDER_NOT_FOUND);
+      }
+
+      const currentCourierProviderId = shipment.courierProvider.toString();
+
+      const nextCourierProviderId = data.courierProviderId ?? currentCourierProviderId;
+
+      const courierProvider = await validateCourierProvider(nextCourierProviderId);
+
+      let nextShippingRateId: string | null | undefined = data.shippingRateId;
+
+      if (nextShippingRateId === undefined) {
+        nextShippingRateId = shipment.shippingRate ? shipment.shippingRate.toString() : null;
+      }
+
+      const nextPackageWeight = data.packageWeight ?? shipment.packageWeight;
+
+      if (nextShippingRateId) {
+        await validateShippingRate({
+          shippingRateId: nextShippingRateId,
+
+          courierProviderId: courierProvider._id,
+
+          shippingZoneId: order.shippingZone,
+
+          packageWeight: nextPackageWeight,
+        });
+
+        shipment.set('shippingRate', nextShippingRateId);
+      } else {
+        shipment.set('shippingRate', undefined);
+      }
+
+      shipment.set('courierProvider', courierProvider._id);
+
+      if (data.trackingNumber !== undefined) {
+        shipment.set('trackingNumber', data.trackingNumber);
+      }
+
+      if (data.packageWeight !== undefined) {
+        shipment.set('packageWeight', data.packageWeight);
+      }
+
+      if (data.packageCount !== undefined) {
+        shipment.set('packageCount', data.packageCount);
+      }
+
+      if (data.estimatedDeliveryDate !== undefined) {
+        shipment.set('estimatedDeliveryDate', data.estimatedDeliveryDate);
+      }
+
+      if (data.pickupAt !== undefined) {
+        shipment.set('pickupAt', data.pickupAt);
+      }
+
+      if (data.deliveredAt !== undefined) {
+        shipment.set('deliveredAt', data.deliveredAt);
+      }
+
+      if (data.courierReference !== undefined) {
+        shipment.set('courierReference', data.courierReference);
+      }
+
+      if (data.courierResponse !== undefined) {
+        shipment.set('courierResponse', data.courierResponse);
+      }
+
+      if (data.failureReason !== undefined) {
+        shipment.set('failureReason', data.failureReason);
+      }
+
+      if (data.status !== undefined) {
+        const previousStatus = shipment.status as ShipmentStatus;
+
+        validateStatusTransition(previousStatus, data.status);
+
+        if (data.status !== previousStatus) {
+          shipment.set('status', data.status);
+
+          applyStatusTimestamps(shipment, data.status);
+
+          appendTrackingHistory(
+            shipment,
+            {
+              status: data.status,
+
+              source: 'ADMIN',
+            },
+            previousStatus,
+          );
+
+          await syncOrderStatusFromShipment({
+            shipment,
+
+            shipmentStatus: data.status,
+
+            source: 'ADMIN',
+
+            session,
+          });
+        }
+      }
+
+      await shipment.save({
+        session,
+      });
+
+      updatedShipment = shipment;
+    });
+
+    return updatedShipment;
+  } finally {
+    await session.endSession();
+  }
+};
+/*
+ * ============================================================
+ * RECOVER PENDING SHIPMENT FROM RECONCILIATION
+ * ============================================================
+ *
+ * Used when the courier API request returned an ambiguous
+ * failure, but provider reconciliation confirms that the
+ * shipment was actually created remotely.
+ *
+ * State transition:
+ *
+ *   pending → created
+ *
+ * This is intentionally separate from the generic
+ * updateShipmentStatus() flow.
+ *
+ * Why?
+ *
+ * A pending shipment normally becomes created only after
+ * successful provider booking.
+ *
+ * Reconciliation is the trusted exception:
+ *
+ *   provider confirms remote shipment exists
+ *        ↓
+ *   recover local pending shipment
+ *        ↓
+ *   pending → created
+ *
+ * This function must NOT be exposed as a normal admin
+ * status transition.
+ * ============================================================
+ */
+
+export const recoverPendingShipmentFromReconciliation = async ({
+  shipmentId,
+  trackingNumber,
+  courierReference,
+  courierResponse,
+  status = 'created',
+}: {
+  shipmentId: string;
+  trackingNumber?: string;
+  courierReference?: string;
+  courierResponse?: unknown;
+  status?: Extract<
+    ShipmentStatus,
+    'created' | 'picked_up' | 'in_transit' | 'out_for_delivery' | 'delivered'
+  >;
+}) => {
+  validateObjectId(shipmentId, 'shipment ID');
+
+  const session = await startSession();
+
+  try {
+    let updatedShipment: InstanceType<typeof Shipment> | null = null;
+
+    await session.withTransaction(async () => {
+      const shipment = await Shipment.findById(shipmentId).session(session);
+
+      if (!shipment) {
+        throw new Error(SHIPMENT_NOT_FOUND);
+      }
+
+      if (shipment.status !== 'pending') {
+        throw new Error(`Shipment cannot be recovered from ${shipment.status} status`);
+      }
+
+      const order = await Order.findById(shipment.order).session(session);
+
+      if (!order) {
+        throw new Error(ORDER_NOT_FOUND);
+      }
+
+      if (trackingNumber !== undefined) {
+        shipment.set('trackingNumber', trackingNumber);
+      }
+
+      if (courierReference !== undefined) {
+        shipment.set('courierReference', courierReference);
+      }
+
+      if (courierResponse !== undefined) {
+        shipment.set('courierResponse', courierResponse);
+      }
+
+      shipment.set('failureReason', undefined);
+      shipment.set('lastSyncedAt', new Date());
+      shipment.set('status', status);
+
+      appendTrackingHistory(
+        shipment,
+        {
+          status,
+
+          source: 'SYSTEM',
+
+          note: 'Shipment recovered from courier reconciliation.',
+        },
+        'pending',
+      );
+
+      applyStatusTimestamps(shipment, status);
+
+      await syncOrderStatusFromShipment({
+        shipment,
+
+        shipmentStatus: status,
+
+        source: 'SYSTEM',
+
+        session,
+      });
+
+      await shipment.save({
+        session,
+      });
+
+      updatedShipment = shipment;
+    });
+
+    return updatedShipment;
+  } finally {
+    await session.endSession();
+  }
+};
+/*
+ * ============================================================
+ * MARK SHIPMENT BOOKING AS FAILED
+ * ============================================================
+ *
+ * Used by the system when a courier booking attempt fails
+ * and reconciliation confirms that the remote shipment does
+ * NOT exist.
+ *
+ * State transition:
+ *
+ *   pending → failed
+ *
+ * This is intentionally NOT done through the generic
+ * updateShipmentStatus() API because this is an internal
+ * booking lifecycle operation.
+ *
+ * The failed shipment can later be safely reused through:
+ *
+ *   prepareFailedShipmentForRetry()
+ *
+ * after reconciliation confirms that the previous courier
+ * booking does not exist.
+ * ============================================================
+ */
+
+export const markShipmentBookingFailed = async ({
+  shipmentId,
+  failureReason,
+}: {
+  shipmentId: string;
+  failureReason: string;
+}) => {
+  validateObjectId(shipmentId, 'shipment ID');
+
+  const session = await startSession();
+
+  try {
+    let updatedShipment: InstanceType<typeof Shipment> | null = null;
+
+    await session.withTransaction(async () => {
+      const shipment = await Shipment.findById(shipmentId).session(session);
+
+      if (!shipment) {
+        throw new Error(SHIPMENT_NOT_FOUND);
+      }
+
+      if (shipment.status !== 'pending') {
+        throw new Error(`Shipment booking cannot be marked failed from ${shipment.status} status`);
+      }
+
+      shipment.set('status', 'failed');
+
+      shipment.set('failureReason', failureReason);
+
+      shipment.set('lastSyncedAt', new Date());
+
+      appendTrackingHistory(
+        shipment,
+        {
+          status: 'failed',
+
+          source: 'SYSTEM',
+
+          note: failureReason,
+
+          failureReason,
+        },
+        'pending',
+      );
+
+      await shipment.save({
+        session,
+      });
+
+      updatedShipment = shipment;
+    });
+
+    return updatedShipment;
+  } finally {
+    await session.endSession();
+  }
+};
+/*
+ * ============================================================
+ * RECOVER FAILED SHIPMENT
+ * ============================================================
+ *
+ * Used when courier reconciliation confirms that the
+ * shipment was actually created remotely even though the
+ * original createShipment() request returned an error.
+ *
+ * IMPORTANT:
+ *
+ * This is intentionally NOT exposed through the generic
+ * shipment status update flow.
+ *
+ * Normal status transition:
+ *
+ *   failed → created
+ *
+ * is not allowed.
+ *
+ * This dedicated operation exists only for trusted
+ * provider-reconciliation results.
+ * ============================================================
+ */
+
+export const recoverFailedShipment = async ({
+  shipmentId,
+  trackingNumber,
+  courierReference,
+  courierResponse,
+  status = 'created',
+}: {
+  shipmentId: string;
+  trackingNumber?: string;
+  courierReference?: string;
+  courierResponse?: unknown;
+  status?: Extract<
+    ShipmentStatus,
+    'created' | 'picked_up' | 'in_transit' | 'out_for_delivery' | 'delivered'
+  >;
+}) => {
+  validateObjectId(shipmentId, 'shipment ID');
+
+  const session = await startSession();
+
+  try {
+    let updatedShipment: InstanceType<typeof Shipment> | null = null;
+
+    await session.withTransaction(async () => {
+      const shipment = await Shipment.findById(shipmentId).session(session);
+
+      if (!shipment) {
+        throw new Error(SHIPMENT_NOT_FOUND);
+      }
+
+      if (shipment.status !== 'failed') {
+        throw new Error(`Shipment cannot be recovered from ${shipment.status} status`);
+      }
+
+      const order = await Order.findById(shipment.order).session(session);
+
+      if (!order) {
+        throw new Error(ORDER_NOT_FOUND);
+      }
+
+      if (trackingNumber !== undefined) {
+        shipment.set('trackingNumber', trackingNumber);
+      }
+
+      if (courierReference !== undefined) {
+        shipment.set('courierReference', courierReference);
+      }
+
+      if (courierResponse !== undefined) {
+        shipment.set('courierResponse', courierResponse);
+      }
+
+      shipment.set('failureReason', undefined);
+      shipment.set('lastSyncedAt', new Date());
+
+      shipment.set('status', status);
+
+      appendTrackingHistory(
+        shipment,
+        {
+          status,
+
+          source: 'SYSTEM',
+
+          note: 'Shipment recovered through courier reconciliation.',
+        },
+        'failed',
+      );
+
+      applyStatusTimestamps(shipment, status);
+
+      await syncOrderStatusFromShipment({
+        shipment,
+
+        shipmentStatus: status,
+
+        source: 'SYSTEM',
+
+        session,
+      });
+
+      await shipment.save({
+        session,
+      });
+
+      updatedShipment = shipment;
+    });
+
+    return updatedShipment;
+  } finally {
+    await session.endSession();
+  }
+};
+
+/*
+ * ============================================================
+ * PREPARE FAILED SHIPMENT FOR RETRY
+ * ============================================================
+ *
+ * Used only when provider reconciliation CONFIRMS that the
+ * previous courier booking does not exist remotely.
+ *
+ * The existing Shipment document is reused.
+ *
+ * We do NOT create another Shipment document because the
+ * Shipment model intentionally enforces:
+ *
+ *   one Order → one Shipment
+ *
+ * Status:
+ *
+ *   failed → pending
+ *
+ * This operation is intentionally separate from
+ * updateShipmentStatus() so normal admin status updates
+ * cannot arbitrarily reopen failed shipments.
+ * ============================================================
+ */
+
+export const prepareFailedShipmentForRetry = async ({
+  shipmentId,
+  courierProviderId,
+  shippingRateId,
+  packageWeight,
+  packageCount = 1,
+  estimatedDeliveryDate,
+}: {
+  shipmentId: string;
+  courierProviderId: string;
+  shippingRateId: string;
+  packageWeight: number;
+  packageCount?: number;
+  estimatedDeliveryDate?: Date;
+}) => {
+  validateObjectId(shipmentId, 'shipment ID');
+
+  if (!Number.isFinite(packageWeight) || packageWeight <= 0) {
+    throw new Error('Package weight must be greater than 0');
   }
 
-  if (data.courierProviderId) {
-    validateObjectId(data.courierProviderId, 'courier provider ID');
-
-    const courierProvider = await CourierProvider.findById(data.courierProviderId);
-
-    if (!courierProvider) {
-      throw new Error(COURIER_PROVIDER_NOT_FOUND);
-    }
-
-    if (!courierProvider.isActive) {
-      throw new Error('Courier provider is not active');
-    }
-
-    shipment.set('courierProvider', courierProvider._id);
+  if (!Number.isInteger(packageCount) || packageCount <= 0) {
+    throw new Error('Package count must be greater than 0');
   }
 
-  if (data.shippingRateId !== undefined) {
-    if (data.shippingRateId === null) {
-      shipment.set('shippingRate', undefined);
-    } else {
-      validateObjectId(data.shippingRateId, 'shipping rate ID');
+  const session = await startSession();
 
-      const shippingRate = await ShippingRate.findById(data.shippingRateId);
+  try {
+    let updatedShipment: InstanceType<typeof Shipment> | null = null;
+
+    await session.withTransaction(async () => {
+      const shipment = await Shipment.findById(shipmentId).session(session);
+
+      if (!shipment) {
+        throw new Error(SHIPMENT_NOT_FOUND);
+      }
+
+      if (shipment.status !== 'failed') {
+        throw new Error(`Shipment cannot be retried from ${shipment.status} status`);
+      }
+
+      const order = await Order.findById(shipment.order).session(session);
+
+      if (!order) {
+        throw new Error(ORDER_NOT_FOUND);
+      }
+
+      if (order.status !== 'confirmed' && order.status !== 'processing') {
+        throw new Error(`Shipment cannot be retried for order status: ${order.status}`);
+      }
+
+      if (!order.shippingZone) {
+        throw new Error('Order shipping zone is required');
+      }
+
+      const courierProvider = await CourierProvider.findById(courierProviderId).session(session);
+
+      if (!courierProvider) {
+        throw new Error(COURIER_PROVIDER_NOT_FOUND);
+      }
+
+      if (!courierProvider.isActive) {
+        throw new Error('Courier provider is not active');
+      }
+
+      if (!courierProvider.supportsTracking) {
+        throw new Error('Courier provider does not support tracking');
+      }
+
+      /*
+       * Shipping-rate validation currently uses normal queries.
+       *
+       * The retry operation is still wrapped in a transaction
+       * for the shipment/order state mutation.
+       */
+      const shippingRate = await ShippingRate.findById(shippingRateId);
 
       if (!shippingRate) {
         throw new Error(SHIPPING_RATE_NOT_FOUND);
@@ -245,101 +1620,157 @@ export const updateShipment = async (shipmentId: string, data: UpdateShipmentInp
         throw new Error('Shipping rate is not active');
       }
 
+      if (shippingRate.courierProvider.toString() !== courierProvider._id.toString()) {
+        throw new Error('Shipping rate does not belong to selected courier provider');
+      }
+
+      if (shippingRate.shippingZone.toString() !== order.shippingZone.toString()) {
+        throw new Error('Shipping rate does not belong to order shipping zone');
+      }
+
+      const isDirectMatch =
+        shippingRate.minWeight <= packageWeight && shippingRate.maxWeight >= packageWeight;
+
+      const hasAdditionalWeightPricing =
+        shippingRate.additionalWeightStep !== undefined &&
+        shippingRate.additionalWeightStep !== null &&
+        shippingRate.additionalWeightCost !== undefined &&
+        shippingRate.additionalWeightCost !== null;
+
+      const isAdditionalWeightMatch =
+        hasAdditionalWeightPricing && shippingRate.minWeight <= packageWeight;
+
+      if (!isDirectMatch && !isAdditionalWeightMatch) {
+        throw new Error('Package weight does not match shipping rate');
+      }
+
+      if (hasAdditionalWeightPricing) {
+        if (shippingRate.additionalWeightStep! <= 0) {
+          throw new Error('Additional weight step must be greater than 0');
+        }
+
+        if (shippingRate.additionalWeightCost! < 0) {
+          throw new Error('Additional weight cost must be greater than or equal to 0');
+        }
+      }
+
+      /*
+       * Clear provider-specific data from the previous failed
+       * courier attempt.
+       */
+      shipment.set('courierProvider', courierProvider._id);
+
       shipment.set('shippingRate', shippingRate._id);
-    }
+
+      shipment.set('packageWeight', packageWeight);
+
+      shipment.set('packageCount', packageCount);
+
+      shipment.set('estimatedDeliveryDate', estimatedDeliveryDate);
+
+      shipment.set('trackingNumber', undefined);
+      shipment.set('courierReference', undefined);
+      shipment.set('courierResponse', undefined);
+      shipment.set('failureReason', undefined);
+      shipment.set('lastSyncedAt', undefined);
+      shipment.set('pickupAt', undefined);
+      shipment.set('deliveredAt', undefined);
+
+      shipment.set('status', 'pending');
+
+      appendTrackingHistory(
+        shipment,
+        {
+          status: 'pending',
+
+          source: 'SYSTEM',
+
+          note: `Shipment retry prepared with courier ${courierProvider.code}.`,
+        },
+        'failed',
+      );
+
+      await shipment.save({
+        session,
+      });
+
+      updatedShipment = shipment;
+    });
+
+    return updatedShipment;
+  } finally {
+    await session.endSession();
   }
-
-  if (data.trackingNumber !== undefined) {
-    shipment.set('trackingNumber', data.trackingNumber);
-  }
-
-  if (data.status !== undefined) {
-    shipment.set('status', data.status);
-  }
-
-  if (data.packageWeight !== undefined) {
-    shipment.set('packageWeight', data.packageWeight);
-  }
-
-  if (data.packageCount !== undefined) {
-    shipment.set('packageCount', data.packageCount);
-  }
-
-  if (data.estimatedDeliveryDate !== undefined) {
-    shipment.set('estimatedDeliveryDate', data.estimatedDeliveryDate);
-  }
-
-  if (data.pickupAt !== undefined) {
-    shipment.set('pickupAt', data.pickupAt);
-  }
-
-  if (data.deliveredAt !== undefined) {
-    shipment.set('deliveredAt', data.deliveredAt);
-  }
-
-  if (data.courierReference !== undefined) {
-    shipment.set('courierReference', data.courierReference);
-  }
-
-  if (data.courierResponse !== undefined) {
-    shipment.set('courierResponse', data.courierResponse);
-  }
-
-  if (data.failureReason !== undefined) {
-    shipment.set('failureReason', data.failureReason);
-  }
-
-  await shipment.save();
-
-  return shipment;
 };
 
-/**
- * Update shipment status and append tracking history.
+/*
+ * ============================================================
+ * UPDATE SHIPMENT STATUS
+ * ============================================================
  */
+
 export const updateShipmentStatus = async (shipmentId: string, data: UpdateShipmentStatusInput) => {
   validateObjectId(shipmentId, 'shipment ID');
 
-  const shipment = await Shipment.findById(shipmentId);
+  const session = await startSession();
 
-  if (!shipment) {
-    throw new Error(SHIPMENT_NOT_FOUND);
+  try {
+    let updatedShipment: InstanceType<typeof Shipment> | null = null;
+
+    await session.withTransaction(async () => {
+      const shipment = await Shipment.findById(shipmentId).session(session);
+
+      if (!shipment) {
+        throw new Error(SHIPMENT_NOT_FOUND);
+      }
+
+      const previousStatus = shipment.status as ShipmentStatus;
+
+      validateStatusTransition(previousStatus, data.status);
+
+      if (data.status === previousStatus) {
+        throw new Error(`Shipment is already in ${data.status} status`);
+      }
+
+      shipment.set('status', data.status);
+
+      applyStatusTimestamps(shipment, data.status);
+
+      if (data.failureReason !== undefined) {
+        shipment.set('failureReason', data.failureReason);
+      }
+
+      appendTrackingHistory(shipment, data, previousStatus);
+
+      await syncOrderStatusFromShipment({
+        shipment,
+
+        shipmentStatus: data.status,
+
+        source: data.source,
+
+        session,
+      });
+
+      await shipment.save({
+        session,
+      });
+
+      updatedShipment = shipment;
+    });
+
+    return updatedShipment;
+  } finally {
+    await session.endSession();
   }
-
-  const previousStatus = shipment.status;
-
-  shipment.set('status', data.status);
-
-  /**
-   * Automatically maintain important timestamps.
-   */
-  if (data.status === 'picked_up') {
-    shipment.set('pickupAt', new Date());
-  }
-
-  if (data.status === 'delivered') {
-    shipment.set('deliveredAt', new Date());
-  }
-
-  if (data.failureReason !== undefined) {
-    shipment.set('failureReason', data.failureReason);
-  }
-
-  shipment.trackingHistory.push({
-    status: data.status,
-    source: data.source,
-    note: data.note ?? `Shipment status changed from ${previousStatus} to ${data.status}`,
-    occurredAt: new Date(),
-  });
-
-  await shipment.save();
-
-  return shipment;
 };
 
-/**
- * Update tracking number.
+/*
+ * ============================================================
+ * UPDATE TRACKING NUMBER
+ * ============================================================
  */
+
 export const updateShipmentTrackingNumber = async (shipmentId: string, trackingNumber: string) => {
   validateObjectId(shipmentId, 'shipment ID');
 
@@ -356,12 +1787,12 @@ export const updateShipmentTrackingNumber = async (shipmentId: string, trackingN
   return shipment;
 };
 
-/**
- * Delete shipment.
- *
- * Hard deletion is intentionally restricted to
- * pending shipments.
+/*
+ * ============================================================
+ * DELETE SHIPMENT
+ * ============================================================
  */
+
 export const deleteShipment = async (shipmentId: string) => {
   validateObjectId(shipmentId, 'shipment ID');
 
@@ -381,6 +1812,7 @@ export const deleteShipment = async (shipmentId: string) => {
 
   return {
     deleted: true,
+
     shipmentId: shipment._id,
   };
 };

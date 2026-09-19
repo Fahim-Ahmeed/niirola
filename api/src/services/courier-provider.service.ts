@@ -5,7 +5,7 @@ import { CourierProvider } from '../models/courier-provider.model';
 import {
   CreateCourierProviderInput,
   UpdateCourierProviderInput,
-  UpdateCourierCredentialsInput,
+  UpdateCourierProviderCredentialsInput,
 } from '../validators/courier-provider.validators';
 
 const COURIER_PROVIDER_NOT_FOUND = 'Courier provider not found';
@@ -91,6 +91,14 @@ export const getCourierProviderById = async (id: string) => {
  * Get active Courier Providers
  *
  * Used by courier selection logic.
+ *
+ * IMPORTANT:
+ * This intentionally returns every active provider,
+ * regardless of autoAssignmentEnabled.
+ *
+ * Manual assignment can use any active provider.
+ * AUTO selection applies the additional
+ * autoAssignmentEnabled filter separately.
  */
 export const getActiveCourierProviders = async () => {
   return CourierProvider.find({
@@ -173,6 +181,18 @@ export const updateCourierProvider = async (id: string, data: UpdateCourierProvi
     courierProvider.priority = data.priority;
   }
 
+  /**
+   * Controls eligibility for AUTO shipment assignment.
+   *
+   * This is intentionally independent from isActive.
+   *
+   * isActive = provider can be used operationally.
+   * autoAssignmentEnabled = provider can be selected automatically.
+   */
+  if (data.autoAssignmentEnabled !== undefined) {
+    courierProvider.autoAssignmentEnabled = data.autoAssignmentEnabled;
+  }
+
   if (data.isActive !== undefined) {
     courierProvider.isActive = data.isActive;
   }
@@ -216,7 +236,7 @@ export const updateCourierProvider = async (id: string, data: UpdateCourierProvi
  */
 export const updateCourierProviderCredentials = async (
   id: string,
-  data: UpdateCourierCredentialsInput,
+  data: UpdateCourierProviderCredentialsInput,
 ) => {
   validateObjectId(id, 'courier provider ID');
 
@@ -225,9 +245,22 @@ export const updateCourierProviderCredentials = async (
       '+apiConfig.apiSecret ' +
       '+apiConfig.username ' +
       '+apiConfig.password ' +
+      '+apiConfig.clientId ' +
+      '+apiConfig.clientSecret ' +
+      '+apiConfig.accessToken ' +
       '+apiConfig.storeId',
   );
+  if (data.clientId !== undefined) {
+    courierProvider.set('apiConfig.clientId', data.clientId);
+  }
 
+  if (data.clientSecret !== undefined) {
+    courierProvider.set('apiConfig.clientSecret', data.clientSecret);
+  }
+
+  if (data.accessToken !== undefined) {
+    courierProvider.set('apiConfig.accessToken', data.accessToken);
+  }
   if (!courierProvider) {
     throw new Error(COURIER_PROVIDER_NOT_FOUND);
   }
@@ -270,6 +303,10 @@ export const updateCourierProviderCredentials = async (
 
 /**
  * Toggle Courier Provider Status
+ *
+ * This only controls general operational availability.
+ *
+ * It intentionally does NOT modify autoAssignmentEnabled.
  */
 export const toggleCourierProviderStatus = async (id: string, isActive: boolean) => {
   validateObjectId(id, 'courier provider ID');
@@ -327,6 +364,9 @@ export const getCourierProviderCredentials = async (id: string) => {
       '+apiConfig.apiSecret ' +
       '+apiConfig.username ' +
       '+apiConfig.password ' +
+      '+apiConfig.clientId ' +
+      '+apiConfig.clientSecret ' +
+      '+apiConfig.accessToken ' +
       '+apiConfig.storeId',
   );
 

@@ -1,6 +1,8 @@
 import { Router } from 'express';
 
 import shippingPolicyRoutes from './shipping-policy.route';
+import shippingPoliciesRoutes from './shipping-policies.route';
+
 import authRoutes from './auth.routes';
 import adminRoutes from './admin.routes';
 import productRoutes from './product.routes';
@@ -23,6 +25,7 @@ import courierSelectionRoutes from './courier-selection.route';
 import shipmentRoutes from './shipment.route';
 import courierWebhookRoutes from './courier-webhook.routes';
 import locationRoutes from './location.routes';
+import shippingZoneLocationRuleRoutes from './shipping-zone-location-rule.routes';
 
 const router = Router();
 
@@ -66,10 +69,32 @@ router.use('/courier-providers', courierProviderRoutes);
 
 router.use('/customers', customerRoutes);
 
+/* -------------------------------------------------------------------------- */
+/*                           Shipping Policy                                  */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * Customer-facing active shipping policy.
+ *
+ * GET /shipping-policy
+ */
 router.use('/shipping-policy', shippingPolicyRoutes);
+
+/**
+ * Admin shipping policy management.
+ *
+ * GET    /shipping-policies
+ * POST   /shipping-policies
+ * GET    /shipping-policies/:policyId
+ * PATCH  /shipping-policies/:policyId
+ * PATCH  /shipping-policies/:policyId/status
+ */
+router.use('/shipping-policies', shippingPoliciesRoutes);
 
 router.use('/shipping-rates', shippingRateRoutes);
 
 router.use('/courier-selection', courierSelectionRoutes);
+
+router.use('/shipping-zone-location-rules', shippingZoneLocationRuleRoutes);
 
 export default router;

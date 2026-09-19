@@ -1,25 +1,41 @@
 "use client";
 
 import Image from "next/image";
-import { ShoppingBag } from "lucide-react";
+import { Check, ShoppingBag } from "lucide-react";
 
 import { getProductImageAlt, getProductImageUrl } from "@/utils/images";
-import { getProductPricing } from "@/utils/pricing";
 
 import type { CartItem } from "@/features/cart/types/cart.types";
 import type { ProductDetails, ProductVariant } from "@/features/products/types/product.types";
 
+import type {
+  CheckoutPaymentMethod,
+  CheckoutPreviewResponse,
+} from "@/features/checkout/types/checkout.types";
+
 interface CheckoutOrderSummaryProps {
   isBuyNow: boolean;
+
   buyNowProduct: ProductDetails | undefined;
+
   buyNowVariant: ProductVariant | null;
+
   buyNowQuantity: number | null;
 
   cartItems: CartItem[];
 
-  subtotal: number;
+  preview: CheckoutPreviewResponse["data"] | undefined;
+
+  paymentMethod: CheckoutPaymentMethod;
+
+  isPreviewLoading: boolean;
+
+  isPreviewError: boolean;
 
   isCreatingCheckout: boolean;
+
+  onPaymentMethodChange: (paymentMethod: CheckoutPaymentMethod) => void;
+
   onPlaceOrder: () => void;
 
   canPlaceOrder: boolean;
@@ -31,15 +47,100 @@ export default function CheckoutOrderSummary({
   buyNowVariant,
   buyNowQuantity,
   cartItems,
-  subtotal,
+  preview,
+  paymentMethod,
+  isPreviewLoading,
+  isPreviewError,
   isCreatingCheckout,
+  onPaymentMethodChange,
   onPlaceOrder,
   canPlaceOrder,
 }: CheckoutOrderSummaryProps) {
-  const buyNowPricing = getProductPricing(buyNowVariant);
+  /*
+   * =====================================================
+   * PAYMENT METHOD OPTIONS
+   * =====================================================
+   */
 
-  const buyNowSubtotal =
-    buyNowVariant && buyNowQuantity ? buyNowPricing.salePrice * buyNowQuantity : 0;
+  const paymentMethods: {
+    value: CheckoutPaymentMethod;
+    label: string;
+    description: string;
+    disabled?: boolean;
+  }[] = [
+    {
+      value: "COD",
+      label: "Cash on Delivery",
+      description: "Pay when your order is delivered",
+    },
+    {
+      value: "SSLCOMMERZ",
+      label: "Online Payment",
+      description: "Pay securely with SSLCommerz",
+    },
+    {
+      value: "BKASH",
+      label: "bKash",
+      description: "Pay with bKash",
+      disabled: true,
+    },
+  ];
+
+  /*
+   * =====================================================
+   * COD ADVANCE
+   * =====================================================
+   *
+   * COD advance information comes from the backend
+   * preview under:
+   *
+   * preview.codAdvance.required
+   * preview.codAdvance.amount
+   * preview.codAdvance.codAmount
+   *
+   * Never calculate these values on the frontend.
+   * =====================================================
+   */
+
+  const hasCodAdvance = paymentMethod === "COD" && Boolean(preview?.codAdvance.required);
+
+  /*
+   * =====================================================
+   * CTA LABEL
+   * =====================================================
+   */
+
+  const getButtonLabel = () => {
+    if (paymentMethod === "SSLCOMMERZ") {
+      return "Pay Securely";
+    }
+
+    if (paymentMethod === "BKASH") {
+      return "Pay with bKash";
+    }
+
+    if (hasCodAdvance) {
+      return "Place Order & Pay Advance";
+    }
+
+    return "Place Order";
+  };
+
+  const buttonLabel = getButtonLabel();
+
+  /*
+   * =====================================================
+   * FORMATTERS
+   * =====================================================
+   */
+
+  const formatAmount = (amount: number) => `৳${amount.toLocaleString("en-BD")}`;
+
+  /*
+   * =====================================================
+   * RENDER
+   * =====================================================
+   */
 
   return (
     <aside className="h-fit rounded-2xl border border-[#E8ECE8] bg-white p-5 sm:p-6">
@@ -78,79 +179,225 @@ export default function CheckoutOrderSummary({
               </p>
 
               <p className="mt-1 text-xs text-[#7A8A80]">Qty: {buyNowQuantity}</p>
-
-              <p className="mt-1 text-sm font-semibold text-[#2F6B4F]">
-                ৳{buyNowSubtotal.toLocaleString("en-BD")}
-              </p>
             </div>
           </div>
         ) : (
           /* CART */
 
-          cartItems.map((item) => {
-            const { salePrice } = getProductPricing(item.variant);
-
-            const itemTotal = salePrice * item.quantity;
-
-            return (
-              <div key={item.variant._id} className="flex gap-3">
-                <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-xl bg-[#F3F6F4]">
-                  <Image
-                    src={getProductImageUrl(item.product.images, item.variant.images)}
-                    alt={getProductImageAlt(
-                      item.product.images,
-                      item.variant.images,
-                      item.product.name
-                    )}
-                    fill
-                    sizes="64px"
-                    className="object-cover"
-                  />
-                </div>
-
-                <div className="min-w-0 flex-1">
-                  <p className="line-clamp-2 text-sm font-medium text-[#334139]">
-                    {item.product.name}
-                  </p>
-
-                  <p className="mt-1 text-xs text-[#7A8A80]">Qty: {item.quantity}</p>
-
-                  <p className="mt-1 text-sm font-semibold text-[#2F6B4F]">
-                    ৳{itemTotal.toLocaleString("en-BD")}
-                  </p>
-                </div>
+          cartItems.map((item) => (
+            <div key={item.variant._id} className="flex gap-3">
+              <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-xl bg-[#F3F6F4]">
+                <Image
+                  src={getProductImageUrl(item.product.images, item.variant.images)}
+                  alt={getProductImageAlt(
+                    item.product.images,
+                    item.variant.images,
+                    item.product.name
+                  )}
+                  fill
+                  sizes="64px"
+                  className="object-cover"
+                />
               </div>
-            );
-          })
+
+              <div className="min-w-0 flex-1">
+                <p className="line-clamp-2 text-sm font-medium text-[#334139]">
+                  {item.product.name}
+                </p>
+
+                <p className="mt-1 text-xs text-[#7A8A80]">Qty: {item.quantity}</p>
+              </div>
+            </div>
+          ))
         )}
       </div>
 
       {/* =====================================================
-          TOTALS
+          PAYMENT METHOD
       ===================================================== */}
 
-      <div className="mt-6 space-y-3 border-t border-[#E8ECE8] pt-5">
-        <div className="flex items-center justify-between text-sm">
-          <span className="text-[#6F8075]">Subtotal</span>
+      <div className="mt-6 border-t border-[#E8ECE8] pt-5">
+        <h3 className="text-sm font-semibold text-[#334139]">Payment Method</h3>
 
-          <span className="font-medium text-[#334139]">৳{subtotal.toLocaleString("en-BD")}</span>
-        </div>
+        <div className="mt-3 space-y-2">
+          {paymentMethods.map((method) => {
+            const isSelected = paymentMethod === method.value;
 
-        <div className="flex items-center justify-between text-sm">
-          <span className="text-[#6F8075]">Delivery</span>
+            return (
+              <button
+                key={method.value}
+                type="button"
+                disabled={method.disabled || isCreatingCheckout}
+                onClick={() => onPaymentMethodChange(method.value)}
+                className={`
+                  flex
+                  w-full
+                  items-start
+                  gap-3
+                  rounded-xl
+                  border
+                  px-4
+                  py-3
+                  text-left
+                  transition-colors
+                  ${
+                    isSelected
+                      ? "border-[#2F6B4F] bg-[#F3F8F5]"
+                      : "border-[#E8ECE8] bg-white hover:border-[#B9C9BF]"
+                  }
+                  ${method.disabled ? "cursor-not-allowed opacity-50" : "cursor-pointer"}
+                `}
+              >
+                {/* RADIO */}
 
-          <span className="text-xs text-[#7A8A80]">Calculated at checkout</span>
+                <span
+                  className={`
+                    mt-0.5
+                    flex
+                    h-4
+                    w-4
+                    shrink-0
+                    items-center
+                    justify-center
+                    rounded-full
+                    border
+                    ${isSelected ? "border-[#2F6B4F] bg-[#2F6B4F]" : "border-[#B9C4BD]"}
+                  `}
+                >
+                  {isSelected ? <Check size={10} strokeWidth={3} className="text-white" /> : null}
+                </span>
+
+                <span className="min-w-0 flex-1">
+                  <span className="block text-sm font-medium text-[#334139]">{method.label}</span>
+
+                  <span className="mt-0.5 block text-xs text-[#7A8A80]">{method.description}</span>
+                </span>
+              </button>
+            );
+          })}
         </div>
       </div>
 
       {/* =====================================================
-          PLACE ORDER
+          PREVIEW LOADING / ERROR / DATA
+      ===================================================== */}
+
+      {isPreviewLoading ? (
+        <div className="mt-6 space-y-3 border-t border-[#E8ECE8] pt-5">
+          <div className="h-4 w-full animate-pulse rounded bg-[#EEF2EF]" />
+
+          <div className="h-4 w-4/5 animate-pulse rounded bg-[#EEF2EF]" />
+
+          <div className="h-5 w-2/3 animate-pulse rounded bg-[#EEF2EF]" />
+        </div>
+      ) : isPreviewError ? (
+        <div className="mt-6 rounded-xl border border-[#F0D7D4] bg-[#FFF7F6] px-4 py-3">
+          <p className="text-xs leading-5 text-[#9A514A]">
+            We could not calculate your order total. Please check your delivery address and try
+            again.
+          </p>
+        </div>
+      ) : preview ? (
+        <>
+          {/* =====================================================
+              TOTALS
+          ===================================================== */}
+
+          <div className="mt-6 space-y-3 border-t border-[#E8ECE8] pt-5">
+            {/* SUBTOTAL */}
+
+            <div className="flex items-center justify-between text-sm">
+              <span className="text-[#6F8075]">Subtotal</span>
+
+              <span className="font-medium text-[#334139]">{formatAmount(preview.subtotal)}</span>
+            </div>
+
+            {/* DISCOUNT */}
+
+            {preview.discountAmount > 0 ? (
+              <div className="flex items-center justify-between text-sm">
+                <span className="text-[#6F8075]">Discount</span>
+
+                <span className="font-medium text-[#2F6B4F]">
+                  -{formatAmount(preview.discountAmount)}
+                </span>
+              </div>
+            ) : null}
+
+            {/* DELIVERY */}
+
+            <div className="flex items-center justify-between text-sm">
+              <span className="text-[#6F8075]">Delivery</span>
+
+              {preview.freeDelivery.eligible ? (
+                <span className="font-medium text-[#2F6B4F]">FREE</span>
+              ) : (
+                <span className="font-medium text-[#334139]">
+                  {formatAmount(preview.customerShippingCharge)}
+                </span>
+              )}
+            </div>
+
+            {/* TOTAL */}
+
+            <div className="flex items-center justify-between border-t border-[#E8ECE8] pt-3">
+              <span className="text-sm font-semibold text-[#334139]">Total</span>
+
+              <span className="text-base font-semibold text-[#2F6B4F]">
+                {formatAmount(preview.totalAmount)}
+              </span>
+            </div>
+          </div>
+
+          {/* =====================================================
+              COD ADVANCE
+          ===================================================== */}
+
+          {hasCodAdvance ? (
+            <div className="mt-4 rounded-xl border border-[#E8D8B8] bg-[#FBF7EE] p-4">
+              <p className="text-sm font-semibold text-[#6F5630]">COD advance required</p>
+
+              <div className="mt-3 space-y-2 text-xs">
+                {/* PAY NOW */}
+
+                <div className="flex items-center justify-between">
+                  <span className="text-[#85745C]">Pay now</span>
+
+                  <span className="font-semibold text-[#6F5630]">
+                    {formatAmount(preview.codAdvance.amount)}
+                  </span>
+                </div>
+
+                {/* REMAINING COD */}
+
+                <div className="flex items-center justify-between">
+                  <span className="text-[#85745C]">Remaining COD</span>
+
+                  <span className="font-semibold text-[#334139]">
+                    {formatAmount(preview.codAdvance.codAmount)}
+                  </span>
+                </div>
+              </div>
+
+              <p className="mt-3 text-[11px] leading-4 text-[#8B785B]">
+                The advance is required to confirm your COD order. The remaining amount will be
+                collected on delivery.
+              </p>
+            </div>
+          ) : null}
+        </>
+      ) : null}
+
+      {/* =====================================================
+          CTA
       ===================================================== */}
 
       <button
         type="button"
         onClick={onPlaceOrder}
-        disabled={!canPlaceOrder || isCreatingCheckout}
+        disabled={
+          !canPlaceOrder || isCreatingCheckout || isPreviewLoading || isPreviewError || !preview
+        }
         className="
           mt-6
           flex
@@ -181,14 +428,19 @@ export default function CheckoutOrderSummary({
         ) : (
           <>
             <ShoppingBag size={18} strokeWidth={1.8} />
-            Place Order
+
+            {buttonLabel}
           </>
         )}
       </button>
 
+      {/* =====================================================
+          SERVER AUTHORITY NOTE
+      ===================================================== */}
+
       <p className="mt-3 text-center text-[11px] leading-4 text-[#9AA59E]">
-        Delivery charge and final total will be confirmed by the server based on your selected
-        address.
+        Final order amounts are calculated and validated securely by the server when your order is
+        placed.
       </p>
     </aside>
   );

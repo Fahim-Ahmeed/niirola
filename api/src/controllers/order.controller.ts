@@ -1,7 +1,7 @@
 import { Request, Response } from 'express';
 
 import { AuthenticatedRequest } from '../middlewares/auth.middleware';
-
+import { adminOrderQueryValidator } from '../validators/order.validators';
 import {
   getMyOrders,
   getMyOrder,
@@ -94,16 +94,19 @@ export const cancelMyOrderController = async (
  * GET /admin/orders
  */
 export const getAllOrdersController = async (req: AuthenticatedRequest, res: Response) => {
-  const page = Number(req.query.page) || 1;
-  const limit = Number(req.query.limit) || 20;
+  const parsed = adminOrderQueryValidator.safeParse(req.query);
 
-  const status = typeof req.query.status === 'string' ? req.query.status : undefined;
+  if (!parsed.success) {
+    return res.status(400).json({
+      success: false,
+      message: 'Invalid admin order query',
+      errors: parsed.error.flatten(),
+    });
+  }
 
-  const search = typeof req.query.search === 'string' ? req.query.search : undefined;
+  const result = await getAllOrders(parsed.data);
 
-  const result = await getAllOrders(page, limit, status, search);
-
-  res.status(200).json({
+  return res.status(200).json({
     success: true,
     data: result,
   });

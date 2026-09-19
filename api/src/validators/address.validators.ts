@@ -12,13 +12,32 @@ export const createAddressValidator = z.object({
 
   phone: z.string().trim().min(1, 'Phone number is required'),
 
-  division: objectIdSchema,
+  /**
+   * Division is intentionally NOT accepted
+   * from the customer frontend.
+   *
+   * Backend resolves the authoritative division
+   * from the selected district.
+   */
 
   district: objectIdSchema,
 
-  upazila: objectIdSchema,
+  parentLocation: objectIdSchema,
 
-  area: objectIdSchema,
+  /**
+   * Area is required only for UPAZILA addresses.
+   *
+   * UPAZILA:
+   *   district + parentLocation + area
+   *
+   * THANA:
+   *   district + parentLocation
+   *   area must be omitted
+   *
+   * The service layer enforces the actual
+   * UPAZILA/THANA business rules.
+   */
+  area: objectIdSchema.optional(),
 
   addressLine: z.string().trim().min(1, 'Address is required'),
 
@@ -36,12 +55,24 @@ export const updateAddressValidator = z.object({
 
   phone: z.string().trim().min(1, 'Phone number is required').optional(),
 
-  division: objectIdSchema.optional(),
+  /**
+   * Division is not accepted from the customer.
+   * Backend derives it from district.
+   */
 
   district: objectIdSchema.optional(),
 
-  upazila: objectIdSchema.optional(),
+  parentLocation: objectIdSchema.optional(),
 
+  /**
+   * For UPAZILA:
+   *   area should be provided.
+   *
+   * For THANA:
+   *   area should be omitted.
+   *
+   * The service layer validates this relationship.
+   */
   area: objectIdSchema.optional(),
 
   addressLine: z.string().trim().min(1, 'Address is required').optional(),

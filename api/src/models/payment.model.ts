@@ -2,6 +2,15 @@ import { Schema, model, Types } from 'mongoose';
 
 const paymentSchema = new Schema(
   {
+    /*
+     * One order can have only one Payment document.
+     *
+     * Failed/cancelled attempts reuse the same Payment record.
+     *
+     * For COD advance:
+     * - Payment represents only the advance payment.
+     * - Remaining COD amount stays on the Order.
+     */
     order: {
       type: Types.ObjectId,
       ref: 'Order',
@@ -15,6 +24,31 @@ const paymentSchema = new Schema(
       required: true,
     },
 
+    /*
+     * Payment purpose.
+     *
+     * FULL_PAYMENT:
+     *   Full order amount is paid online.
+     *
+     * COD_ADVANCE:
+     *   Only the configured COD advance amount is paid online.
+     *   The remaining amount is collected by the courier.
+     */
+    paymentType: {
+      type: String,
+      required: true,
+      enum: ['FULL_PAYMENT', 'COD_ADVANCE'],
+    },
+
+    /*
+     * Amount for the current payment attempt.
+     *
+     * FULL_PAYMENT:
+     *   order.totalAmount
+     *
+     * COD_ADVANCE:
+     *   order.advanceAmount
+     */
     amount: {
       type: Number,
       required: true,
@@ -32,7 +66,7 @@ const paymentSchema = new Schema(
     gateway: {
       type: String,
       required: true,
-      enum: ['sslcommerz', 'stripe'],
+      enum: ['sslcommerz', 'bkash'],
     },
 
     status: {
@@ -42,11 +76,23 @@ const paymentSchema = new Schema(
       default: 'pending',
     },
 
+    /*
+     * Niirola's internal payment transaction ID.
+     *
+     * This is the ID used to correlate gateway callbacks
+     * with the Payment document.
+     */
     transactionId: {
       type: String,
       trim: true,
     },
 
+    /*
+     * Gateway-provided transaction/validation ID.
+     *
+     * Example:
+     * SSLCommerz -> val_id
+     */
     gatewayTransactionId: {
       type: String,
       trim: true,
@@ -61,6 +107,11 @@ const paymentSchema = new Schema(
       type: Date,
     },
 
+    /*
+     * Raw gateway response for audit/debugging/reconciliation.
+     *
+     * Do not expose this directly to customers.
+     */
     gatewayResponse: {
       type: Schema.Types.Mixed,
     },
@@ -70,8 +121,55 @@ const paymentSchema = new Schema(
   },
 );
 
-paymentSchema.index({ user: 1 });
-paymentSchema.index({ transactionId: 1 });
-paymentSchema.index({ gatewayTransactionId: 1 });
+/*
+ * ============================================================
+ * INDEXES
+ * ============================================================
+ */
+
+/*
+ * Internal transaction ID must be unique whenever present.
+ *
+ * sparse: true allows Payment documents created before the
+ * gateway returns a transaction ID to coexist.
+ */
+paymentSchema.index(
+  { transactionId: 1 },
+  {
+    unique: true,
+    sparse: true,
+  },
+);
+
+/*
+ * Customer payment lookup:
+ *
+ * transactionId + user
+ *
+ * Service also validates ownership using this combination.
+ */
+paymentSchema.index({
+  transactionId: 1,
+  user: 1,
+});
+
+/*
+ * Gateway transaction lookup/reconciliation.
+ *
+ * Gateway transaction IDs should be considered together with
+ * the gateway because different providers may use overlapping
+ * identifier formats.
+ */
+paymentSchema.index({
+  gateway: 1,
+  gatewayTransactionId: 1,
+});
+
+/*
+ * User-level payment queries.
+ */
+paymentSchema.index({
+  user: 1,
+});
 
 export const Payment = model('Payment', paymentSchema);

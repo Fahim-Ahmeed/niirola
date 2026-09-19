@@ -25,6 +25,15 @@ import { updateOrderStatusValidator } from '../validators/order.validators';
 
 import { setAdminPasswordSchema, updateUserRoleSchema } from '../validators/auth.validators';
 
+import {
+  assignShipmentManuallyController,
+  assignShipmentToOrderController,
+  getShippingAssignmentSettingsController,
+  updateShippingAssignmentSettingsController,
+} from '../controllers/shipping-assignment.controller';
+
+import { updateShippingAssignmentValidator } from '../validators/shipping-assignment.validators';
+
 const router = Router();
 
 /*
@@ -87,6 +96,33 @@ router.patch(
   adminAuthMiddleware,
   validate(updateOrderStatusValidator),
   updateOrderStatusController,
+);
+
+/*
+ * ============================================================
+ * ADMIN SHIPPING ASSIGNMENT
+ * ============================================================
+ */
+
+// Get shipping assignment settings
+router.get('/shipping/assignment', adminAuthMiddleware, getShippingAssignmentSettingsController);
+
+// Update shipping assignment mode
+router.patch(
+  '/shipping/assignment',
+  adminAuthMiddleware,
+  validate(updateShippingAssignmentValidator),
+  updateShippingAssignmentSettingsController,
+);
+
+// Automatically assign shipment according to global settings
+router.post('/shipping/assignment/:orderId', adminAuthMiddleware, assignShipmentToOrderController);
+
+// Manually assign a selected courier and shipping rate
+router.post(
+  '/shipping/assignment/:orderId/manual',
+  adminAuthMiddleware,
+  assignShipmentManuallyController,
 );
 
 export default router;

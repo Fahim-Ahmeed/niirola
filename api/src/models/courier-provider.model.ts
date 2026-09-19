@@ -1,4 +1,4 @@
-import { model, Schema, Types } from 'mongoose';
+import { model, models, Schema, Types } from 'mongoose';
 
 const courierProviderSchema = new Schema(
   {
@@ -29,21 +29,16 @@ const courierProviderSchema = new Schema(
         type: Types.ObjectId,
         ref: 'Media',
       },
-
       url: {
         type: String,
         trim: true,
       },
-
       publicId: {
         type: String,
         trim: true,
       },
     },
 
-    /**
-     * Courier capabilities
-     */
     supportsCOD: {
       type: Boolean,
       default: true,
@@ -60,9 +55,10 @@ const courierProviderSchema = new Schema(
     },
 
     /**
-     * Provider priority
-     *
      * Lower number = higher priority.
+     *
+     * Used by the courier selection engine after
+     * operational shipping cost comparison.
      */
     priority: {
       type: Number,
@@ -71,7 +67,32 @@ const courierProviderSchema = new Schema(
     },
 
     /**
-     * Provider activation status
+     * Controls whether this courier is available
+     * for automatic shipment assignment.
+     *
+     * This is intentionally separate from `isActive`.
+     *
+     * isActive:
+     *   General operational availability.
+     *
+     * autoAssignmentEnabled:
+     *   Eligibility for the AUTO shipment assignment mode.
+     *
+     * New providers default to false so that a newly
+     * configured courier cannot unexpectedly receive
+     * production orders automatically.
+     */
+    autoAssignmentEnabled: {
+      type: Boolean,
+      default: false,
+      index: true,
+    },
+
+    /**
+     * General provider availability.
+     *
+     * Inactive providers are excluded from both
+     * manual and automatic courier selection.
      */
     isActive: {
       type: Boolean,
@@ -79,12 +100,6 @@ const courierProviderSchema = new Schema(
       index: true,
     },
 
-    /**
-     * API configuration
-     *
-     * Sensitive credentials are excluded
-     * from normal queries.
-     */
     apiConfig: {
       baseUrl: {
         type: String,
@@ -111,6 +126,21 @@ const courierProviderSchema = new Schema(
         select: false,
       },
 
+      clientId: {
+        type: String,
+        select: false,
+      },
+
+      clientSecret: {
+        type: String,
+        select: false,
+      },
+
+      accessToken: {
+        type: String,
+        select: false,
+      },
+
       storeId: {
         type: String,
         select: false,
@@ -123,13 +153,6 @@ const courierProviderSchema = new Schema(
       },
     },
 
-    /**
-     * Provider-specific configuration.
-     *
-     * Useful when different courier APIs need
-     * different settings without changing the
-     * core schema.
-     */
     settings: {
       type: Map,
       of: Schema.Types.Mixed,
@@ -142,10 +165,22 @@ const courierProviderSchema = new Schema(
 );
 
 /**
- * Indexes
+ * Used by courier discovery and selection.
+ *
+ * The selection service will additionally filter
+ * `autoAssignmentEnabled` when running in AUTO mode.
  */
 courierProviderSchema.index({
   isActive: 1,
+  priority: 1,
+});
+
+/**
+ * Helps AUTO courier discovery.
+ */
+courierProviderSchema.index({
+  isActive: 1,
+  autoAssignmentEnabled: 1,
   priority: 1,
 });
 
@@ -153,4 +188,5 @@ courierProviderSchema.index({
   name: 1,
 });
 
-export const CourierProvider = model('CourierProvider', courierProviderSchema);
+export const CourierProvider =
+  models.CourierProvider || model('CourierProvider', courierProviderSchema);

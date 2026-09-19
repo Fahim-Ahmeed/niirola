@@ -1,23 +1,21 @@
-import { Types } from 'mongoose';
+import { Types, type ClientSession, type HydratedDocument } from 'mongoose';
 
+import type { OrderDocument } from '../models/order.model';
+import { triggerShippingAssignmentAfterOrderConfirmation } from './shipping-assignment-trigger.service';
 import {
   orderStatusSchema,
   OrderStatus,
-  CreateOrderInput,
   UpdateOrderStatusInput,
+  type AdminOrderQueryInput,
 } from '../validators/order.validators';
 
-import { Order, Payment, User, Cart, Product, ProductVariant, Bundle } from '../models';
+import { Order, Payment, User, Cart, ProductVariant } from '../models';
 
-import {
-  getActiveShippingPolicy,
-  calculateFreeDeliveryEligibility,
-  createShippingPolicySnapshot,
-} from './shipping-policy.service';
-
-import { resolveShippingZone } from './shipping.service';
+import { Shipment } from '../models/shipment.model';
 
 import { isValidOrderStatusTransition } from '../utils/order.utils';
+
+type HydratedOrderDocument = HydratedDocument<OrderDocument>;
 
 /*
  * ============================================================
@@ -35,704 +33,349 @@ const objectId = (id: string) => new Types.ObjectId(id);
 
 /*
  * ============================================================
- * CUSTOMER
- * CREATE ORDER
+ * INTERNAL
+ * ORDER CONFIRMATION
  * ============================================================
  *
- * Customer controls ONLY:
+ * This is the SINGLE SOURCE OF TRUTH for:
  *
- * - paymentMethod
- * - shippingAddress
+ * pending → confirmed
  *
- * Server controls:
+ * Confirmation finalizes:
  *
- * - cart items
- * - product/variant availability
- * - bundle availability
- * - current prices
- * - stock
- * - subtotal
- * - discount
- * - shipping zone
- * - shipping charge
- * - free delivery
- * - total
- * - payment breakdown
- * - risk snapshot
- * - shipping policy snapshot
+ * 1. Payment validation for digital orders
+ * 2. Product stock deduction
+ * 3. Bundle component stock deduction
+ * 4. Cart item finalization
+ * 5. Order status
+ * 6. Order tracking history
  *
- * Stock is decremented inside the same transaction.
- * Cart is cleared inside the same transaction.
+ * This function accepts an optional MongoDB session so payment
+ * completion can atomically confirm the order.
  * ============================================================
  */
 
-export const createOrder = async (userId: string, data: CreateOrderInput) => {
-  validateObjectId(userId, 'user');
+const confirmOrderDocument = async (
+  order: HydratedOrderDocument | null,
+  options: {
+    session?: ClientSession;
+    source: 'SYSTEM' | 'ADMIN';
+    updatedBy?: string;
+    note?: string;
+  },
+) => {
+  if (!order) {
+    throw new Error('ORDER_NOT_FOUND');
+  }
 
-  const session = await Order.startSession();
+  if (order.status !== 'pending') {
+    throw new Error('ORDER_NOT_CONFIRMABLE');
+  }
 
-  try {
-    let createdOrder: Awaited<ReturnType<typeof Order.create>>[number] | undefined;
+  /*
+   * ==========================================================
+   * 1. VALIDATE PAYMENT
+   * ==========================================================
+   *
+   * COD does not require a Payment document.
+   *
+   * SSLCOMMERZ / BKASH must have a paid Payment with the
+   * matching gateway and full order amount.
+   * ==========================================================
+   */
 
-    await session.withTransaction(async () => {
-      /*
-       * ======================================================
-       * 1. FIND CART
-       * ======================================================
-       */
+  if (order.paymentMethod === 'SSLCOMMERZ' || order.paymentMethod === 'BKASH') {
+    const expectedGateway = order.paymentMethod === 'SSLCOMMERZ' ? 'sslcommerz' : 'bkash';
 
-      const cart = await Cart.findOne({
-        user: objectId(userId),
-      }).session(session);
+    const paymentQuery = Payment.findOne({
+      order: order._id,
+      status: 'paid',
+      gateway: expectedGateway,
+    });
 
-      if (!cart) {
-        throw new Error('CART_NOT_FOUND');
+    if (options.session) {
+      paymentQuery.session(options.session);
+    }
+
+    const payment = await paymentQuery;
+
+    if (!payment) {
+      throw new Error('ORDER_CONFIRMATION_REQUIRES_PAYMENT');
+    }
+
+    /*
+     * Full online payment must equal the order total.
+     */
+    if (payment.amount !== order.totalAmount) {
+      throw new Error('PAYMENT_AMOUNT_MISMATCH');
+    }
+
+    if (payment.currency.toUpperCase() !== 'BDT') {
+      throw new Error('PAYMENT_CURRENCY_MISMATCH');
+    }
+  }
+
+  /*
+   * ==========================================================
+   * 2. DEDUCT PRODUCT / BUNDLE STOCK
+   * ==========================================================
+   *
+   * Stock is finalized ONLY when the order becomes confirmed.
+   *
+   * If any stock update fails, the surrounding MongoDB
+   * transaction rolls back all previous stock updates.
+   * ==========================================================
+   */
+
+  for (const item of order.items) {
+    /*
+     * --------------------------------------------------------
+     * PRODUCT
+     * --------------------------------------------------------
+     */
+
+    if (item.type === 'PRODUCT') {
+      if (!item.variant) {
+        throw new Error('INVALID_PRODUCT_ORDER_ITEM');
       }
 
-      if (!cart.items || cart.items.length === 0) {
-        throw new Error('CART_IS_EMPTY');
-      }
-
-      /*
-       * ======================================================
-       * 2. RESOLVE SHIPPING ZONE
-       * ======================================================
-       *
-       * Shipping zone is customer-facing destination
-       * classification.
-       *
-       * It does NOT represent courier cost.
-       */
-
-      const shippingZone = await resolveShippingZone({
-        division: data.shippingAddress.divisionName,
-        district: data.shippingAddress.districtName,
-        area: data.shippingAddress.areaName ?? '',
-      });
-
-      /*
-       * ======================================================
-       * 3. LOAD ACTIVE SHIPPING POLICY
-       * ======================================================
-       */
-
-      const shippingPolicy = await getActiveShippingPolicy();
-
-      /*
-       * ======================================================
-       * 4. BUILD ORDER ITEMS
-       * ======================================================
-       */
-
-      const orderItems: Array<{
-        type: 'PRODUCT' | 'BUNDLE';
-
-        product?: Types.ObjectId;
-        variant?: Types.ObjectId;
-        bundle?: Types.ObjectId;
-
-        name: string;
-        sku: string;
-        price: number;
-        quantity: number;
-
-        components?: Array<{
-          product: Types.ObjectId;
-          variant: Types.ObjectId;
-          productName: string;
-          variantSku: string;
-          unitPrice: number;
-          quantity: number;
-          weight: number;
-        }>;
-      }> = [];
-
-      let subtotal = 0;
-
-      /*
-       * ======================================================
-       * 5. PROCESS CART ITEMS
-       * ======================================================
-       */
-
-      for (const cartItem of cart.items) {
-        /*
-         * ====================================================
-         * PRODUCT
-         * ====================================================
-         */
-
-        if (cartItem.type === 'PRODUCT') {
-          if (!cartItem.product || !cartItem.variant) {
-            throw new Error('INVALID_PRODUCT_CART_ITEM');
-          }
-
-          const [product, variant] = await Promise.all([
-            Product.findById(cartItem.product).session(session),
-
-            ProductVariant.findById(cartItem.variant).session(session),
-          ]);
-
-          if (!product) {
-            throw new Error('PRODUCT_NOT_FOUND');
-          }
-
-          if (!variant) {
-            throw new Error('PRODUCT_VARIANT_NOT_FOUND');
-          }
-
-          /*
-           * Product availability
-           */
-
-          if (product.status !== 'active') {
-            throw new Error('PRODUCT_NOT_AVAILABLE');
-          }
-
-          /*
-           * Mongoose/TypeScript currently allows product.name
-           * to be nullable/undefined in the inferred type.
-           *
-           * Runtime model requires name, but this explicit guard
-           * keeps the service type-safe.
-           */
-
-          if (!product.name) {
-            throw new Error('PRODUCT_NAME_NOT_FOUND');
-          }
-
-          if (!variant.isActive) {
-            throw new Error('PRODUCT_VARIANT_NOT_AVAILABLE');
-          }
-
-          /*
-           * Variant must belong to product.
-           */
-
-          if (variant.product.toString() !== product._id.toString()) {
-            throw new Error('VARIANT_PRODUCT_MISMATCH');
-          }
-
-          /*
-           * Stock validation.
-           */
-
-          if (variant.stockQuantity < cartItem.quantity) {
-            throw new Error('INSUFFICIENT_STOCK');
-          }
-
-          /*
-           * Current selling price.
-           */
-
-          const sellingPrice = variant.discountPrice ?? variant.price;
-
-          const itemSubtotal = sellingPrice * cartItem.quantity;
-
-          subtotal += itemSubtotal;
-
-          /*
-           * Immutable order snapshot.
-           */
-
-          orderItems.push({
-            type: 'PRODUCT',
-
-            product: product._id,
-
-            variant: variant._id,
-
-            name: product.name,
-
-            sku: variant.sku,
-
-            price: sellingPrice,
-
-            quantity: cartItem.quantity,
-          });
-
-          /*
-           * Atomic stock decrement.
-           *
-           * The condition prevents negative stock.
-           */
-
-          const stockUpdate = await ProductVariant.updateOne(
-            {
-              _id: variant._id,
-
-              stockQuantity: {
-                $gte: cartItem.quantity,
-              },
-            },
-            {
-              $inc: {
-                stockQuantity: -cartItem.quantity,
-              },
-            },
-            {
-              session,
-            },
-          );
-
-          if (stockUpdate.modifiedCount !== 1) {
-            throw new Error('INSUFFICIENT_STOCK');
-          }
-        }
-
-        /*
-         * ====================================================
-         * BUNDLE
-         * ====================================================
-         */
-
-        if (cartItem.type === 'BUNDLE') {
-          if (!cartItem.bundle) {
-            throw new Error('INVALID_BUNDLE_CART_ITEM');
-          }
-
-          const bundle = await Bundle.findById(cartItem.bundle).session(session);
-
-          if (!bundle) {
-            throw new Error('BUNDLE_NOT_FOUND');
-          }
-
-          if (bundle.status !== 'active') {
-            throw new Error('BUNDLE_NOT_AVAILABLE');
-          }
-
-          if (!bundle.name) {
-            throw new Error('BUNDLE_NAME_NOT_FOUND');
-          }
-
-          if (!bundle.sku) {
-            throw new Error('BUNDLE_SKU_NOT_FOUND');
-          }
-
-          if (!bundle.items || bundle.items.length === 0) {
-            throw new Error('BUNDLE_HAS_NO_COMPONENTS');
-          }
-
-          /*
-           * Bundle component snapshots.
-           */
-
-          const components: Array<{
-            product: Types.ObjectId;
-            variant: Types.ObjectId;
-            productName: string;
-            variantSku: string;
-            unitPrice: number;
-            quantity: number;
-            weight: number;
-          }> = [];
-
-          /*
-           * Validate every bundle component.
-           */
-
-          for (const bundleItem of bundle.items) {
-            const variant = await ProductVariant.findById(bundleItem.productVariant).session(
-              session,
-            );
-
-            if (!variant) {
-              throw new Error('BUNDLE_COMPONENT_VARIANT_NOT_FOUND');
-            }
-
-            if (!variant.isActive) {
-              throw new Error('BUNDLE_COMPONENT_NOT_AVAILABLE');
-            }
-
-            /*
-             * Required stock:
-             *
-             * Bundle quantity ×
-             * Component quantity
-             */
-
-            const requiredStock = cartItem.quantity * bundleItem.quantity;
-
-            if (variant.stockQuantity < requiredStock) {
-              throw new Error('INSUFFICIENT_BUNDLE_STOCK');
-            }
-
-            /*
-             * Load parent product.
-             */
-
-            const product = await Product.findById(variant.product).session(session);
-
-            if (!product) {
-              throw new Error('BUNDLE_COMPONENT_PRODUCT_NOT_FOUND');
-            }
-
-            if (product.status !== 'active') {
-              throw new Error('BUNDLE_COMPONENT_PRODUCT_NOT_AVAILABLE');
-            }
-
-            /*
-             * TypeScript safety guard.
-             */
-
-            if (!product.name) {
-              throw new Error('BUNDLE_COMPONENT_PRODUCT_NAME_NOT_FOUND');
-            }
-
-            /*
-             * Current component selling price.
-             *
-             * Stored in snapshot for audit/reference.
-             */
-
-            const unitPrice = variant.discountPrice ?? variant.price;
-
-            components.push({
-              product: product._id,
-
-              variant: variant._id,
-
-              productName: product.name,
-
-              variantSku: variant.sku,
-
-              unitPrice,
-
-              quantity: bundleItem.quantity,
-
-              weight: variant.weight,
-            });
-
-            /*
-             * Atomic component stock decrement.
-             */
-
-            const stockUpdate = await ProductVariant.updateOne(
-              {
-                _id: variant._id,
-
-                stockQuantity: {
-                  $gte: requiredStock,
-                },
-              },
-              {
-                $inc: {
-                  stockQuantity: -requiredStock,
-                },
-              },
-              {
-                session,
-              },
-            );
-
-            if (stockUpdate.modifiedCount !== 1) {
-              throw new Error('INSUFFICIENT_BUNDLE_STOCK');
-            }
-          }
-
-          /*
-           * Bundle selling price is stored/calculated
-           * by Bundle service.
-           */
-
-          const itemSubtotal = bundle.sellingPrice * cartItem.quantity;
-
-          subtotal += itemSubtotal;
-
-          /*
-           * Immutable bundle order snapshot.
-           */
-
-          orderItems.push({
-            type: 'BUNDLE',
-
-            bundle: bundle._id,
-
-            name: bundle.name,
-
-            sku: bundle.sku,
-
-            price: bundle.sellingPrice,
-
-            quantity: cartItem.quantity,
-
-            components,
-          });
-        }
-      }
-
-      /*
-       * ======================================================
-       * 6. DISCOUNT
-       * ======================================================
-       *
-       * Discount module is not implemented yet.
-       *
-       *
-       *
-       * discountAmount = 0
-       */
-
-      const discountAmount = 0;
-
-      const discountedSubtotal = Math.max(subtotal - discountAmount, 0);
-
-      /*
-       * ======================================================
-       * 7. FREE DELIVERY
-       * ======================================================
-       */
-
-      const freeDelivery = await calculateFreeDeliveryEligibility({
-        subtotal,
-
-        discountAmount,
-
-        policy: shippingPolicy,
-      });
-
-      /*
-       * ======================================================
-       * 8. CUSTOMER SHIPPING CHARGE
-       * ======================================================
-       *
-       * Standard customer shipping charge
-       * comes from ShippingZone.
-       *
-       * Courier cost is NOT handled here.
-       */
-
-      let customerShippingCharge = shippingZone.deliveryCharge;
-
-      if (freeDelivery.eligible) {
-        customerShippingCharge = 0;
-      }
-
-      /*
-       * ======================================================
-       * 9. SHIPPING POLICY SNAPSHOT
-       * ======================================================
-       */
-
-      const shippingPolicySnapshot = await createShippingPolicySnapshot({
-        subtotal,
-
-        discountAmount,
-
-        customerShippingCharge,
-
-        policy: shippingPolicy,
-      });
-
-      /*
-       * ======================================================
-       * 10. TOTAL
-       * ======================================================
-       */
-
-      const totalAmount = discountedSubtotal + customerShippingCharge;
-
-      /*
-       * ======================================================
-       * 11. PAYMENT BREAKDOWN
-       * ======================================================
-       */
-
-      let advanceAmount = 0;
-
-      let paidAmount = 0;
-
-      let codAmount = 0;
-
-      if (data.paymentMethod === 'PREPAID') {
-        /*
-         * Full amount is required through
-         * payment gateway.
-         *
-         * paidAmount remains 0 until gateway
-         * confirms successful payment.
-         */
-
-        advanceAmount = totalAmount;
-
-        paidAmount = 0;
-
-        codAmount = 0;
-      }
-
-      if (data.paymentMethod === 'COD') {
-        /*
-         * :
-         *
-         * No advance payment required.
-         *
-         * Risk module can introduce an advance
-         * requirement later.
-         */
-
-        advanceAmount = 0;
-
-        paidAmount = 0;
-
-        codAmount = totalAmount;
-      }
-
-      /*
-       * ======================================================
-       * 12. SHIPPING ADDRESS SNAPSHOT
-       * ======================================================
-       *
-       * Validator:
-       *
-       * divisionId
-       * districtId
-       * upazilaId
-       * areaId
-       *
-       * Order model:
-       *
-       * division
-       * district
-       * upazila
-       * area
-       *
-       * Explicit mapping is therefore required.
-       */
-
-      const shippingAddressSnapshot = {
-        firstName: data.shippingAddress.firstName,
-
-        lastName: data.shippingAddress.lastName,
-
-        email: data.shippingAddress.email,
-
-        phone: data.shippingAddress.phone,
-
-        division: objectId(data.shippingAddress.divisionId),
-
-        district: objectId(data.shippingAddress.districtId),
-
-        upazila: objectId(data.shippingAddress.upazilaId),
-
-        area: data.shippingAddress.areaId ? objectId(data.shippingAddress.areaId) : undefined,
-
-        divisionName: data.shippingAddress.divisionName,
-
-        districtName: data.shippingAddress.districtName,
-
-        upazilaName: data.shippingAddress.upazilaName,
-
-        areaName: data.shippingAddress.areaName,
-
-        addressLine: data.shippingAddress.addressLine,
-
-        postalCode: data.shippingAddress.postalCode,
-
-        latitude: data.shippingAddress.latitude,
-
-        longitude: data.shippingAddress.longitude,
-      };
-
-      /*
-       * ======================================================
-       * 13. CREATE ORDER
-       * ======================================================
-       *
-       * Risk engine is not connected yet.
-       *
-       * Temporary snapshot:
-       *
-       * LOW / 0 / PENDING
-       */
-
-      const orders = await Order.create(
-        [
-          {
-            user: objectId(userId),
-
-            items: orderItems,
-
-            shippingAddress: shippingAddressSnapshot,
-
-            shippingZone: shippingZone._id,
-
-            shippingPolicy: shippingPolicySnapshot,
-
-            customerShippingCharge,
-
-            subtotal,
-
-            discountAmount,
-
-            totalAmount,
-
-            paymentMethod: data.paymentMethod,
-
-            advanceAmount,
-
-            paidAmount,
-
-            codAmount,
-
-            risk: {
-              level: 'LOW',
-
-              score: 0,
-
-              status: 'PENDING',
-
-              reasons: [],
-            },
-
-            status: 'pending',
-
-            trackingHistory: [
-              {
-                status: 'pending',
-
-                note: 'Order created.',
-
-                timestamp: new Date(),
-
-                updatedBy: objectId(userId),
-
-                source: 'CUSTOMER',
-              },
-            ],
-          },
-        ],
+      const stockUpdate = await ProductVariant.updateOne(
         {
-          session,
+          _id: item.variant,
+          stockQuantity: {
+            $gte: item.quantity,
+          },
+        },
+        {
+          $inc: {
+            stockQuantity: -item.quantity,
+          },
+        },
+        {
+          session: options.session,
         },
       );
 
-      createdOrder = orders[0];
-
-      /*
-       * ======================================================
-       * 14. CLEAR CART
-       * ======================================================
-       */
-
-      cart.set('items', []);
-
-      await cart.save({
-        session,
-      });
-    });
-
-    /*
-     * Transaction should always create an order.
-     */
-
-    if (!createdOrder) {
-      throw new Error('ORDER_CREATION_FAILED');
+      if (stockUpdate.modifiedCount !== 1) {
+        throw new Error('INSUFFICIENT_STOCK');
+      }
     }
 
-    return createdOrder;
-  } finally {
-    await session.endSession();
+    /*
+     * --------------------------------------------------------
+     * BUNDLE
+     * --------------------------------------------------------
+     */
+
+    if (item.type === 'BUNDLE') {
+      if (!item.components || item.components.length === 0) {
+        throw new Error('INVALID_BUNDLE_ORDER_ITEM');
+      }
+
+      for (const component of item.components) {
+        const requiredQuantity = component.quantity * item.quantity;
+
+        const stockUpdate = await ProductVariant.updateOne(
+          {
+            _id: component.variant,
+            stockQuantity: {
+              $gte: requiredQuantity,
+            },
+          },
+          {
+            $inc: {
+              stockQuantity: -requiredQuantity,
+            },
+          },
+          {
+            session: options.session,
+          },
+        );
+
+        if (stockUpdate.modifiedCount !== 1) {
+          throw new Error('INSUFFICIENT_BUNDLE_STOCK');
+        }
+      }
+    }
   }
+
+  /*
+   * ==========================================================
+   * 3. FINALIZE CART
+   * ==========================================================
+   *
+   * Only cart items represented by this order are removed.
+   *
+   * Buy Now remains safe:
+   *
+   * Buy Now item → removed if present
+   * Other cart items → preserved
+   * ==========================================================
+   */
+
+  const cartQuery = Cart.findOne({
+    user: order.user,
+  });
+
+  if (options.session) {
+    cartQuery.session(options.session);
+  }
+
+  const cart = await cartQuery;
+
+  if (cart) {
+    const orderedProductVariants = new Set<string>();
+
+    const orderedBundles = new Set<string>();
+
+    for (const item of order.items) {
+      if (item.type === 'PRODUCT') {
+        if (item.product && item.variant) {
+          orderedProductVariants.add(`${item.product.toString()}:${item.variant.toString()}`);
+        }
+      }
+
+      if (item.type === 'BUNDLE') {
+        if (item.bundle) {
+          orderedBundles.add(item.bundle.toString());
+        }
+      }
+    }
+
+    const remainingCartItems = cart.items.filter((cartItem) => {
+      if (cartItem.type === 'PRODUCT') {
+        const key = `${cartItem.product}:${cartItem.variant}`;
+
+        return !orderedProductVariants.has(key);
+      }
+
+      if (cartItem.type === 'BUNDLE') {
+        return !orderedBundles.has(String(cartItem.bundle));
+      }
+
+      return true;
+    });
+
+    cart.items.splice(0, cart.items.length, ...remainingCartItems);
+
+    await cart.save({
+      session: options.session,
+    });
+  }
+
+  /*
+   * ==========================================================
+   * 4. CONFIRM ORDER
+   * ==========================================================
+   */
+
+  order.status = 'confirmed';
+
+  order.trackingHistory.push({
+    status: 'confirmed',
+    note:
+      options.note ??
+      (order.paymentMethod === 'COD'
+        ? 'COD order confirmed.'
+        : 'Order confirmed after successful payment.'),
+    timestamp: new Date(),
+    ...(options.updatedBy
+      ? {
+          updatedBy: objectId(options.updatedBy),
+        }
+      : {}),
+    source: options.source,
+  });
+
+  if (options.session) {
+    await order.save({
+      session: options.session,
+    });
+  } else {
+    await order.save();
+  }
+
+  return order;
+};
+
+/*
+ * ============================================================
+ * INTERNAL
+ * LOAD ORDER FOR CONFIRMATION
+ * ============================================================
+ */
+
+const findOrderForConfirmation = async (
+  orderId: string,
+  session?: ClientSession,
+): Promise<HydratedOrderDocument | null> => {
+  validateObjectId(orderId, 'order');
+
+  const query = Order.findById(objectId(orderId));
+
+  if (session) {
+    query.session(session);
+  }
+
+  return query.exec();
+};
+
+/*
+ * ============================================================
+ * ORDER CONFIRMATION
+ * ============================================================
+ *
+ * Used by admin/manual confirmation flows.
+ *
+ * pending → confirmed
+ *
+ * Performs:
+ *
+ * - payment validation
+ * - stock finalization
+ * - cart finalization
+ * - tracking history
+ * ============================================================
+ */
+
+export const confirmOrder = async (orderId: string, adminUserId?: string, note?: string) => {
+  const order = await findOrderForConfirmation(orderId);
+
+  const confirmedOrder = await confirmOrderDocument(order, {
+    source: 'ADMIN',
+    updatedBy: adminUserId,
+    note,
+  });
+
+  void triggerShippingAssignmentAfterOrderConfirmation(confirmedOrder._id.toString());
+
+  return confirmedOrder;
+};
+
+/*
+ * ============================================================
+ * TRANSACTION-AWARE ORDER CONFIRMATION
+ * ============================================================
+ *
+ * Used by checkout/payment transactions.
+ *
+ * Payment completion and order confirmation can therefore
+ * happen atomically.
+ * ============================================================
+ */
+
+export const confirmOrderWithSession = async (
+  orderId: string,
+  session: ClientSession,
+  note?: string,
+) => {
+  const order = await findOrderForConfirmation(orderId, session);
+
+  return confirmOrderDocument(order, {
+    session,
+    source: 'SYSTEM',
+    note,
+  });
 };
 
 /*
@@ -769,7 +412,12 @@ export const getMyOrders = async (userId: string, page = 1, limit = 10, status?:
   }
 
   const [orders, totalOrders] = await Promise.all([
-    Order.find(query).sort({ createdAt: -1 }).skip(skip).limit(perPage),
+    Order.find(query)
+      .sort({
+        createdAt: -1,
+      })
+      .skip(skip)
+      .limit(perPage),
 
     Order.countDocuments(query),
   ]);
@@ -779,11 +427,8 @@ export const getMyOrders = async (userId: string, page = 1, limit = 10, status?:
 
     pagination: {
       page: currentPage,
-
       limit: perPage,
-
       totalOrders,
-
       totalPages: Math.ceil(totalOrders / perPage),
     },
   };
@@ -798,12 +443,10 @@ export const getMyOrders = async (userId: string, page = 1, limit = 10, status?:
 
 export const getMyOrder = async (userId: string, orderId: string) => {
   validateObjectId(userId, 'user');
-
   validateObjectId(orderId, 'order');
 
   const order = await Order.findOne({
     _id: objectId(orderId),
-
     user: objectId(userId),
   });
 
@@ -813,7 +456,6 @@ export const getMyOrder = async (userId: string, orderId: string) => {
 
   const payment = await Payment.findOne({
     order: order._id,
-
     user: objectId(userId),
   }).select(
     'amount currency gateway status transactionId gatewayTransactionId initiatedAt paidAt createdAt updatedAt',
@@ -821,7 +463,6 @@ export const getMyOrder = async (userId: string, orderId: string) => {
 
   return {
     order,
-
     payment,
   };
 };
@@ -832,27 +473,28 @@ export const getMyOrder = async (userId: string, orderId: string) => {
  * CANCEL ORDER
  * ============================================================
  *
- * Customer can cancel only pending orders.
+ * Pending orders do NOT reserve stock.
  *
- * Because stock was decremented during order creation,
- * cancellation restores the reserved stock.
+ * Therefore cancellation does NOT restore stock.
+ *
+ * Stock is deducted only when:
+ *
+ * pending → confirmed
  * ============================================================
  */
 
 export const cancelMyOrder = async (userId: string, orderId: string) => {
   validateObjectId(userId, 'user');
-
   validateObjectId(orderId, 'order');
 
   const session = await Order.startSession();
 
   try {
-    let cancelledOrder: Awaited<ReturnType<typeof Order.findOne>> | null = null;
+    let cancelledOrder: HydratedOrderDocument | null = null;
 
     await session.withTransaction(async () => {
       const order = await Order.findOne({
         _id: objectId(orderId),
-
         user: objectId(userId),
       }).session(session);
 
@@ -866,100 +508,30 @@ export const cancelMyOrder = async (userId: string, orderId: string) => {
 
       const payment = await Payment.findOne({
         order: order._id,
-
         user: objectId(userId),
       }).session(session);
 
       /*
-       * A successfully paid order cannot be
-       * cancelled through this customer endpoint.
+       * A paid payment should already have confirmed
+       * the order.
+       *
+       * Do not allow cancellation if an inconsistent
+       * state exists.
        */
-
       if (payment?.status === 'paid') {
         throw new Error('ORDER_NOT_CANCELLABLE');
       }
 
       /*
-       * Restore stock from immutable order snapshot.
-       */
-
-      for (const item of order.items) {
-        /*
-         * PRODUCT
-         */
-
-        if (item.type === 'PRODUCT') {
-          if (!item.variant) {
-            throw new Error('INVALID_PRODUCT_ORDER_ITEM');
-          }
-
-          const stockUpdate = await ProductVariant.updateOne(
-            {
-              _id: item.variant,
-            },
-            {
-              $inc: {
-                stockQuantity: item.quantity,
-              },
-            },
-            {
-              session,
-            },
-          );
-
-          if (stockUpdate.matchedCount !== 1) {
-            throw new Error('PRODUCT_VARIANT_NOT_FOUND');
-          }
-        }
-
-        /*
-         * BUNDLE
-         */
-
-        if (item.type === 'BUNDLE') {
-          if (!item.components || item.components.length === 0) {
-            throw new Error('INVALID_BUNDLE_ORDER_ITEM');
-          }
-
-          for (const component of item.components) {
-            const restoreQuantity = component.quantity * item.quantity;
-
-            const stockUpdate = await ProductVariant.updateOne(
-              {
-                _id: component.variant,
-              },
-              {
-                $inc: {
-                  stockQuantity: restoreQuantity,
-                },
-              },
-              {
-                session,
-              },
-            );
-
-            if (stockUpdate.matchedCount !== 1) {
-              throw new Error('BUNDLE_COMPONENT_VARIANT_NOT_FOUND');
-            }
-          }
-        }
-      }
-
-      /*
        * Cancel order.
        */
-
       order.status = 'cancelled';
 
       order.trackingHistory.push({
         status: 'cancelled',
-
         note: 'Order cancelled by customer.',
-
         timestamp: new Date(),
-
         updatedBy: objectId(userId),
-
         source: 'CUSTOMER',
       });
 
@@ -970,7 +542,6 @@ export const cancelMyOrder = async (userId: string, orderId: string) => {
       /*
        * Cancel pending payment.
        */
-
       if (payment?.status === 'pending') {
         payment.status = 'cancelled';
 
@@ -999,101 +570,270 @@ export const cancelMyOrder = async (userId: string, orderId: string) => {
  * ============================================================
  */
 
-export const getAllOrders = async (page = 1, limit = 20, status?: string, search?: string) => {
-  const currentPage = Math.max(1, Number(page) || 1);
+export const getAllOrders = async (queryParams: AdminOrderQueryInput) => {
+  const {
+    page = 1,
+    limit = 20,
+    status,
+    paymentMethod,
+    paymentStatus,
+    shipmentStatus,
+    search,
+  } = queryParams;
 
-  const perPage = Math.min(50, Math.max(1, Number(limit) || 20));
+  const skip = (page - 1) * limit;
 
-  const skip = (currentPage - 1) * perPage;
+  /*
+   * ==========================================================
+   * CROSS-COLLECTION FILTER IDS
+   * ==========================================================
+   */
 
-  const query: {
-    status?: OrderStatus;
+  let paymentOrderIds: Types.ObjectId[] | undefined;
 
-    _id?: Types.ObjectId;
+  let shipmentOrderIds: Types.ObjectId[] | undefined;
 
-    user?: {
-      $in: Types.ObjectId[];
-    };
-  } = {};
+  let userIds: Types.ObjectId[] | undefined;
 
-  if (status) {
-    const parsedStatus = orderStatusSchema.safeParse(status);
+  /*
+   * ==========================================================
+   * PAYMENT FILTER
+   * ==========================================================
+   */
 
-    if (!parsedStatus.success) {
-      throw new Error('INVALID_ORDER_STATUS');
-    }
+  if (paymentStatus) {
+    const payments = await Payment.find({
+      status: paymentStatus,
+    }).select('order');
 
-    query.status = parsedStatus.data;
+    paymentOrderIds = payments.map((payment) => payment.order as Types.ObjectId).filter(Boolean);
   }
 
   /*
-   * Search by:
-   *
-   * - Order ObjectId
-   * - User email
+   * ==========================================================
+   * SHIPMENT FILTER
+   * ==========================================================
    */
 
-  if (search?.trim()) {
-    const searchValue = search.trim();
+  if (shipmentStatus) {
+    const shipments = await Shipment.find({
+      status: shipmentStatus,
+    }).select('order');
 
-    if (Types.ObjectId.isValid(searchValue)) {
-      query._id = objectId(searchValue);
-    } else {
-      const users = await User.find({
-        email: {
-          $regex: searchValue,
+    shipmentOrderIds = shipments
+      .map((shipment) => shipment.order as Types.ObjectId)
+      .filter(Boolean);
+  }
 
-          $options: 'i',
+  /*
+   * ==========================================================
+   * CUSTOMER SEARCH
+   * ==========================================================
+   */
+
+  const normalizedSearch = search?.trim();
+
+  if (normalizedSearch) {
+    const escapedSearch = normalizedSearch.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+    const searchRegex = new RegExp(escapedSearch, 'i');
+
+    const users = await User.find({
+      $or: [
+        {
+          name: searchRegex,
         },
-      }).select('_id');
+        {
+          email: searchRegex,
+        },
+      ],
+    }).select('_id');
 
-      const userIds = users.map((user) => user._id);
+    userIds = users.map((user) => user._id as Types.ObjectId);
+  }
 
-      if (userIds.length === 0) {
-        return {
-          orders: [],
+  /*
+   * ==========================================================
+   * BUILD ORDER QUERY
+   * ==========================================================
+   */
 
-          pagination: {
-            page: currentPage,
+  const andConditions: Record<string, unknown>[] = [];
 
-            limit: perPage,
+  if (status) {
+    andConditions.push({
+      status,
+    });
+  }
 
-            totalOrders: 0,
+  if (paymentMethod) {
+    andConditions.push({
+      paymentMethod,
+    });
+  }
 
-            totalPages: 0,
-          },
-        };
-      }
+  /*
+   * ==========================================================
+   * SEARCH
+   * ==========================================================
+   */
 
-      query.user = {
-        $in: userIds,
-      };
+  if (normalizedSearch) {
+    const searchConditions: Record<string, unknown>[] = [];
+
+    /*
+     * Direct Order ID search.
+     */
+    if (Types.ObjectId.isValid(normalizedSearch)) {
+      searchConditions.push({
+        _id: new Types.ObjectId(normalizedSearch),
+      });
+    }
+
+    /*
+     * Customer search.
+     */
+    if (userIds && userIds.length > 0) {
+      searchConditions.push({
+        user: {
+          $in: userIds,
+        },
+      });
+    }
+
+    /*
+     * Nothing matched.
+     */
+    if (searchConditions.length === 0) {
+      andConditions.push({
+        _id: {
+          $in: [],
+        },
+      });
+    } else {
+      andConditions.push({
+        $or: searchConditions,
+      });
     }
   }
 
+  /*
+   * ==========================================================
+   * PAYMENT STATUS FILTER
+   * ==========================================================
+   */
+
+  if (paymentOrderIds) {
+    andConditions.push({
+      _id: {
+        $in: paymentOrderIds,
+      },
+    });
+  }
+
+  /*
+   * ==========================================================
+   * SHIPMENT STATUS FILTER
+   * ==========================================================
+   */
+
+  if (shipmentOrderIds) {
+    andConditions.push({
+      _id: {
+        $in: shipmentOrderIds,
+      },
+    });
+  }
+
+  /*
+   * ==========================================================
+   * FINAL QUERY
+   * ==========================================================
+   */
+
+  const orderQuery: Record<string, unknown> =
+    andConditions.length === 0
+      ? {}
+      : {
+          $and: andConditions,
+        };
+
+  /*
+   * ==========================================================
+   * FETCH ORDERS
+   * ==========================================================
+   */
+
   const [orders, totalOrders] = await Promise.all([
-    Order.find(query)
-      .populate('user', 'firstName lastName email phone')
+    Order.find(orderQuery)
+      .populate('user', 'name email role')
       .sort({
         createdAt: -1,
       })
       .skip(skip)
-      .limit(perPage),
+      .limit(limit),
 
-    Order.countDocuments(query),
+    Order.countDocuments(orderQuery),
   ]);
 
+  /*
+   * ==========================================================
+   * FETCH PAYMENT + SHIPMENT
+   * ==========================================================
+   */
+
+  const orderIds = orders.map((order) => order._id);
+
+  const [payments, shipments] = await Promise.all([
+    Payment.find({
+      order: {
+        $in: orderIds,
+      },
+    }).select(
+      'order amount currency gateway status transactionId gatewayTransactionId initiatedAt paidAt createdAt updatedAt',
+    ),
+
+    Shipment.find({
+      order: {
+        $in: orderIds,
+      },
+    })
+      .populate('courierProvider', 'name code logo supportsCOD supportsTracking priority')
+      .select(
+        'order courierProvider shippingRate trackingNumber status packageWeight packageCount pickupAt deliveredAt estimatedDeliveryDate courierReference lastSyncedAt failureReason createdAt updatedAt',
+      ),
+  ]);
+
+  /*
+   * ==========================================================
+   * BUILD LOOKUP MAPS
+   * ==========================================================
+   */
+
+  const paymentMap = new Map(payments.map((payment) => [payment.order.toString(), payment]));
+
+  const shipmentMap = new Map(shipments.map((shipment) => [shipment.order.toString(), shipment]));
+
+  /*
+   * ==========================================================
+   * ADMIN RESPONSE
+   * ==========================================================
+   */
+
+  const enrichedOrders = orders.map((order) => ({
+    order,
+    payment: paymentMap.get(order._id.toString()) ?? null,
+    shipment: shipmentMap.get(order._id.toString()) ?? null,
+  }));
+
   return {
-    orders,
+    orders: enrichedOrders,
 
     pagination: {
-      page: currentPage,
-
-      limit: perPage,
-
+      page,
+      limit,
       totalOrders,
-
-      totalPages: Math.ceil(totalOrders / perPage),
+      totalPages: Math.ceil(totalOrders / limit),
     },
   };
 };
@@ -1108,25 +848,38 @@ export const getAllOrders = async (page = 1, limit = 20, status?: string, search
 export const getAdminOrder = async (orderId: string) => {
   validateObjectId(orderId, 'order');
 
-  const order = await Order.findById(objectId(orderId)).populate(
-    'user',
-    'firstName lastName email phone',
-  );
+  const objectIdValue = objectId(orderId);
+
+  const order = await Order.findById(objectIdValue).populate('user', 'name email role');
 
   if (!order) {
     throw new Error('ORDER_NOT_FOUND');
   }
 
-  const payment = await Payment.findOne({
-    order: order._id,
-  }).select(
-    'amount currency gateway status transactionId gatewayTransactionId initiatedAt paidAt createdAt updatedAt',
-  );
+  const [payment, shipment] = await Promise.all([
+    Payment.findOne({
+      order: order._id,
+    }).select(
+      'amount currency gateway status transactionId gatewayTransactionId initiatedAt paidAt createdAt updatedAt',
+    ),
+
+    Shipment.findOne({
+      order: order._id,
+    })
+      .populate('courierProvider', 'name code logo supportsCOD supportsTracking priority')
+      .populate(
+        'shippingRate',
+        'shippingZone minWeight maxWeight baseCost additionalWeightStep additionalWeightCost codFeePercent',
+      )
+      .select(
+        'order courierProvider shippingRate trackingNumber status packageWeight packageCount pickupAt deliveredAt estimatedDeliveryDate courierReference courierResponse trackingHistory lastSyncedAt failureReason createdAt updatedAt',
+      ),
+  ]);
 
   return {
     order,
-
     payment,
+    shipment,
   };
 };
 
@@ -1136,16 +889,16 @@ export const getAdminOrder = async (orderId: string) => {
  * UPDATE ORDER STATUS
  * ============================================================
  *
- * Shipment owns:
+ * Generic admin status update ONLY handles statuses that are
+ * genuinely owned by the Order domain.
  *
- * - courier
- * - tracking number
- * - shipment status
+ * Shipment lifecycle owns:
  *
- * Order service owns only:
+ * processing → shipped
+ * shipped → out_for_delivery
+ * out_for_delivery → delivered
  *
- * - order business status
- * - order tracking history
+ * pending → confirmed also has a dedicated confirmation flow.
  * ============================================================
  */
 
@@ -1173,25 +926,30 @@ export const updateOrderStatus = async (
   /*
    * No-op.
    */
-
   if (currentStatus === newStatus) {
     return order;
   }
 
   /*
-   * Payment service owns:
-   *
-   * pending → confirmed
+   * Confirmation must use dedicated flow.
    */
-
   if (currentStatus === 'pending' && newStatus === 'confirmed') {
-    throw new Error('ORDER_CONFIRMATION_REQUIRES_PAYMENT');
+    throw new Error('USE_ORDER_CONFIRMATION_FLOW');
   }
 
   /*
-   * Validate business transition.
+   * Shipment-driven statuses are owned by
+   * Shipment lifecycle.
    */
+  const shipmentOwnedTransitions = new Set(['shipped', 'out_for_delivery', 'delivered']);
 
+  if (shipmentOwnedTransitions.has(newStatus)) {
+    throw new Error('ORDER_STATUS_MANAGED_BY_SHIPMENT');
+  }
+
+  /*
+   * Validate remaining business transition.
+   */
   if (!isValidOrderStatusTransition(currentStatus, newStatus)) {
     throw new Error('INVALID_ORDER_STATUS_TRANSITION');
   }
@@ -1200,22 +958,13 @@ export const updateOrderStatus = async (
 
   order.trackingHistory.push({
     status: newStatus,
-
     note: data.note,
-
     timestamp: new Date(),
-
-    /*
-     * updatedBy is optional.
-     * Do not assign null.
-     */
-
     ...(adminUserId
       ? {
           updatedBy: objectId(adminUserId),
         }
       : {}),
-
     source: 'ADMIN',
   });
 
@@ -1230,18 +979,12 @@ export const updateOrderStatus = async (
  * GET ORDER TRACKING
  * ============================================================
  *
- * Current :
- * Returns Order-level tracking history.
+ * Order status comes from the Order domain.
  *
- * Later:
+ * Tracking number, carrier and estimated delivery date
+ * come from the Shipment domain.
  *
- * Order
- *   ↓
- * Shipment
- *   ↓
- * Courier Provider
- *
- * will be returned from this endpoint as well.
+ * There is intentionally NO estimatedDeliveryDays field.
  * ============================================================
  */
 
@@ -1252,7 +995,6 @@ export const getMyOrderTracking = async (userId: string, orderId: string) => {
 
   const order = await Order.findOne({
     _id: objectId(orderId),
-
     user: objectId(userId),
   }).select('_id status trackingHistory createdAt updatedAt');
 
@@ -1260,11 +1002,57 @@ export const getMyOrderTracking = async (userId: string, orderId: string) => {
     throw new Error('ORDER_NOT_FOUND');
   }
 
-  return {
-    orderId: order._id,
+  const shipment = await Shipment.findOne({
+    order: order._id,
+  })
+    .populate('courierProvider', 'name code')
+    .select('trackingNumber status estimatedDeliveryDate courierProvider createdAt updatedAt');
 
+  /*
+   * ----------------------------------------------------------
+   * COURIER
+   * ----------------------------------------------------------
+   */
+
+  const courierProvider = shipment?.courierProvider as
+    | {
+        name?: string;
+        code?: string;
+      }
+    | null
+    | undefined;
+
+  /*
+   * ----------------------------------------------------------
+   * TRACKING RESPONSE
+   * ----------------------------------------------------------
+   *
+   * Delivery date is supplied only when the Shipment has one.
+   *
+   * No estimatedDeliveryDays is fabricated or derived here.
+   * ----------------------------------------------------------
+   */
+
+  return {
+    orderId: order._id.toString(),
+
+    /*
+     * Order domain status.
+     */
     status: order.status,
 
+    /*
+     * Shipment domain information.
+     */
+    trackingNumber: shipment?.trackingNumber ?? null,
+
+    carrier: courierProvider?.name ?? null,
+
+    estimatedDeliveryDate: shipment?.estimatedDeliveryDate ?? null,
+
+    /*
+     * Order lifecycle history.
+     */
     trackingHistory: order.trackingHistory,
 
     createdAt: order.createdAt,

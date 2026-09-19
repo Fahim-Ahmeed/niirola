@@ -41,11 +41,16 @@ const shipmentTrackingHistorySchema = new Schema(
 
 const shipmentSchema = new Schema(
   {
+    /**
+     * One order can have only one shipment.
+     *
+     * This also provides database-level protection
+     * against concurrent shipment assignment requests.
+     */
     order: {
       type: Types.ObjectId,
       ref: 'Order',
       required: true,
-      index: true,
     },
 
     courierProvider: {
@@ -64,7 +69,6 @@ const shipmentSchema = new Schema(
       type: String,
       trim: true,
       maxlength: 150,
-      index: true,
     },
 
     status: {
@@ -140,19 +144,47 @@ const shipmentSchema = new Schema(
   },
 );
 
+/**
+ * One shipment per order.
+ *
+ * This is the database-level safeguard against
+ * concurrent shipment assignment for the same order.
+ */
+shipmentSchema.index({ order: 1 }, { unique: true });
+
+/**
+ * Useful for courier operational queries such as:
+ * - shipments by courier and status
+ */
 shipmentSchema.index({
   courierProvider: 1,
   status: 1,
 });
 
+/**
+ * Useful for shipment operational dashboards.
+ */
 shipmentSchema.index({
   status: 1,
   createdAt: -1,
 });
 
-shipmentSchema.index({
-  courierProvider: 1,
-  trackingNumber: 1,
-});
+/**
+ * Courier tracking numbers are expected to be unique
+ * within a courier provider.
+ *
+ * Sparse allows multiple shipments to exist without
+ * a tracking number while they are still pending.
+ */
+shipmentSchema.index(
+  {
+    courierProvider: 1,
+    trackingNumber: 1,
+  },
+  {
+    unique: true,
+    sparse: true,
+  },
+);
 
 export const Shipment = models.Shipment || model('Shipment', shipmentSchema);

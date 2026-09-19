@@ -43,7 +43,7 @@ const courierWebhookEventSchema = new Schema(
 
     status: {
       type: String,
-      enum: ['received', 'processed', 'ignored', 'failed'],
+      enum: ['received', 'processing', 'processed', 'ignored', 'failed'],
       default: 'received',
       required: true,
       index: true,

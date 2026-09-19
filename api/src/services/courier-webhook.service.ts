@@ -1,4 +1,4 @@
-import { Types } from 'mongoose';
+import { ClientSession, startSession, Types } from 'mongoose';
 
 import { CourierProvider } from '../models/courier-provider.model';
 import { CourierWebhookEvent } from '../models/courier-webhook-event.model';
@@ -29,35 +29,58 @@ const SHIPMENT_STATUSES = [
 type ShipmentStatus = (typeof SHIPMENT_STATUSES)[number];
 
 /* =========================================================
- * ORDER STATUS SYNC
- * =========================================================
- *
- * Not every courier status has a direct order status.
- *
- * failed:
- *   No order-level failed status exists, so shipment remains
- *   failed while order status is left unchanged.
- *
- * returned:
- *   A returned shipment means the order is operationally
- *   cancelled from the order lifecycle perspective.
+ * ORDER STATUS
  * ========================================================= */
 
-const ORDER_STATUS_MAP: Partial<Record<ShipmentStatus, string>> = {
+type OrderStatus =
+  | 'pending'
+  | 'confirmed'
+  | 'processing'
+  | 'shipped'
+  | 'out_for_delivery'
+  | 'delivered'
+  | 'cancelled';
+
+/* =========================================================
+ * ORDER STATUS MAP
+ * =========================================================
+ *
+ * Courier shipment lifecycle owns these order transitions:
+ *
+ * created          → processing
+ * picked_up        → shipped
+ * in_transit       → shipped
+ * out_for_delivery → out_for_delivery
+ * delivered        → delivered
+ *
+ * Courier operational/problem states do not directly change
+ * order status:
+ *
+ * failed
+ * cancelled
+ * returned
+ *
+ * Failed/returned/cancelled order handling is a separate
+ * business workflow.
+ * ========================================================= */
+
+const ORDER_STATUS_MAP: Partial<Record<ShipmentStatus, OrderStatus>> = {
   created: 'processing',
   picked_up: 'shipped',
   in_transit: 'shipped',
   out_for_delivery: 'out_for_delivery',
   delivered: 'delivered',
-  cancelled: 'cancelled',
-  returned: 'cancelled',
 };
 
 /* =========================================================
- * NORMAL DELIVERY PROGRESSION
+ * SHIPMENT STATUS PRIORITY
+ * =========================================================
  *
- * These are the statuses where forward progression matters.
- * Terminal/problem states are deliberately excluded.
+ * Normal delivery progression only.
+ *
+ * Terminal/problem states are handled separately and their
+ * numeric priority must NOT be used to determine normal
+ * forward progression.
  * ========================================================= */
 
 const SHIPMENT_STATUS_PRIORITY: Record<ShipmentStatus, number> = {
@@ -68,11 +91,6 @@ const SHIPMENT_STATUS_PRIORITY: Record<ShipmentStatus, number> = {
   out_for_delivery: 5,
   delivered: 6,
 
-  /**
-   * Terminal/problem states are handled separately.
-   * Their numeric priority should not be used to
-   * determine normal forward delivery progression.
-   */
   cancelled: 7,
   returned: 7,
   failed: 7,
@@ -80,23 +98,6 @@ const SHIPMENT_STATUS_PRIORITY: Record<ShipmentStatus, number> = {
 
 /* =========================================================
  * TERMINAL SHIPMENT STATES
- * =========================================================
- *
- * These states cannot be overwritten by another state.
- *
- * delivered:
- *   Final successful delivery.
- *
- * cancelled:
- *   Shipment permanently cancelled.
- *
- * returned:
- *   Shipment completed its return lifecycle.
- *
- * failed is intentionally NOT included here.
- *
- * A courier may fail pickup/delivery and later retry,
- * producing created/picked_up/in_transit events.
  * ========================================================= */
 
 const TERMINAL_SHIPMENT_STATUSES: readonly ShipmentStatus[] = [
@@ -128,25 +129,32 @@ const isShipmentStatus = (value: string): value is ShipmentStatus => {
 };
 
 /* =========================================================
- * FIND EXISTING WEBHOOK EVENT
+ * WEBHOOK EVENT LOOKUP
  * ========================================================= */
 
-const findExistingWebhookEvent = async (courierProviderId: string, eventId: string) => {
+const findExistingWebhookEvent = async (
+  courierProviderId: string,
+  eventId: string,
+  session?: ClientSession,
+) => {
   return CourierWebhookEvent.findOne({
     courierProvider: new Types.ObjectId(courierProviderId),
     eventId,
-  });
+  }).session(session ?? null);
 };
 
 /* =========================================================
  * CREATE WEBHOOK EVENT SAFELY
  * =========================================================
  *
- * The unique compound index on:
+ * The compound unique index:
  *
  *   courierProvider + eventId
  *
- * protects against concurrent duplicate webhook requests.
+ * provides the final concurrency protection.
+ *
+ * Event creation happens outside the processing transaction
+ * so the original webhook can always be audited.
  * ========================================================= */
 
 const createWebhookEventSafely = async (data: ProcessCourierWebhookInput) => {
@@ -166,8 +174,8 @@ const createWebhookEventSafely = async (data: ProcessCourierWebhookInput) => {
     };
   } catch (error) {
     /**
-     * Another request may have created the same
-     * webhook event between our checks.
+     * Another concurrent webhook request may have created
+     * the same event between lookup and creation.
      */
     if (error && typeof error === 'object' && 'code' in error && error.code === 11000) {
       const existingEvent = await findExistingWebhookEvent(data.courierProviderId, data.eventId);
@@ -186,9 +194,19 @@ const createWebhookEventSafely = async (data: ProcessCourierWebhookInput) => {
 
 /* =========================================================
  * FIND SHIPMENT
+ * =========================================================
+ *
+ * Tracking number is preferred because it is normally the
+ * courier-facing shipment identifier.
+ *
+ * Courier reference is used as fallback.
  * ========================================================= */
 
-const findShipment = async (trackingNumber?: string, courierReference?: string) => {
+const findShipment = async (
+  trackingNumber?: string,
+  courierReference?: string,
+  session?: ClientSession,
+) => {
   if (!trackingNumber && !courierReference) {
     throw new Error('Tracking number or courier reference is required');
   }
@@ -196,7 +214,7 @@ const findShipment = async (trackingNumber?: string, courierReference?: string) 
   if (trackingNumber) {
     const shipment = await Shipment.findOne({
       trackingNumber,
-    });
+    }).session(session ?? null);
 
     if (shipment) {
       return shipment;
@@ -206,7 +224,7 @@ const findShipment = async (trackingNumber?: string, courierReference?: string) 
   if (courierReference) {
     const shipment = await Shipment.findOne({
       courierReference,
-    });
+    }).session(session ?? null);
 
     if (shipment) {
       return shipment;
@@ -217,84 +235,194 @@ const findShipment = async (trackingNumber?: string, courierReference?: string) 
 };
 
 /* =========================================================
- * ORDER STATUS SYNC
+ * ORDER STATUS PRIORITY
  * ========================================================= */
 
-const syncOrderStatus = async (orderId: Types.ObjectId, shipmentStatus: ShipmentStatus) => {
+const ORDER_STATUS_PRIORITY: Record<OrderStatus, number> = {
+  pending: 1,
+  confirmed: 2,
+  processing: 3,
+  shipped: 4,
+  out_for_delivery: 5,
+  delivered: 6,
+  cancelled: 7,
+};
+
+/* =========================================================
+ * ORDER STATUS SYNC
+ * =========================================================
+ *
+ * Shipment lifecycle is the source of truth for:
+ *
+ *   processing
+ *   shipped
+ *   out_for_delivery
+ *   delivered
+ *
+ * This function intentionally does NOT call the generic
+ * order status service.
+ * ========================================================= */
+
+const syncOrderStatus = async (
+  orderId: Types.ObjectId,
+  shipmentStatus: ShipmentStatus,
+  session: ClientSession,
+) => {
   const nextOrderStatus = ORDER_STATUS_MAP[shipmentStatus];
 
   /**
-   * Some shipment statuses do not have an order-level
-   * equivalent.
-   *
-   * Example:
-   *   shipment failed
-   *
-   * Order has no failed state, so leave it unchanged.
+   * Operational shipment states do not have a direct
+   * order-level status transition.
    */
   if (!nextOrderStatus) {
     return null;
   }
 
-  const order = await Order.findById(orderId);
+  const order = await Order.findById(orderId).session(session);
 
   if (!order) {
     throw new Error('Order not found for shipment');
   }
 
-  /**
-   * Order-level terminal protection.
-   *
-   * Once an order is delivered or cancelled, a late courier
-   * webhook must never move it to another state.
-   */
+  /* =======================================================
+   * ORDER TERMINAL PROTECTION
+   * ======================================================= */
+
   if (order.status === 'delivered' || order.status === 'cancelled') {
     return order;
   }
 
-  const statusPriority: Record<string, number> = {
-    pending: 1,
-    confirmed: 2,
-    processing: 3,
-    shipped: 4,
-    out_for_delivery: 5,
-    delivered: 6,
-    cancelled: 7,
-  };
+  /* =======================================================
+   * INVALID PRE-SHIPMENT STATE PROTECTION
+   * =======================================================
+   *
+   * A shipment webhook must not move a pending order
+   * directly into the shipping lifecycle.
+   *
+   * A legitimate shipment should belong to a confirmed
+   * or already-processing order.
+   * ======================================================= */
 
-  const currentPriority = statusPriority[order.status] ?? 0;
+  if (order.status === 'pending') {
+    return order;
+  }
 
-  const nextPriority = statusPriority[nextOrderStatus] ?? 0;
+  const currentPriority = ORDER_STATUS_PRIORITY[order.status as OrderStatus] ?? 0;
+
+  const nextPriority = ORDER_STATUS_PRIORITY[nextOrderStatus] ?? 0;
 
   /**
-   * Never move a normal order lifecycle backwards.
+   * Never move the order lifecycle backwards.
    *
-   * Example:
+   * Examples:
    *
    * shipped → processing
    * out_for_delivery → shipped
-   *
-   * Both are ignored.
+   * delivered → processing
    */
-  if (nextOrderStatus !== 'cancelled' && nextPriority < currentPriority) {
+  if (nextPriority < currentPriority) {
     return order;
   }
 
   /**
-   * Cancelled is allowed as a terminal transition unless
-   * the order was already delivered/cancelled above.
-   *
-   * This supports courier-side cancellation or return.
+   * Ignore equivalent status updates.
    */
-  if (nextOrderStatus === 'cancelled' || nextPriority >= currentPriority) {
-    order.status = nextOrderStatus as typeof order.status;
-
-    await order.save();
-
+  if (order.status === nextOrderStatus) {
     return order;
   }
 
-  return order;
+  const trackingHistoryEntry = {
+    status: nextOrderStatus,
+    source: 'SYSTEM' as const,
+    note: `Order status updated from shipment status: ${shipmentStatus}`,
+    timestamp: new Date(),
+  };
+
+  /**
+   * Atomic update inside the webhook transaction.
+   */
+  const updatedOrder = await Order.findByIdAndUpdate(
+    orderId,
+    {
+      $set: {
+        status: nextOrderStatus,
+      },
+      $push: {
+        trackingHistory: trackingHistoryEntry,
+      },
+    },
+    {
+      returnDocument: 'after',
+      runValidators: false,
+      session,
+    },
+  );
+
+  if (!updatedOrder) {
+    throw new Error('Order not found for shipment');
+  }
+
+  return updatedOrder;
+};
+
+/* =========================================================
+ * GET HIGHEST NORMAL SHIPMENT PRIORITY
+ * =========================================================
+ *
+ * This is important for retryable failed shipments.
+ *
+ * Example:
+ *
+ * created
+ *   ↓
+ * picked_up
+ *   ↓
+ * in_transit
+ *   ↓
+ * failed
+ *
+ * A late "created" webhook must NOT move the shipment:
+ *
+ * failed → created
+ *
+ * Tracking history tells us that the shipment had already
+ * reached in_transit.
+ * ========================================================= */
+
+const getHighestNormalShipmentPriority = (
+  shipment: Awaited<ReturnType<typeof Shipment.findOne>>,
+): number => {
+  if (!shipment) {
+    return 0;
+  }
+
+  let highestPriority = 0;
+
+  const currentStatus = shipment.status as ShipmentStatus;
+
+  if (
+    isShipmentStatus(currentStatus) &&
+    !isTerminalShipmentStatus(currentStatus) &&
+    currentStatus !== 'failed'
+  ) {
+    highestPriority = SHIPMENT_STATUS_PRIORITY[currentStatus];
+  }
+
+  for (const historyEntry of shipment.trackingHistory ?? []) {
+    const historyStatus = historyEntry.status as string;
+
+    if (!isShipmentStatus(historyStatus)) {
+      continue;
+    }
+
+    if (isTerminalShipmentStatus(historyStatus) || historyStatus === 'failed') {
+      continue;
+    }
+
+    highestPriority = Math.max(highestPriority, SHIPMENT_STATUS_PRIORITY[historyStatus]);
+  }
+
+  return highestPriority;
 };
 
 /* =========================================================
@@ -304,6 +432,7 @@ const syncOrderStatus = async (orderId: Types.ObjectId, shipmentStatus: Shipment
 const updateShipmentFromWebhook = async (
   shipment: Awaited<ReturnType<typeof Shipment.findOne>>,
   data: NormalizedCourierWebhookInput,
+  session: ClientSession,
 ) => {
   if (!shipment) {
     throw new Error('Shipment not found');
@@ -321,22 +450,10 @@ const updateShipmentFromWebhook = async (
    * TERMINAL STATE PROTECTION
    * =======================================================
    *
-   * delivered:
-   *   Only another delivered event is accepted.
+   * delivered/cancelled/returned cannot be overwritten.
    *
-   * cancelled:
-   *   Only another cancelled event is accepted.
-   *
-   * returned:
-   *   Only another returned event is accepted.
-   *
-   * This prevents:
-   *
-   * delivered → cancelled
-   * delivered → failed
-   * delivered → returned
-   * cancelled → delivered
-   * returned → delivered
+   * Duplicate events for the same terminal state are
+   * harmless.
    * ======================================================= */
 
   if (isTerminalShipmentStatus(previousStatus)) {
@@ -346,54 +463,54 @@ const updateShipmentFromWebhook = async (
   }
 
   /* =======================================================
-   * FAILED STATE
+   * NORMAL PROGRESSION PROTECTION
    * =======================================================
    *
-   * Failed is a problem state, not a permanent terminal
-   * state.
+   * We use both the current status and tracking history.
    *
-   * This allows courier retry lifecycle:
-   *
-   * failed → created
-   * failed → picked_up
-   * failed → in_transit
-   *
-   * However, if the incoming status is another normal
-   * status that is actually older than the current status,
-   * the normal progression check below handles it.
+   * This protects against stale events even after the
+   * shipment temporarily entered the retryable failed state.
    * ======================================================= */
-
-  const previousIsNormalDeliveryStatus =
-    !isTerminalShipmentStatus(previousStatus) && previousStatus !== 'failed';
 
   const incomingIsNormalDeliveryStatus =
     !isTerminalShipmentStatus(incomingStatus) && incomingStatus !== 'failed';
 
-  /* =======================================================
-   * NORMAL DELIVERY PROGRESSION
-   * ======================================================= */
-
-  if (previousIsNormalDeliveryStatus && incomingIsNormalDeliveryStatus) {
-    const previousPriority = SHIPMENT_STATUS_PRIORITY[previousStatus];
+  if (incomingIsNormalDeliveryStatus) {
+    const highestKnownPriority = getHighestNormalShipmentPriority(shipment);
 
     const incomingPriority = SHIPMENT_STATUS_PRIORITY[incomingStatus];
 
     /**
-     * Ignore delayed/out-of-order courier events.
+     * Ignore stale courier events.
      *
      * Example:
      *
-     * in_transit → picked_up
+     * known history:
+     *   in_transit
      *
-     * must not happen.
+     * current:
+     *   failed
+     *
+     * incoming:
+     *   created
+     *
+     * Result:
+     *   ignored
      */
-    if (incomingPriority < previousPriority) {
+    if (incomingPriority < highestKnownPriority) {
       return shipment;
     }
   }
 
   /* =======================================================
-   * FAILED DUPLICATE
+   * FAILED STATE
+   * =======================================================
+   *
+   * failed is retryable.
+   *
+   * A later normal courier status may recover the shipment,
+   * but only if it does not regress the shipment's known
+   * successful progression.
    * ======================================================= */
 
   if (
@@ -425,6 +542,14 @@ const updateShipmentFromWebhook = async (
     shipment.failureReason = data.failureReason;
   }
 
+  /**
+   * Once the shipment successfully recovers from failed,
+   * clear the old failure reason.
+   */
+  if (incomingStatus !== 'failed' && previousStatus === 'failed') {
+    shipment.failureReason = undefined;
+  }
+
   if (incomingStatus === 'picked_up' && !shipment.pickupAt) {
     shipment.pickupAt = data.occurredAt ?? new Date();
   }
@@ -437,7 +562,8 @@ const updateShipmentFromWebhook = async (
    * TRACKING HISTORY
    * =======================================================
    *
-   * Append history when:
+   * Add a history entry when:
+   *
    * - status changed
    * - courier sent a meaningful note
    * - courier sent a failure reason
@@ -454,9 +580,81 @@ const updateShipmentFromWebhook = async (
 
   shipment.lastSyncedAt = new Date();
 
-  await shipment.save();
+  await shipment.save({
+    session,
+  });
 
   return shipment;
+};
+
+/* =========================================================
+ * WEBHOOK EVENT RETRY POLICY
+ * =========================================================
+ *
+ * processed:
+ *   Never process again.
+ *
+ * received:
+ *   May be claimed by a transaction.
+ *
+ * processing:
+ *   Another request is currently processing it.
+ *
+ * failed:
+ *   Retryable.
+ *
+ * ignored:
+ *   Retryable.
+ * ========================================================= */
+
+const isWebhookEventRetryable = (status: string) => {
+  return status === 'failed' || status === 'ignored';
+};
+
+/* =========================================================
+ * CLAIM WEBHOOK EVENT
+ * =========================================================
+ *
+ * This is an atomic state transition.
+ *
+ * Only one concurrent request can successfully move:
+ *
+ * received/failed/ignored
+ *        ↓
+ *    processing
+ *
+ * This prevents two retry requests from processing the same
+ * webhook simultaneously.
+ *
+ * The operation is performed inside the transaction so a
+ * processing failure rolls the claim back.
+ * ========================================================= */
+
+const claimWebhookEvent = async (
+  courierProviderId: string,
+  eventId: string,
+  session: ClientSession,
+) => {
+  return CourierWebhookEvent.findOneAndUpdate(
+    {
+      courierProvider: new Types.ObjectId(courierProviderId),
+      eventId,
+      status: {
+        $in: ['received', 'failed', 'ignored'],
+      },
+    },
+    {
+      $set: {
+        status: 'processing',
+        processingError: undefined,
+        processedAt: undefined,
+      },
+    },
+    {
+      returnDocument: 'after',
+      session,
+    },
+  );
 };
 
 /* =========================================================
@@ -466,13 +664,23 @@ const updateShipmentFromWebhook = async (
  * Flow:
  *
  * 1. Validate courier provider.
- * 2. Create webhook event atomically.
- * 3. Reject duplicate event safely.
- * 4. Find related shipment.
- * 5. Verify provider ownership.
- * 6. Update shipment.
- * 7. Sync order status.
- * 8. Mark webhook event as processed.
+ * 2. Create/find webhook event.
+ * 3. Start transaction.
+ * 4. Atomically claim event.
+ * 5. Find shipment.
+ * 6. Verify courier ownership.
+ * 7. Update shipment.
+ * 8. Sync order status.
+ * 9. Mark event processed/ignored.
+ * 10. Commit transaction.
+ *
+ * Failure:
+ *
+ * transaction rollback
+ *        ↓
+ * persist event as failed
+ *        ↓
+ * retry remains possible
  * ========================================================= */
 
 export const processCourierWebhook = async (data: ProcessCourierWebhookInput) => {
@@ -497,133 +705,244 @@ export const processCourierWebhook = async (data: ProcessCourierWebhookInput) =>
   }
 
   /* =======================================================
-   * CREATE WEBHOOK EVENT
+   * CREATE / FIND WEBHOOK EVENT
    * ======================================================= */
 
-  const { event: webhookEvent, created } = await createWebhookEventSafely(data);
+  const { event: existingOrNewEvent, created } = await createWebhookEventSafely(data);
 
   /**
-   * Duplicate event.
-   *
-   * The unique index guarantees that the same provider
-   * cannot create the same event twice.
+   * Existing processed event is a duplicate.
    */
-  if (!created) {
+  if (!created && existingOrNewEvent.status === 'processed') {
     return {
       duplicate: true,
-      event: webhookEvent,
+      event: existingOrNewEvent,
       shipment: null,
       order: null,
     };
   }
 
+  /**
+   * received / processing means another request may
+   * currently own the event.
+   *
+   * failed / ignored are retryable and will be claimed
+   * atomically below.
+   */
+  if (
+    !created &&
+    !isWebhookEventRetryable(existingOrNewEvent.status) &&
+    existingOrNewEvent.status !== 'received'
+  ) {
+    return {
+      duplicate: true,
+      event: existingOrNewEvent,
+      shipment: null,
+      order: null,
+    };
+  }
+
+  /* =======================================================
+   * TRANSACTION
+   * ======================================================= */
+
+  const session = await startSession();
+
   try {
-    /* =====================================================
-     * FIND SHIPMENT
-     * ===================================================== */
+    let result:
+      | {
+          shipment: Awaited<ReturnType<typeof Shipment.findOne>>;
+          order: Awaited<ReturnType<typeof Order.findById>>;
+        }
+      | undefined;
 
-    const shipment = await findShipment(data.trackingNumber, data.courierReference);
+    await session.withTransaction(async () => {
+      /* ===================================================
+       * ATOMIC EVENT CLAIM
+       * =================================================== */
 
-    /**
-     * A valid webhook may arrive before our system knows
-     * about the shipment.
-     *
-     * Keep the event for audit purposes.
-     */
-    if (!shipment) {
-      webhookEvent.status = 'ignored';
+      const webhookEvent = await claimWebhookEvent(data.courierProviderId, data.eventId, session);
 
-      webhookEvent.processingError = 'Shipment not found for webhook event';
+      /**
+       * Another request already owns this event.
+       */
+      if (!webhookEvent) {
+        result = {
+          shipment: null,
+          order: null,
+        };
+
+        return;
+      }
+
+      /* ===================================================
+       * FIND SHIPMENT
+       * =================================================== */
+
+      const shipment = await findShipment(data.trackingNumber, data.courierReference, session);
+
+      /**
+       * Valid courier webhook may arrive before our local
+       * shipment record exists.
+       *
+       * Mark ignored so the event remains retryable.
+       */
+      if (!shipment) {
+        webhookEvent.status = 'ignored';
+
+        webhookEvent.processingError = 'Shipment not found for webhook event';
+
+        webhookEvent.processedAt = new Date();
+
+        await webhookEvent.save({
+          session,
+        });
+
+        result = {
+          shipment: null,
+          order: null,
+        };
+
+        return;
+      }
+
+      /* ===================================================
+       * COURIER OWNERSHIP CHECK
+       * =================================================== */
+
+      if (shipment.courierProvider.toString() !== data.courierProviderId) {
+        webhookEvent.status = 'ignored';
+
+        webhookEvent.shipment = shipment._id;
+
+        webhookEvent.processingError = 'Shipment belongs to a different courier provider';
+
+        webhookEvent.processedAt = new Date();
+
+        await webhookEvent.save({
+          session,
+        });
+
+        result = {
+          shipment: null,
+          order: null,
+        };
+
+        return;
+      }
+
+      /* ===================================================
+       * UPDATE SHIPMENT
+       * =================================================== */
+
+      const updatedShipment = await updateShipmentFromWebhook(
+        shipment,
+        {
+          eventId: data.eventId,
+          eventType: data.eventType,
+          trackingNumber: data.trackingNumber,
+          courierReference: data.courierReference,
+          status: data.status,
+          note: data.note,
+          occurredAt: data.occurredAt,
+          failureReason: data.failureReason,
+        },
+        session,
+      );
+
+      /* ===================================================
+       * SYNC ORDER
+       * =================================================== */
+
+      const order = await syncOrderStatus(shipment.order, data.status, session);
+
+      /* ===================================================
+       * MARK WEBHOOK PROCESSED
+       * =================================================== */
+
+      webhookEvent.shipment = updatedShipment._id;
+
+      webhookEvent.status = 'processed';
+
+      webhookEvent.processingError = undefined;
 
       webhookEvent.processedAt = new Date();
 
-      await webhookEvent.save();
+      await webhookEvent.save({
+        session,
+      });
 
-      return {
-        duplicate: false,
-        event: webhookEvent,
-        shipment: null,
-        order: null,
+      result = {
+        shipment: updatedShipment,
+        order,
       };
-    }
-
-    /* =====================================================
-     * COURIER OWNERSHIP CHECK
-     * ===================================================== */
-
-    if (shipment.courierProvider.toString() !== data.courierProviderId) {
-      webhookEvent.status = 'ignored';
-
-      webhookEvent.shipment = shipment._id;
-
-      webhookEvent.processingError = 'Shipment belongs to a different courier provider';
-
-      webhookEvent.processedAt = new Date();
-
-      await webhookEvent.save();
-
-      return {
-        duplicate: false,
-        event: webhookEvent,
-        shipment: null,
-        order: null,
-      };
-    }
-
-    /* =====================================================
-     * UPDATE SHIPMENT
-     * ===================================================== */
-
-    const updatedShipment = await updateShipmentFromWebhook(shipment, {
-      eventId: data.eventId,
-      eventType: data.eventType,
-      trackingNumber: data.trackingNumber,
-      courierReference: data.courierReference,
-      status: data.status,
-      note: data.note,
-      occurredAt: data.occurredAt,
-      failureReason: data.failureReason,
     });
 
     /* =====================================================
-     * SYNC ORDER
+     * CHECK ATOMIC CLAIM RESULT
      * ===================================================== */
 
-    const order = await syncOrderStatus(shipment.order, data.status);
+    const finalEvent = await findExistingWebhookEvent(data.courierProviderId, data.eventId);
 
-    /* =====================================================
-     * MARK WEBHOOK PROCESSED
-     * ===================================================== */
-
-    webhookEvent.shipment = updatedShipment._id;
-
-    webhookEvent.status = 'processed';
-
-    webhookEvent.processedAt = new Date();
-
-    await webhookEvent.save();
+    /**
+     * If another request claimed the event first,
+     * treat this request as duplicate.
+     */
+    if (!finalEvent || finalEvent.status === 'processing') {
+      return {
+        duplicate: true,
+        event: finalEvent ?? existingOrNewEvent,
+        shipment: null,
+        order: null,
+      };
+    }
 
     return {
       duplicate: false,
-      event: webhookEvent,
-      shipment: updatedShipment,
-      order,
+      event: finalEvent,
+      shipment: result?.shipment ?? null,
+      order: result?.order ?? null,
     };
   } catch (error) {
     /* =====================================================
-     * WEBHOOK PROCESSING FAILURE
+     * TRANSACTION FAILED
+     * =====================================================
+     *
+     * All shipment/order changes are rolled back.
+     *
+     * Persist the failed event outside the aborted
+     * transaction so the courier can retry it later.
      * ===================================================== */
 
-    webhookEvent.status = 'failed';
+    const processingError = error instanceof Error ? error.message : 'Webhook processing failed';
 
-    webhookEvent.processingError =
-      error instanceof Error ? error.message : 'Webhook processing failed';
-
-    webhookEvent.processedAt = new Date();
-
-    await webhookEvent.save();
+    try {
+      await CourierWebhookEvent.findOneAndUpdate(
+        {
+          courierProvider: new Types.ObjectId(data.courierProviderId),
+          eventId: data.eventId,
+        },
+        {
+          $set: {
+            status: 'failed',
+            processingError,
+            processedAt: new Date(),
+          },
+        },
+        {
+          returnDocument: 'after',
+        },
+      );
+    } catch {
+      /**
+       * Never hide the original webhook processing error
+       * if failed-state persistence itself fails.
+       */
+    }
 
     throw error;
+  } finally {
+    await session.endSession();
   }
 };
 

@@ -54,14 +54,20 @@ export const ADMIN_NAVIGATION: AdminNavigationGroup[] = [
         icon: Tags,
       },
       {
-        label: 'Orders',
-        href: '/orders',
-        icon: ShoppingBag,
-      },
-      {
         label: 'Inventory',
         href: '/inventory',
         icon: BarChart3,
+      },
+    ],
+  },
+
+  {
+    label: 'Sales',
+    items: [
+      {
+        label: 'Orders',
+        href: '/orders',
+        icon: ShoppingBag,
       },
     ],
   },

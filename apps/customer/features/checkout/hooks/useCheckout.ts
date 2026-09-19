@@ -1,53 +1,51 @@
 "use client";
 
-import { useCreateCheckoutMutation } from "@/store/api/checkoutApi";
+import { useCreateCheckoutMutation, useGetCheckoutPreviewQuery } from "@/store/api/checkoutApi";
 
-import type { CheckoutPayload } from "@/features/checkout/types/checkout.types";
+import type {
+  CheckoutPayload,
+  CheckoutPreviewResponse,
+  CheckoutResponse,
+} from "@/features/checkout/types/checkout.types";
 
-export function useCheckout() {
+export function useCheckout(previewPayload?: CheckoutPayload, skipPreview = false) {
   const [createCheckoutMutation, checkoutState] = useCreateCheckoutMutation();
 
-  /*
-   * ==========================================
-   * CREATE CHECKOUT
-   * ==========================================
-   */
+  const previewState = useGetCheckoutPreviewQuery(previewPayload as CheckoutPayload, {
+    skip: skipPreview || !previewPayload,
+  });
 
-  const createCheckout = async (payload: CheckoutPayload) => {
+  const createCheckout = async (payload: CheckoutPayload): Promise<CheckoutResponse> => {
     return createCheckoutMutation(payload).unwrap();
   };
 
+  const preview: CheckoutPreviewResponse["data"] | undefined = previewState.data?.data;
+
   return {
-    /*
-     * ==========================================
-     * ACTIONS
-     * ==========================================
-     */
+    /* ==========================================
+     * CHECKOUT CREATE
+     * ========================================== */
 
     createCheckout,
 
-    /*
-     * ==========================================
-     * MUTATION STATE
-     * ==========================================
-     */
-
     isCreatingCheckout: checkoutState.isLoading,
-
-    /*
-     * ==========================================
-     * MUTATION ERROR
-     * ==========================================
-     */
 
     checkoutError: checkoutState.error,
 
-    /*
-     * ==========================================
-     * RESET
-     * ==========================================
-     */
-
     resetCheckout: checkoutState.reset,
+
+    /* ==========================================
+     * CHECKOUT PREVIEW
+     * ========================================== */
+
+    preview,
+
+    isPreviewLoading: previewState.isLoading || previewState.isFetching,
+
+    isPreviewError: Boolean(previewState.error),
+
+    previewError: previewState.error,
+
+    refetchPreview: previewState.refetch,
   };
 }

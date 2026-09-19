@@ -168,9 +168,35 @@ const shippingAddressSchema = new Schema(
       maxlength: 30,
     },
 
+    /*
+     * ========================================================
+     * CANONICAL LOCATION SNAPSHOT
+     * ========================================================
+     *
+     * Order stores an immutable snapshot of the address
+     * used at checkout.
+     *
+     * Customer address hierarchy:
+     *
+     * District
+     *   └── Upazila → Area
+     *   └── Thana
+     *
+     * Therefore we store the selected parent location
+     * generically instead of assuming it is always an Upazila.
+     * ========================================================
+     */
+
     division: {
       type: Types.ObjectId,
       required: true,
+    },
+
+    divisionName: {
+      type: String,
+      required: true,
+      trim: true,
+      maxlength: 100,
     },
 
     district: {
@@ -178,36 +204,50 @@ const shippingAddressSchema = new Schema(
       required: true,
     },
 
-    upazila: {
-      type: Types.ObjectId,
-      required: true,
-    },
-
-    area: {
-      type: Types.ObjectId,
-    },
-
-    divisionName: {
-      type: String,
-      required: true,
-      trim: true,
-    },
-
     districtName: {
       type: String,
       required: true,
       trim: true,
+      maxlength: 100,
     },
 
-    upazilaName: {
+    parentLocation: {
+      type: Types.ObjectId,
+      required: true,
+    },
+
+    parentLocationType: {
+      type: String,
+      enum: ['UPAZILA', 'THANA'],
+      required: true,
+    },
+
+    parentLocationName: {
       type: String,
       required: true,
       trim: true,
+      maxlength: 100,
+    },
+
+    /*
+     * Area is only applicable to UPAZILA addresses.
+     *
+     * THANA addresses intentionally store:
+     *
+     * area: null
+     * areaName: null
+     */
+    area: {
+      type: Types.ObjectId,
+      ref: 'Area',
+      default: null,
     },
 
     areaName: {
       type: String,
       trim: true,
+      maxlength: 100,
+      default: null,
     },
 
     addressLine: {
@@ -251,6 +291,10 @@ const shippingAddressSchema = new Schema(
 
 const shippingPolicySnapshotSchema = new Schema(
   {
+    /* -----------------------------------------------------
+     * FREE DELIVERY SNAPSHOT
+     * ----------------------------------------------------- */
+
     type: {
       type: String,
       enum: ['STANDARD', 'FREE', 'FREE_OVER_THRESHOLD'],
@@ -278,6 +322,44 @@ const shippingPolicySnapshotSchema = new Schema(
         'ADMIN_OVERRIDE',
       ],
       required: true,
+    },
+
+    /* -----------------------------------------------------
+     * COD ADVANCE POLICY SNAPSHOT
+     *
+     * This stores the policy configuration that was
+     * applicable when this order was created.
+     *
+     * It is intentionally separate from the actual
+     * advanceAmount / codAmount stored on the Order.
+     * ----------------------------------------------------- */
+
+    codAdvance: {
+      enabled: {
+        type: Boolean,
+        required: true,
+        default: false,
+      },
+
+      shippingZones: {
+        type: [String],
+        enum: ['INSIDE_DHAKA', 'DHAKA_SUBURBAN', 'OUTSIDE_DHAKA'],
+        default: [],
+      },
+
+      type: {
+        type: String,
+        enum: ['FIXED', 'PERCENTAGE'],
+        required: true,
+        default: 'FIXED',
+      },
+
+      value: {
+        type: Number,
+        required: true,
+        min: 0,
+        default: 0,
+      },
     },
   },
   {
@@ -464,10 +546,22 @@ const orderSchema = new Schema(
 
     paymentMethod: {
       type: String,
-      enum: ['PREPAID', 'COD'],
+      enum: ['COD', 'SSLCOMMERZ', 'BKASH'],
       required: true,
     },
 
+    /*
+     * Amount paid before delivery.
+     *
+     * For normal COD:
+     *   0
+     *
+     * For COD with advance:
+     *   advance payment amount
+     *
+     * For fully prepaid orders:
+     *   totalAmount after successful payment
+     */
     advanceAmount: {
       type: Number,
       required: true,
@@ -475,6 +569,9 @@ const orderSchema = new Schema(
       default: 0,
     },
 
+    /*
+     * Total amount already collected from the customer.
+     */
     paidAmount: {
       type: Number,
       required: true,
@@ -482,6 +579,18 @@ const orderSchema = new Schema(
       default: 0,
     },
 
+    /*
+     * Amount the courier/customer must pay on delivery.
+     *
+     * Normal COD:
+     *   totalAmount
+     *
+     * COD with advance:
+     *   totalAmount - advanceAmount
+     *
+     * Fully prepaid:
+     *   0
+     */
     codAmount: {
       type: Number,
       required: true,

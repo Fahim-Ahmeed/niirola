@@ -1,3 +1,9 @@
+/*
+ * ============================================================
+ * ORDER STATUS
+ * ============================================================
+ */
+
 export type OrderStatus =
   | "pending"
   | "confirmed"
@@ -7,9 +13,23 @@ export type OrderStatus =
   | "delivered"
   | "cancelled";
 
+/*
+ * ============================================================
+ * PAYMENT
+ * ============================================================
+ */
+
 export type PaymentStatus = "pending" | "paid" | "failed" | "cancelled" | "refunded";
 
-export type PaymentGateway = "sslcommerz" | "stripe";
+export type PaymentGateway = "sslcommerz" | "bkash";
+
+export type PaymentMethod = "COD" | "SSLCOMMERZ" | "BKASH";
+
+/*
+ * ============================================================
+ * SHIPPING
+ * ============================================================
+ */
 
 export type ShippingZone = "INSIDE_DHAKA" | "OUTSIDE_DHAKA";
 
@@ -24,8 +44,10 @@ export type TrackingUpdateSource = "SYSTEM" | "ADMIN" | "CUSTOMER";
 export interface OrderItem {
   product: string;
   variant: string;
+
   name: string;
   sku: string;
+
   price: number;
   quantity: number;
 }
@@ -34,6 +56,10 @@ export interface OrderItem {
  * ============================================================
  * SHIPPING ADDRESS
  * ============================================================
+ *
+ * Order stores both location IDs and immutable display names.
+ * IDs are useful for reference while names are used for display.
+ * ============================================================
  */
 
 export interface ShippingAddress {
@@ -41,11 +67,22 @@ export interface ShippingAddress {
   lastName: string;
   email: string;
   phone: string;
+
   division: string;
   district: string;
-  area: string;
+  upazila: string;
+  area?: string | null;
+
+  divisionName: string;
+  districtName: string;
+  upazilaName: string;
+  areaName?: string | null;
+
   addressLine: string;
-  postalCode?: string;
+  postalCode?: string | null;
+
+  latitude?: number;
+  longitude?: number;
 }
 
 /*
@@ -56,15 +93,31 @@ export interface ShippingAddress {
 
 export interface TrackingHistoryItem {
   status: OrderStatus;
+
   note?: string;
+
   timestamp: string;
+
   updatedBy?: string | null;
+
   source: TrackingUpdateSource;
 }
 
 /*
  * ============================================================
  * ORDER
+ * ============================================================
+ *
+ * Order contains order/payment/financial snapshots.
+ *
+ * Shipment-specific information such as:
+ * - trackingNumber
+ * - carrier
+ * - estimatedDeliveryDate
+ * - estimatedDeliveryDays
+ *
+ * comes from the order tracking endpoint and is therefore
+ * intentionally NOT part of this interface.
  * ============================================================
  */
 
@@ -79,28 +132,46 @@ export interface Order {
 
   shippingZone: ShippingZone;
 
-  deliveryCharge: number;
+  /*
+   * ==========================================================
+   * SHIPPING / FINANCIAL SNAPSHOT
+   * ==========================================================
+   */
 
-  estimatedDeliveryDays: string;
+  customerShippingCharge: number;
 
   subtotal: number;
 
+  discountAmount: number;
+
   totalAmount: number;
+
+  /*
+   * ==========================================================
+   * PAYMENT
+   * ==========================================================
+   */
+
+  paymentMethod: PaymentMethod;
+
+  advanceAmount: number;
+
+  paidAmount: number;
+
+  codAmount: number;
+
+  /*
+   * ==========================================================
+   * ORDER STATUS
+   * ==========================================================
+   */
 
   status: OrderStatus;
 
   /*
-   * Delivery / tracking information
-   */
-
-  trackingNumber?: string | null;
-
-  carrier?: string | null;
-
-  estimatedDeliveryDate?: string | null;
-
-  /*
-   * Order status history
+   * ==========================================================
+   * ORDER STATUS HISTORY
+   * ==========================================================
    */
 
   trackingHistory: TrackingHistoryItem[];
@@ -200,24 +271,32 @@ export interface OrderDetailsResponse {
  * ============================================================
  * ORDER TRACKING
  * ============================================================
+ *
+ * Shipment/tracking-specific information belongs here rather
+ * than directly on the Order interface.
+ * ============================================================
  */
 
 export interface OrderTrackingResponse {
   orderId: string;
 
+  /*
+   * Order domain status.
+   */
   status: OrderStatus;
 
+  /*
+   * Shipment information.
+   */
   trackingNumber?: string | null;
-
   carrier?: string | null;
-
   estimatedDeliveryDate?: string | null;
 
-  estimatedDeliveryDays: string;
-
+  /*
+   * Order lifecycle history.
+   */
   trackingHistory: TrackingHistoryItem[];
 
   createdAt: string;
-
   updatedAt: string;
 }

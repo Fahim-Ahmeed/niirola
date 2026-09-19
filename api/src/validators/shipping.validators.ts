@@ -1,41 +1,79 @@
 import { z } from 'zod';
 
+/*
+ * ============================================================
+ * SHIPPING ZONE TYPES
+ * ============================================================
+ */
+
+const shippingZoneTypeSchema = z.enum(['INSIDE_DHAKA', 'DHAKA_SUBURBAN', 'OUTSIDE_DHAKA']);
+
+/*
+ * ============================================================
+ * ESTIMATED DELIVERY
+ * ============================================================
+ */
+
+const estimatedDeliverySchema = z
+  .object({
+    minDays: z.number().int().min(1, 'Minimum delivery days must be at least 1'),
+
+    maxDays: z.number().int().min(1, 'Maximum delivery days must be at least 1'),
+  })
+  .refine((data) => data.maxDays >= data.minDays, {
+    message: 'Maximum delivery days cannot be less than minimum delivery days.',
+    path: ['maxDays'],
+  });
+
+/*
+ * ============================================================
+ * CREATE SHIPPING ZONE
+ * ============================================================
+ */
+
 export const createShippingZoneValidator = z.object({
-  type: z.enum(['INSIDE_DHAKA', 'OUTSIDE_DHAKA']),
+  name: z.string().trim().min(1, 'Shipping zone name is required').max(100),
 
-  division: z.string().trim().optional(),
+  type: shippingZoneTypeSchema,
 
-  district: z.string().trim().optional(),
-
-  areas: z.array(z.string().trim()).optional(),
-
+  /*
+   * Customer-facing delivery charge.
+   *
+   * This is NOT the courier's actual delivery cost.
+   */
   deliveryCharge: z.number().min(0, 'Delivery charge cannot be negative'),
 
-  estimatedDeliveryDays: z.string().trim().min(1, 'Estimated delivery days is required'),
+  /*
+   * Customer-facing estimated delivery window.
+   */
+  estimatedDelivery: estimatedDeliverySchema,
 
   isActive: z.boolean().optional(),
 });
+
+/*
+ * ============================================================
+ * UPDATE SHIPPING ZONE
+ * ============================================================
+ */
 
 export const updateShippingZoneValidator = z.object({
-  type: z.enum(['INSIDE_DHAKA', 'OUTSIDE_DHAKA']).optional(),
+  name: z.string().trim().min(1, 'Shipping zone name is required').max(100).optional(),
 
-  division: z.string().trim().optional(),
+  type: shippingZoneTypeSchema.optional(),
 
-  district: z.string().trim().optional(),
-
-  areas: z.array(z.string().trim()).optional(),
-
+  /*
+   * Customer-facing delivery charge.
+   */
   deliveryCharge: z.number().min(0, 'Delivery charge cannot be negative').optional(),
 
-  estimatedDeliveryDays: z.string().trim().min(1).optional(),
+  /*
+   * Customer-facing estimated delivery window.
+   */
+  estimatedDelivery: estimatedDeliverySchema.optional(),
 
   isActive: z.boolean().optional(),
 });
-export const addShippingAreaValidator = z.object({
-  area: z.string().trim().min(1, 'Area is required'),
-});
-
-export type AddShippingAreaInput = z.infer<typeof addShippingAreaValidator>;
 
 export type CreateShippingZoneInput = z.infer<typeof createShippingZoneValidator>;
 

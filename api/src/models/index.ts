@@ -1,3 +1,5 @@
+export { UrbanLocality } from './urban-locality.model';
+
 export { Area } from './area.model';
 
 export { Upazila } from './upazila.model';
@@ -37,3 +39,4 @@ export { Bundle } from './bundle.model';
 export { ShippingRate } from './shipping-rate.model';
 
 export { ShippingZone } from './shipping-zone.model';
+export { ShippingZoneLocationRule } from './shipping-zone-location-rule.model';

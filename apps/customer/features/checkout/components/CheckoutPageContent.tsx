@@ -1,19 +1,22 @@
 "use client";
 
-import { getProductPricing } from "@/utils/pricing";
 import { useMemo, useState } from "react";
-import { AlertCircle, ArrowLeft, ShoppingBag, Truck } from "lucide-react";
+
+import { AlertCircle, ArrowLeft, CalendarDays, ShoppingBag, Truck } from "lucide-react";
+
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 
-import CheckoutOrderSummary from "@/features/checkout/components/CheckoutOrderSummary";
 import AddressForm from "@/features/address/components/AddressForm";
 import AddressList from "@/features/address/components/AddressList";
+import CheckoutOrderSummary from "@/features/checkout/components/CheckoutOrderSummary";
 
 import { useAddresses } from "@/features/address/hooks/useAddress";
 import { useCart } from "@/features/cart/hooks/useCart";
 import { useCheckout } from "@/features/checkout/hooks/useCheckout";
 
+import { useGetCheckoutPreviewQuery } from "@/store/api/checkoutApi";
+import { useInitiatePaymentMutation } from "@/store/api/paymentApi";
 import { useGetProductByIdQuery } from "@/store/api/productsApi";
 
 import type {
@@ -22,14 +25,56 @@ import type {
   UpdateAddressPayload,
 } from "@/features/address/types/address.types";
 
+import type {
+  CheckoutPaymentMethod,
+  CheckoutPayload,
+  CheckoutShippingZoneType,
+} from "@/features/checkout/types/checkout.types";
+
+/*
+ * ============================================================
+ * SHIPPING ZONE LABEL
+ * ============================================================
+ */
+
+const getShippingZoneLabel = (type: CheckoutShippingZoneType) => {
+  switch (type) {
+    case "INSIDE_DHAKA":
+      return "Inside Dhaka";
+
+    case "DHAKA_SUBURBAN":
+      return "Dhaka Suburban";
+
+    case "OUTSIDE_DHAKA":
+      return "Outside Dhaka";
+
+    default:
+      return "Delivery Zone";
+  }
+};
+
+/*
+ * ============================================================
+ * ESTIMATED DELIVERY LABEL
+ * ============================================================
+ */
+
+const getEstimatedDeliveryLabel = (minDays: number, maxDays: number) => {
+  if (minDays === maxDays) {
+    return `${minDays} ${minDays === 1 ? "day" : "days"}`;
+  }
+
+  return `${minDays}–${maxDays} days`;
+};
+
 export default function CheckoutPageContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
 
   /*
-   * =====================================================
+   * ============================================================
    * BUY NOW PARAMETERS
-   * =====================================================
+   * ============================================================
    */
 
   const productId = searchParams.get("productId");
@@ -44,22 +89,17 @@ export default function CheckoutPageContent() {
   const isBuyNow = Boolean(productId && variantId && buyNowQuantity);
 
   /*
-   * =====================================================
+   * ============================================================
    * CART
-   * =====================================================
+   * ============================================================
    */
 
-  const {
-    items: cartItems,
-    subtotal: cartSubtotal,
-    isLoading: isCartLoading,
-    error: cartError,
-  } = useCart();
+  const { items: cartItems, isLoading: isCartLoading, error: cartError } = useCart();
 
   /*
-   * =====================================================
+   * ============================================================
    * ADDRESSES
-   * =====================================================
+   * ============================================================
    */
 
   const {
@@ -77,17 +117,49 @@ export default function CheckoutPageContent() {
   } = useAddresses();
 
   /*
-   * =====================================================
-   * CHECKOUT
-   * =====================================================
+   * ============================================================
+   * SELECTED ADDRESS
+   * ============================================================
    */
 
-  const { createCheckout, isCreatingCheckout, checkoutError } = useCheckout();
+  const defaultAddress = addresses.find((address) => address.isDefault);
+
+  const [selectedAddressId, setSelectedAddressId] = useState<string | undefined>();
+
+  const activeAddressId = selectedAddressId ?? defaultAddress?._id ?? addresses[0]?._id;
+
+  const activeAddress = addresses.find((address) => address._id === activeAddressId);
 
   /*
-   * =====================================================
+   * ============================================================
+   * PAYMENT METHOD
+   * ============================================================
+   */
+
+  const [paymentMethod, setPaymentMethod] = useState<CheckoutPaymentMethod>("COD");
+
+  /*
+   * ============================================================
+   * ADDRESS FORM
+   * ============================================================
+   */
+
+  const [showAddressForm, setShowAddressForm] = useState(false);
+
+  const [editingAddress, setEditingAddress] = useState<Address | null>(null);
+
+  /*
+   * ============================================================
+   * LOCAL ERROR
+   * ============================================================
+   */
+
+  const [localError, setLocalError] = useState("");
+
+  /*
+   * ============================================================
    * BUY NOW PRODUCT
-   * =====================================================
+   * ============================================================
    */
 
   const {
@@ -109,74 +181,136 @@ export default function CheckoutPageContent() {
   }, [buyNowProduct, variantId]);
 
   /*
-   * =====================================================
-   * SELECTED ADDRESS
-   * =====================================================
+   * ============================================================
+   * CHECKOUT PAYLOAD
+   * ============================================================
+   *
+   * Only addressId, paymentMethod and optional buyNow are sent.
+   *
+   * Financial values are always calculated by the server.
+   * ============================================================
    */
 
-  const defaultAddress = addresses.find((address) => address.isDefault);
+  const checkoutPayload = useMemo<CheckoutPayload | null>(() => {
+    if (!activeAddressId) {
+      return null;
+    }
 
-  const [selectedAddressId, setSelectedAddressId] = useState<string | undefined>();
+    if (isBuyNow) {
+      if (!productId || !variantId || !buyNowQuantity) {
+        return null;
+      }
 
-  const activeAddressId = selectedAddressId ?? defaultAddress?._id ?? addresses[0]?._id;
+      return {
+        addressId: activeAddressId,
+        paymentMethod,
+        buyNow: {
+          productId,
+          variantId,
+          quantity: buyNowQuantity,
+        },
+      };
+    }
+
+    return {
+      addressId: activeAddressId,
+      paymentMethod,
+    };
+  }, [activeAddressId, isBuyNow, paymentMethod, productId, variantId, buyNowQuantity]);
 
   /*
-   * =====================================================
-   * ADDRESS FORM
-   * =====================================================
+   * ============================================================
+   * CHECKOUT PREVIEW
+   * ============================================================
+   *
+   * Read-only, server-authoritative checkout quote.
+   *
+   * No order is created here.
+   * ============================================================
    */
 
-  const [showAddressForm, setShowAddressForm] = useState(false);
-  const [editingAddress, setEditingAddress] = useState<Address | null>(null);
+  const {
+    data: checkoutPreviewResponse,
+    isLoading: isLoadingCheckoutPreview,
+    isFetching: isFetchingCheckoutPreview,
+    isError: isCheckoutPreviewError,
+  } = useGetCheckoutPreviewQuery(checkoutPayload as CheckoutPayload, {
+    skip: !checkoutPayload,
+  });
+
+  const checkoutPreview = checkoutPreviewResponse?.data;
 
   /*
-   * =====================================================
-   * LOCAL ERROR
-   * =====================================================
+   * ============================================================
+   * CHECKOUT ORDER CREATION
+   * ============================================================
    */
 
-  const [localError, setLocalError] = useState("");
+  const { createCheckout, isCreatingCheckout, checkoutError } = useCheckout();
 
   /*
-   * =====================================================
-   * BUY NOW PRICE
-   * =====================================================
+   * ============================================================
+   * PAYMENT
+   * ============================================================
    */
 
-  const buyNowPricing = getProductPricing(buyNowVariant);
-
-  const buyNowSubtotal =
-    buyNowVariant && buyNowQuantity ? buyNowPricing.salePrice * buyNowQuantity : 0;
+  const [initiatePayment, { isLoading: isInitiatingPayment, error: paymentError }] =
+    useInitiatePaymentMutation();
 
   /*
-   * =====================================================
-   * FINAL DISPLAY SUBTOTAL
-   * =====================================================
+   * ============================================================
+   * PAYMENT ERROR MESSAGE
+   * ============================================================
    */
 
-  const subtotal = isBuyNow ? buyNowSubtotal : cartSubtotal;
+  const paymentErrorMessage = useMemo(() => {
+    if (!paymentError) {
+      return "";
+    }
+
+    if (typeof paymentError === "object" && paymentError !== null && "data" in paymentError) {
+      const data = paymentError.data;
+
+      if (
+        typeof data === "object" &&
+        data !== null &&
+        "message" in data &&
+        typeof data.message === "string"
+      ) {
+        return data.message;
+      }
+    }
+
+    return "Unable to start the payment. Please try again.";
+  }, [paymentError]);
 
   /*
-   * =====================================================
+   * ============================================================
+   * PREVIEW STATE
+   * ============================================================
+   */
+
+  const isPreviewLoading = isLoadingCheckoutPreview || isFetchingCheckoutPreview;
+
+  const hasCheckoutPreview = Boolean(checkoutPreview);
+
+  /*
+   * ============================================================
    * SAVE ADDRESS
-   * =====================================================
+   * ============================================================
    */
 
   const handleSaveAddress = async (data: CreateAddressPayload | UpdateAddressPayload) => {
     setLocalError("");
 
     try {
-      /*
-       * UPDATE EXISTING ADDRESS
-       */
-
       if (editingAddress) {
-        await updateAddress(editingAddress._id, data as UpdateAddressPayload);
-      } else {
-        /*
-         * CREATE NEW ADDRESS
-         */
+        const response = await updateAddress(editingAddress._id, data as UpdateAddressPayload);
 
+        if (response?.data?._id) {
+          setSelectedAddressId(response.data._id);
+        }
+      } else {
         const response = await createAddress(data as CreateAddressPayload);
 
         const newAddressId = response.data?._id;
@@ -186,22 +320,19 @@ export default function CheckoutPageContent() {
         }
       }
 
-      /*
-       * CLOSE FORM
-       */
-
       setEditingAddress(null);
       setShowAddressForm(false);
     } catch (error) {
       console.error("Failed to save address:", error);
+
       throw error;
     }
   };
 
   /*
-   * =====================================================
+   * ============================================================
    * EDIT ADDRESS
-   * =====================================================
+   * ============================================================
    */
 
   const handleEditAddress = (address: Address) => {
@@ -211,9 +342,9 @@ export default function CheckoutPageContent() {
   };
 
   /*
-   * =====================================================
+   * ============================================================
    * CANCEL ADDRESS FORM
-   * =====================================================
+   * ============================================================
    */
 
   const handleCancelAddressForm = () => {
@@ -223,9 +354,9 @@ export default function CheckoutPageContent() {
   };
 
   /*
-   * =====================================================
+   * ============================================================
    * SELECT ADDRESS
-   * =====================================================
+   * ============================================================
    */
 
   const handleSelectAddress = (addressId: string) => {
@@ -234,9 +365,9 @@ export default function CheckoutPageContent() {
   };
 
   /*
-   * =====================================================
+   * ============================================================
    * DELETE ADDRESS
-   * =====================================================
+   * ============================================================
    */
 
   const handleDeleteAddress = async (addressId: string) => {
@@ -248,34 +379,43 @@ export default function CheckoutPageContent() {
       }
     } catch (error) {
       console.error("Failed to delete address:", error);
+
       throw error;
     }
   };
 
   /*
-   * =====================================================
+   * ============================================================
    * SET DEFAULT ADDRESS
-   * =====================================================
+   * ============================================================
    */
 
   const handleSetDefaultAddress = async (addressId: string) => {
     try {
       await setDefaultAddress(addressId);
+
       setSelectedAddressId(addressId);
     } catch (error) {
       console.error("Failed to set default address:", error);
+
       throw error;
     }
   };
 
   /*
-   * =====================================================
+   * ============================================================
    * PLACE ORDER
-   * =====================================================
+   * ============================================================
    */
 
   const handleCheckout = async () => {
     setLocalError("");
+
+    /*
+     * ----------------------------------------------------------
+     * ADDRESS VALIDATION
+     * ----------------------------------------------------------
+     */
 
     if (!activeAddressId) {
       setLocalError("Please select a delivery address.");
@@ -283,7 +423,9 @@ export default function CheckoutPageContent() {
     }
 
     /*
+     * ----------------------------------------------------------
      * BUY NOW VALIDATION
+     * ----------------------------------------------------------
      */
 
     if (isBuyNow) {
@@ -304,7 +446,9 @@ export default function CheckoutPageContent() {
     }
 
     /*
+     * ----------------------------------------------------------
      * CART VALIDATION
+     * ----------------------------------------------------------
      */
 
     if (!isBuyNow && cartItems.length === 0) {
@@ -313,42 +457,109 @@ export default function CheckoutPageContent() {
     }
 
     /*
-     * CREATE CHECKOUT
+     * ----------------------------------------------------------
+     * PREVIEW VALIDATION
+     * ----------------------------------------------------------
+     *
+     * Never create an order without a valid server quote.
+     * ----------------------------------------------------------
+     */
+
+    if (!checkoutPayload || !checkoutPreview || isCheckoutPreviewError || isPreviewLoading) {
+      setLocalError("Unable to calculate your order total. Please try again.");
+      return;
+    }
+
+    /*
+     * ----------------------------------------------------------
+     * CREATE ORDER
+     * ----------------------------------------------------------
      */
 
     try {
-      const response = await createCheckout(
-        isBuyNow
-          ? {
-              addressId: activeAddressId,
-              buyNow: {
-                productId: productId!,
-                variantId: variantId!,
-                quantity: buyNowQuantity!,
-              },
-            }
-          : {
-              addressId: activeAddressId,
-            }
-      );
+      const response = await createCheckout(checkoutPayload);
+
+      const order = response.data;
+      const orderId = order?._id;
+
+      if (!orderId) {
+        setLocalError("Order could not be created. Please try again.");
+        return;
+      }
 
       /*
-       * REDIRECT AFTER SUCCESSFUL CHECKOUT
+       * ========================================================
+       * NORMAL COD
+       * ========================================================
        */
 
-      if (response.data?._id) {
-        router.push(`/order/${response.data._id}?created=true`);
+      if (order.paymentMethod === "COD" && order.advanceAmount <= 0) {
+        router.push(`/order/${orderId}?created=true`);
+        return;
       }
+
+      /*
+       * ========================================================
+       * COD + ADVANCE
+       * ========================================================
+       */
+
+      if (order.paymentMethod === "COD" && order.advanceAmount > 0) {
+        const paymentResponse = await initiatePayment({
+          orderId,
+        }).unwrap();
+
+        const paymentUrl = paymentResponse.data?.paymentUrl;
+
+        if (!paymentUrl) {
+          setLocalError("Advance payment could not be initiated. Please try again.");
+          return;
+        }
+
+        window.location.href = paymentUrl;
+        return;
+      }
+
+      /*
+       * ========================================================
+       * FULL DIGITAL PAYMENT
+       * ========================================================
+       */
+
+      if (order.paymentMethod === "SSLCOMMERZ" || order.paymentMethod === "BKASH") {
+        const paymentResponse = await initiatePayment({
+          orderId,
+        }).unwrap();
+
+        const paymentUrl = paymentResponse.data?.paymentUrl;
+
+        if (!paymentUrl) {
+          setLocalError("Payment could not be initiated. Please try again.");
+          return;
+        }
+
+        window.location.href = paymentUrl;
+        return;
+      }
+
+      /*
+       * --------------------------------------------------------
+       * SAFETY FALLBACK
+       * --------------------------------------------------------
+       */
+
+      setLocalError("Unsupported payment method. Please try again.");
     } catch (error) {
       console.error("Checkout failed:", error);
+
       setLocalError("Unable to complete checkout. Please try again.");
     }
   };
 
   /*
-   * =====================================================
+   * ============================================================
    * LOADING
-   * =====================================================
+   * ============================================================
    */
 
   if (isAddressLoading || (!isBuyNow && isCartLoading) || (isBuyNow && isBuyNowProductLoading)) {
@@ -367,9 +578,9 @@ export default function CheckoutPageContent() {
   }
 
   /*
-   * =====================================================
+   * ============================================================
    * BUY NOW PRODUCT ERROR
-   * =====================================================
+   * ============================================================
    */
 
   if (isBuyNow && (isBuyNowProductError || !buyNowProduct || !buyNowVariant)) {
@@ -398,9 +609,9 @@ export default function CheckoutPageContent() {
   }
 
   /*
-   * =====================================================
+   * ============================================================
    * CART ERROR
-   * =====================================================
+   * ============================================================
    */
 
   if (!isBuyNow && cartError) {
@@ -420,9 +631,9 @@ export default function CheckoutPageContent() {
   }
 
   /*
-   * =====================================================
+   * ============================================================
    * EMPTY CART
-   * =====================================================
+   * ============================================================
    */
 
   if (!isBuyNow && cartItems.length === 0) {
@@ -451,14 +662,56 @@ export default function CheckoutPageContent() {
   }
 
   /*
-   * =====================================================
+   * ============================================================
+   * DERIVED CHECKOUT UI STATE
+   * ============================================================
+   */
+
+  const isCodAdvanceRequired =
+    paymentMethod === "COD" && Boolean(checkoutPreview?.codAdvance.required);
+
+  const canPlaceOrder =
+    !showAddressForm &&
+    Boolean(activeAddressId) &&
+    hasCheckoutPreview &&
+    !isPreviewLoading &&
+    !isCheckoutPreviewError &&
+    (!isBuyNow || Boolean(buyNowVariant));
+
+  /*
+   * ============================================================
+   * SHIPPING DISPLAY DATA
+   * ============================================================
+   */
+
+  const shippingZone = checkoutPreview?.shippingZone;
+
+  const shippingZoneLabel = shippingZone
+    ? getShippingZoneLabel(shippingZone.type)
+    : "Delivery Zone";
+
+  const estimatedDeliveryLabel = shippingZone
+    ? getEstimatedDeliveryLabel(
+        shippingZone.estimatedDelivery.minDays,
+        shippingZone.estimatedDelivery.maxDays
+      )
+    : null;
+
+  const isFreeDelivery = Boolean(checkoutPreview?.freeDelivery?.eligible);
+
+  const customerShippingCharge = checkoutPreview?.customerShippingCharge ?? 0;
+
+  /*
+   * ============================================================
    * MAIN CHECKOUT
-   * =====================================================
+   * ============================================================
    */
 
   return (
     <main className="mx-auto w-full max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-      {/* HEADER */}
+      {/* ========================================================
+          HEADER
+      ======================================================== */}
 
       <div className="mb-7">
         <Link
@@ -474,27 +727,35 @@ export default function CheckoutPageContent() {
         <p className="mt-1 text-sm text-[#7A8A80]">
           {isBuyNow
             ? "Complete your purchase with your selected product."
-            : "Review your order and choose a delivery address."}
+            : "Review your order, delivery address, and payment method."}
         </p>
       </div>
 
-      {/* ERROR */}
+      {/* ========================================================
+          ERROR
+      ======================================================== */}
 
-      {(localError || addressError || checkoutError) && (
+      {(localError || addressError || checkoutError || paymentErrorMessage) && (
         <div className="mb-6 flex items-start gap-3 rounded-xl bg-[#FDF0EF] px-4 py-3 text-sm text-[#B44A43]">
           <AlertCircle size={18} className="mt-0.5 shrink-0" />
 
           <span>
-            {localError || "Something went wrong. Please check your information and try again."}
+            {localError ||
+              paymentErrorMessage ||
+              "Something went wrong. Please check your information and try again."}
           </span>
         </div>
       )}
 
       <div className="grid gap-6 lg:grid-cols-[1.4fr_0.8fr]">
-        {/* LEFT */}
+        {/* ======================================================
+            LEFT
+        ====================================================== */}
 
         <div className="space-y-6">
-          {/* ADDRESS */}
+          {/* ====================================================
+              ADDRESS
+          ==================================================== */}
 
           {showAddressForm ? (
             <AddressForm
@@ -521,25 +782,169 @@ export default function CheckoutPageContent() {
             />
           )}
 
-          {/* SHIPPING NOTE */}
+          {/* ====================================================
+              DELIVERY
+          ==================================================== */}
 
-          {!showAddressForm && addresses.length > 0 && (
-            <div className="flex items-start gap-3 rounded-2xl border border-[#E8ECE8] bg-[#F8FBF9] p-4">
-              <Truck size={19} className="mt-0.5 shrink-0 text-[#2F6B4F]" />
+          {!showAddressForm && activeAddress && (
+            <section className="rounded-2xl border border-[#E8ECE8] bg-white p-5 sm:p-6">
+              <div className="flex items-start gap-3">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#E8F1EC] text-[#2F6B4F]">
+                  <Truck size={19} strokeWidth={1.8} />
+                </div>
 
-              <div>
-                <p className="text-sm font-medium text-[#334139]">Delivery charge</p>
+                <div className="min-w-0">
+                  <h2 className="text-lg font-semibold text-[#1F2923]">Delivery</h2>
 
-                <p className="mt-1 text-xs leading-5 text-[#7A8A80]">
-                  Delivery charge and estimated delivery time will be calculated automatically based
-                  on your selected delivery address.
-                </p>
+                  <p className="mt-1 text-sm text-[#7A8A80]">
+                    Delivery details are determined automatically from your selected address.
+                  </p>
+                </div>
               </div>
-            </div>
+
+              {/* ------------------------------------------------
+                  SHIPPING DETAILS
+              ------------------------------------------------ */}
+
+              <div className="mt-5 overflow-hidden rounded-xl border border-[#E8ECE8] bg-[#F8FBF9]">
+                {/* ----------------------------------------------
+                    DELIVERY ZONE
+                ---------------------------------------------- */}
+
+                <div className="p-4 sm:p-5">
+                  <div className="flex items-start justify-between gap-4">
+                    <div>
+                      <p className="text-xs font-medium uppercase tracking-wide text-[#7A8A80]">
+                        Delivery Zone
+                      </p>
+
+                      {isPreviewLoading ? (
+                        <div className="mt-2 h-6 w-40 animate-pulse rounded bg-[#E8ECE8]" />
+                      ) : checkoutPreview ? (
+                        <p className="mt-1 text-base font-semibold text-[#334139]">
+                          {shippingZoneLabel}
+                        </p>
+                      ) : (
+                        <p className="mt-2 text-sm text-[#9AA59E]">
+                          Select an address to determine your delivery zone.
+                        </p>
+                      )}
+                    </div>
+
+                    {checkoutPreview && !isPreviewLoading && (
+                      <span className="shrink-0 rounded-full bg-[#E8F1EC] px-3 py-1.5 text-xs font-medium text-[#2F6B4F]">
+                        Automatically assigned
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                {/* ----------------------------------------------
+                    ESTIMATED DELIVERY + CHARGE
+                ---------------------------------------------- */}
+
+                {checkoutPreview && !isPreviewLoading && (
+                  <div className="grid border-t border-[#E8ECE8] sm:grid-cols-2">
+                    <div className="flex items-start gap-3 p-4 sm:p-5">
+                      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white text-[#2F6B4F]">
+                        <CalendarDays size={17} />
+                      </div>
+
+                      <div>
+                        <p className="text-xs font-medium uppercase tracking-wide text-[#7A8A80]">
+                          Estimated Delivery
+                        </p>
+
+                        <p className="mt-1 text-sm font-semibold text-[#334139]">
+                          {estimatedDeliveryLabel}
+                        </p>
+                      </div>
+                    </div>
+
+                    {/* --------------------------------------------
+                        CUSTOMER SHIPPING CHARGE
+                    -------------------------------------------- */}
+
+                    <div className="border-t border-[#E8ECE8] p-4 sm:border-l sm:border-t-0 sm:p-5">
+                      <p className="text-xs font-medium uppercase tracking-wide text-[#7A8A80]">
+                        Delivery Charge
+                      </p>
+
+                      {isFreeDelivery ? (
+                        <div className="mt-1">
+                          <p className="text-sm font-semibold text-[#2F6B4F]">Free Delivery</p>
+
+                          <p className="mt-0.5 text-xs text-[#7A8A80]">
+                            Your order qualifies for free delivery.
+                          </p>
+                        </div>
+                      ) : (
+                        <p className="mt-1 text-sm font-semibold text-[#334139]">
+                          ৳{customerShippingCharge.toLocaleString("en-BD")}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                )}
+
+                {/* ----------------------------------------------
+                    STANDARD CHARGE NOTE
+                ---------------------------------------------- */}
+
+                {checkoutPreview &&
+                  !isPreviewLoading &&
+                  isFreeDelivery &&
+                  shippingZone &&
+                  shippingZone.deliveryCharge > 0 && (
+                    <div className="border-t border-[#E8ECE8] px-4 py-3 sm:px-5">
+                      <p className="text-xs leading-5 text-[#7A8A80]">
+                        Standard delivery charge for{" "}
+                        <span className="font-medium text-[#536259]">{shippingZoneLabel}</span> is ৳
+                        {shippingZone.deliveryCharge.toLocaleString("en-BD")}, but it has been
+                        waived because your order qualifies for free delivery.
+                      </p>
+                    </div>
+                  )}
+              </div>
+
+              {/* ------------------------------------------------
+                  COD ADVANCE ALERT
+              ------------------------------------------------ */}
+
+              {isCodAdvanceRequired && checkoutPreview && (
+                <div className="mt-4 rounded-xl border border-[#E8C9C5] bg-[#FDF5F4] p-4">
+                  <div className="flex items-start gap-3">
+                    <AlertCircle size={19} className="mt-0.5 shrink-0 text-[#B44A43]" />
+
+                    <div>
+                      <p className="text-sm font-semibold text-[#8F403A]">COD Advance Required</p>
+
+                      <p className="mt-1 text-xs leading-5 text-[#8A6661]">
+                        An advance payment of{" "}
+                        <span className="font-semibold text-[#8F403A]">
+                          ৳{checkoutPreview.codAdvance.amount.toLocaleString("en-BD")}
+                        </span>{" "}
+                        is required for Cash on Delivery orders for this delivery zone.
+                      </p>
+
+                      <p className="mt-2 text-xs leading-5 text-[#8A6661]">
+                        The remaining{" "}
+                        <span className="font-semibold text-[#8F403A]">
+                          ৳{checkoutPreview.codAdvance.codAmount.toLocaleString("en-BD")}
+                        </span>{" "}
+                        will be collected when your order is delivered.
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </section>
           )}
         </div>
 
-        {/* RIGHT — ORDER SUMMARY */}
+        {/* ======================================================
+            RIGHT — ORDER SUMMARY
+        ====================================================== */}
 
         <CheckoutOrderSummary
           isBuyNow={isBuyNow}
@@ -547,12 +952,14 @@ export default function CheckoutPageContent() {
           buyNowVariant={buyNowVariant}
           buyNowQuantity={buyNowQuantity}
           cartItems={cartItems}
-          subtotal={subtotal}
-          isCreatingCheckout={isCreatingCheckout}
+          preview={checkoutPreview}
+          paymentMethod={paymentMethod}
+          isPreviewLoading={isPreviewLoading}
+          isPreviewError={isCheckoutPreviewError}
+          isCreatingCheckout={isCreatingCheckout || isInitiatingPayment}
+          onPaymentMethodChange={setPaymentMethod}
           onPlaceOrder={handleCheckout}
-          canPlaceOrder={
-            !showAddressForm && Boolean(activeAddressId) && (!isBuyNow || Boolean(buyNowVariant))
-          }
+          canPlaceOrder={canPlaceOrder}
         />
       </div>
     </main>

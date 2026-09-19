@@ -11,40 +11,57 @@ const shippingZoneSchema = new Schema(
 
     type: {
       type: String,
-      enum: ['INSIDE_DHAKA', 'OUTSIDE_DHAKA'],
+      enum: ['INSIDE_DHAKA', 'DHAKA_SUBURBAN', 'OUTSIDE_DHAKA'],
       required: true,
       unique: true,
     },
 
-    division: {
-      type: String,
-      required: true,
-      trim: true,
-      maxlength: 100,
-    },
-
-    district: {
-      type: String,
-      required: true,
-      trim: true,
-      maxlength: 100,
-    },
-
-    areas: {
-      type: [String],
-      default: [],
-    },
-
+    /*
+     * ----------------------------------------------------------
+     * Customer-facing shipping charge
+     * ----------------------------------------------------------
+     *
+     * This is the amount Niirola charges the customer.
+     *
+     * It is NOT the courier's actual delivery cost.
+     *
+     * Courier cost is resolved separately through the
+     * configured shipping provider/rate system.
+     */
     deliveryCharge: {
       type: Number,
       required: true,
       min: 0,
     },
 
-    estimatedDeliveryDays: {
-      type: Number,
-      required: true,
-      min: 1,
+    /*
+     * ----------------------------------------------------------
+     * Customer-facing estimated delivery window
+     * ----------------------------------------------------------
+     *
+     * Example:
+     *
+     * {
+     *   minDays: 1,
+     *   maxDays: 2
+     * }
+     *
+     * Customer will see:
+     *
+     * "1–2 days"
+     */
+    estimatedDelivery: {
+      minDays: {
+        type: Number,
+        required: true,
+        min: 1,
+      },
+
+      maxDays: {
+        type: Number,
+        required: true,
+        min: 1,
+      },
     },
 
     isActive: {
@@ -58,14 +75,32 @@ const shippingZoneSchema = new Schema(
   },
 );
 
-shippingZoneSchema.index({
-  type: 1,
-  isActive: 1,
+/*
+ * ------------------------------------------------------------
+ * Estimated delivery validation
+ * ------------------------------------------------------------
+ *
+ * maxDays must never be smaller than minDays.
+ * ------------------------------------------------------------
+ */
+
+shippingZoneSchema.pre('validate', function () {
+  if (this.estimatedDelivery && this.estimatedDelivery.maxDays < this.estimatedDelivery.minDays) {
+    this.invalidate(
+      'estimatedDelivery.maxDays',
+      'Maximum delivery days cannot be less than minimum delivery days.',
+    );
+  }
 });
 
+/*
+ * ------------------------------------------------------------
+ * Active shipping zone lookup
+ * ------------------------------------------------------------
+ */
+
 shippingZoneSchema.index({
-  division: 1,
-  district: 1,
+  type: 1,
   isActive: 1,
 });
 
