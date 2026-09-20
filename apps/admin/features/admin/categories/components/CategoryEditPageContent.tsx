@@ -1,23 +1,21 @@
 'use client';
 
-import { useCallback, useState, useMemo } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 
 import CategoryForm from './CategoryForm';
 import MediaPickerModal from '@/features/admin/media/components/MediaPickerModal';
+import useMedia from '@/features/admin/media/hooks/useMedia';
+import useMediaFolders from '@/features/admin/media/hooks/useMediaFolders';
 
 import { useUpdateCategoryMutation } from '../api/categoryApi';
 import { useCategory } from '../hooks/useCategory';
-
-import { useGetMediaQuery } from '@/features/admin/media/api/media.api';
 
 import type { CategoryFormData } from './CategoryForm';
 
 interface CategoryEditPageContentProps {
   categoryId: string;
 }
-
-const CATEGORY_MEDIA_FOLDER = 'niirola/categories';
 
 export default function CategoryEditPageContent({ categoryId }: CategoryEditPageContentProps) {
   const router = useRouter();
@@ -55,20 +53,38 @@ export default function CategoryEditPageContent({ categoryId }: CategoryEditPage
   const [selectedImageAlt, setSelectedImageAlt] = useState<string | undefined>();
 
   /*
-   * Tracks whether the existing category image
+   * Tracks whether the current category image
    * has been explicitly removed by the admin.
    */
   const [isImageRemoved, setIsImageRemoved] = useState(false);
 
   // ============================================================
-  // MEDIA LIBRARY
+  // MEDIA FOLDERS
   // ============================================================
 
-  const { data: mediaData, isLoading: isMediaLoading } = useGetMediaQuery({
-    folder: CATEGORY_MEDIA_FOLDER,
-  });
+  const { folders: mediaFolders, isLoading: isMediaFoldersLoading } = useMediaFolders();
 
-  const mediaItems = useMemo(() => mediaData?.items ?? [], [mediaData?.items]);
+  const categoryMediaFolder = useMemo(
+    () => mediaFolders.find((folder) => folder.slug === 'categories' && folder.isActive),
+    [mediaFolders],
+  );
+
+  // ============================================================
+  // CATEGORY MEDIA LIBRARY
+  // ============================================================
+
+  const { mediaItems, isLoading: isMediaLoading } = useMedia(categoryMediaFolder);
+
+  const mediaImages = useMemo(
+    () =>
+      mediaItems.filter(
+        (media) =>
+          media.resourceType === 'image' && media.folder?.cloudinaryPath === 'niirola/categories',
+      ),
+    [mediaItems],
+  );
+
+  const isMediaReady = !isMediaFoldersLoading && !!categoryMediaFolder;
 
   // ============================================================
   // IMAGE PREVIEW
@@ -77,9 +93,9 @@ export default function CategoryEditPageContent({ categoryId }: CategoryEditPage
   /*
    * Priority:
    *
-   * 1. If image was removed → show nothing
-   * 2. If new image selected → show new image
-   * 3. Otherwise → show existing category image
+   * 1. Explicitly removed → nothing
+   * 2. Newly selected image → selected image
+   * 3. Existing category image → category image
    */
 
   const imagePreviewUrl = isImageRemoved ? '' : selectedImageUrl || category?.image?.url || '';
@@ -89,8 +105,12 @@ export default function CategoryEditPageContent({ categoryId }: CategoryEditPage
   // ============================================================
 
   const handleOpenMediaPicker = useCallback(() => {
+    if (!categoryMediaFolder || isMediaFoldersLoading) {
+      return;
+    }
+
     setIsPickerOpen(true);
-  }, []);
+  }, [categoryMediaFolder, isMediaFoldersLoading]);
 
   // ============================================================
   // REMOVE IMAGE
@@ -102,9 +122,10 @@ export default function CategoryEditPageContent({ categoryId }: CategoryEditPage
     setSelectedImageAlt(undefined);
 
     /*
-     * Important:
+     * Explicitly mark the image as removed.
      *
-     * This also removes the existing image from the UI.
+     * This ensures the existing category image
+     * is also removed from the preview and payload.
      */
     setIsImageRemoved(true);
   }, []);
@@ -117,6 +138,10 @@ export default function CategoryEditPageContent({ categoryId }: CategoryEditPage
     (mediaIds: string[]) => {
       const mediaId = mediaIds[0];
 
+      /*
+       * In single-select mode, confirming with no selection
+       * means the current image should be removed.
+       */
       if (!mediaId) {
         handleRemoveImage();
         setIsPickerOpen(false);
@@ -124,7 +149,7 @@ export default function CategoryEditPageContent({ categoryId }: CategoryEditPage
         return;
       }
 
-      const selectedMedia = mediaItems.find((media) => media._id === mediaId);
+      const selectedMedia = mediaImages.find((media) => media._id === mediaId);
 
       if (!selectedMedia) {
         return;
@@ -132,7 +157,7 @@ export default function CategoryEditPageContent({ categoryId }: CategoryEditPage
 
       setSelectedMediaId(selectedMedia._id);
       setSelectedImageUrl(selectedMedia.secureUrl);
-      setSelectedImageAlt(selectedMedia.altText);
+      setSelectedImageAlt(selectedMedia.altText || undefined);
 
       /*
        * A new image has been selected,
@@ -142,7 +167,7 @@ export default function CategoryEditPageContent({ categoryId }: CategoryEditPage
 
       setIsPickerOpen(false);
     },
-    [mediaItems, handleRemoveImage],
+    [mediaImages, handleRemoveImage],
   );
 
   // ============================================================
@@ -152,46 +177,24 @@ export default function CategoryEditPageContent({ categoryId }: CategoryEditPage
   const handleSubmit = useCallback(
     async (data: CategoryFormData) => {
       try {
-        /*
-         * Build the image payload based on the current state.
-         */
-
-        let imagePayload:
-          | {
-              mediaId: string;
-              alt?: string;
-            }
-          | undefined;
-
-        /*
-         * New image selected
-         */
-        if (selectedMediaId) {
-          imagePayload = {
-            mediaId: selectedMediaId,
-            alt: selectedImageAlt,
-          };
-        }
-
-        /*
-         * Existing image removed
-         *
-         * We explicitly send null so the backend
-         * can clear the existing image.
-         */
-        else if (isImageRemoved) {
-          imagePayload = undefined;
-        }
-
         const payload = {
           ...data,
 
+          /*
+           * New image selected.
+           */
           ...(selectedMediaId
             ? {
-                image: imagePayload,
+                image: {
+                  mediaId: selectedMediaId,
+                  alt: selectedImageAlt,
+                },
               }
             : isImageRemoved
               ? {
+                  /*
+                   * Existing image explicitly removed.
+                   */
                   image: null,
                 }
               : {}),
@@ -208,7 +211,6 @@ export default function CategoryEditPageContent({ categoryId }: CategoryEditPage
          * API errors are handled globally
          * by apiToastMiddleware.
          */
-
         console.error('Failed to update category:', error);
       }
     },
@@ -302,7 +304,7 @@ export default function CategoryEditPageContent({ categoryId }: CategoryEditPage
       {isPickerOpen && (
         <MediaPickerModal
           open
-          mediaItems={mediaItems}
+          mediaItems={mediaImages}
           selectedMediaIds={
             selectedMediaId
               ? [selectedMediaId]
@@ -310,7 +312,8 @@ export default function CategoryEditPageContent({ categoryId }: CategoryEditPage
                 ? [category.image.mediaId]
                 : []
           }
-          isLoading={isMediaLoading}
+          singleSelect
+          isLoading={isMediaFoldersLoading || isMediaLoading || !isMediaReady}
           title="Select category image"
           description="Choose one image from the Category Media Library."
           emptyTitle="No category images available"

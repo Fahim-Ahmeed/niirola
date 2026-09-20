@@ -6,6 +6,7 @@ import { ImagePlus, Star, Trash2 } from 'lucide-react';
 
 import MediaPickerModal from '../../../media/components/MediaPickerModal';
 import useMedia from '../../../media/hooks/useMedia';
+import useMediaFolders from '../../../media/hooks/useMediaFolders';
 
 import type { ProductVariantFormValue } from '../types/product-variant.types';
 
@@ -22,11 +23,49 @@ export default function VariantImageSelector({
 }: VariantImageSelectorProps) {
   const [isPickerOpen, setIsPickerOpen] = useState(false);
 
-  const { mediaItems, isLoading } = useMedia('niirola/product-variants');
+  /*
+   * ============================================================
+   * MEDIA FOLDER
+   * ============================================================
+   */
+
+  const { folders: mediaFolders, isLoading: isMediaFoldersLoading } = useMediaFolders();
+
+  const variantMediaFolder = mediaFolders.find(
+    (folder) => folder.slug === 'product-variants' && folder.isActive,
+  );
+
+  /*
+   * ============================================================
+   * MEDIA LIBRARY
+   * ============================================================
+   */
+
+  const { mediaItems, isLoading: isMediaLoading } = useMedia(variantMediaFolder);
+
+  const isLoading = isMediaFoldersLoading || isMediaLoading;
+
+  /*
+   * ============================================================
+   * MEDIA LOOKUP
+   * ============================================================
+   */
 
   const selectedIds = value.map((image) => image.mediaId);
 
   const mediaMap = new Map(mediaItems.map((media) => [media._id, media]));
+
+  /*
+   * ============================================================
+   * NORMALIZE IMAGES
+   * ============================================================
+   *
+   * Guarantees:
+   *
+   * - sortOrder is sequential
+   * - exactly one image is primary when images exist
+   * - preferred primary is preserved when possible
+   */
 
   const normalizeImages = (
     images: ProductVariantFormValue['images'],
@@ -48,41 +87,77 @@ export default function VariantImageSelector({
     }));
   };
 
+  /*
+   * ============================================================
+   * MEDIA PICKER CONFIRM
+   * ============================================================
+   */
+
   const handlePickerConfirm = (mediaIds: string[]) => {
     if (disabled) {
       return;
     }
 
+    /*
+     * Preserve existing image metadata.
+     */
     const currentMap = new Map(value.map((image) => [image.mediaId, image]));
 
     const nextImages: ProductVariantFormValue['images'] = [];
 
     mediaIds.forEach((mediaId) => {
       const existing = currentMap.get(mediaId);
-      const media = mediaMap.get(mediaId);
 
+      /*
+       * Existing image:
+       * preserve its current form state.
+       */
       if (existing) {
         nextImages.push(existing);
         return;
       }
 
+      const media = mediaMap.get(mediaId);
+
+      /*
+       * Media may no longer exist in the
+       * currently loaded page.
+       */
       if (!media) {
         return;
       }
 
+      /*
+       * New image:
+       * keep media metadata as frontend
+       * preview/hydration snapshot.
+       */
       nextImages.push({
         mediaId: media._id,
+        url: media.secureUrl,
+        publicId: media.publicId,
         alt: media.altText || undefined,
         isPrimary: false,
         sortOrder: nextImages.length,
       });
     });
 
+    /*
+     * Preserve the existing primary image
+     * when it remains selected.
+     */
     const currentPrimaryId = value.find((image) => image.isPrimary)?.mediaId;
 
     onChange(normalizeImages(nextImages, currentPrimaryId));
+
     setIsPickerOpen(false);
   };
+
+  /*
+   * ============================================================
+   * REMOVE IMAGE
+   * ============================================================
+   */
 
   const handleRemoveImage = (mediaId: string) => {
     if (disabled) {
@@ -100,6 +175,12 @@ export default function VariantImageSelector({
     onChange(normalizeImages(remaining, nextPrimaryId));
   };
 
+  /*
+   * ============================================================
+   * SET PRIMARY
+   * ============================================================
+   */
+
   const handleSetPrimary = (mediaId: string) => {
     if (disabled) {
       return;
@@ -107,6 +188,12 @@ export default function VariantImageSelector({
 
     onChange(normalizeImages(value, mediaId));
   };
+
+  /*
+   * ============================================================
+   * ALT TEXT
+   * ============================================================
+   */
 
   const handleAltChange = (mediaId: string, alt: string) => {
     if (disabled) {
@@ -124,6 +211,12 @@ export default function VariantImageSelector({
       ),
     );
   };
+
+  /*
+   * ============================================================
+   * RENDER
+   * ============================================================
+   */
 
   return (
     <>
@@ -149,7 +242,7 @@ export default function VariantImageSelector({
         <div className="mt-4 flex items-center justify-between gap-3 rounded-xl border border-[#E1E7E2] bg-white p-3">
           <div className="flex min-w-0 items-center gap-3">
             <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#E8F1EC]">
-              <ImagePlus size={16} className="text-[#1F5C45]" />
+              <ImagePlus size={16} className="text-[#1F5C45]" aria-hidden="true" />
             </div>
 
             <div className="min-w-0">
@@ -164,10 +257,10 @@ export default function VariantImageSelector({
           <button
             type="button"
             onClick={() => setIsPickerOpen(true)}
-            disabled={disabled}
+            disabled={disabled || isLoading || !variantMediaFolder}
             className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg bg-[#1F5C45] px-3 text-xs font-semibold text-white transition hover:bg-[#164536] disabled:cursor-not-allowed disabled:opacity-50"
           >
-            <ImagePlus size={14} />
+            <ImagePlus size={14} aria-hidden="true" />
             Select images
           </button>
         </div>
@@ -176,7 +269,7 @@ export default function VariantImageSelector({
 
         {value.length === 0 ? (
           <div className="mt-3 rounded-xl border border-dashed border-[#D7E0DA] bg-white px-4 py-7 text-center">
-            <ImagePlus size={22} className="mx-auto text-[#9AA69F]" />
+            <ImagePlus size={22} className="mx-auto text-[#9AA69F]" aria-hidden="true" />
 
             <p className="mt-2 text-xs font-medium text-[#52645A]">No variant images selected</p>
 
@@ -191,6 +284,15 @@ export default function VariantImageSelector({
             {value.map((image, index) => {
               const media = mediaMap.get(image.mediaId);
 
+              /*
+               * Prefer the live Media Library
+               * URL, then fall back to the
+               * stored image snapshot.
+               */
+              const imageUrl = media?.secureUrl ?? image.url;
+
+              const imageAlt = image.alt || media?.altText || 'Variant image';
+
               return (
                 <div
                   key={image.mediaId}
@@ -199,10 +301,10 @@ export default function VariantImageSelector({
                   {/* IMAGE */}
 
                   <div className="relative aspect-square bg-[#E8F1EC]">
-                    {media?.secureUrl ? (
+                    {imageUrl ? (
                       <Image
-                        src={media.secureUrl}
-                        alt={image.alt || media.altText || 'Variant image'}
+                        src={imageUrl}
+                        alt={imageAlt}
                         fill
                         sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 220px"
                         className="object-cover"
@@ -213,12 +315,16 @@ export default function VariantImageSelector({
                       </div>
                     )}
 
+                    {/* PRIMARY */}
+
                     {image.isPrimary && (
                       <span className="absolute left-2 top-2 inline-flex items-center gap-1 rounded-full bg-[#C5A46D] px-2 py-1 text-[10px] font-bold text-white shadow-sm">
-                        <Star size={10} fill="currentColor" />
+                        <Star size={10} fill="currentColor" aria-hidden="true" />
                         Primary
                       </span>
                     )}
+
+                    {/* REMOVE */}
 
                     <button
                       type="button"
@@ -227,7 +333,7 @@ export default function VariantImageSelector({
                       aria-label={`Remove variant image ${index + 1}`}
                       className="absolute right-2 top-2 rounded-lg bg-white/95 p-1.5 text-[#B9827D] shadow-sm transition hover:bg-[#F6E9E7] disabled:cursor-not-allowed disabled:opacity-50"
                     >
-                      <Trash2 size={14} />
+                      <Trash2 size={14} aria-hidden="true" />
                     </button>
                   </div>
 
@@ -254,6 +360,8 @@ export default function VariantImageSelector({
                       />
                     </div>
 
+                    {/* SET PRIMARY */}
+
                     {!image.isPrimary && (
                       <button
                         type="button"
@@ -261,7 +369,7 @@ export default function VariantImageSelector({
                         disabled={disabled}
                         className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#1F5C45] transition hover:text-[#164536] disabled:cursor-not-allowed disabled:opacity-50"
                       >
-                        <Star size={12} />
+                        <Star size={12} aria-hidden="true" />
                         Set as primary
                       </button>
                     )}
@@ -278,6 +386,8 @@ export default function VariantImageSelector({
           </p>
         )}
       </div>
+
+      {/* MEDIA PICKER */}
 
       {isPickerOpen && (
         <MediaPickerModal

@@ -3,7 +3,7 @@ import { Types, startSession } from 'mongoose';
 import { Brand, Category, Product, ProductVariant } from '../models';
 
 import { Media } from '../models/media.model';
-
+import { getSystemMediaFolderBySlug } from './media-folder.service';
 import {
   publishProductValidator,
   type CreateProductDraftInput,
@@ -11,9 +11,6 @@ import {
   type UpdateProductDraftInput,
   type UpdateProductInput,
 } from '../validators/product.validators';
-
-const PRODUCT_MEDIA_FOLDER = 'niirola/products' as const;
-const VARIANT_MEDIA_FOLDER = 'niirola/product-variants' as const;
 
 /*
  * ============================================================
@@ -77,21 +74,31 @@ const resolveProductImages = async (images: ProductImageInput) => {
   }
 
   /*
-   * Resolve only product images from the
-   * correct Media Library folder.
+   * Resolve the protected Products system folder.
+   *
+   * IMPORTANT:
+   * Product media can only come from the Products system folder.
+   * Custom Media Library folders are intentionally not accepted.
+   */
+  const productMediaFolder = await getSystemMediaFolderBySlug('products');
+
+  /*
+   * Resolve only product images from the correct
+   * Media Library system folder.
    */
   const mediaItems = await Media.find({
     _id: {
       $in: uniqueMediaIds,
     },
-    folder: PRODUCT_MEDIA_FOLDER,
+    folder: productMediaFolder._id,
     resourceType: 'image',
   })
     .select('_id publicId secureUrl resourceType format width height bytes folder altText')
     .lean();
 
   /*
-   * Every requested mediaId must exist.
+   * Every requested mediaId must exist and belong
+   * to the Products system folder.
    */
   if (mediaItems.length !== uniqueMediaIds.length) {
     throw new Error('MEDIA_NOT_ALLOWED_FOR_PRODUCT');
@@ -161,14 +168,19 @@ const resolveVariantImages = async (images: VariantImageInput) => {
   }
 
   /*
-   * Resolve only variant images from
-   * the correct Media Library folder.
+   * Resolve the protected Product Variants system folder.
+   */
+  const variantMediaFolder = await getSystemMediaFolderBySlug('product-variants');
+
+  /*
+   * Resolve only variant images from the correct
+   * Media Library system folder.
    */
   const mediaItems = await Media.find({
     _id: {
       $in: uniqueMediaIds,
     },
-    folder: VARIANT_MEDIA_FOLDER,
+    folder: variantMediaFolder._id,
     resourceType: 'image',
   })
     .select('_id publicId secureUrl resourceType format width height bytes folder altText')

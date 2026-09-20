@@ -1,45 +1,53 @@
 'use client';
 
+import { useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 
 import useMedia from '@/features/admin/media/hooks/useMedia';
+import useMediaFolders from '@/features/admin/media/hooks/useMediaFolders';
 
 import { useCreateBrandMutation } from '../api/brandApi';
 import type { CreateBrandPayload } from '../types/brand.types';
 
 import BrandForm from './BrandForm';
 
-const BRAND_MEDIA_FOLDER = 'niirola/brands';
-
 export default function BrandCreatePageContent() {
   const router = useRouter();
 
-  const { mediaItems, isLoading: isMediaLoading } = useMedia();
+  // ============================================================
+  // MEDIA FOLDERS
+  // ============================================================
 
-  const [createBrand, createState] = useCreateBrandMutation();
+  const { folders: mediaFolders, isLoading: isMediaFoldersLoading } = useMediaFolders();
 
-  /*
-   * ============================================================
-   * BRAND MEDIA
-   * ============================================================
-   *
-   * Only media from `niirola/brands` should be available
-   * inside the Brand logo picker.
-   *
-   * The filter is initialized during render-safe component
-   * lifecycle without copying query data into local state.
-   */
-
-  const brandMediaItems = mediaItems.filter(
-    (media) => media.folder === BRAND_MEDIA_FOLDER && media.resourceType === 'image',
+  const brandMediaFolder = useMemo(
+    () => mediaFolders.find((folder) => folder.slug === 'brands' && folder.isActive),
+    [mediaFolders],
   );
 
-  /*
-   * ============================================================
-   * CREATE BRAND
-   * ============================================================
-   */
+  // ============================================================
+  // BRAND MEDIA
+  // ============================================================
+
+  const { mediaItems, isLoading: isMediaLoading } = useMedia(brandMediaFolder);
+
+  const brandMediaItems = useMemo(
+    () =>
+      mediaItems.filter(
+        (media) =>
+          media.resourceType === 'image' && media.folder?.cloudinaryPath === 'niirola/brands',
+      ),
+    [mediaItems],
+  );
+
+  const isMediaReady = !isMediaFoldersLoading && !!brandMediaFolder;
+
+  // ============================================================
+  // CREATE BRAND
+  // ============================================================
+
+  const [createBrand, createState] = useCreateBrandMutation();
 
   const handleSubmit = async (data: CreateBrandPayload) => {
     try {
@@ -53,27 +61,23 @@ export default function BrandCreatePageContent() {
     }
   };
 
-  /*
-   * ============================================================
-   * CANCEL
-   * ============================================================
-   */
+  // ============================================================
+  // CANCEL
+  // ============================================================
 
   const handleCancel = () => {
     router.push('/brands');
   };
 
-  /*
-   * ============================================================
-   * RENDER
-   * ============================================================
-   */
+  // ============================================================
+  // RENDER
+  // ============================================================
 
   return (
     <BrandForm
       mode="create"
       mediaItems={brandMediaItems}
-      isMediaLoading={isMediaLoading}
+      isMediaLoading={isMediaFoldersLoading || isMediaLoading || !isMediaReady}
       isSubmitting={createState.isLoading}
       onSubmit={handleSubmit}
       onCancel={handleCancel}

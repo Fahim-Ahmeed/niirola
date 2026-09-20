@@ -1,124 +1,167 @@
 'use client';
 
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 
 import {
   useDeleteMediaMutation,
   useGetMediaQuery,
+  useMoveMediaMutation,
   useUpdateMediaMutation,
   useUploadMediaMutation,
 } from '../api/media.api';
 
-import type { MediaFolder, UpdateMediaPayload } from '../types/media.types';
+import type {
+  MediaFolder,
+  MediaSortOption,
+  MediaUsageFilter,
+  MediaViewMode,
+  UpdateMediaPayload,
+} from '../types/media.types';
 
 const DEFAULT_PAGE = 1;
 const DEFAULT_LIMIT = 20;
+const DEFAULT_USAGE: MediaUsageFilter = 'all';
+const DEFAULT_SORT: MediaSortOption = 'newest';
+
+const DEFAULT_VIEW_MODE: MediaViewMode = 'grid';
+
+const VIEW_MODE_STORAGE_KEY = 'niirola-admin-media-view-mode';
+
+const isValidViewMode = (value: string | null): value is MediaViewMode => {
+  return value === 'grid' || value === 'compact' || value === 'list';
+};
+
+const getInitialViewMode = (): MediaViewMode => {
+  if (typeof window === 'undefined') {
+    return DEFAULT_VIEW_MODE;
+  }
+
+  const storedViewMode = window.localStorage.getItem(VIEW_MODE_STORAGE_KEY);
+
+  return isValidViewMode(storedViewMode) ? storedViewMode : DEFAULT_VIEW_MODE;
+};
 
 export default function useMedia(initialFolder?: MediaFolder) {
   const [page, setPage] = useState(DEFAULT_PAGE);
   const [limit] = useState(DEFAULT_LIMIT);
 
-  const [folder, setFolder] = useState<MediaFolder | undefined>(initialFolder);
+  const [folder, setFolderState] = useState<MediaFolder | undefined>(initialFolder);
+
+  const [search, setSearchState] = useState('');
+  const [usage, setUsageState] = useState<MediaUsageFilter>(DEFAULT_USAGE);
+
+  const [sort, setSortState] = useState<MediaSortOption>(DEFAULT_SORT);
+
+  const [viewMode, setViewModeState] = useState<MediaViewMode>(getInitialViewMode);
 
   const mediaQuery = useGetMediaQuery({
     page,
     limit,
-    folder,
+    ...(folder?.id ? { folderId: folder.id } : {}),
+    ...(search.trim() ? { search: search.trim() } : {}),
+    usage,
+    sort,
   });
 
-  // বাকি code exactly same থাকবে
-
   const [uploadMedia, uploadState] = useUploadMediaMutation();
+
   const [updateMedia, updateState] = useUpdateMediaMutation();
+
+  const [moveMedia, moveState] = useMoveMediaMutation();
+
   const [deleteMedia, deleteState] = useDeleteMediaMutation();
 
-  /*
-   * ============================================================
-   * FOLDER FILTER
-   * ============================================================
-   */
-
-  const handleFolderChange = (nextFolder?: MediaFolder) => {
-    setFolder(nextFolder);
+  const setFolder = useCallback((nextFolder?: MediaFolder) => {
+    setFolderState(nextFolder);
     setPage(DEFAULT_PAGE);
-  };
+  }, []);
 
-  /*
-   * ============================================================
-   * PAGINATION
-   * ============================================================
-   */
+  const setSearch = useCallback((value: string) => {
+    setSearchState(value);
+    setPage(DEFAULT_PAGE);
+  }, []);
 
-  const goToPage = (nextPage: number) => {
-    const totalPages = mediaQuery.data?.pagination.totalPages ?? 1;
+  const setUsage = useCallback((value: MediaUsageFilter) => {
+    setUsageState(value);
+    setPage(DEFAULT_PAGE);
+  }, []);
 
-    const safePage = Math.min(Math.max(nextPage, 1), Math.max(totalPages, 1));
+  const setSort = useCallback((value: MediaSortOption) => {
+    setSortState(value);
+    setPage(DEFAULT_PAGE);
+  }, []);
 
-    setPage(safePage);
-  };
+  const setViewMode = useCallback((value: MediaViewMode) => {
+    /*
+     * "preview" is intentionally not persisted because
+     * preview is a modal behavior, not a gallery layout.
+     */
+    if (!isValidViewMode(value)) {
+      return;
+    }
 
-  const nextPage = () => {
+    setViewModeState(value);
+
+    if (typeof window !== 'undefined') {
+      window.localStorage.setItem(VIEW_MODE_STORAGE_KEY, value);
+    }
+  }, []);
+
+  const goToPage = useCallback(
+    (nextPage: number) => {
+      const totalPages = mediaQuery.data?.pagination.totalPages ?? 1;
+
+      const safePage = Math.min(Math.max(nextPage, 1), Math.max(totalPages, 1));
+
+      setPage(safePage);
+    },
+    [mediaQuery.data?.pagination.totalPages],
+  );
+
+  const nextPage = useCallback(() => {
     const totalPages = mediaQuery.data?.pagination.totalPages ?? 1;
 
     if (page < totalPages) {
       setPage((current) => current + 1);
     }
-  };
+  }, [page, mediaQuery.data?.pagination.totalPages]);
 
-  const previousPage = () => {
+  const previousPage = useCallback(() => {
     if (page > 1) {
       setPage((current) => current - 1);
     }
-  };
+  }, [page]);
 
-  /*
-   * ============================================================
-   * UPLOAD
-   * ============================================================
-   */
+  const handleUpload = useCallback(
+    async (formData: FormData) => uploadMedia(formData).unwrap(),
+    [uploadMedia],
+  );
 
-  const handleUpload = async (formData: FormData) => {
-    return uploadMedia(formData).unwrap();
-  };
+  const handleUpdate = useCallback(
+    async (id: string, data: UpdateMediaPayload) => updateMedia({ id, data }).unwrap(),
+    [updateMedia],
+  );
 
-  /*
-   * ============================================================
-   * UPDATE
-   * ============================================================
-   */
+  const handleMove = useCallback(
+    async (id: string, folderId: string) =>
+      moveMedia({
+        id,
+        data: { folderId },
+      }).unwrap(),
+    [moveMedia],
+  );
 
-  const handleUpdate = async (id: string, data: UpdateMediaPayload) => {
-    return updateMedia({
-      id,
-      data,
-    }).unwrap();
-  };
+  const handleDelete = useCallback(async (id: string) => deleteMedia(id).unwrap(), [deleteMedia]);
 
-  /*
-   * ============================================================
-   * DELETE
-   * ============================================================
-   */
-
-  const handleDelete = async (id: string) => {
-    return deleteMedia(id).unwrap();
-  };
-
-  /*
-   * ============================================================
-   * RESET FILTERS
-   * ============================================================
-   */
-
-  const resetFilters = () => {
-    setFolder(undefined);
+  const resetFilters = useCallback(() => {
+    setFolderState(undefined);
+    setSearchState('');
+    setUsageState(DEFAULT_USAGE);
+    setSortState(DEFAULT_SORT);
     setPage(DEFAULT_PAGE);
-  };
+  }, []);
 
   return {
-    /*
-     * Data
-     */
     mediaItems: mediaQuery.data?.items ?? [],
 
     pagination: mediaQuery.data?.pagination ?? {
@@ -128,52 +171,47 @@ export default function useMedia(initialFolder?: MediaFolder) {
       totalPages: 0,
     },
 
-    /*
-     * Filters
-     */
     folder,
-    setFolder: handleFolderChange,
+    setFolder,
 
-    /*
-     * Pagination
-     */
+    search,
+    setSearch,
+
+    usage,
+    setUsage,
+
+    sort,
+    setSort,
+
+    viewMode,
+    setViewMode,
+
     page,
     goToPage,
     nextPage,
     previousPage,
 
-    /*
-     * Query state
-     */
     isLoading: mediaQuery.isLoading,
     isFetching: mediaQuery.isFetching,
     error: mediaQuery.error,
     refetch: mediaQuery.refetch,
 
-    /*
-     * Upload
-     */
     uploadMedia: handleUpload,
     isUploading: uploadState.isLoading,
     uploadError: uploadState.error,
 
-    /*
-     * Update
-     */
     updateMedia: handleUpdate,
     isUpdating: updateState.isLoading,
     updateError: updateState.error,
 
-    /*
-     * Delete
-     */
+    moveMedia: handleMove,
+    isMoving: moveState.isLoading,
+    moveError: moveState.error,
+
     deleteMedia: handleDelete,
     isDeleting: deleteState.isLoading,
     deleteError: deleteState.error,
 
-    /*
-     * Utilities
-     */
     resetFilters,
   };
 }

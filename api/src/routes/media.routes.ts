@@ -4,6 +4,8 @@ import {
   deleteMediaController,
   getMediaByIdController,
   getMediaController,
+  getMediaUsageController,
+  moveMediaController,
   updateMediaController,
   uploadMediaController,
 } from '../controllers/media.controller';
@@ -12,34 +14,30 @@ import { adminAuthMiddleware } from '../middlewares/admin-auth.middleware';
 import { uploadImage } from '../middlewares/upload.middleware';
 import { validate } from '../middlewares/validate.middleware';
 
-import { updateMediaValidator, uploadMediaValidator } from '../validators/media.validators';
+import {
+  getMediaQueryValidator,
+  mediaIdParamValidator,
+  moveMediaValidator,
+  updateMediaValidator,
+  uploadMediaValidator,
+} from '../validators/media.validators';
 
 const router = Router();
 
 /*
  * ============================================================
- * MEDIA LIBRARY
+ * GET MEDIA
  * ============================================================
  */
 
-/**
- * GET /media
- *
- * Admin:
- * - List media
- * - Pagination
- * - Filter by folder
- */
-router.get('/', adminAuthMiddleware, getMediaController);
+router.get('/', adminAuthMiddleware, validate(getMediaQueryValidator, 'query'), getMediaController);
 
-/**
- * POST /media/upload
- *
- * Admin:
- * - Upload image
- * - Store asset in Cloudinary
- * - Create Media Library record
+/*
+ * ============================================================
+ * UPLOAD MEDIA
+ * ============================================================
  */
+
 router.post(
   '/upload',
   adminAuthMiddleware,
@@ -48,31 +46,74 @@ router.post(
   uploadMediaController,
 );
 
-/**
- * GET /media/:id
- *
- * Admin:
- * - Get single media asset
+/*
+ * ============================================================
+ * MOVE MEDIA
+ * ============================================================
  */
-router.get('/:id', adminAuthMiddleware, getMediaByIdController);
 
-/**
- * PATCH /media/:id
- *
- * Admin:
- * - Update media metadata
- * - Currently altText
- */
-router.patch('/:id', adminAuthMiddleware, validate(updateMediaValidator), updateMediaController);
+router.patch(
+  '/:id/folder',
+  adminAuthMiddleware,
+  validate(mediaIdParamValidator, 'params'),
+  validate(moveMediaValidator),
+  moveMediaController,
+);
 
-/**
- * DELETE /media/:id
+/*
+ * ============================================================
+ * GET MEDIA USAGE
+ * ============================================================
  *
- * Admin:
- * - Delete media only when not used
- * - Removes Cloudinary asset
- * - Removes Media Library record
+ * IMPORTANT:
+ * This route must come before /:id.
  */
-router.delete('/:id', adminAuthMiddleware, deleteMediaController);
+
+router.get(
+  '/:id/usage',
+  adminAuthMiddleware,
+  validate(mediaIdParamValidator, 'params'),
+  getMediaUsageController,
+);
+
+/*
+ * ============================================================
+ * GET MEDIA BY ID
+ * ============================================================
+ */
+
+router.get(
+  '/:id',
+  adminAuthMiddleware,
+  validate(mediaIdParamValidator, 'params'),
+  getMediaByIdController,
+);
+
+/*
+ * ============================================================
+ * UPDATE MEDIA
+ * ============================================================
+ */
+
+router.patch(
+  '/:id',
+  adminAuthMiddleware,
+  validate(mediaIdParamValidator, 'params'),
+  validate(updateMediaValidator),
+  updateMediaController,
+);
+
+/*
+ * ============================================================
+ * DELETE MEDIA
+ * ============================================================
+ */
+
+router.delete(
+  '/:id',
+  adminAuthMiddleware,
+  validate(mediaIdParamValidator, 'params'),
+  deleteMediaController,
+);
 
 export default router;

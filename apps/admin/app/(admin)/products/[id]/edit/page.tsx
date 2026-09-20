@@ -3,9 +3,11 @@
 import { ArrowLeft } from 'lucide-react';
 import { useParams, useRouter } from 'next/navigation';
 import { toast } from 'sonner';
+
 import ProductVariantSection from '@/features/admin/products/components/ProductVariantSection';
 import ProductForm from '@/features/admin/products/components/ProductForm';
 import ProductLoadingState from '@/features/admin/products/components/ProductLoadingState';
+
 import useProduct from '@/features/admin/products/hooks/useProduct';
 
 import {
@@ -17,12 +19,16 @@ import {
 
 import { useBrands } from '@/features/admin/brands/hooks/useBrands';
 import { useCategories } from '@/features/admin/categories/hooks/useCategories';
+
 import useMedia from '@/features/admin/media/hooks/useMedia';
+import useMediaFolders from '@/features/admin/media/hooks/useMediaFolders';
 
 import type { ProductImageSelection } from '@/features/admin/products/components/ProductImageSelector';
 
 function getEntityId(value: unknown): string {
-  if (!value) return '';
+  if (!value) {
+    return '';
+  }
 
   if (typeof value === 'string') {
     return value;
@@ -43,6 +49,12 @@ export default function ProductEditPage() {
 
   const productId = params.id;
 
+  /*
+   * ============================================================
+   * PRODUCT
+   * ============================================================
+   */
+
   const {
     product,
     isLoading: isProductLoading,
@@ -50,17 +62,68 @@ export default function ProductEditPage() {
     refetch,
   } = useProduct(productId);
 
+  /*
+   * ============================================================
+   * BRAND / CATEGORY
+   * ============================================================
+   */
+
   const { brands, isLoading: isBrandsLoading } = useBrands();
 
   const { categories, isLoading: isCategoriesLoading } = useCategories();
 
-  const { mediaItems, isLoading: isMediaLoading } = useMedia('niirola/products');
+  /*
+   * ============================================================
+   * MEDIA FOLDERS
+   * ============================================================
+   */
+
+  const { folders: mediaFolders, isLoading: isMediaFoldersLoading } = useMediaFolders();
+
+  const productMediaFolder = mediaFolders.find(
+    (folder) => folder.slug === 'products' && folder.isActive,
+  );
+
+  /*
+   * ============================================================
+   * MEDIA
+   * ============================================================
+   *
+   * Only fetch product-folder media when the folder has been
+   * resolved. This keeps the query disabled until we have the
+   * correct folder ID.
+   */
+
+  const { mediaItems, isLoading: isMediaLoading } = useMedia(productMediaFolder);
+
+  /*
+   * ============================================================
+   * PRODUCT MUTATIONS
+   * ============================================================
+   */
 
   const [updateProduct, { isLoading: isUpdating }] = useUpdateProductMutation();
 
   const [updateProductDraft, { isLoading: isUpdatingDraft }] = useUpdateProductDraftMutation();
 
-  const isLoading = isProductLoading || isBrandsLoading || isCategoriesLoading || isMediaLoading;
+  /*
+   * ============================================================
+   * LOADING
+   * ============================================================
+   */
+
+  const isLoading =
+    isProductLoading ||
+    isBrandsLoading ||
+    isCategoriesLoading ||
+    isMediaFoldersLoading ||
+    (Boolean(productMediaFolder) && isMediaLoading);
+
+  /*
+   * ============================================================
+   * PRODUCT LOADING ERROR
+   * ============================================================
+   */
 
   if (isLoading) {
     return (
@@ -70,7 +133,7 @@ export default function ProductEditPage() {
           onClick={() => router.push(`/products/${productId}`)}
           className="inline-flex items-center gap-2 text-sm font-medium text-[#1F5C45] hover:text-[#164536]"
         >
-          <ArrowLeft size={16} />
+          <ArrowLeft size={16} aria-hidden="true" />
           Back to Product
         </button>
 
@@ -78,6 +141,12 @@ export default function ProductEditPage() {
       </main>
     );
   }
+
+  /*
+   * ============================================================
+   * PRODUCT ERROR / NOT FOUND
+   * ============================================================
+   */
 
   if (isProductError || !product) {
     return (
@@ -87,7 +156,7 @@ export default function ProductEditPage() {
           onClick={() => router.push('/products')}
           className="inline-flex items-center gap-2 text-sm font-medium text-[#1F5C45] hover:text-[#164536]"
         >
-          <ArrowLeft size={16} />
+          <ArrowLeft size={16} aria-hidden="true" />
           Back to Products
         </button>
 
@@ -120,27 +189,70 @@ export default function ProductEditPage() {
     );
   }
 
+  /*
+   * ============================================================
+   * PRODUCT STATE
+   * ============================================================
+   */
+
   const isDraft = product.status === 'draft';
+
+  /*
+   * ============================================================
+   * EXISTING PRODUCT IMAGES
+   * ============================================================
+   *
+   * IMPORTANT:
+   *
+   * ProductImage already contains:
+   * - mediaId
+   * - url
+   * - publicId
+   * - alt
+   * - isPrimary
+   * - sortOrder
+   *
+   * We intentionally preserve the image selection structure
+   * required by ProductImageSelector.
+   */
 
   const initialImages: ProductImageSelection[] =
     product.images?.map((image) => ({
       mediaId: image.mediaId,
+      url: image.url,
+      publicId: image.publicId,
       alt: image.alt,
       isPrimary: image.isPrimary,
       sortOrder: image.sortOrder,
     })) ?? [];
 
+  /*
+   * ============================================================
+   * FORM INITIAL DATA
+   * ============================================================
+   */
+
   const initialData = {
     name: product.name ?? '',
+
     slug: product.slug ?? '',
+
     shortDescription: product.shortDescription ?? '',
+
     description: product.description ?? '',
+
     brand: getEntityId(product.brand),
+
     category: getEntityId(product.category),
+
     status: product.status,
+
     condition: product.condition ?? 'new',
+
     videoUrl: product.videoUrl ?? '',
+
     images: initialImages,
+
     attributes:
       product.attributes && typeof product.attributes === 'object'
         ? Object.fromEntries(
@@ -151,7 +263,7 @@ export default function ProductEditPage() {
 
   /*
    * ============================================================
-   * UPDATE ACTIVE / INACTIVE PRODUCT
+   * UPDATE PRODUCT
    * ============================================================
    */
 
@@ -168,7 +280,7 @@ export default function ProductEditPage() {
 
   /*
    * ============================================================
-   * UPDATE DATABASE DRAFT
+   * UPDATE DRAFT
    * ============================================================
    */
 
@@ -185,6 +297,12 @@ export default function ProductEditPage() {
 
   const isSubmitting = isUpdating || isUpdatingDraft;
 
+  /*
+   * ============================================================
+   * RENDER
+   * ============================================================
+   */
+
   return (
     <main className="space-y-6">
       <div>
@@ -193,7 +311,7 @@ export default function ProductEditPage() {
           onClick={() => router.push(`/products/${productId}`)}
           className="inline-flex items-center gap-2 text-sm font-medium text-[#1F5C45] hover:text-[#164536]"
         >
-          <ArrowLeft size={16} />
+          <ArrowLeft size={16} aria-hidden="true" />
           Back to Product
         </button>
       </div>
@@ -224,6 +342,7 @@ export default function ProductEditPage() {
         onSaveDraft={isDraft ? handleUpdateDraft : undefined}
         onCancel={() => router.push(`/products/${productId}`)}
       />
+
       {!isDraft && <ProductVariantSection productId={productId} />}
     </main>
   );

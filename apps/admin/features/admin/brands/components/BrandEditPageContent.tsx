@@ -1,9 +1,11 @@
 'use client';
 
+import { useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 
 import useMedia from '@/features/admin/media/hooks/useMedia';
+import useMediaFolders from '@/features/admin/media/hooks/useMediaFolders';
 
 import { useBrand } from '../hooks/useBrand';
 import type { UpdateBrandPayload } from '../types/brand.types';
@@ -17,6 +19,10 @@ interface BrandEditPageContentProps {
 export default function BrandEditPageContent({ brandId }: BrandEditPageContentProps) {
   const router = useRouter();
 
+  // ============================================================
+  // BRAND
+  // ============================================================
+
   const {
     brand,
     isLoading: isBrandLoading,
@@ -27,15 +33,35 @@ export default function BrandEditPageContent({ brandId }: BrandEditPageContentPr
     isUpdating,
   } = useBrand(brandId);
 
-  const { mediaItems, isLoading: isMediaLoading } = useMedia('niirola/brands');
+  // ============================================================
+  // MEDIA FOLDERS
+  // ============================================================
 
-  const brandMediaItems = mediaItems.filter((media) => media.resourceType === 'image');
+  const { folders: mediaFolders, isLoading: isMediaFoldersLoading } = useMediaFolders();
 
-  /*
-   * ============================================================s
-   * LOADING
-   * ============================================================
-   */
+  const brandMediaFolder = useMemo(
+    () => mediaFolders.find((folder) => folder.slug === 'brands' && folder.isActive),
+    [mediaFolders],
+  );
+
+  // ============================================================
+  // BRAND MEDIA
+  // ============================================================
+
+  const { mediaItems, isLoading: isMediaLoading } = useMedia(brandMediaFolder);
+
+  const brandMediaItems = useMemo(
+    () =>
+      mediaItems.filter(
+        (media) =>
+          media.resourceType === 'image' && media.folder?.cloudinaryPath === 'niirola/brands',
+      ),
+    [mediaItems],
+  );
+
+  // ============================================================
+  // LOADING
+  // ============================================================
 
   if (isBrandLoading) {
     return (
@@ -47,11 +73,9 @@ export default function BrandEditPageContent({ brandId }: BrandEditPageContentPr
     );
   }
 
-  /*
-   * ============================================================
-   * ERROR
-   * ============================================================
-   */
+  // ============================================================
+  // ERROR
+  // ============================================================
 
   if (isBrandError || !brand) {
     return (
@@ -73,11 +97,9 @@ export default function BrandEditPageContent({ brandId }: BrandEditPageContentPr
     );
   }
 
-  /*
-   * ============================================================
-   * UPDATE
-   * ============================================================
-   */
+  // ============================================================
+  // UPDATE
+  // ============================================================
 
   const handleSubmit = async (data: UpdateBrandPayload) => {
     try {
@@ -91,21 +113,17 @@ export default function BrandEditPageContent({ brandId }: BrandEditPageContentPr
     }
   };
 
-  /*
-   * ============================================================
-   * CANCEL
-   * ============================================================
-   */
+  // ============================================================
+  // CANCEL
+  // ============================================================
 
   const handleCancel = () => {
     router.push('/brands');
   };
 
-  /*
-   * ============================================================
-   * RENDER
-   * ============================================================
-   */
+  // ============================================================
+  // RENDER
+  // ============================================================
 
   return (
     <div className="space-y-4">
@@ -118,7 +136,7 @@ export default function BrandEditPageContent({ brandId }: BrandEditPageContentPr
         mode="edit"
         initialData={brand}
         mediaItems={brandMediaItems}
-        isMediaLoading={isMediaLoading}
+        isMediaLoading={isMediaFoldersLoading || isMediaLoading || !brandMediaFolder}
         isSubmitting={isUpdating}
         onSubmit={handleSubmit}
         onCancel={handleCancel}

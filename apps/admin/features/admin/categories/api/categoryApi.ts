@@ -1,33 +1,29 @@
 import { baseApi } from '@/store/api/baseApi';
 
 import type {
-  AdminCategoriesResponse,
   AdminCategory,
   CategoryResponse,
+  CreateCategoryPayload,
+  GetAdminCategoriesParams,
+  GetAdminCategoriesResponse,
+  UpdateCategoryPayload,
 } from '../types/category.types';
-
-export interface CreateCategoryPayload {
-  name: string;
-  slug: string;
-  description?: string;
-  image?: {
-    mediaId: string;
-    alt?: string;
-  } | null;
-  isActive?: boolean;
-}
-
-export type UpdateCategoryPayload = Partial<CreateCategoryPayload>;
 
 export const categoryApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
+    /*
+     * ============================================================
+     * PUBLIC CATEGORIES
+     * ============================================================
+     */
+
     getCategories: builder.query<AdminCategory[], void>({
       query: () => ({
         url: '/categories',
         method: 'GET',
       }),
 
-      transformResponse: (response: AdminCategoriesResponse) => response.data,
+      transformResponse: (response: { success: boolean; data: AdminCategory[] }) => response.data,
 
       providesTags: (result) =>
         result
@@ -36,6 +32,7 @@ export const categoryApi = baseApi.injectEndpoints({
                 type: 'Category' as const,
                 id: category._id,
               })),
+
               {
                 type: 'Category' as const,
                 id: 'LIST',
@@ -48,6 +45,12 @@ export const categoryApi = baseApi.injectEndpoints({
               },
             ],
     }),
+
+    /*
+     * ============================================================
+     * PUBLIC CATEGORY BY ID
+     * ============================================================
+     */
 
     getCategoryById: builder.query<AdminCategory, string>({
       query: (id) => ({
@@ -65,6 +68,79 @@ export const categoryApi = baseApi.injectEndpoints({
       ],
     }),
 
+    /*
+     * ============================================================
+     * ADMIN CATEGORIES
+     * ============================================================
+     *
+     * Supports:
+     * - pagination
+     * - search
+     * - status
+     * - totalProducts
+     * - activeProducts
+     * ============================================================
+     */
+
+    getAdminCategories: builder.query<GetAdminCategoriesResponse, GetAdminCategoriesParams | void>({
+      query: (params) => ({
+        url: '/categories/admin',
+        method: 'GET',
+        params: params ?? undefined,
+      }),
+
+      providesTags: (result) =>
+        result
+          ? [
+              ...result.data.map((category) => ({
+                type: 'Category' as const,
+                id: category._id,
+              })),
+
+              {
+                type: 'Category' as const,
+                id: 'ADMIN_LIST',
+              },
+            ]
+          : [
+              {
+                type: 'Category' as const,
+                id: 'ADMIN_LIST',
+              },
+            ],
+    }),
+
+    /*
+     * ============================================================
+     * ADMIN CATEGORY BY ID
+     * ============================================================
+     *
+     * Works for both active and inactive categories.
+     * ============================================================
+     */
+
+    getAdminCategoryById: builder.query<AdminCategory, string>({
+      query: (id) => ({
+        url: `/categories/admin/${id}`,
+        method: 'GET',
+      }),
+
+      transformResponse: (response: CategoryResponse) => response.data,
+
+      providesTags: (_result, _error, id) => [
+        {
+          type: 'Category',
+          id,
+        },
+      ],
+    }),
+
+    /*
+     * ============================================================
+     * CREATE CATEGORY
+     * ============================================================
+     */
+
     createCategory: builder.mutation<CategoryResponse, CreateCategoryPayload>({
       query: (body) => ({
         url: '/categories',
@@ -77,8 +153,19 @@ export const categoryApi = baseApi.injectEndpoints({
           type: 'Category',
           id: 'LIST',
         },
+
+        {
+          type: 'Category',
+          id: 'ADMIN_LIST',
+        },
       ],
     }),
+
+    /*
+     * ============================================================
+     * UPDATE CATEGORY
+     * ============================================================
+     */
 
     updateCategory: builder.mutation<
       CategoryResponse,
@@ -98,17 +185,29 @@ export const categoryApi = baseApi.injectEndpoints({
           type: 'Category',
           id,
         },
+
         {
           type: 'Category',
           id: 'LIST',
         },
+
+        {
+          type: 'Category',
+          id: 'ADMIN_LIST',
+        },
       ],
     }),
 
-    deleteCategory: builder.mutation<CategoryResponse, string>({
+    /*
+     * ============================================================
+     * ACTIVATE CATEGORY
+     * ============================================================
+     */
+
+    activateCategory: builder.mutation<CategoryResponse, string>({
       query: (id) => ({
-        url: `/categories/${id}`,
-        method: 'DELETE',
+        url: `/categories/${id}/activate`,
+        method: 'PATCH',
       }),
 
       invalidatesTags: (_result, _error, id) => [
@@ -116,19 +215,64 @@ export const categoryApi = baseApi.injectEndpoints({
           type: 'Category',
           id,
         },
+
         {
           type: 'Category',
           id: 'LIST',
+        },
+
+        {
+          type: 'Category',
+          id: 'ADMIN_LIST',
+        },
+      ],
+    }),
+
+    /*
+     * ============================================================
+     * DEACTIVATE CATEGORY
+     * ============================================================
+     */
+
+    deactivateCategory: builder.mutation<CategoryResponse, string>({
+      query: (id) => ({
+        url: `/categories/${id}/deactivate`,
+        method: 'PATCH',
+      }),
+
+      invalidatesTags: (_result, _error, id) => [
+        {
+          type: 'Category',
+          id,
+        },
+
+        {
+          type: 'Category',
+          id: 'LIST',
+        },
+
+        {
+          type: 'Category',
+          id: 'ADMIN_LIST',
         },
       ],
     }),
   }),
 });
 
+/*
+ * ============================================================
+ * HOOKS
+ * ============================================================
+ */
+
 export const {
   useGetCategoriesQuery,
   useGetCategoryByIdQuery,
+  useGetAdminCategoriesQuery,
+  useGetAdminCategoryByIdQuery,
   useCreateCategoryMutation,
   useUpdateCategoryMutation,
-  useDeleteCategoryMutation,
+  useActivateCategoryMutation,
+  useDeactivateCategoryMutation,
 } = categoryApi;

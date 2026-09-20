@@ -383,7 +383,8 @@ function ProductFormContent({
   const mediaImages = useMemo(
     () =>
       mediaItems.filter(
-        (media) => media.resourceType === 'image' && media.folder === 'niirola/products',
+        (media) =>
+          media.resourceType === 'image' && media.folder?.cloudinaryPath === 'niirola/products',
       ),
     [mediaItems],
   );

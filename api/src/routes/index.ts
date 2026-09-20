@@ -19,6 +19,7 @@ import orderRoutes from './order.route';
 import userRoutes from './user.route';
 import customerRoutes from './customer.routes';
 import mediaRoutes from './media.routes';
+import mediaFolderRoutes from './media-folder.routes';
 import shippingRateRoutes from './shipping-rate.route';
 import courierProviderRoutes from './courier-provider.route';
 import courierSelectionRoutes from './courier-selection.route';
@@ -63,8 +64,8 @@ router.use('/orders', orderRoutes);
 
 router.use('/courier-webhooks', courierWebhookRoutes);
 
+router.use('/media/folders', mediaFolderRoutes);
 router.use('/media', mediaRoutes);
-
 router.use('/courier-providers', courierProviderRoutes);
 
 router.use('/customers', customerRoutes);

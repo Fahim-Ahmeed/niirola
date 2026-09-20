@@ -11,7 +11,7 @@ export { Division } from './division.model';
 export { InventoryTransaction } from './inventory-transaction.model';
 
 export { Media } from './media.model';
-
+export { MediaFolder } from './media-folder.model';
 export { Brand } from './brand.model';
 
 export { Product } from './product.model';

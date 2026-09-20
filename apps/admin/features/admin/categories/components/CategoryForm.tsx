@@ -30,10 +30,19 @@ interface CategoryFormProps {
   isSubmitting?: boolean;
 
   onSubmit: (data: CategoryFormData) => void;
+
   onCancel: () => void;
+
   onOpenMediaPicker: () => void;
+
   onRemoveImage: () => void;
 }
+
+/*
+ * ============================================================
+ * SLUGIFY
+ * ============================================================
+ */
 
 const slugify = (value: string): string => {
   return value
@@ -68,8 +77,19 @@ export default function CategoryForm({
 
   const [description, setDescription] = useState(category?.description ?? '');
 
+  /*
+   * Status is only editable during creation.
+   *
+   * In edit mode, activation/deactivation must go through
+   * the dedicated activate/deactivate API endpoints so that
+   * backend business rules cannot be bypassed.
+   */
   const [isActive, setIsActive] = useState(category?.isActive ?? true);
 
+  /*
+   * Existing category slug should not automatically change
+   * when the name is edited.
+   */
   const [isSlugManuallyEdited, setIsSlugManuallyEdited] = useState(isEditMode);
 
   /*
@@ -287,37 +307,51 @@ export default function CategoryForm({
             <h2 className="text-base font-semibold text-[#164536]">Category Status</h2>
 
             <p className="mt-1 text-sm text-[#6F8075]">
-              Inactive categories will not be available to customers.
+              {isEditMode
+                ? 'Category status is managed separately to enforce product rules.'
+                : 'Inactive categories will not be available to customers.'}
             </p>
           </div>
 
-          <button
-            type="button"
-            role="switch"
-            aria-checked={isActive}
-            onClick={() => setIsActive((current) => !current)}
-            disabled={isSubmitting}
-            className={`relative h-6 w-11 shrink-0 rounded-full transition ${
-              isActive ? 'bg-[#1F5C45]' : 'bg-[#C8D1CB]'
-            } disabled:cursor-not-allowed disabled:opacity-50`}
-          >
+          {isEditMode ? (
             <span
-              className={`absolute top-1 h-4 w-4 rounded-full bg-white shadow-sm transition ${
-                isActive ? 'left-6' : 'left-1'
+              className={`inline-flex rounded-full px-3 py-1.5 text-xs font-semibold ${
+                isActive ? 'bg-[#E8F1EC] text-[#1F5C45]' : 'bg-[#F6E9E7] text-[#B9827D]'
               }`}
-            />
-          </button>
+            >
+              {isActive ? 'Active' : 'Inactive'}
+            </span>
+          ) : (
+            <button
+              type="button"
+              role="switch"
+              aria-checked={isActive}
+              onClick={() => setIsActive((current) => !current)}
+              disabled={isSubmitting}
+              className={`relative h-6 w-11 shrink-0 rounded-full transition ${
+                isActive ? 'bg-[#1F5C45]' : 'bg-[#C8D1CB]'
+              } disabled:cursor-not-allowed disabled:opacity-50`}
+            >
+              <span
+                className={`absolute top-1 h-4 w-4 rounded-full bg-white shadow-sm transition ${
+                  isActive ? 'left-6' : 'left-1'
+                }`}
+              />
+            </button>
+          )}
         </div>
 
-        <div className="mt-4">
-          <span
-            className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${
-              isActive ? 'bg-[#E8F1EC] text-[#1F5C45]' : 'bg-[#F6E9E7] text-[#B9827D]'
-            }`}
-          >
-            {isActive ? 'Active' : 'Inactive'}
-          </span>
-        </div>
+        {!isEditMode && (
+          <div className="mt-4">
+            <span
+              className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${
+                isActive ? 'bg-[#E8F1EC] text-[#1F5C45]' : 'bg-[#F6E9E7] text-[#B9827D]'
+              }`}
+            >
+              {isActive ? 'Active' : 'Inactive'}
+            </span>
+          </div>
+        )}
       </section>
 
       {/* ======================================================

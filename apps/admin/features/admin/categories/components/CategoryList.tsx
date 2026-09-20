@@ -1,194 +1,89 @@
 'use client';
 
-import Image from 'next/image';
-import { Pencil, Power } from 'lucide-react';
-
+import CategoryCard from './CategoryCard';
 import type { AdminCategory } from '../types/category.types';
 
 interface CategoryListProps {
   categories: AdminCategory[];
   isLoading?: boolean;
-  onEdit?: (category: AdminCategory) => void;
-  onDeactivate?: (category: AdminCategory) => void;
+  isMutating?: boolean;
+  isActivating?: boolean;
+  isDeactivating?: boolean;
+  onActivate: (categoryId: string) => Promise<unknown>;
+  onDeactivate: (categoryId: string) => Promise<unknown>;
 }
-
-const formatDate = (date?: string): string => {
-  if (!date) return '—';
-
-  const parsedDate = new Date(date);
-
-  if (Number.isNaN(parsedDate.getTime())) {
-    return '—';
-  }
-
-  return new Intl.DateTimeFormat('en-BD', {
-    day: '2-digit',
-    month: 'short',
-    year: 'numeric',
-  }).format(parsedDate);
-};
 
 export default function CategoryList({
   categories,
   isLoading = false,
-  onEdit,
+  isMutating = false,
+  isActivating = false,
+  isDeactivating = false,
+  onActivate,
   onDeactivate,
 }: CategoryListProps) {
   if (isLoading) {
     return (
       <section
         aria-label="Loading categories"
-        className="overflow-hidden rounded-2xl border border-[#E1E7E2] bg-white shadow-sm"
+        className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3"
       >
-        <div className="space-y-3 p-5">
-          {Array.from({ length: 6 }).map((_, index) => (
-            <div key={index} className="h-16 animate-pulse rounded-xl bg-[#F3F6F4]" />
-          ))}
-        </div>
+        {Array.from({ length: 6 }).map((_, index) => (
+          <div key={index} className="overflow-hidden rounded-xl border border-gray-200 bg-white">
+            <div className="h-40 animate-pulse bg-[#F3F6F4]" />
+
+            <div className="space-y-4 p-5">
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex-1 space-y-2">
+                  <div className="h-4 w-32 animate-pulse rounded bg-[#F3F6F4]" />
+                  <div className="h-3 w-24 animate-pulse rounded bg-[#F3F6F4]" />
+                </div>
+
+                <div className="h-6 w-16 animate-pulse rounded-full bg-[#F3F6F4]" />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div className="h-20 animate-pulse rounded-lg bg-[#F3F6F4]" />
+                <div className="h-20 animate-pulse rounded-lg bg-[#F3F6F4]" />
+              </div>
+
+              <div className="flex gap-2 border-t border-gray-100 pt-4">
+                <div className="h-9 flex-1 animate-pulse rounded-lg bg-[#F3F6F4]" />
+                <div className="h-9 flex-1 animate-pulse rounded-lg bg-[#F3F6F4]" />
+              </div>
+            </div>
+          </div>
+        ))}
       </section>
     );
   }
 
   if (categories.length === 0) {
     return (
-      <section className="rounded-2xl border border-[#E1E7E2] bg-white p-10 text-center shadow-sm">
+      <section className="rounded-xl border border-dashed border-gray-300 bg-white px-6 py-16 text-center">
         <h2 className="text-base font-semibold text-[#164536]">No categories found</h2>
 
-        <p className="mt-1 text-sm text-[#6F8075]">There are no categories available.</p>
+        <p className="mt-1 text-sm text-gray-500">
+          There are no categories matching your current filters.
+        </p>
       </section>
     );
   }
 
   return (
-    <section className="overflow-hidden rounded-2xl border border-[#E1E7E2] bg-white shadow-sm">
-      <div className="overflow-x-auto">
-        <table className="w-full min-w-[800px] border-collapse">
-          <thead>
-            <tr className="border-b border-[#E8ECE9] bg-[#F8FAF8] text-left">
-              <th className="px-5 py-3 text-xs font-semibold uppercase tracking-wide text-[#6F8075]">
-                Category
-              </th>
-
-              <th className="px-5 py-3 text-xs font-semibold uppercase tracking-wide text-[#6F8075]">
-                Description
-              </th>
-
-              <th className="px-5 py-3 text-xs font-semibold uppercase tracking-wide text-[#6F8075]">
-                Status
-              </th>
-
-              <th className="px-5 py-3 text-xs font-semibold uppercase tracking-wide text-[#6F8075]">
-                Created
-              </th>
-
-              <th className="px-5 py-3 text-right text-xs font-semibold uppercase tracking-wide text-[#6F8075]">
-                Actions
-              </th>
-            </tr>
-          </thead>
-
-          <tbody>
-            {categories.map((category) => (
-              <tr
-                key={category._id}
-                className="border-b border-[#EEF1EF] last:border-b-0 hover:bg-[#FAFBFA]"
-              >
-                {/* Category */}
-                <td className="px-5 py-4">
-                  <div className="flex min-w-[260px] items-center gap-3">
-                    <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-xl bg-[#E8F1EC]">
-                      {category.image?.url ? (
-                        <Image
-                          src={category.image.url}
-                          alt={category.image.alt || category.name}
-                          fill
-                          sizes="48px"
-                          className="object-cover"
-                        />
-                      ) : (
-                        <div className="flex h-full w-full items-center justify-center text-[10px] font-medium text-[#6F8075]">
-                          No image
-                        </div>
-                      )}
-                    </div>
-
-                    <div className="min-w-0">
-                      <p
-                        className="truncate text-sm font-semibold text-[#263A31]"
-                        title={category.name}
-                      >
-                        {category.name}
-                      </p>
-
-                      <p className="mt-0.5 truncate text-xs text-[#8A9990]" title={category.slug}>
-                        {category.slug}
-                      </p>
-                    </div>
-                  </div>
-                </td>
-
-                {/* Description */}
-                <td className="px-5 py-4">
-                  <p
-                    className="max-w-[300px] truncate text-sm text-[#4F6258]"
-                    title={category.description || undefined}
-                  >
-                    {category.description || '—'}
-                  </p>
-                </td>
-
-                {/* Status */}
-                <td className="px-5 py-4">
-                  <span
-                    className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${
-                      category.isActive
-                        ? 'bg-[#E8F1EC] text-[#1F5C45]'
-                        : 'bg-[#F6E9E7] text-[#B9827D]'
-                    }`}
-                  >
-                    {category.isActive ? 'Active' : 'Inactive'}
-                  </span>
-                </td>
-
-                {/* Created */}
-                <td className="px-5 py-4 text-sm text-[#6F8075]">
-                  {formatDate(category.createdAt)}
-                </td>
-
-                {/* Actions */}
-                <td className="px-5 py-4">
-                  <div className="flex justify-end gap-1">
-                    {/* Edit */}
-                    {onEdit && (
-                      <button
-                        type="button"
-                        onClick={() => onEdit(category)}
-                        aria-label={`Edit ${category.name}`}
-                        title="Edit category"
-                        className="rounded-lg p-2 text-[#6F8075] transition hover:bg-[#E8F1EC] hover:text-[#1F5C45] focus:outline-none focus:ring-2 focus:ring-[#1F5C45]/20"
-                      >
-                        <Pencil size={17} strokeWidth={2} />
-                      </button>
-                    )}
-
-                    {/* Deactivate */}
-                    {category.isActive && onDeactivate && (
-                      <button
-                        type="button"
-                        onClick={() => onDeactivate(category)}
-                        aria-label={`Deactivate ${category.name}`}
-                        title="Deactivate category"
-                        className="rounded-lg p-2 text-[#6F8075] transition hover:bg-[#F6E9E7] hover:text-[#B9827D] focus:outline-none focus:ring-2 focus:ring-[#B9827D]/20"
-                      >
-                        <Power size={17} strokeWidth={2} />
-                      </button>
-                    )}
-                  </div>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+    <section aria-label="Categories">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+        {categories.map((category) => (
+          <CategoryCard
+            key={category._id}
+            category={category}
+            isMutating={isMutating}
+            isActivating={isActivating}
+            isDeactivating={isDeactivating}
+            onActivate={onActivate}
+            onDeactivate={onDeactivate}
+          />
+        ))}
       </div>
     </section>
   );

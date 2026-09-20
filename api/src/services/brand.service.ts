@@ -2,16 +2,8 @@ import { Types } from 'mongoose';
 
 import { Brand, Product } from '../models';
 import { Media } from '../models/media.model';
-
+import { getSystemMediaFolderBySlug } from './media-folder.service';
 import { CreateBrandInput, UpdateBrandInput } from '../validators/brand.validators';
-
-/*
- * ============================================================
- * CONSTANTS
- * ============================================================
- */
-
-const BRAND_MEDIA_FOLDER = 'niirola/brands' as const;
 
 /*
  * ============================================================
@@ -55,9 +47,21 @@ const resolveBrandLogo = async (logo: BrandLogoInput) => {
     throw new Error('MEDIA_NOT_ALLOWED_FOR_BRAND');
   }
 
+  /*
+   * Resolve the protected system media folder.
+   *
+   * Brand logos must always belong to:
+   * MediaFolder.slug = "brands"
+   */
+  const brandMediaFolder = await getSystemMediaFolderBySlug('brands');
+
+  /*
+   * Media must belong to the Brand system folder
+   * and must be an image.
+   */
   const media = await Media.findOne({
     _id: logo.mediaId,
-    folder: BRAND_MEDIA_FOLDER,
+    folder: brandMediaFolder._id,
     resourceType: 'image',
   })
     .select('_id publicId secureUrl resourceType format width height bytes folder altText')

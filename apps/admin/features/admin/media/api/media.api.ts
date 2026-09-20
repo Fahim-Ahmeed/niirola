@@ -3,30 +3,100 @@ import { baseApi } from '@/store/api/baseApi';
 import type {
   AdminMedia,
   GetMediaResponse,
+  MediaFolder,
   MediaListParams,
+  MediaUsageResponse,
+  MoveMediaPayload,
   UpdateMediaPayload,
 } from '../types/media.types';
+
+/*
+ * ============================================================
+ * API RESPONSE TYPES
+ * ============================================================
+ */
+
+interface MediaFolderApi {
+  _id: string;
+  name: string;
+  slug: string;
+  cloudinaryPath: string;
+  description?: string;
+  isSystem: boolean;
+  isActive: boolean;
+}
+
+interface AdminMediaApi extends Omit<AdminMedia, 'folder'> {
+  folder?: MediaFolderApi;
+}
+
+interface GetMediaResponseApi {
+  items: AdminMediaApi[];
+  pagination: GetMediaResponse['pagination'];
+}
 
 export interface MediaResponse {
   success: boolean;
   message: string;
-  data: AdminMedia;
+  data: AdminMediaApi;
 }
 
 export interface MediaListResponse {
   success: boolean;
   message: string;
-  data: GetMediaResponse;
+  data: GetMediaResponseApi;
+}
+
+export interface MediaUsageApiResponse {
+  success: boolean;
+  message: string;
+  data: MediaUsageResponse;
 }
 
 export interface DeleteMediaResponse {
   success: boolean;
   message: string;
   data: {
-    id: string;
+    _id?: string;
+    id?: string;
     publicId: string;
   };
 }
+
+/*
+ * ============================================================
+ * NORMALIZERS
+ * ============================================================
+ */
+
+const normalizeMediaFolder = (folder?: MediaFolderApi): MediaFolder | undefined => {
+  if (!folder) {
+    return undefined;
+  }
+
+  return {
+    id: folder._id,
+    name: folder.name,
+    slug: folder.slug,
+    cloudinaryPath: folder.cloudinaryPath,
+    description: folder.description,
+    isSystem: folder.isSystem,
+    isActive: folder.isActive,
+  };
+};
+
+const normalizeMedia = (media: AdminMediaApi): AdminMedia => {
+  return {
+    ...media,
+    folder: normalizeMediaFolder(media.folder),
+  } as AdminMedia;
+};
+
+/*
+ * ============================================================
+ * MEDIA API
+ * ============================================================
+ */
 
 export const mediaApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
@@ -34,10 +104,6 @@ export const mediaApi = baseApi.injectEndpoints({
      * ============================================================
      * GET MEDIA
      * ============================================================
-     *
-     * GET /media
-     * GET /media?page=1&limit=20
-     * GET /media?folder=niirola/products
      */
 
     getMedia: builder.query<GetMediaResponse, MediaListParams | void>({
@@ -47,11 +113,37 @@ export const mediaApi = baseApi.injectEndpoints({
         params: {
           page: params?.page ?? 1,
           limit: params?.limit ?? 20,
-          ...(params?.folder ? { folder: params.folder } : {}),
+
+          ...(params?.folderId
+            ? {
+                folderId: params.folderId,
+              }
+            : {}),
+
+          ...(params?.search
+            ? {
+                search: params.search,
+              }
+            : {}),
+
+          ...(params?.usage
+            ? {
+                usage: params.usage,
+              }
+            : {}),
+
+          ...(params?.sort
+            ? {
+                sort: params.sort,
+              }
+            : {}),
         },
       }),
 
-      transformResponse: (response: MediaListResponse) => response.data,
+      transformResponse: (response: MediaListResponse): GetMediaResponse => ({
+        items: response.data.items.map(normalizeMedia),
+        pagination: response.data.pagination,
+      }),
 
       providesTags: (result) =>
         result
@@ -60,17 +152,23 @@ export const mediaApi = baseApi.injectEndpoints({
                 type: 'Media' as const,
                 id: media._id,
               })),
-              { type: 'Media' as const, id: 'LIST' },
+              {
+                type: 'Media' as const,
+                id: 'LIST',
+              },
             ]
-          : [{ type: 'Media' as const, id: 'LIST' }],
+          : [
+              {
+                type: 'Media' as const,
+                id: 'LIST',
+              },
+            ],
     }),
 
     /*
      * ============================================================
      * GET MEDIA BY ID
      * ============================================================
-     *
-     * GET /media/:id
      */
 
     getMediaById: builder.query<AdminMedia, string>({
@@ -79,22 +177,42 @@ export const mediaApi = baseApi.injectEndpoints({
         method: 'GET',
       }),
 
-      transformResponse: (response: MediaResponse) => response.data,
+      transformResponse: (response: MediaResponse): AdminMedia => normalizeMedia(response.data),
 
-      providesTags: (_result, _error, id) => [{ type: 'Media', id }],
+      providesTags: (_result, _error, id) => [
+        {
+          type: 'Media',
+          id,
+        },
+      ],
+    }),
+
+    /*
+     * ============================================================
+     * GET MEDIA USAGE
+     * ============================================================
+     */
+
+    getMediaUsage: builder.query<MediaUsageResponse, string>({
+      query: (id) => ({
+        url: `/media/${id}/usage`,
+        method: 'GET',
+      }),
+
+      transformResponse: (response: MediaUsageApiResponse) => response.data,
+
+      providesTags: (_result, _error, id) => [
+        {
+          type: 'Media',
+          id: `USAGE_${id}`,
+        },
+      ],
     }),
 
     /*
      * ============================================================
      * UPLOAD MEDIA
      * ============================================================
-     *
-     * POST /media/upload
-     *
-     * multipart/form-data:
-     * - file
-     * - folder
-     * - altText
      */
 
     uploadMedia: builder.mutation<AdminMedia, FormData>({
@@ -104,20 +222,20 @@ export const mediaApi = baseApi.injectEndpoints({
         body: formData,
       }),
 
-      transformResponse: (response: MediaResponse) => response.data,
+      transformResponse: (response: MediaResponse): AdminMedia => normalizeMedia(response.data),
 
-      invalidatesTags: [{ type: 'Media', id: 'LIST' }],
+      invalidatesTags: [
+        {
+          type: 'Media',
+          id: 'LIST',
+        },
+      ],
     }),
 
     /*
      * ============================================================
      * UPDATE MEDIA
      * ============================================================
-     *
-     * PATCH /media/:id
-     *
-     * Currently:
-     * - altText
      */
 
     updateMedia: builder.mutation<
@@ -133,11 +251,54 @@ export const mediaApi = baseApi.injectEndpoints({
         body: data,
       }),
 
-      transformResponse: (response: MediaResponse) => response.data,
+      transformResponse: (response: MediaResponse): AdminMedia => normalizeMedia(response.data),
 
       invalidatesTags: (_result, _error, { id }) => [
-        { type: 'Media', id },
-        { type: 'Media', id: 'LIST' },
+        {
+          type: 'Media',
+          id,
+        },
+        {
+          type: 'Media',
+          id: 'LIST',
+        },
+      ],
+    }),
+
+    /*
+     * ============================================================
+     * MOVE MEDIA
+     * ============================================================
+     */
+
+    moveMedia: builder.mutation<
+      AdminMedia,
+      {
+        id: string;
+        data: MoveMediaPayload;
+      }
+    >({
+      query: ({ id, data }) => ({
+        url: `/media/${id}/folder`,
+        method: 'PATCH',
+        body: data,
+      }),
+
+      transformResponse: (response: MediaResponse): AdminMedia => normalizeMedia(response.data),
+
+      invalidatesTags: (_result, _error, { id }) => [
+        {
+          type: 'Media',
+          id,
+        },
+        {
+          type: 'Media',
+          id: 'LIST',
+        },
+        {
+          type: 'Media',
+          id: `USAGE_${id}`,
+        },
       ],
     }),
 
@@ -145,8 +306,6 @@ export const mediaApi = baseApi.injectEndpoints({
      * ============================================================
      * DELETE MEDIA
      * ============================================================
-     *
-     * DELETE /media/:id
      */
 
     deleteMedia: builder.mutation<DeleteMediaResponse['data'], string>({
@@ -155,11 +314,24 @@ export const mediaApi = baseApi.injectEndpoints({
         method: 'DELETE',
       }),
 
-      transformResponse: (response: DeleteMediaResponse) => response.data,
+      transformResponse: (response: DeleteMediaResponse) => ({
+        id: response.data.id ?? response.data._id ?? '',
+        publicId: response.data.publicId,
+      }),
 
       invalidatesTags: (_result, _error, id) => [
-        { type: 'Media', id },
-        { type: 'Media', id: 'LIST' },
+        {
+          type: 'Media',
+          id,
+        },
+        {
+          type: 'Media',
+          id: 'LIST',
+        },
+        {
+          type: 'Media',
+          id: `USAGE_${id}`,
+        },
       ],
     }),
   }),
@@ -167,10 +339,18 @@ export const mediaApi = baseApi.injectEndpoints({
   overrideExisting: false,
 });
 
+/*
+ * ============================================================
+ * HOOKS
+ * ============================================================
+ */
+
 export const {
   useGetMediaQuery,
   useGetMediaByIdQuery,
+  useGetMediaUsageQuery,
   useUploadMediaMutation,
   useUpdateMediaMutation,
+  useMoveMediaMutation,
   useDeleteMediaMutation,
 } = mediaApi;

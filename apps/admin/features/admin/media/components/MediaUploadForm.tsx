@@ -1,59 +1,28 @@
 'use client';
 
 import { useRef, useState } from 'react';
+
 import { ImagePlus, Loader2, Upload, X } from 'lucide-react';
 
 import type { MediaFolder } from '../types/media.types';
 
 interface MediaUploadFormProps {
+  folders: MediaFolder[];
+  isFoldersLoading?: boolean;
   isUploading?: boolean;
   onUpload: (formData: FormData) => Promise<void>;
   onCancel?: () => void;
 }
 
-const folderOptions: {
-  value: MediaFolder;
-  label: string;
-}[] = [
-  {
-    value: 'niirola/products',
-    label: 'Products',
-  },
-  {
-    value: 'niirola/product-variants',
-    label: 'Product variants',
-  },
-  {
-    value: 'niirola/categories',
-    label: 'Categories',
-  },
-  {
-    value: 'niirola/brands',
-    label: 'Brands',
-  },
-  {
-    value: 'niirola/banners',
-    label: 'Banners',
-  },
-  {
-    value: 'niirola/reviews',
-    label: 'Reviews',
-  },
-  {
-    value: 'niirola/users',
-    label: 'Users',
-  },
-  {
-    value: 'niirola/content',
-    label: 'Content',
-  },
-];
-
 const MAX_FILE_SIZE = 10 * 1024 * 1024;
 
-const allowedTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
+const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
+
+const DEFAULT_FOLDER_SLUG = 'products';
 
 export default function MediaUploadForm({
+  folders,
+  isFoldersLoading = false,
   isUploading = false,
   onUpload,
   onCancel,
@@ -61,9 +30,26 @@ export default function MediaUploadForm({
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const [file, setFile] = useState<File | null>(null);
-  const [folder, setFolder] = useState<MediaFolder>('niirola/products');
+  const [folderId, setFolderId] = useState('');
   const [altText, setAltText] = useState('');
   const [error, setError] = useState('');
+
+  const activeFolders = folders.filter((folder) => folder.isActive);
+
+  /*
+   * The default folder is derived from the loaded folders.
+   * No useEffect/setState synchronization is required.
+   */
+  const defaultFolder =
+    activeFolders.find((folder) => folder.slug === DEFAULT_FOLDER_SLUG) ?? activeFolders[0];
+
+  /*
+   * User selection takes priority.
+   * Otherwise, Products becomes the default folder.
+   */
+  const selectedFolderId = folderId || defaultFolder?.id || '';
+
+  const isFolderUnavailable = !isFoldersLoading && activeFolders.length === 0;
 
   const handleFileChange = (selectedFile: File | null) => {
     if (!selectedFile) {
@@ -72,7 +58,7 @@ export default function MediaUploadForm({
 
     setError('');
 
-    if (!allowedTypes.includes(selectedFile.type)) {
+    if (!ALLOWED_TYPES.includes(selectedFile.type)) {
       setError('Please select a JPG, PNG, WebP, or GIF image.');
       return;
     }
@@ -101,15 +87,23 @@ export default function MediaUploadForm({
       return;
     }
 
-    if (!folder) {
+    if (!selectedFolderId) {
       setError('Please select a folder.');
+      return;
+    }
+
+    const selectedFolder = activeFolders.find((folder) => folder.id === selectedFolderId);
+
+    if (!selectedFolder) {
+      setError('The selected folder is no longer available.');
       return;
     }
 
     const formData = new FormData();
 
     formData.append('file', file);
-    formData.append('folder', folder);
+
+    formData.append('folderId', selectedFolder.id);
 
     if (altText.trim()) {
       formData.append('altText', altText.trim());
@@ -207,19 +201,32 @@ export default function MediaUploadForm({
 
         <select
           id="media-folder"
-          value={folder}
+          value={selectedFolderId}
           onChange={(event) => {
-            setFolder(event.target.value as MediaFolder);
+            setFolderId(event.target.value);
+            setError('');
           }}
-          disabled={isUploading}
+          disabled={isUploading || isFoldersLoading || isFolderUnavailable}
           className="h-11 w-full rounded-xl border border-[#E1E7E2] bg-white px-3.5 text-sm text-[#263A31] outline-none transition focus:border-[#1F5C45] focus:ring-2 focus:ring-[#1F5C45]/10 disabled:cursor-not-allowed disabled:bg-[#F7F9F7]"
         >
-          {folderOptions.map((option) => (
-            <option key={option.value} value={option.value}>
-              {option.label}
-            </option>
-          ))}
+          {isFoldersLoading ? (
+            <option value="">Loading folders...</option>
+          ) : isFolderUnavailable ? (
+            <option value="">No active folders available</option>
+          ) : (
+            <>
+              <option value="">Select a folder</option>
+
+              {activeFolders.map((folder) => (
+                <option key={folder.id} value={folder.id}>
+                  {folder.name}
+                </option>
+              ))}
+            </>
+          )}
         </select>
+
+        {selectedFolderDescription(activeFolders, selectedFolderId)}
       </div>
 
       {/* Alt text */}
@@ -267,7 +274,9 @@ export default function MediaUploadForm({
 
         <button
           type="submit"
-          disabled={isUploading || !file}
+          disabled={
+            isUploading || !file || !selectedFolderId || isFoldersLoading || isFolderUnavailable
+          }
           className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-[#1F5C45] px-5 text-sm font-semibold text-white transition hover:bg-[#164536] disabled:cursor-not-allowed disabled:opacity-60"
         >
           {isUploading ? (
@@ -285,4 +294,14 @@ export default function MediaUploadForm({
       </div>
     </form>
   );
+}
+
+function selectedFolderDescription(folders: MediaFolder[], folderId: string) {
+  const folder = folders.find((item) => item.id === folderId);
+
+  if (!folder?.description) {
+    return null;
+  }
+
+  return <p className="mt-1.5 text-xs text-[#8A9990]">{folder.description}</p>;
 }

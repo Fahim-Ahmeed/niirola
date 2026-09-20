@@ -1,4 +1,5 @@
 'use client';
+
 import Image from 'next/image';
 import { useMemo, useState } from 'react';
 import { ImagePlus, Loader2, Trash2 } from 'lucide-react';
@@ -65,6 +66,23 @@ export default function BrandForm({
 }: BrandFormProps) {
   const [form, setForm] = useState<FormState>(() => createInitialForm(initialData));
 
+  /*
+   * ============================================================
+   * LOGO STATE
+   * ============================================================
+   *
+   * selectedMediaId:
+   *
+   * - create mode:
+   *     selected newly chosen media
+   *
+   * - edit mode:
+   *     existing logo mediaId initially
+   *     or newly selected mediaId
+   *
+   * An empty string means there is currently no selected logo.
+   */
+
   const [selectedMediaId, setSelectedMediaId] = useState(initialData?.logo?.mediaId ?? '');
 
   const [logoAlt, setLogoAlt] = useState(initialData?.logo?.alt ?? '');
@@ -72,16 +90,37 @@ export default function BrandForm({
   const [isMediaPickerOpen, setIsMediaPickerOpen] = useState(false);
 
   const [isSlugManuallyEdited, setIsSlugManuallyEdited] = useState(mode === 'edit');
+
+  /*
+   * ============================================================
+   * SELECTED MEDIA
+   * ============================================================
+   *
+   * The selected media may not exist in the current media query
+   * result because the Media Library is paginated.
+   *
+   * Therefore:
+   *
+   * 1. Prefer the currently loaded Media Library item.
+   * 2. Fall back to the existing brand logo snapshot.
+   */
+
   const selectedMedia = useMemo(
     () => mediaItems.find((media) => media._id === selectedMediaId) ?? null,
     [mediaItems, selectedMediaId],
   );
 
-  /*
-   * ============================================================
-   * SYNC EDIT DATA
-   * ============================================================
-   */
+  const previewUrl =
+    selectedMedia?.secureUrl ?? (mode === 'edit' ? (initialData?.logo?.url ?? '') : '');
+
+  const previewAlt =
+    logoAlt ||
+    selectedMedia?.altText ||
+    (mode === 'edit' ? initialData?.logo?.alt : undefined) ||
+    `${form.name || 'Brand'} logo`;
+
+  const previewPublicId =
+    selectedMedia?.publicId ?? (mode === 'edit' ? initialData?.logo?.publicId : undefined);
 
   /*
    * ============================================================
@@ -127,6 +166,10 @@ export default function BrandForm({
    */
 
   const handleOpenMediaPicker = () => {
+    if (isSubmitting || isMediaLoading) {
+      return;
+    }
+
     setIsMediaPickerOpen(true);
   };
 
@@ -134,22 +177,39 @@ export default function BrandForm({
     /*
      * Brand supports only ONE logo.
      *
-     * MediaPickerModal supports multiple selections because
-     * it is shared with other modules.
+     * MediaPickerModal is shared across multiple modules,
+     * so it supports multiple selections.
      *
-     * BrandForm intentionally takes only the first selected image.
+     * Brand intentionally consumes only the first selected ID.
      */
+
     const firstMediaId = mediaIds[0] ?? '';
+
+    /*
+     * No selection.
+     *
+     * Close the picker without changing the current logo.
+     */
+    if (!firstMediaId) {
+      setIsMediaPickerOpen(false);
+      return;
+    }
+
+    const media = mediaItems.find((item) => item._id === firstMediaId);
+
+    if (!media) {
+      return;
+    }
 
     setSelectedMediaId(firstMediaId);
 
-    if (firstMediaId) {
-      const media = mediaItems.find((item) => item._id === firstMediaId);
+    /*
+     * Use Media Library alt text as the initial value
+     * for a newly selected logo.
+     */
+    setLogoAlt(media.altText ?? '');
 
-      if (media?.altText) {
-        setLogoAlt(media.altText);
-      }
-    }
+    setIsMediaPickerOpen(false);
   };
 
   const handleRemoveLogo = () => {
@@ -169,18 +229,33 @@ export default function BrandForm({
     const baseData = {
       name: form.name.trim(),
       slug: form.slug.trim(),
-      ...(form.description.trim() ? { description: form.description.trim() } : {}),
+      ...(form.description.trim()
+        ? {
+            description: form.description.trim(),
+          }
+        : {}),
       isActive: form.isActive,
     };
+
+    /*
+     * ==========================================================
+     * CREATE
+     * ==========================================================
+     */
 
     if (mode === 'create') {
       const payload: CreateBrandPayload = {
         ...baseData,
+
         ...(selectedMediaId
           ? {
               logo: {
                 mediaId: selectedMediaId,
-                ...(logoAlt.trim() ? { alt: logoAlt.trim() } : {}),
+                ...(logoAlt.trim()
+                  ? {
+                      alt: logoAlt.trim(),
+                    }
+                  : {}),
               },
             }
           : {}),
@@ -191,22 +266,49 @@ export default function BrandForm({
     }
 
     /*
-     * Update logo has three states:
+     * ==========================================================
+     * UPDATE
+     * ==========================================================
      *
-     * undefined -> keep existing logo
-     * null      -> remove existing logo
-     * object    -> replace/add logo
+     * Logo has three states:
+     *
+     * undefined
+     * → keep existing logo
+     *
+     * null
+     * → remove existing logo
+     *
+     * object
+     * → add/replace logo
      */
+
     const payload: UpdateBrandPayload = {
       ...baseData,
     };
 
+    const existingMediaId = initialData?.logo?.mediaId ?? '';
+
+    /*
+     * A logo is selected.
+     *
+     * Important:
+     * If selectedMediaId is the original mediaId,
+     * sending the same logo is harmless and keeps the
+     * update contract explicit.
+     */
     if (selectedMediaId) {
       payload.logo = {
         mediaId: selectedMediaId,
-        ...(logoAlt.trim() ? { alt: logoAlt.trim() } : {}),
+        ...(logoAlt.trim()
+          ? {
+              alt: logoAlt.trim(),
+            }
+          : {}),
       };
-    } else if (initialData?.logo) {
+    } else if (existingMediaId) {
+      /*
+       * Existing logo was explicitly removed.
+       */
       payload.logo = null;
     }
 
@@ -328,16 +430,17 @@ export default function BrandForm({
           </div>
 
           <div className="p-5 sm:p-6">
-            {selectedMedia ? (
+            {previewUrl ? (
               <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
                 {/* PREVIEW */}
 
                 <div className="relative flex h-36 w-full shrink-0 items-center justify-center overflow-hidden rounded-xl border border-gray-200 bg-[#F7F9F7] sm:w-48">
                   <Image
-                    src={selectedMedia.secureUrl}
-                    alt={logoAlt || selectedMedia.altText || `${form.name || 'Brand'} logo`}
+                    src={previewUrl}
+                    alt={previewAlt}
                     fill
-                    className="max-h-28 max-w-[85%] object-contain"
+                    sizes="(max-width: 640px) 100vw, 192px"
+                    className="object-contain p-3"
                   />
                 </div>
 
@@ -345,7 +448,7 @@ export default function BrandForm({
 
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-medium text-[#164536]">
-                    {selectedMedia.publicId}
+                    {previewPublicId ?? selectedMediaId}
                   </p>
 
                   <p className="mt-1 text-xs text-gray-400">Brand logo image</p>
@@ -374,7 +477,7 @@ export default function BrandForm({
                     <button
                       type="button"
                       onClick={handleOpenMediaPicker}
-                      disabled={isSubmitting}
+                      disabled={isSubmitting || isMediaLoading}
                       className="inline-flex h-9 items-center gap-2 rounded-lg border border-gray-200 px-3 text-xs font-medium text-gray-700 transition hover:border-[#1F5C45] hover:text-[#1F5C45] disabled:cursor-not-allowed disabled:opacity-50"
                     >
                       <ImagePlus className="h-4 w-4" />
@@ -397,7 +500,7 @@ export default function BrandForm({
               <button
                 type="button"
                 onClick={handleOpenMediaPicker}
-                disabled={isSubmitting}
+                disabled={isSubmitting || isMediaLoading}
                 className="flex min-h-40 w-full flex-col items-center justify-center rounded-xl border border-dashed border-[#D7E0DA] bg-[#F8FAF8] px-5 text-center transition hover:border-[#1F5C45] hover:bg-[#E8F1EC]/50 disabled:cursor-not-allowed disabled:opacity-60"
               >
                 <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[#E8F1EC]">
@@ -489,6 +592,7 @@ export default function BrandForm({
           open
           mediaItems={mediaItems}
           selectedMediaIds={selectedMediaId ? [selectedMediaId] : []}
+          singleSelect
           isLoading={isMediaLoading}
           title="Select Brand Logo"
           description="Choose one image from the Brand Media Library."

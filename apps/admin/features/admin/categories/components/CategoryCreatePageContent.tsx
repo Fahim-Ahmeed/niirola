@@ -9,8 +9,10 @@ import MediaPickerModal from '@/features/admin/media/components/MediaPickerModal
 
 import { useCreateCategoryMutation } from '../api/categoryApi';
 import { useGetMediaQuery } from '@/features/admin/media/api/media.api';
+import useMediaFolders from '@/features/admin/media/hooks/useMediaFolders';
 
 import type { CategoryFormData } from './CategoryForm';
+import type { CreateCategoryPayload } from '../types/category.types';
 
 const CATEGORY_MEDIA_FOLDER = 'niirola/categories';
 
@@ -33,19 +35,37 @@ export default function CategoryCreatePageContent() {
 
   /*
    * ============================================================
-   * MEDIA
+   * MEDIA FOLDERS
    * ============================================================
    *
-   * Only category images are fetched.
+   * Resolve the actual MongoDB folder ID from the stable
+   * Cloudinary path.
    */
+  const { folders } = useMediaFolders();
 
-  const { data: mediaData, isLoading: isMediaLoading } = useGetMediaQuery({
-    folder: CATEGORY_MEDIA_FOLDER,
-  });
+  const categoryMediaFolder = useMemo(
+    () => folders.find((folder) => folder.cloudinaryPath === CATEGORY_MEDIA_FOLDER),
+    [folders],
+  );
 
-  const mediaItems = useMemo(() => {
-    return mediaData?.items ?? [];
-  }, [mediaData?.items]);
+  /*
+   * ============================================================
+   * CATEGORY MEDIA
+   * ============================================================
+   *
+   * Media API requires the actual folder ID.
+   * The query is skipped until the folder has been resolved.
+   */
+  const { data: mediaData, isLoading: isMediaLoading } = useGetMediaQuery(
+    {
+      folderId: categoryMediaFolder?.id,
+    },
+    {
+      skip: !categoryMediaFolder?.id,
+    },
+  );
+
+  const mediaItems = useMemo(() => mediaData?.items ?? [], [mediaData?.items]);
 
   /*
    * ============================================================
@@ -89,6 +109,7 @@ export default function CategoryCreatePageContent() {
 
       if (!mediaId) {
         handleRemoveImage();
+        setIsPickerOpen(false);
         return;
       }
 
@@ -116,26 +137,27 @@ export default function CategoryCreatePageContent() {
 
   const handleSubmit = useCallback(
     async (data: CategoryFormData) => {
-      try {
-        const payload: CategoryFormData = {
-          ...data,
-          image: selectedMediaId
-            ? {
-                mediaId: selectedMediaId,
-                alt: selectedImageAlt,
-              }
-            : undefined,
-        };
+      const payload: CreateCategoryPayload = {
+        name: data.name,
+        slug: data.slug,
+        description: data.description || undefined,
+        isActive: data.isActive,
+        image: selectedMediaId
+          ? {
+              mediaId: selectedMediaId,
+              alt: selectedImageAlt,
+            }
+          : undefined,
+      };
 
+      try {
         await createCategory(payload).unwrap();
 
         toast.success('Category created successfully.');
 
         router.push('/categories');
-      } catch (error: unknown) {
-        console.error('Failed to create category:', error);
-
-        toast.error('Category creation failed.');
+      } catch {
+        // Error toast is handled globally by apiToastMiddleware.
       }
     },
     [createCategory, router, selectedMediaId, selectedImageAlt],

@@ -2,16 +2,6 @@ import { Schema, model, type Document, type Types } from 'mongoose';
 
 export type MediaResourceType = 'image' | 'video';
 
-export type MediaFolder =
-  | 'niirola/products'
-  | 'niirola/product-variants'
-  | 'niirola/categories'
-  | 'niirola/brands'
-  | 'niirola/banners'
-  | 'niirola/reviews'
-  | 'niirola/users'
-  | 'niirola/content';
-
 export interface IMedia extends Document {
   publicId: string;
   secureUrl: string;
@@ -20,7 +10,7 @@ export interface IMedia extends Document {
   width?: number;
   height?: number;
   bytes: number;
-  folder: MediaFolder;
+  folder: Types.ObjectId;
   altText?: string;
   uploadedBy: Types.ObjectId;
   createdAt: Date;
@@ -73,17 +63,8 @@ const mediaSchema = new Schema<IMedia>(
     },
 
     folder: {
-      type: String,
-      enum: [
-        'niirola/products',
-        'niirola/product-variants',
-        'niirola/categories',
-        'niirola/brands',
-        'niirola/banners',
-        'niirola/reviews',
-        'niirola/users',
-        'niirola/content',
-      ],
+      type: Schema.Types.ObjectId,
+      ref: 'MediaFolder',
       required: true,
       index: true,
     },
@@ -117,7 +98,7 @@ mediaSchema.index({
 });
 
 /*
- * Product / Variant media validation
+ * Media validation
  * Example:
  *   folder + resourceType
  */

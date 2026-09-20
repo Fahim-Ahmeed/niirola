@@ -1,17 +1,18 @@
-'use client';
+import CategoryDetailsPageContent from '@/features/admin/categories/components/CategoryPageContent';
+import type { ComponentType } from 'react';
 
-import { use } from 'react';
-
-import CategoryEditPageContent from '@/features/admin/categories/components/CategoryEditPageContent';
-
-interface EditCategoryPageProps {
+interface CategoryDetailsPageProps {
   params: Promise<{
     id: string;
   }>;
 }
 
-export default function EditCategoryPage({ params }: EditCategoryPageProps) {
-  const { id } = use(params);
+export default async function CategoryDetailsPage({ params }: CategoryDetailsPageProps) {
+  const { id } = await params;
 
-  return <CategoryEditPageContent categoryId={id} />;
+  const CategoryDetailsContent = CategoryDetailsPageContent as ComponentType<{
+    categoryId: string;
+  }>;
+
+  return <CategoryDetailsContent categoryId={id} />;
 }

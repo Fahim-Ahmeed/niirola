@@ -64,27 +64,47 @@ export default function ProductVariantSection({ productId }: ProductVariantSecti
     isActive: true,
   });
 
+  /**
+   * Convert API variant data into frontend form state.
+   *
+   * `url` and `publicId` are intentionally preserved here
+   * because the form needs them for image preview/fallback.
+   *
+   * They are stripped again inside `toVariantPayload()`
+   * before sending data to the API.
+   */
   const variantToFormValue = (variant: ProductVariant): ProductVariantFormValue => ({
     sku: variant.sku ?? '',
+
     price: String(variant.price ?? ''),
+
     discountPrice: variant.discountPrice != null ? String(variant.discountPrice) : '',
+
     buyingPrice: variant.buyingPrice != null ? String(variant.buyingPrice) : '',
+
     stockQuantity: String(variant.stockQuantity ?? 0),
+
     lowStockThreshold: String(variant.lowStockThreshold ?? 5),
+
     unitName: variant.unitName ?? '',
+
     attributes:
       variant.attributes && typeof variant.attributes === 'object'
         ? Object.fromEntries(
             Object.entries(variant.attributes).map(([key, value]) => [key, String(value)]),
           )
         : {},
+
     images:
       variant.images?.map((image) => ({
         mediaId: image.mediaId,
+        url: image.url,
+        publicId: image.publicId,
         alt: image.alt,
         isPrimary: image.isPrimary,
         sortOrder: image.sortOrder,
       })) ?? [],
+
     isActive: variant.isActive ?? true,
   });
 
@@ -96,18 +116,40 @@ export default function ProductVariantSection({ productId }: ProductVariantSecti
     return Number(value);
   };
 
+  /**
+   * Convert frontend form state into the API payload.
+   *
+   * `url` and `publicId` are frontend-only snapshot fields.
+   * The backend only needs the Media Library `mediaId`
+   * together with image metadata.
+   */
   const toVariantPayload = (variant: ProductVariantFormValue): ProductVariantPayload => ({
     product: productId,
+
     sku: variant.sku.trim().toUpperCase(),
+
     price: parseNumber(variant.price),
+
     discountPrice:
       variant.discountPrice.trim() === '' ? undefined : parseNumber(variant.discountPrice),
+
     buyingPrice: parseNumber(variant.buyingPrice),
+
     stockQuantity: parseNumber(variant.stockQuantity),
+
     lowStockThreshold: parseNumber(variant.lowStockThreshold),
+
     unitName: variant.unitName.trim() || undefined,
+
     attributes: variant.attributes,
-    images: variant.images,
+
+    images: variant.images.map((image) => ({
+      mediaId: image.mediaId,
+      alt: image.alt?.trim() || undefined,
+      isPrimary: image.isPrimary,
+      sortOrder: image.sortOrder,
+    })),
+
     isActive: variant.isActive,
   });
 
@@ -136,6 +178,12 @@ export default function ProductVariantSection({ productId }: ProductVariantSecti
     }
 
     const payload = toVariantPayload(newVariant);
+
+    /*
+     * ----------------------------------------------------------
+     * BASIC VALIDATION
+     * ----------------------------------------------------------
+     */
 
     if (!payload.sku) {
       toast.error('SKU is required.');
@@ -188,6 +236,12 @@ export default function ProductVariantSection({ productId }: ProductVariantSecti
       return;
     }
 
+    /*
+     * ----------------------------------------------------------
+     * DUPLICATE SKU VALIDATION
+     * ----------------------------------------------------------
+     */
+
     const normalizedSku = payload.sku.trim().toUpperCase();
 
     const duplicateSku = variants.some(
@@ -198,6 +252,12 @@ export default function ProductVariantSection({ productId }: ProductVariantSecti
       toast.error('A variant with this SKU already exists.');
       return;
     }
+
+    /*
+     * ----------------------------------------------------------
+     * CREATE REQUEST
+     * ----------------------------------------------------------
+     */
 
     try {
       await createProductVariant(payload);
@@ -219,6 +279,7 @@ export default function ProductVariantSection({ productId }: ProductVariantSecti
 
   const handleEdit = (variant: ProductVariant) => {
     setEditingVariantId(variant._id);
+
     setEditingVariant(variantToFormValue(variant));
 
     setNewVariant(null);
@@ -237,7 +298,10 @@ export default function ProductVariantSection({ productId }: ProductVariantSecti
 
     const payload = toVariantPayload(editingVariant);
 
-    // Product relationship is immutable during variant update.
+    /*
+     * Product relationship is immutable during
+     * variant update.
+     */
     const updatePayload: Omit<ProductVariantPayload, 'product'> = {
       sku: payload.sku,
       price: payload.price,

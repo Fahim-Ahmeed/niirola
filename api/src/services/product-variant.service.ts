@@ -2,13 +2,11 @@ import { Types, startSession } from 'mongoose';
 
 import { Media } from '../models/media.model';
 import { Product, ProductVariant } from '../models';
-
+import { getSystemMediaFolderBySlug } from './media-folder.service';
 import type {
   CreateProductVariantInput,
   UpdateProductVariantInput,
 } from '../validators/product-variant.validators';
-
-const MEDIA_FOLDER = 'niirola/product-variants' as const;
 
 /*
  * ============================================================
@@ -62,20 +60,29 @@ const resolveVariantImages = async (images: VariantImageInput) => {
   }
 
   /*
+   * Resolve the protected system media folder.
+   *
+   * Product Variant media must always belong to:
+   * MediaFolder.slug = "product-variants"
+   */
+  const variantMediaFolder = await getSystemMediaFolderBySlug('product-variants');
+
+  /*
    * Only variant media is allowed.
    */
   const mediaItems = await Media.find({
     _id: {
       $in: uniqueMediaIds,
     },
-    folder: MEDIA_FOLDER,
+    folder: variantMediaFolder._id,
     resourceType: 'image',
   })
     .select('_id publicId secureUrl resourceType format width height bytes folder altText')
     .lean();
 
   /*
-   * Every requested mediaId must exist.
+   * Every requested mediaId must exist
+   * inside the correct system folder.
    */
   if (mediaItems.length !== uniqueMediaIds.length) {
     throw new Error('MEDIA_NOT_ALLOWED_FOR_PRODUCT_VARIANT');

@@ -4,8 +4,12 @@ import { X } from 'lucide-react';
 
 import MediaUploadForm from './MediaUploadForm';
 
+import type { MediaFolder } from '../types/media.types';
+
 interface MediaUploadModalProps {
   open: boolean;
+  folders: MediaFolder[];
+  isFoldersLoading?: boolean;
   isUploading?: boolean;
   onClose: () => void;
   onUpload: (formData: FormData) => Promise<void>;
@@ -13,6 +17,8 @@ interface MediaUploadModalProps {
 
 export default function MediaUploadModal({
   open,
+  folders,
+  isFoldersLoading = false,
   isUploading = false,
   onClose,
   onUpload,
@@ -28,7 +34,6 @@ export default function MediaUploadModal({
       aria-modal="true"
       aria-labelledby="media-upload-modal-title"
     >
-      {/* Modal */}
       <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-[#E1E7E2] bg-white shadow-xl">
         {/* Header */}
         <div className="flex items-center justify-between border-b border-[#E8ECE9] px-5 py-4 sm:px-6">
@@ -55,7 +60,13 @@ export default function MediaUploadModal({
 
         {/* Body */}
         <div className="px-5 py-5 sm:px-6">
-          <MediaUploadForm isUploading={isUploading} onUpload={onUpload} onCancel={onClose} />
+          <MediaUploadForm
+            folders={folders}
+            isFoldersLoading={isFoldersLoading}
+            isUploading={isUploading}
+            onUpload={onUpload}
+            onCancel={onClose}
+          />
         </div>
       </div>
     </div>

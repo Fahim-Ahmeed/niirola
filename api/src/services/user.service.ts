@@ -1,8 +1,11 @@
-import User from '../models/user.model';
 import { Types } from 'mongoose';
+
+import User from '../models/user.model';
+import { UpdateProfileInput } from '../validators/user.validators';
+
 import { deleteMedia, uploadMedia } from './media.service';
 
-import { UpdateProfileInput } from '../validators/user.validators';
+import { getSystemMediaFolderBySlug } from './media-folder.service';
 
 // ------------------------------------
 // Get Current User
@@ -88,13 +91,18 @@ export const uploadProfileImage = async (userId: string, buffer: Buffer, altText
   const previousMediaId = user.profileImage?.mediaId ? user.profileImage.mediaId.toString() : null;
 
   /*
-   * Upload the new image through the central Media service.
+   * Resolve the Users system Media folder dynamically.
    *
-   * Profile images always belong to the users folder.
+   * Profile images always belong to the "users" folder.
+   */
+  const usersMediaFolder = await getSystemMediaFolderBySlug('users');
+
+  /*
+   * Upload the new image through the central Media service.
    */
   const newMedia = await uploadMedia({
     buffer,
-    folder: 'niirola/users',
+    folderId: usersMediaFolder._id.toString(),
     altText,
     uploadedBy: userId,
   });
@@ -230,6 +238,7 @@ export const removeProfileImage = async (userId: string) => {
     updatedAt: user.updatedAt,
   };
 };
+
 // ------------------------------------
 // Admin - Get Customers
 // ------------------------------------
@@ -243,7 +252,9 @@ interface GetAdminCustomersQuery {
 
 export const getAdminCustomers = async (query: GetAdminCustomersQuery = {}) => {
   const page = Math.max(Number(query.page) || 1, 1);
+
   const limit = Math.min(Math.max(Number(query.limit) || 10, 1), 100);
+
   const skip = (page - 1) * limit;
 
   const filter: Record<string, unknown> = {
@@ -325,17 +336,13 @@ export const getAdminCustomerById = async (customerId: string) => {
     name: customer.name,
     email: customer.email,
     role: customer.role,
-
     profileImage: customer.profileImage?.url ? customer.profileImage : null,
-
     isEmailVerified: customer.isEmailVerified,
     isActive: customer.isActive,
-
     authentication: {
       google: Boolean(customer.googleId),
       password: Boolean(customer.password),
     },
-
     createdAt: customer.createdAt,
     updatedAt: customer.updatedAt,
   };

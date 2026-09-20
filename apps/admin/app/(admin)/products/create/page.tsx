@@ -23,8 +23,7 @@ export default function CreateProductPage() {
 
   const { categories, isLoading: isCategoriesLoading } = useCategories();
 
-  const { mediaItems, isLoading: isMediaLoading } = useMedia('niirola/products');
-
+  const { mediaItems, isLoading: isMediaLoading } = useMedia();
   /*
    * ============================================================
    * CREATE COMPLETE PRODUCT
