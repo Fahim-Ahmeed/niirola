@@ -5,7 +5,8 @@ import { Check, ShoppingBag } from "lucide-react";
 
 import { getProductImageAlt, getProductImageUrl } from "@/utils/images";
 
-import type { CartItem } from "@/features/cart/types/cart.types";
+import type { CartItem, CartProductItem } from "@/features/cart/types/cart.types";
+
 import type { ProductDetails, ProductVariant } from "@/features/products/types/product.types";
 
 import type {
@@ -40,6 +41,10 @@ interface CheckoutOrderSummaryProps {
 
   canPlaceOrder: boolean;
 }
+
+const isProductCartItem = (item: CartItem): item is CartProductItem => {
+  return item.type === "PRODUCT" && item.variant != null;
+};
 
 export default function CheckoutOrderSummary({
   isBuyNow,
@@ -90,16 +95,6 @@ export default function CheckoutOrderSummary({
    * =====================================================
    * COD ADVANCE
    * =====================================================
-   *
-   * COD advance information comes from the backend
-   * preview under:
-   *
-   * preview.codAdvance.required
-   * preview.codAdvance.amount
-   * preview.codAdvance.codAmount
-   *
-   * Never calculate these values on the frontend.
-   * =====================================================
    */
 
   const hasCodAdvance = paymentMethod === "COD" && Boolean(preview?.codAdvance.required);
@@ -135,6 +130,22 @@ export default function CheckoutOrderSummary({
    */
 
   const formatAmount = (amount: number) => `৳${amount.toLocaleString("en-BD")}`;
+
+  /*
+   * =====================================================
+   * CART ITEMS
+   * =====================================================
+   *
+   * The checkout order summary currently renders
+   * product cart items only.
+   *
+   * Bundle support remains preserved in the Cart type
+   * and backend. We simply narrow the union type here
+   * before accessing product/variant fields.
+   * =====================================================
+   */
+
+  const productCartItems = cartItems.filter(isProductCartItem);
 
   /*
    * =====================================================
@@ -184,7 +195,7 @@ export default function CheckoutOrderSummary({
         ) : (
           /* CART */
 
-          cartItems.map((item) => (
+          productCartItems.map((item) => (
             <div key={item.variant._id} className="flex gap-3">
               <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-xl bg-[#F3F6F4]">
                 <Image

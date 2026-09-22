@@ -80,8 +80,21 @@ export default function ProductEditPage() {
 
   const { folders: mediaFolders, isLoading: isMediaFoldersLoading } = useMediaFolders();
 
+  /**
+   * Product images must come from the products folder.
+   */
   const productMediaFolder = mediaFolders.find(
     (folder) => folder.slug === 'products' && folder.isActive,
+  );
+
+  /**
+   * Variant images must come from the product-variants folder.
+   *
+   * IMPORTANT:
+   * We intentionally keep this separate from productMediaFolder.
+   */
+  const variantMediaFolder = mediaFolders.find(
+    (folder) => folder.slug === 'product-variants' && folder.isActive,
   );
 
   /*
@@ -89,12 +102,16 @@ export default function ProductEditPage() {
    * MEDIA
    * ============================================================
    *
-   * Only fetch product-folder media when the folder has been
-   * resolved. This keeps the query disabled until we have the
-   * correct folder ID.
+   * Only fetch product-folder media for the ProductForm.
+   *
+   * Variant images are handled independently by
+   * ProductVariantSection -> VariantImageSelector ->
+   * MediaPickerModal using variantMediaFolder.
    */
 
-  const { mediaItems, isLoading: isMediaLoading } = useMedia(productMediaFolder);
+  const { mediaItems, isLoading: isMediaLoading } = useMedia({
+    initialFolder: productMediaFolder,
+  });
 
   /*
    * ============================================================
@@ -201,8 +218,6 @@ export default function ProductEditPage() {
    * ============================================================
    * EXISTING PRODUCT IMAGES
    * ============================================================
-   *
-   * IMPORTANT:
    *
    * ProductImage already contains:
    * - mediaId
@@ -336,6 +351,8 @@ export default function ProductEditPage() {
         brands={brands}
         categories={categories}
         mediaItems={mediaItems}
+        productMediaFolder={productMediaFolder}
+        variantMediaFolder={variantMediaFolder}
         isMediaLoading={isMediaLoading}
         isSubmitting={isSubmitting}
         onSubmit={handleUpdateProduct}
@@ -343,7 +360,9 @@ export default function ProductEditPage() {
         onCancel={() => router.push(`/products/${productId}`)}
       />
 
-      {!isDraft && <ProductVariantSection productId={productId} />}
+      {!isDraft && (
+        <ProductVariantSection productId={productId} variantMediaFolder={variantMediaFolder} />
+      )}
     </main>
   );
 }

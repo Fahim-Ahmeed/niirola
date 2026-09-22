@@ -19,9 +19,7 @@ export default function ProductGallery({
   /*
    * ----------------------------------------------------
    * IMAGE SOURCE
-   *
-   * Variant images থাকলে → Variant images
-   * না থাকলে → Product images
+  
    * ----------------------------------------------------
    */
 
@@ -36,6 +34,15 @@ export default function ProductGallery({
    */
 
   const [selectedImageIndex, setSelectedImageIndex] = useState(0);
+
+  /*
+   * ----------------------------------------------------
+   * SAFE SELECTED INDEX
+   * No useEffect + setState required.
+   * ----------------------------------------------------
+   */
+
+  const safeSelectedImageIndex = selectedImageIndex < galleryImages.length ? selectedImageIndex : 0;
 
   /*
    * ----------------------------------------------------
@@ -63,7 +70,7 @@ export default function ProductGallery({
     );
   }
 
-  const selectedImage = galleryImages[selectedImageIndex] ?? galleryImages[0];
+  const selectedImage = galleryImages[safeSelectedImageIndex];
 
   /*
    * ----------------------------------------------------
@@ -92,8 +99,8 @@ export default function ProductGallery({
           alt={selectedImage.alt ?? productName}
           fill
           sizes="(max-width: 1024px) 100vw, 50vw"
-          className="object-cover"
-          loading="eager"
+          className="object-contain"
+          priority
         />
       </div>
 
@@ -108,17 +115,20 @@ export default function ProductGallery({
             gap-3
             overflow-x-auto
             pb-1
+            scrollbar-thin
           "
+          aria-label="Product images"
         >
           {galleryImages.map((image, index) => {
-            const isSelected = index === selectedImageIndex;
+            const isSelected = index === safeSelectedImageIndex;
 
             return (
               <button
                 key={`${image.url}-${index}`}
                 type="button"
                 onClick={() => setSelectedImageIndex(index)}
-                aria-label={`View image ${index + 1}`}
+                aria-label={`View ${productName} image ${index + 1}`}
+                aria-current={isSelected ? "true" : undefined}
                 className={`
                   relative
                   h-20
@@ -130,6 +140,10 @@ export default function ProductGallery({
                   bg-[#F1F3EF]
                   transition-all
                   duration-200
+                  focus:outline-none
+                  focus:ring-2
+                  focus:ring-[#2F6B4F]/30
+                  focus:ring-offset-2
                   sm:h-24
                   sm:w-24
                   ${isSelected ? "border-[#2F6B4F]" : "border-transparent hover:border-[#B7C2BA]"}
@@ -137,7 +151,7 @@ export default function ProductGallery({
               >
                 <Image
                   src={image.url}
-                  alt={image.alt ?? `${productName} ${index + 1}`}
+                  alt={image.alt ?? `${productName} image ${index + 1}`}
                   fill
                   sizes="96px"
                   className="object-cover"

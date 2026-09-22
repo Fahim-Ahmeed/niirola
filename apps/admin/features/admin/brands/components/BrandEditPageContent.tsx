@@ -4,7 +4,6 @@ import { useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 
-import useMedia from '@/features/admin/media/hooks/useMedia';
 import useMediaFolders from '@/features/admin/media/hooks/useMediaFolders';
 
 import { useBrand } from '../hooks/useBrand';
@@ -42,21 +41,6 @@ export default function BrandEditPageContent({ brandId }: BrandEditPageContentPr
   const brandMediaFolder = useMemo(
     () => mediaFolders.find((folder) => folder.slug === 'brands' && folder.isActive),
     [mediaFolders],
-  );
-
-  // ============================================================
-  // BRAND MEDIA
-  // ============================================================
-
-  const { mediaItems, isLoading: isMediaLoading } = useMedia(brandMediaFolder);
-
-  const brandMediaItems = useMemo(
-    () =>
-      mediaItems.filter(
-        (media) =>
-          media.resourceType === 'image' && media.folder?.cloudinaryPath === 'niirola/brands',
-      ),
-    [mediaItems],
   );
 
   // ============================================================
@@ -135,8 +119,8 @@ export default function BrandEditPageContent({ brandId }: BrandEditPageContentPr
         key={brand._id}
         mode="edit"
         initialData={brand}
-        mediaItems={brandMediaItems}
-        isMediaLoading={isMediaFoldersLoading || isMediaLoading || !brandMediaFolder}
+        brandMediaFolder={brandMediaFolder}
+        isMediaFoldersLoading={isMediaFoldersLoading}
         isSubmitting={isUpdating}
         onSubmit={handleSubmit}
         onCancel={handleCancel}

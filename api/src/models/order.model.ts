@@ -172,19 +172,6 @@ const shippingAddressSchema = new Schema(
      * ========================================================
      * CANONICAL LOCATION SNAPSHOT
      * ========================================================
-     *
-     * Order stores an immutable snapshot of the address
-     * used at checkout.
-     *
-     * Customer address hierarchy:
-     *
-     * District
-     *   └── Upazila → Area
-     *   └── Thana
-     *
-     * Therefore we store the selected parent location
-     * generically instead of assuming it is always an Upazila.
-     * ========================================================
      */
 
     division: {
@@ -237,6 +224,7 @@ const shippingAddressSchema = new Schema(
      * area: null
      * areaName: null
      */
+
     area: {
       type: Types.ObjectId,
       ref: 'Area',
@@ -273,6 +261,34 @@ const shippingAddressSchema = new Schema(
       type: Number,
       min: -180,
       max: 180,
+    },
+  },
+  {
+    _id: false,
+  },
+);
+
+/* =========================================================
+ * ESTIMATED DELIVERY SNAPSHOT
+ *
+ * Stores the customer-facing delivery window that was
+ * applicable when the order was created.
+ *
+ * Future ShippingZone changes must not affect old orders.
+ * ========================================================= */
+
+const estimatedDeliverySnapshotSchema = new Schema(
+  {
+    minDays: {
+      type: Number,
+      required: true,
+      min: 1,
+    },
+
+    maxDays: {
+      type: Number,
+      required: true,
+      min: 1,
     },
   },
   {
@@ -326,12 +342,6 @@ const shippingPolicySnapshotSchema = new Schema(
 
     /* -----------------------------------------------------
      * COD ADVANCE POLICY SNAPSHOT
-     *
-     * This stores the policy configuration that was
-     * applicable when this order was created.
-     *
-     * It is intentionally separate from the actual
-     * advanceAmount / codAmount stored on the Order.
      * ----------------------------------------------------- */
 
     codAdvance: {
@@ -506,6 +516,18 @@ const orderSchema = new Schema(
       required: true,
     },
 
+    /*
+     * Immutable customer-facing delivery estimate.
+     *
+     * This is intentionally stored on the Order instead of
+     * being resolved from ShippingZone later.
+     */
+
+    estimatedDelivery: {
+      type: estimatedDeliverySnapshotSchema,
+      required: true,
+    },
+
     shippingPolicy: {
       type: shippingPolicySnapshotSchema,
       required: true,
@@ -550,18 +572,6 @@ const orderSchema = new Schema(
       required: true,
     },
 
-    /*
-     * Amount paid before delivery.
-     *
-     * For normal COD:
-     *   0
-     *
-     * For COD with advance:
-     *   advance payment amount
-     *
-     * For fully prepaid orders:
-     *   totalAmount after successful payment
-     */
     advanceAmount: {
       type: Number,
       required: true,
@@ -569,9 +579,6 @@ const orderSchema = new Schema(
       default: 0,
     },
 
-    /*
-     * Total amount already collected from the customer.
-     */
     paidAmount: {
       type: Number,
       required: true,
@@ -579,18 +586,6 @@ const orderSchema = new Schema(
       default: 0,
     },
 
-    /*
-     * Amount the courier/customer must pay on delivery.
-     *
-     * Normal COD:
-     *   totalAmount
-     *
-     * COD with advance:
-     *   totalAmount - advanceAmount
-     *
-     * Fully prepaid:
-     *   0
-     */
     codAmount: {
       type: Number,
       required: true,
@@ -652,18 +647,15 @@ const orderSchema = new Schema(
  * INDEXES
  * ========================================================= */
 
-// Customer order listing/filtering
 orderSchema.index({
   user: 1,
   status: 1,
 });
 
-// Latest orders first
 orderSchema.index({
   createdAt: -1,
 });
 
-// Admin risk management
 orderSchema.index({
   'risk.level': 1,
   'risk.status': 1,

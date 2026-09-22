@@ -35,6 +35,24 @@ export interface ProductVariantFormImage {
 
 /*
  * ============================================================
+ * PRODUCT VARIANT IMAGE PAYLOAD
+ * ============================================================
+ *
+ * Only API-supported image fields are sent to the backend.
+ *
+ * `url` and `publicId` are frontend-only preview fields and
+ * must not be included in API payloads.
+ */
+
+export interface ProductVariantImagePayload {
+  mediaId: string;
+  alt?: string;
+  isPrimary: boolean;
+  sortOrder: number;
+}
+
+/*
+ * ============================================================
  * PRODUCT VARIANT
  * ============================================================
  */
@@ -49,6 +67,12 @@ export interface ProductVariant {
   stockQuantity: number;
   lowStockThreshold: number;
   unitName?: string;
+
+  /**
+   * Shipping weight in grams.
+   */
+  weight: number;
+
   attributes: Record<string, string>;
   images: ProductVariantImage[];
   isActive: boolean;
@@ -72,8 +96,14 @@ export interface ProductCreationVariantPayload {
   stockQuantity: number;
   lowStockThreshold: number;
   unitName?: string;
+
+  /**
+   * Shipping weight in grams.
+   */
+  weight: number;
+
   attributes?: Record<string, string>;
-  images?: ProductVariantFormImage[];
+  images?: ProductVariantImagePayload[];
   isActive?: boolean;
 }
 
@@ -96,6 +126,14 @@ export interface ProductVariantFormValue {
   stockQuantity: string;
   lowStockThreshold: string;
   unitName: string;
+
+  /**
+   * Shipping weight in grams.
+   *
+   * Kept as string because this is a form input.
+   */
+  weight: string;
+
   attributes: Record<string, string>;
   images: ProductVariantFormImage[];
   isActive: boolean;
@@ -111,4 +149,8 @@ export interface ProductVariantPayload extends ProductCreationVariantPayload {
   product: string;
 }
 
-export type UpdateProductVariantPayload = Partial<ProductVariantPayload>;
+/*
+ * Product ID is immutable and must not be sent as an
+ * updatable field.
+ */
+export type UpdateProductVariantPayload = Partial<Omit<ProductVariantPayload, 'product'>>;

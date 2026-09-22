@@ -4,7 +4,7 @@ import type { FormEvent } from 'react';
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
 
-import type { AdminMedia } from '@/features/admin/media/types/media.types';
+import type { AdminMedia, MediaFolder } from '@/features/admin/media/types/media.types';
 
 import type {
   CreateProductDraftPayload,
@@ -47,8 +47,31 @@ interface ProductFormInitialData {
 type ProductFormBaseProps = {
   brands: SelectOption[];
   categories: SelectOption[];
+
+  /**
+   * Currently loaded/paginated product-folder media items.
+   * Used by ProductImageSelector to resolve already selected
+   * product images.
+   */
   mediaItems?: AdminMedia[];
+
   isMediaLoading?: boolean;
+
+  /**
+   * Product media folder.
+   *
+   * Used only for product images.
+   */
+  productMediaFolder?: MediaFolder;
+
+  /**
+   * Product variant media folder.
+   *
+   * Used only by ProductVariantForm -> VariantImageSelector
+   * -> MediaPickerModal.
+   */
+  variantMediaFolder?: MediaFolder;
+
   isSubmitting?: boolean;
   onCancel?: () => void;
   draftId?: string;
@@ -130,6 +153,7 @@ const createInitialVariant = (): ProductVariantFormValue => ({
   stockQuantity: '',
   lowStockThreshold: '5',
   unitName: '',
+  weight: '',
   attributes: {},
   images: [],
   isActive: true,
@@ -144,6 +168,7 @@ const toVariantFormValue = (variant: ProductCreationVariantPayload): ProductVari
   lowStockThreshold:
     variant.lowStockThreshold !== undefined ? String(variant.lowStockThreshold) : '5',
   unitName: variant.unitName ?? '',
+  weight: variant.weight !== undefined ? String(variant.weight) : '',
   attributes: variant.attributes ?? {},
   images: variant.images ?? [],
   isActive: variant.isActive ?? true,
@@ -154,6 +179,7 @@ const toVariantPayload = (variant: ProductVariantFormValue): ProductCreationVari
   const buyingPrice = Number(variant.buyingPrice);
   const stockQuantity = Number(variant.stockQuantity);
   const lowStockThreshold = Number(variant.lowStockThreshold);
+  const weight = Number(variant.weight);
 
   const discountPrice =
     variant.discountPrice.trim() === '' ? undefined : Number(variant.discountPrice);
@@ -164,6 +190,7 @@ const toVariantPayload = (variant: ProductVariantFormValue): ProductCreationVari
     buyingPrice,
     stockQuantity,
     lowStockThreshold,
+    weight,
 
     ...(discountPrice !== undefined ? { discountPrice } : {}),
 
@@ -178,8 +205,8 @@ const toVariantPayload = (variant: ProductVariantFormValue): ProductCreationVari
     images: (variant.images ?? []).map((image) => ({
       mediaId: image.mediaId,
       alt: image.alt?.trim() || undefined,
-      isPrimary: image.isPrimary,
-      sortOrder: image.sortOrder,
+      isPrimary: image.isPrimary ?? false,
+      sortOrder: image.sortOrder ?? 0,
     })),
 
     isActive: variant.isActive,
@@ -282,6 +309,8 @@ function ProductFormContent({
   categories,
   mediaItems = [],
   isMediaLoading = false,
+  productMediaFolder,
+  variantMediaFolder,
   isSubmitting = false,
   onSubmit,
   onCancel,
@@ -309,7 +338,6 @@ function ProductFormContent({
    */
 
   const [name, setName] = useState(initialState.name);
-
   const [slug, setSlug] = useState(initialState.slug);
 
   const [shortDescription, setShortDescription] = useState(initialState.shortDescription);
@@ -317,7 +345,6 @@ function ProductFormContent({
   const [description, setDescription] = useState(initialState.description);
 
   const [brand, setBrand] = useState(initialState.brand);
-
   const [category, setCategory] = useState(initialState.category);
 
   /*
@@ -509,6 +536,7 @@ function ProductFormContent({
       delete next[`variant-${index}-buyingPrice`];
       delete next[`variant-${index}-stockQuantity`];
       delete next[`variant-${index}-lowStockThreshold`];
+      delete next[`variant-${index}-weight`];
 
       return next;
     });
@@ -542,14 +570,6 @@ function ProductFormContent({
   /*
    * --------------------------------------------------------
    * STRICT VALIDATION
-   * --------------------------------------------------------
-   *
-   * Used only for:
-   *
-   * Create Product
-   * Active/Inactive Product Update
-   *
-   * Database Draft Update intentionally does NOT use this.
    * --------------------------------------------------------
    */
 
@@ -595,8 +615,6 @@ function ProductFormContent({
     /*
      * Only complete product creation needs
      * variant validation.
-     *
-     * Product editing manages variants separately.
      */
 
     if (!isEditMode) {
@@ -605,9 +623,7 @@ function ProductFormContent({
       }
 
       /*
-       * ------------------------------------------------------
        * DUPLICATE SKU VALIDATION
-       * ------------------------------------------------------
        */
 
       const skuIndexes = new Map<string, number[]>();
@@ -620,6 +636,7 @@ function ProductFormContent({
         }
 
         const indexes = skuIndexes.get(sku) ?? [];
+
         indexes.push(index);
         skuIndexes.set(sku, indexes);
       });
@@ -633,9 +650,7 @@ function ProductFormContent({
       });
 
       /*
-       * ------------------------------------------------------
        * ACTIVE VARIANT VALIDATION
-       * ------------------------------------------------------
        */
 
       if (variants.length > 0 && !variants.some((variant) => variant.isActive)) {
@@ -643,9 +658,7 @@ function ProductFormContent({
       }
 
       /*
-       * ------------------------------------------------------
        * INDIVIDUAL VARIANT VALIDATION
-       * ------------------------------------------------------
        */
 
       variants.forEach((variant, index) => {
@@ -726,6 +739,21 @@ function ProductFormContent({
           nextErrors[`variant-${index}-lowStockThreshold`] =
             `Variant ${index + 1}: low stock threshold must be a whole number`;
         }
+
+        const weight = parseNumber(variant.weight);
+
+        if (variant.weight.trim() === '') {
+          nextErrors[`variant-${index}-weight`] = `Variant ${index + 1}: weight is required`;
+        } else if (!Number.isFinite(weight)) {
+          nextErrors[`variant-${index}-weight`] =
+            `Variant ${index + 1}: weight must be a valid number`;
+        } else if (weight < 1) {
+          nextErrors[`variant-${index}-weight`] =
+            `Variant ${index + 1}: weight must be at least 1 gram`;
+        } else if (!Number.isInteger(weight)) {
+          nextErrors[`variant-${index}-weight`] =
+            `Variant ${index + 1}: weight must be a whole number of grams`;
+        }
       });
     }
 
@@ -764,14 +792,6 @@ function ProductFormContent({
    * --------------------------------------------------------
    * SAVE DATABASE DRAFT
    * --------------------------------------------------------
-   *
-   * Works for:
-   *
-   * Create Draft
-   * Edit Draft
-   *
-   * No strict validation.
-   * --------------------------------------------------------
    */
 
   const handleSaveDraft = async () => {
@@ -795,8 +815,7 @@ function ProductFormContent({
 
     /*
      * Database draft edit uses the permissive
-     * Update Draft operation instead of normal
-     * Product update.
+     * Update Draft operation.
      */
 
     if (isDatabaseDraft) {
@@ -1093,7 +1112,6 @@ function ProductFormContent({
               className="h-11 w-full rounded-xl border border-[#DCE5DF] bg-white px-4 text-sm text-[#164536] outline-none transition focus:border-[#1F5C45] focus:ring-2 focus:ring-[#1F5C45]/10 disabled:cursor-not-allowed disabled:bg-[#F6F8F7]"
             >
               <option value="new">New</option>
-
               <option value="box_packed">Box Packed</option>
             </select>
           </div>
@@ -1205,6 +1223,7 @@ function ProductFormContent({
             }));
           }}
           mediaItems={mediaImages}
+          productMediaFolder={productMediaFolder}
           isLoading={isMediaLoading}
           disabled={isSubmitting}
         />
@@ -1250,6 +1269,7 @@ function ProductFormContent({
                   index={index}
                   canRemove={variants.length > 1}
                   disabled={isSubmitting}
+                  variantMediaFolder={variantMediaFolder}
                   onChange={(value) => handleVariantChange(index, value)}
                   onRemove={() => handleRemoveVariant(index)}
                 />

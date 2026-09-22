@@ -8,6 +8,8 @@ import {
   getMe,
   getAdminMe,
   adminLogout,
+  refresh,
+  adminRefresh,
   verifyEmail,
   logout,
   resendVerification,
@@ -28,12 +30,12 @@ import {
 import { adminAuthMiddleware } from '../middlewares/admin-auth.middleware';
 const router = Router();
 router.post('/admin/login', loginRateLimiter, checkLoginAttempt, adminLogin);
+router.post('/admin/refresh', adminRefresh);
 router.post('/register', registerRateLimiter, register);
 
 router.post('/login', loginRateLimiter, checkLoginAttempt, login);
-
+router.post('/refresh', refresh);
 router.post('/google', googleLoginRateLimiter, googleLogin);
-
 router.get('/me', authMiddleware, getMe);
 router.get('/admin/me', adminAuthMiddleware, getAdminMe);
 router.post('/admin/logout', adminAuthMiddleware, adminLogout);

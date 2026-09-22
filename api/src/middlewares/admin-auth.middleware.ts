@@ -1,10 +1,8 @@
 import { NextFunction, Response } from 'express';
-import jwt from 'jsonwebtoken';
 
-import { env } from '../config/env';
 import User from '../models/user.model';
+import { verifyAccessToken } from '../utils/jwt';
 import { AuthenticatedRequest } from './auth.middleware';
-
 export const adminAuthMiddleware = async (
   req: AuthenticatedRequest,
   res: Response,
@@ -21,18 +19,7 @@ export const adminAuthMiddleware = async (
       return;
     }
 
-    if (!env.jwtSecret) {
-      res.status(500).json({
-        success: false,
-        message: 'JWT secret is not configured',
-      });
-      return;
-    }
-
-    const decoded = jwt.verify(token, env.jwtSecret) as {
-      userId: string;
-      role: 'customer' | 'admin';
-    };
+    const decoded = verifyAccessToken(token);
 
     if (decoded.role !== 'admin') {
       res.status(403).json({

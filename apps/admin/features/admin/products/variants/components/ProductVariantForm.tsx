@@ -2,7 +2,11 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
+
+import type { MediaFolder } from '@/features/admin/media/types/media.types';
+
 import VariantImageSelector from './VariantImageSelector';
+
 import type { ProductVariantFormValue } from '../types/product-variant.types';
 
 interface ProductVariantFormProps {
@@ -10,7 +14,8 @@ interface ProductVariantFormProps {
   index: number;
   canRemove: boolean;
   disabled?: boolean;
-  onChange: (variant: ProductVariantFormValue) => void;
+  variantMediaFolder?: MediaFolder;
+  onChange: (value: ProductVariantFormValue) => void;
   onRemove: () => void;
 }
 
@@ -58,6 +63,7 @@ export default function ProductVariantForm({
   index,
   canRemove,
   disabled = false,
+  variantMediaFolder,
   onChange,
   onRemove,
 }: ProductVariantFormProps) {
@@ -330,6 +336,31 @@ export default function ProductVariantForm({
           />
         </div>
 
+        {/* WEIGHT */}
+
+        <div>
+          <label
+            htmlFor={`variant-${index}-weight`}
+            className="mb-1.5 block text-xs font-semibold text-[#52645A]"
+          >
+            Weight (g)
+          </label>
+
+          <input
+            id={`variant-${index}-weight`}
+            type="number"
+            min="1"
+            step="1"
+            value={value.weight}
+            onChange={(event) => updateField('weight', event.target.value)}
+            disabled={disabled}
+            placeholder="e.g. 50"
+            className="h-10 w-full rounded-xl border border-[#DDE5DF] bg-white px-3 text-sm text-[#263A31] outline-none transition placeholder:text-[#A0ABA5] focus:border-[#1F5C45] focus:ring-2 focus:ring-[#1F5C45]/10 disabled:cursor-not-allowed disabled:bg-[#F7F9F7]"
+          />
+
+          <p className="mt-1 text-[11px] text-[#8A9990]">Shipping weight in grams.</p>
+        </div>
+
         {/* ACTIVE */}
 
         <div className="flex items-end">
@@ -404,10 +435,12 @@ export default function ProductVariantForm({
           ))}
         </div>
       </div>
+
       {/* VARIANT IMAGES */}
 
       <VariantImageSelector
         value={value.images ?? []}
+        variantMediaFolder={variantMediaFolder}
         onChange={(images) => updateField('images', images)}
         disabled={disabled}
       />

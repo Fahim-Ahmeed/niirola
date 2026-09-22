@@ -41,11 +41,30 @@ const getInitialViewMode = (): MediaViewMode => {
   return isValidViewMode(storedViewMode) ? storedViewMode : DEFAULT_VIEW_MODE;
 };
 
-export default function useMedia(initialFolder?: MediaFolder) {
+interface UseMediaOptions {
+  initialFolder?: MediaFolder;
+}
+
+export default function useMedia({ initialFolder }: UseMediaOptions = {}) {
   const [page, setPage] = useState(DEFAULT_PAGE);
   const [limit] = useState(DEFAULT_LIMIT);
 
-  const [folder, setFolderState] = useState<MediaFolder | undefined>(initialFolder);
+  /*
+   * `undefined` means:
+   * use the latest initialFolder value.
+   *
+   * `null` means:
+   * the consumer explicitly cleared the folder.
+   *
+   * MediaFolder means:
+   * the consumer explicitly selected a folder.
+   *
+   * This avoids synchronizing initialFolder with useEffect,
+   * which would cause unnecessary cascading renders.
+   */
+  const [folderOverride, setFolderOverride] = useState<MediaFolder | null | undefined>(undefined);
+
+  const folder = folderOverride === undefined ? initialFolder : folderOverride;
 
   const [search, setSearchState] = useState('');
   const [usage, setUsageState] = useState<MediaUsageFilter>(DEFAULT_USAGE);
@@ -57,8 +76,19 @@ export default function useMedia(initialFolder?: MediaFolder) {
   const mediaQuery = useGetMediaQuery({
     page,
     limit,
-    ...(folder?.id ? { folderId: folder.id } : {}),
-    ...(search.trim() ? { search: search.trim() } : {}),
+
+    ...(folder?.id
+      ? {
+          folderId: folder.id,
+        }
+      : {}),
+
+    ...(search.trim()
+      ? {
+          search: search.trim(),
+        }
+      : {}),
+
     usage,
     sort,
   });
@@ -72,7 +102,7 @@ export default function useMedia(initialFolder?: MediaFolder) {
   const [deleteMedia, deleteState] = useDeleteMediaMutation();
 
   const setFolder = useCallback((nextFolder?: MediaFolder) => {
-    setFolderState(nextFolder);
+    setFolderOverride(nextFolder ?? null);
     setPage(DEFAULT_PAGE);
   }, []);
 
@@ -154,7 +184,14 @@ export default function useMedia(initialFolder?: MediaFolder) {
   const handleDelete = useCallback(async (id: string) => deleteMedia(id).unwrap(), [deleteMedia]);
 
   const resetFilters = useCallback(() => {
-    setFolderState(undefined);
+    /*
+     * Explicitly clear the folder override.
+     *
+     * This is intentionally `null`, not `undefined`,
+     * so a consumer with an initialFolder can still
+     * reset back to an unfiltered Media Library.
+     */
+    setFolderOverride(null);
     setSearchState('');
     setUsageState(DEFAULT_USAGE);
     setSortState(DEFAULT_SORT);

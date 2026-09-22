@@ -1,50 +1,108 @@
-'use client';
-
-import { useCallback, useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import {
   useCreateProductDraftMutation,
   useCreateProductMutation,
+  useDeleteProductDraftMutation,
   useDeleteProductMutation,
   useGetAdminProductsQuery,
   usePublishProductMutation,
   useReactivateProductMutation,
   useUpdateProductDraftMutation,
   useUpdateProductMutation,
-  useDeleteProductDraftMutation,
 } from '../api/product.api';
 
 import type {
-  CreateProductDraftPayload,
-  CreateProductPayload,
-  UpdateProductDraftPayload,
-  UpdateProductPayload,
-} from '../api/product.api';
+  AdminProductSortBy,
+  AdminProductsQuery,
+  ProductStatus,
+  SortOrder,
+} from '../types/product.types';
 
-import type { ProductStatus } from '../types/product.types';
+const DEFAULT_LIMIT = 12;
+const SEARCH_DEBOUNCE_MS = 400;
 
-export default function useProducts() {
-  /*
-   * ============================================================
-   * FILTER
-   * ============================================================
-   */
+export const useProducts = () => {
+  // ---------------------------------------------------------------------------
+  // Filters
+  // ---------------------------------------------------------------------------
 
   const [status, setStatus] = useState<ProductStatus>('all');
 
-  /*
-   * ============================================================
-   * QUERY
-   * ============================================================
-   */
+  const [search, setSearch] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
 
-  const productsQuery = useGetAdminProductsQuery(status);
+  const [sortBy, setSortBy] = useState<AdminProductSortBy>('createdAt');
 
-  /*
-   * ============================================================
-   * MUTATIONS
-   * ============================================================
-   */
+  const [sortOrder, setSortOrder] = useState<SortOrder>('desc');
+
+  // ---------------------------------------------------------------------------
+  // Pagination
+  // ---------------------------------------------------------------------------
+
+  const [page, setPage] = useState(1);
+
+  const limit = DEFAULT_LIMIT;
+
+  // ---------------------------------------------------------------------------
+  // Search debounce
+  // ---------------------------------------------------------------------------
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setDebouncedSearch(search.trim());
+    }, SEARCH_DEBOUNCE_MS);
+
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [search]);
+
+  // ---------------------------------------------------------------------------
+  // Filter handlers
+  //
+  // Whenever a filter/sort changes, return to the first page.
+  // This avoids calling setState synchronously inside an effect.
+  // ---------------------------------------------------------------------------
+
+  const handleStatusChange = (value: ProductStatus) => {
+    setStatus(value);
+    setPage(1);
+  };
+
+  const handleSearchChange = (value: string) => {
+    setSearch(value);
+    setPage(1);
+  };
+
+  const handleSortByChange = (value: AdminProductSortBy) => {
+    setSortBy(value);
+    setPage(1);
+  };
+
+  const handleSortOrderChange = (value: SortOrder) => {
+    setSortOrder(value);
+    setPage(1);
+  };
+
+  // ---------------------------------------------------------------------------
+  // Admin product query
+  // ---------------------------------------------------------------------------
+
+  const query: AdminProductsQuery = {
+    status,
+    search: debouncedSearch || undefined,
+    sortBy,
+    sortOrder,
+    page,
+    limit,
+  };
+
+  const productsQuery = useGetAdminProductsQuery(query);
+
+  // ---------------------------------------------------------------------------
+  // Product mutations
+  // ---------------------------------------------------------------------------
 
   const [createProduct, createProductState] = useCreateProductMutation();
 
@@ -58,207 +116,76 @@ export default function useProducts() {
 
   const [deleteProduct, deleteProductState] = useDeleteProductMutation();
 
-  const [reactivateProduct, reactivateProductState] = useReactivateProductMutation();
   const [deleteProductDraft, deleteProductDraftState] = useDeleteProductDraftMutation();
 
-  /*
-   * ============================================================
-   * CREATE COMPLETE PRODUCT
-   * ============================================================
-   */
+  const [reactivateProduct, reactivateProductState] = useReactivateProductMutation();
 
-  const handleCreateProduct = useCallback(
-    async (payload: CreateProductPayload) => {
-      return createProduct(payload).unwrap();
-    },
-    [createProduct],
-  );
-
-  /*
-   * ============================================================
-   * CREATE PRODUCT DB DRAFT
-   * ============================================================
-   */
-
-  const handleCreateProductDraft = useCallback(
-    async (payload: CreateProductDraftPayload) => {
-      return createProductDraft(payload).unwrap();
-    },
-    [createProductDraft],
-  );
-
-  /*
-   * ============================================================
-   * UPDATE PRODUCT
-   * ============================================================
-   */
-
-  const handleUpdateProduct = useCallback(
-    async (id: string, payload: UpdateProductPayload) => {
-      return updateProduct({
-        id,
-        data: payload,
-      }).unwrap();
-    },
-    [updateProduct],
-  );
-
-  /*
-   * ============================================================
-   * UPDATE PRODUCT DB DRAFT
-   * ============================================================
-   */
-
-  const handleUpdateProductDraft = useCallback(
-    async (id: string, payload: UpdateProductDraftPayload) => {
-      return updateProductDraft({
-        id,
-        data: payload,
-      }).unwrap();
-    },
-    [updateProductDraft],
-  );
-
-  /*
-   * ============================================================
-   * PUBLISH PRODUCT
-   * ============================================================
-   *
-   * DRAFT -> ACTIVE
-   */
-
-  const handlePublishProduct = useCallback(
-    async (id: string) => {
-      return publishProduct(id).unwrap();
-    },
-    [publishProduct],
-  );
-
-  /*
-   * ============================================================
-   * DELETE / DEACTIVATE
-   * ============================================================
-   *
-   * ACTIVE -> INACTIVE
-   */
-
-  const handleDeleteProduct = useCallback(
-    async (id: string) => {
-      return deleteProduct(id).unwrap();
-    },
-    [deleteProduct],
-  );
-
-  /*
-   * ============================================================
-   * REACTIVATE
-   * ============================================================
-   *
-   * INACTIVE -> ACTIVE
-   */
-
-  const handleReactivateProduct = useCallback(
-    async (id: string) => {
-      return reactivateProduct(id).unwrap();
-    },
-    [reactivateProduct],
-  );
-
-  /*
-   * ============================================================
-   * DELETE PRODUCT DRAFT
-   * ============================================================
-   *
-   * DRAFT -> PERMANENTLY DELETED
-   */
-
-  const handleDeleteProductDraft = useCallback(
-    async (id: string) => {
-      return deleteProductDraft(id).unwrap();
-    },
-    [deleteProductDraft],
-  );
-
-  /*
-   * ============================================================
-   * RETURN
-   * ============================================================
-   */
+  // ---------------------------------------------------------------------------
+  // Return
+  // ---------------------------------------------------------------------------
 
   return {
-    /*
-     * Query
-     */
+    // Data
+    products: productsQuery.data?.products ?? [],
+    pagination: productsQuery.data?.pagination,
 
-    products: productsQuery.data ?? [],
+    // Query state
     isLoading: productsQuery.isLoading,
     isFetching: productsQuery.isFetching,
+    isError: productsQuery.isError,
     error: productsQuery.error,
     refetch: productsQuery.refetch,
 
-    /*
-     * Filter
-     */
-
+    // Filters
     status,
-    setStatus,
+    setStatus: handleStatusChange,
 
-    /*
-     * Complete Create
-     */
+    search,
+    setSearch: handleSearchChange,
 
-    createProduct: handleCreateProduct,
+    sortBy,
+    setSortBy: handleSortByChange,
+
+    sortOrder,
+    setSortOrder: handleSortOrderChange,
+
+    // Pagination
+    page,
+    setPage,
+
+    limit,
+
+    // Mutations
+    createProduct,
+    createProductState,
     isCreating: createProductState.isLoading,
-    createError: createProductState.error,
 
-    /*
-     * DB Draft Create
-     */
-
-    createProductDraft: handleCreateProductDraft,
+    createProductDraft,
+    createProductDraftState,
     isCreatingDraft: createProductDraftState.isLoading,
-    createDraftError: createProductDraftState.error,
 
-    /*
-     * Normal Update
-     */
-
-    updateProduct: handleUpdateProduct,
+    updateProduct,
+    updateProductState,
     isUpdating: updateProductState.isLoading,
-    updateError: updateProductState.error,
 
-    /*
-     * DB Draft Update
-     */
-
-    updateProductDraft: handleUpdateProductDraft,
+    updateProductDraft,
+    updateProductDraftState,
     isUpdatingDraft: updateProductDraftState.isLoading,
-    updateDraftError: updateProductDraftState.error,
 
-    /*
-     * Publish
-     */
-
-    publishProduct: handlePublishProduct,
+    publishProduct,
+    publishProductState,
     isPublishing: publishProductState.isLoading,
-    publishError: publishProductState.error,
 
-    /*
-     * Delete / Deactivate
-     */
-    deleteProductDraft: handleDeleteProductDraft,
-    isDeletingDraft: deleteProductDraftState.isLoading,
-    deleteDraftError: deleteProductDraftState.error,
-    deleteProduct: handleDeleteProduct,
+    deleteProduct,
+    deleteProductState,
     isDeleting: deleteProductState.isLoading,
-    deleteError: deleteProductState.error,
 
-    /*
-     * Reactivate
-     */
+    deleteProductDraft,
+    deleteProductDraftState,
+    isDeletingDraft: deleteProductDraftState.isLoading,
 
-    reactivateProduct: handleReactivateProduct,
+    reactivateProduct,
+    reactivateProductState,
     isReactivating: reactivateProductState.isLoading,
-    reactivateError: reactivateProductState.error,
   };
-}
+};

@@ -1,30 +1,16 @@
 import type { ProductVariant, ProductVariantImage } from '../variants/types/product-variant.types';
 
-/*
- * ============================================================
- * PRODUCT STATUS
- * ============================================================
- */
-
 export type ProductStatus = 'active' | 'inactive' | 'draft' | 'all';
 
-/*
- * ============================================================
- * PRODUCT REFERENCE
- * ============================================================
- */
+export type AdminProductSortBy = 'createdAt' | 'name' | 'price' | 'stock';
+
+export type SortOrder = 'asc' | 'desc';
 
 export interface ProductReference {
   _id: string;
   name: string;
   slug: string;
 }
-
-/*
- * ============================================================
- * PRODUCT IMAGE
- * ============================================================
- */
 
 export interface ProductImage {
   mediaId: string;
@@ -35,71 +21,80 @@ export interface ProductImage {
   sortOrder: number;
 }
 
-/*
- * ============================================================
- * PRODUCT RATING
- * ============================================================
- */
-
 export interface ProductRatingSummary {
   average: number;
   count: number;
 }
 
-/*
- * ============================================================
- * ADMIN PRODUCT
- * ============================================================
+export interface ProductVariantSummary {
+  total: number;
+  active: number;
+  inactive: number;
+  totalStock: number;
+  lowestPrice?: number;
+  highestPrice?: number;
+}
+
+/**
+ * Product list item returned by GET /product/admin.
+ *
+ * Full variants are intentionally not included here.
+ * Variant summary is enough for the product grid.
  */
-
-export interface AdminProduct {
+export interface AdminProductListItem {
   _id: string;
-
   name: string;
   slug: string;
-
   shortDescription?: string;
   description: string;
-
   brand: ProductReference;
   category: ProductReference;
-
   status: Exclude<ProductStatus, 'all'>;
-
   condition: 'new' | 'box_packed';
-
   videoUrl?: string;
-
   images: ProductImage[];
-
   attributes: Record<string, string>;
-
   initialSoldCount: number;
-
   rating: ProductRatingSummary;
-
-  variants: ProductVariant[];
-
+  variantSummary: ProductVariantSummary;
   createdAt: string;
   updatedAt: string;
 }
 
-/*
- * ============================================================
- * ADMIN PRODUCT LIST RESPONSE
- * ============================================================
+/**
+ * Full product used by product details/edit screens.
  */
+export interface AdminProduct extends Omit<AdminProductListItem, 'variantSummary'> {
+  variants: ProductVariant[];
+}
+
+export interface AdminProductsPagination {
+  page: number;
+  limit: number;
+  total: number;
+  totalPages: number;
+  hasNextPage: boolean;
+  hasPrevPage: boolean;
+}
+
+export interface AdminProductsData {
+  products: AdminProductListItem[];
+  pagination: AdminProductsPagination;
+}
 
 export interface AdminProductsResponse {
   success: boolean;
-  message: string;
-  data: AdminProduct[];
+  message?: string;
+  data: AdminProductsData;
 }
 
-/*
- * ============================================================
- * RE-EXPORT
- * ============================================================
- */
+export interface AdminProductsQuery {
+  status?: ProductStatus;
+  search?: string;
+  sortBy?: AdminProductSortBy;
+  sortOrder?: SortOrder;
+  page?: number;
+  limit?: number;
+}
 
 export type { ProductVariantImage };

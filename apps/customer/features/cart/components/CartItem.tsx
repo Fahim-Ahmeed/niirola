@@ -1,10 +1,10 @@
 "use client";
-
 import Image from "next/image";
 import Link from "next/link";
-import { Minus, Plus, Trash2 } from "lucide-react";
-
-import type { CartItem as CartItemType } from "@/features/cart/types/cart.types";
+import { Heart, Minus, Plus, Trash2 } from "lucide-react";
+import { useToast } from "@/components/ui/hooks/useToast";
+import { useWishlist } from "@/features/wishlist/hooks/useWishlist";
+import type { CartItem as CartItemType, CartProductItem } from "@/features/cart/types/cart.types";
 
 interface CartItemProps {
   item: CartItemType;
@@ -14,6 +14,10 @@ interface CartItemProps {
   isRemoving?: boolean;
 }
 
+const isProductCartItem = (item: CartItemType): item is CartProductItem => {
+  return item.type === "PRODUCT" && item.variant != null;
+};
+
 export default function CartItem({
   item,
   onUpdateQuantity,
@@ -21,7 +25,23 @@ export default function CartItem({
   isUpdating = false,
   isRemoving = false,
 }: CartItemProps) {
+  /*
+   * IMPORTANT:
+   * Hooks must always run before any conditional return.
+   */
+  const { isInWishlist, toggleWishlist, isAddingToWishlist, isRemovingFromWishlist } =
+    useWishlist();
+  const toast = useToast();
+
+  /*
+   * Keep the existing safety guard.
+   */
+  if (!isProductCartItem(item)) {
+    return null;
+  }
   const { product, variant, quantity } = item;
+
+  const wishlisted = isInWishlist(variant._id);
 
   const regularPrice = variant.price;
 
@@ -39,8 +59,12 @@ export default function CartItem({
 
   const isOutOfStock = variant.stockQuantity <= 0;
 
+  const isWishlistUpdating = isAddingToWishlist || isRemovingFromWishlist;
+
   const decreaseQuantity = () => {
-    if (quantity <= 1 || isUpdating || isRemoving) return;
+    if (quantity <= 1 || isUpdating || isRemoving) {
+      return;
+    }
 
     void onUpdateQuantity(variant._id, quantity - 1);
   };
@@ -51,6 +75,28 @@ export default function CartItem({
     }
 
     void onUpdateQuantity(variant._id, quantity + 1);
+  };
+
+  const handleWishlistToggle = async () => {
+    if (isWishlistUpdating) {
+      return;
+    }
+
+    try {
+      await toggleWishlist(product._id, variant._id);
+
+      if (wishlisted) {
+        toast.success("Item removed from your wishlist.");
+      } else {
+        toast.success("Item added to your wishlist.");
+      }
+    } catch (error: unknown) {
+      console.error("FAILED TO TOGGLE WISHLIST:", error);
+
+      toast.error("Failed to update your wishlist.", {
+        description: "Please try again in a moment.",
+      });
+    }
   };
 
   return (
@@ -65,9 +111,7 @@ export default function CartItem({
         last:border-b-0
       "
     >
-      {/* ==========================================
-          PRODUCT IMAGE
-      ========================================== */}
+      {/* PRODUCT IMAGE */}
 
       <Link
         href={`/product/${product.slug}`}
@@ -98,9 +142,7 @@ export default function CartItem({
         )}
       </Link>
 
-      {/* ==========================================
-          PRODUCT INFORMATION
-      ========================================== */}
+      {/* PRODUCT INFORMATION */}
 
       <div className="flex min-w-0 flex-1 flex-col">
         <div className="flex items-start justify-between gap-3">
@@ -138,32 +180,59 @@ export default function CartItem({
             )}
           </div>
 
-          {/* Remove */}
+          {/* ACTIONS */}
 
-          <button
-            type="button"
-            onClick={() => void onRemove(variant._id)}
-            disabled={isRemoving || isUpdating}
-            aria-label={`Remove ${product.name}`}
-            className="
-              shrink-0
-              rounded-lg
-              p-2
-              text-[#8A9890]
-              transition-colors
-              hover:bg-[#F8F3EF]
-              hover:text-[#B64A4A]
-              disabled:cursor-not-allowed
-              disabled:opacity-50
-            "
-          >
-            <Trash2 size={17} strokeWidth={1.7} />
-          </button>
+          <div className="flex shrink-0 items-center gap-1">
+            {/* Wishlist */}
+
+            <button
+              type="button"
+              onClick={() => void handleWishlistToggle()}
+              disabled={isWishlistUpdating}
+              aria-label={wishlisted ? "Remove from wishlist" : "Add to wishlist"}
+              aria-pressed={wishlisted}
+              className="
+                rounded-lg
+                p-2
+                text-[#8A9890]
+                transition-colors
+                hover:bg-[#F8F3EF]
+                hover:text-[#B9827D]
+                disabled:cursor-not-allowed
+                disabled:opacity-50
+              "
+            >
+              <Heart
+                size={17}
+                strokeWidth={1.7}
+                className={wishlisted ? "fill-current text-[#B9827D]" : ""}
+              />
+            </button>
+
+            {/* Remove */}
+
+            <button
+              type="button"
+              onClick={() => void onRemove(variant._id)}
+              disabled={isRemoving || isUpdating}
+              aria-label={`Remove ${product.name}`}
+              className="
+                rounded-lg
+                p-2
+                text-[#8A9890]
+                transition-colors
+                hover:bg-[#F8F3EF]
+                hover:text-[#B64A4A]
+                disabled:cursor-not-allowed
+                disabled:opacity-50
+              "
+            >
+              <Trash2 size={17} strokeWidth={1.7} />
+            </button>
+          </div>
         </div>
 
-        {/* ==========================================
-            PRICE + QUANTITY + TOTAL
-        ========================================== */}
+        {/* PRICE + QUANTITY + TOTAL */}
 
         <div className="mt-auto flex flex-wrap items-end justify-between gap-4 pt-4">
           {/* Price */}

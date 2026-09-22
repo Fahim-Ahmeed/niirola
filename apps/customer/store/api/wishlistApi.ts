@@ -6,6 +6,7 @@ import type {
   AddToWishlistResponse,
   RemoveFromWishlistResponse,
   ClearWishlistResponse,
+  MergeGuestWishlistResponse,
 } from "@/features/wishlist/types/wishlist.types";
 
 export const wishlistApi = baseApi.injectEndpoints({
@@ -14,6 +15,8 @@ export const wishlistApi = baseApi.injectEndpoints({
      * ==========================================
      * GET WISHLIST
      * GET /wishlist
+     *
+     * Guest + Authenticated
      * ==========================================
      */
 
@@ -25,13 +28,15 @@ export const wishlistApi = baseApi.injectEndpoints({
     /*
      * ==========================================
      * ADD TO WISHLIST
-     * POST /wishlist/products
+     * POST /wishlist/items
+     *
+     * Guest + Authenticated
      * ==========================================
      */
 
     addToWishlist: builder.mutation<AddToWishlistResponse, AddToWishlistPayload>({
       query: (body) => ({
-        url: "/wishlist/products",
+        url: "/wishlist/items",
         method: "POST",
         body,
       }),
@@ -41,13 +46,15 @@ export const wishlistApi = baseApi.injectEndpoints({
     /*
      * ==========================================
      * REMOVE FROM WISHLIST
-     * DELETE /wishlist/products/:productId
+     * DELETE /wishlist/items/:variantId
+     *
+     * Guest + Authenticated
      * ==========================================
      */
 
     removeFromWishlist: builder.mutation<RemoveFromWishlistResponse, string>({
-      query: (productId) => ({
-        url: `/wishlist/products/${productId}`,
+      query: (variantId) => ({
+        url: `/wishlist/items/${variantId}`,
         method: "DELETE",
       }),
       invalidatesTags: ["Wishlist"],
@@ -57,6 +64,8 @@ export const wishlistApi = baseApi.injectEndpoints({
      * ==========================================
      * CLEAR WISHLIST
      * DELETE /wishlist
+     *
+     * Guest + Authenticated
      * ==========================================
      */
 
@@ -64,6 +73,27 @@ export const wishlistApi = baseApi.injectEndpoints({
       query: () => ({
         url: "/wishlist",
         method: "DELETE",
+      }),
+      invalidatesTags: ["Wishlist"],
+    }),
+
+    /*
+     * ==========================================
+     * MERGE GUEST WISHLIST
+     * POST /wishlist/merge
+     *
+     * Authenticated only
+     *
+     * Called after successful login.
+     * Backend reads guestWishlistId from
+     * the HttpOnly cookie.
+     * ==========================================
+     */
+
+    mergeGuestWishlist: builder.mutation<MergeGuestWishlistResponse, void>({
+      query: () => ({
+        url: "/wishlist/merge",
+        method: "POST",
       }),
       invalidatesTags: ["Wishlist"],
     }),
@@ -75,4 +105,5 @@ export const {
   useAddToWishlistMutation,
   useRemoveFromWishlistMutation,
   useClearWishlistMutation,
+  useMergeGuestWishlistMutation,
 } = wishlistApi;

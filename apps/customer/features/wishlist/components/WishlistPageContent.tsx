@@ -1,54 +1,37 @@
 "use client";
-
+import { useToast } from "../../../components/ui/hooks/useToast";
 import Link from "next/link";
 import { ArrowLeft, Heart } from "lucide-react";
-import { useEffect } from "react";
-import { useRouter } from "next/navigation";
-
-import { useAuth } from "@/features/auth/context/AuthContext";
+import { useState } from "react";
 import { useWishlist } from "@/features/wishlist/hooks/useWishlist";
 import WishlistItem from "./WishlistItem";
 
 export default function WishlistPageContent() {
-  const {
-    products,
-    itemCount,
-    removeFromWishlist,
-    isLoading,
-    isFetching,
-    isRemovingFromWishlist,
-    error,
-  } = useWishlist();
+  const { items, itemCount, removeFromWishlist, isLoading, isFetching, error } = useWishlist();
+  const toast = useToast();
+  const [removingVariantId, setRemovingVariantId] = useState<string | null>(null);
 
-  const router = useRouter();
-
-  const { user, isLoading: isAuthLoading } = useAuth();
-
-  /*
-   * ==========================================
-   * AUTH REDIRECT
-   * ==========================================
-   */
-
-  useEffect(() => {
-    if (!isAuthLoading && !user) {
-      router.replace("/login");
+  const handleRemove = async (variantId: string) => {
+    if (removingVariantId) {
+      return;
     }
-  }, [user, isAuthLoading, router]);
 
-  /*
-   * ==========================================
-   * AUTH LOADING
-   * ==========================================
-   */
+    try {
+      setRemovingVariantId(variantId);
 
-  if (isAuthLoading || !user) {
-    return (
-      <section className="mx-auto flex min-h-[60vh] w-full max-w-7xl items-center justify-center px-4 py-10">
-        <div className="text-sm text-[#7A8A80]">Loading...</div>
-      </section>
-    );
-  }
+      await removeFromWishlist(variantId);
+
+      toast.success("Item removed from your wishlist.");
+    } catch (error: unknown) {
+      console.error("FAILED TO REMOVE WISHLIST ITEM:", error);
+
+      toast.error("Failed to remove this item from your wishlist.", {
+        description: "Please try again in a moment.",
+      });
+    } finally {
+      setRemovingVariantId(null);
+    }
+  };
 
   /*
    * ==========================================
@@ -64,9 +47,7 @@ export default function WishlistPageContent() {
 
           <div className="mt-8 rounded-2xl border border-[#E8ECE8] p-5 sm:p-6">
             <div className="h-28 rounded-xl bg-[#F1ECE8]" />
-
             <div className="mt-5 h-28 rounded-xl bg-[#F1ECE8]" />
-
             <div className="mt-5 h-28 rounded-xl bg-[#F1ECE8]" />
           </div>
         </div>
@@ -122,7 +103,7 @@ export default function WishlistPageContent() {
    * ==========================================
    */
 
-  if (products.length === 0) {
+  if (items.length === 0) {
     return (
       <section className="mx-auto flex min-h-[60vh] w-full max-w-7xl items-center justify-center px-4 py-10 sm:px-6 lg:px-8">
         <div className="max-w-md text-center">
@@ -232,12 +213,12 @@ export default function WishlistPageContent() {
         "
       >
         <div className="divide-y divide-[#E8ECE8]">
-          {products.map((product) => (
+          {items.map((item) => (
             <WishlistItem
-              key={product._id}
-              product={product}
-              onRemove={removeFromWishlist}
-              isRemoving={isRemovingFromWishlist}
+              key={item.variant._id}
+              item={item}
+              onRemove={handleRemove}
+              isRemoving={removingVariantId === item.variant._id}
             />
           ))}
         </div>
@@ -263,7 +244,6 @@ export default function WishlistPageContent() {
           Continue Shopping
         </Link>
       </div>
-
       {isFetching && <p className="mt-3 text-right text-xs text-[#7A8A80]">Updating wishlist...</p>}
     </section>
   );

@@ -2,51 +2,33 @@
 
 import { Heart, Loader2 } from "lucide-react";
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 
 import { useWishlist } from "@/features/wishlist/hooks/useWishlist";
-import { useAuth } from "@/features/auth/context/AuthContext";
 
 interface WishlistButtonProps {
   productId: string;
+  variantId: string;
   className?: string;
 }
 
-export default function WishlistButton({ productId, className = "" }: WishlistButtonProps) {
-  const router = useRouter();
-
-  const { user, isLoading: isAuthLoading } = useAuth();
-
+export default function WishlistButton({
+  productId,
+  variantId,
+  className = "",
+}: WishlistButtonProps) {
   const { isWishlisted, toggleWishlist } = useWishlist();
 
   const [isToggling, setIsToggling] = useState(false);
 
-  const wishlisted = isWishlisted(productId);
+  const wishlisted = isWishlisted(variantId);
 
   const handleToggle = async () => {
-    if (isToggling || isAuthLoading) return;
-
-    /*
-     * ==========================================
-     * AUTH CHECK
-     * ==========================================
-     */
-
-    if (!user) {
-      router.push("/login");
-      return;
-    }
-
-    /*
-     * ==========================================
-     * TOGGLE WISHLIST
-     * ==========================================
-     */
+    if (isToggling) return;
 
     try {
       setIsToggling(true);
 
-      await toggleWishlist(productId);
+      await toggleWishlist(productId, variantId);
     } catch (error: unknown) {
       console.error("FAILED TO TOGGLE WISHLIST:", error);
     } finally {
@@ -58,7 +40,7 @@ export default function WishlistButton({ productId, className = "" }: WishlistBu
     <button
       type="button"
       onClick={handleToggle}
-      disabled={isToggling || isAuthLoading}
+      disabled={isToggling}
       aria-label={wishlisted ? "Remove from wishlist" : "Add to wishlist"}
       aria-pressed={wishlisted}
       className={className}

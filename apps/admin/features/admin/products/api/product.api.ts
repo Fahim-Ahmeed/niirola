@@ -1,7 +1,13 @@
 import { baseApi } from '@/store/api/baseApi';
 
 import type { ProductCreationVariantPayload } from '../variants/types/product-variant.types';
-import type { AdminProduct, AdminProductsResponse, ProductStatus } from '../types/product.types';
+import type {
+  AdminProduct,
+  AdminProductsData,
+  AdminProductsQuery,
+  AdminProductsResponse,
+  ProductStatus,
+} from '../types/product.types';
 
 /*
  * ============================================================
@@ -99,11 +105,25 @@ export const productApi = baseApi.injectEndpoints({
      * ============================================================
      */
 
-    getAdminProducts: builder.query<AdminProduct[], ProductStatus | void>({
-      query: (status = 'all') => ({
+    getAdminProducts: builder.query<AdminProductsData, AdminProductsQuery>({
+      query: ({
+        status = 'all',
+        search = '',
+        sortBy = 'createdAt',
+        sortOrder = 'desc',
+        page = 1,
+        limit = 12,
+      }) => ({
         url: '/product/admin',
         method: 'GET',
-        params: { status },
+        params: {
+          status,
+          ...(search.trim() ? { search: search.trim() } : {}),
+          sortBy,
+          sortOrder,
+          page,
+          limit,
+        },
       }),
 
       transformResponse: (response: AdminProductsResponse) => response.data,
@@ -111,7 +131,7 @@ export const productApi = baseApi.injectEndpoints({
       providesTags: (result) =>
         result
           ? [
-              ...result.map((product) => ({
+              ...result.products.map((product) => ({
                 type: 'Product' as const,
                 id: product._id,
               })),

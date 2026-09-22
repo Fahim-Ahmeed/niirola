@@ -171,7 +171,9 @@ export default function ProductVariantList({
 
             {/* Variant data */}
 
-            <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+              {/* Selling Price */}
+
               <div className="rounded-xl bg-[#F8FAF9] p-3">
                 <p className="text-xs font-medium text-[#7B8B82]">Selling Price</p>
 
@@ -186,6 +188,8 @@ export default function ProductVariantList({
                 </div>
               </div>
 
+              {/* Buying Price */}
+
               <div className="rounded-xl bg-[#F8FAF9] p-3">
                 <p className="text-xs font-medium text-[#7B8B82]">Buying Price</p>
 
@@ -193,6 +197,8 @@ export default function ProductVariantList({
                   {formatPrice(variant.buyingPrice)}
                 </p>
               </div>
+
+              {/* Stock */}
 
               <div className="rounded-xl bg-[#F8FAF9] p-3">
                 <p className="text-xs font-medium text-[#7B8B82]">Stock</p>
@@ -203,6 +209,18 @@ export default function ProductVariantList({
                   Low stock at {variant.lowStockThreshold}
                 </p>
               </div>
+
+              {/* Weight */}
+
+              <div className="rounded-xl bg-[#F8FAF9] p-3">
+                <p className="text-xs font-medium text-[#7B8B82]">Weight</p>
+
+                <p className="mt-1 text-sm font-semibold text-[#164536]">{variant.weight} g</p>
+
+                <p className="mt-0.5 text-xs text-[#8A9991]">Shipping weight</p>
+              </div>
+
+              {/* Attributes */}
 
               <div className="rounded-xl bg-[#F8FAF9] p-3">
                 <p className="text-xs font-medium text-[#7B8B82]">Attributes</p>

@@ -218,6 +218,7 @@ export const createProductVariant = async (data: CreateProductVariantInput) => {
       stockQuantity: data.stockQuantity,
       lowStockThreshold: data.lowStockThreshold ?? 5,
       unitName: data.unitName,
+      weight: data.weight,
       attributes: data.attributes ?? {},
       images: resolvedImages ?? [],
       isActive: data.isActive ?? true,
@@ -334,9 +335,14 @@ export const getProductVariantById = async (variantId: string) => {
     throw new Error('PRODUCT_VARIANT_NOT_FOUND');
   }
 
+  /*
+   * Parent Product must also be active.
+   *
+   * Product model uses `status`, not `isActive`.
+   */
   const product = await Product.findOne({
     _id: variant.product,
-    isActive: true,
+    status: 'active',
   }).select('name slug');
 
   if (!product) {
@@ -362,6 +368,7 @@ export const getProductVariantById = async (variantId: string) => {
  * - Stock
  * - Low stock threshold
  * - Unit
+ * - Weight
  * - Attributes
  * - Images
  * - Active status
@@ -531,6 +538,7 @@ export const updateProductVariant = async (variantId: string, data: UpdateProduc
      * ----------------------------------------------------------
      *
      * Product relationship and images/SKU are handled separately.
+     * Weight and all other supported fields are assigned here.
      * ----------------------------------------------------------
      */
     const { images: _images, sku: _sku, ...variantData } = data;
@@ -721,8 +729,10 @@ export const deleteProductVariant = async (variantId: string) => {
  * REACTIVATE PRODUCT VARIANT
  * ============================================================
  *
- * Variant can only be reactivated when
- * parent Product is active.
+ * Variant can be reactivated when the parent Product is
+ * either active or inactive.
+ *
+ * Draft products cannot have variants reactivated.
  */
 
 export const reactivateProductVariant = async (variantId: string) => {

@@ -1,4 +1,5 @@
 import { Types, type PipelineStage } from 'mongoose';
+
 import {
   deleteFromCloudinary,
   moveCloudinaryAsset,
@@ -20,6 +21,12 @@ import User from '../models/user.model';
 import { getActiveMediaFolderById } from './media-folder.service';
 
 import type { GetMediaQueryInput, UpdateMediaInput } from '../validators/media.validators';
+
+/*
+ * ============================================================
+ * TYPES
+ * ============================================================
+ */
 
 interface UploadMediaParams {
   buffer: Buffer;
@@ -183,10 +190,10 @@ const escapeRegex = (value: string): string => {
  * These lookups are only added when the caller requests
  * `usage=used` or `usage=unused`.
  *
- * This is important because the default `usage=all` query
- * should not pay the cost of eight additional lookups.
+ * Each lookup stops after the first matching document because
+ * this pipeline only needs to know whether the media is used.
  */
-const buildMediaUsageLookups = () => [
+const buildMediaUsageLookups = (): PipelineStage[] => [
   {
     $lookup: {
       from: Product.collection.name,
@@ -445,6 +452,7 @@ const mediaUsageExpression = {
         0,
       ],
     },
+
     {
       $gt: [
         {
@@ -453,6 +461,7 @@ const mediaUsageExpression = {
         0,
       ],
     },
+
     {
       $gt: [
         {
@@ -461,6 +470,7 @@ const mediaUsageExpression = {
         0,
       ],
     },
+
     {
       $gt: [
         {
@@ -469,6 +479,7 @@ const mediaUsageExpression = {
         0,
       ],
     },
+
     {
       $gt: [
         {
@@ -477,6 +488,7 @@ const mediaUsageExpression = {
         0,
       ],
     },
+
     {
       $gt: [
         {
@@ -485,6 +497,7 @@ const mediaUsageExpression = {
         0,
       ],
     },
+
     {
       $gt: [
         {
@@ -493,10 +506,317 @@ const mediaUsageExpression = {
         0,
       ],
     },
+
     {
       $gt: [
         {
           $size: '$_userUsage',
+        },
+        0,
+      ],
+    },
+  ],
+};
+
+/*
+ * ============================================================
+ * MEDIA USAGE SUMMARY LOOKUPS
+ * ============================================================
+ */
+
+/**
+ * Build lightweight usage-count lookups for the current
+ * Media Library page.
+ *
+ * These lookups run AFTER pagination, so the database only
+ * calculates usage counts for the media items visible on
+ * the current page.
+ *
+ * Each lookup returns the number of business entities that
+ * reference the media.
+ *
+ * IMPORTANT:
+ * This pipeline is used inside `$facet.items`, therefore
+ * it must use Mongoose's FacetPipelineStage type.
+ */
+const buildMediaUsageSummaryLookups = (): PipelineStage.FacetPipelineStage[] => [
+  {
+    $lookup: {
+      from: Product.collection.name,
+      let: {
+        mediaId: '$_id',
+      },
+      pipeline: [
+        {
+          $match: {
+            $expr: {
+              $in: [
+                '$$mediaId',
+                {
+                  $ifNull: ['$images.mediaId', []],
+                },
+              ],
+            },
+          },
+        },
+        {
+          $count: 'count',
+        },
+      ],
+      as: '_productUsageCount',
+    },
+  },
+
+  {
+    $lookup: {
+      from: ProductVariant.collection.name,
+      let: {
+        mediaId: '$_id',
+      },
+      pipeline: [
+        {
+          $match: {
+            $expr: {
+              $in: [
+                '$$mediaId',
+                {
+                  $ifNull: ['$images.mediaId', []],
+                },
+              ],
+            },
+          },
+        },
+        {
+          $count: 'count',
+        },
+      ],
+      as: '_variantUsageCount',
+    },
+  },
+
+  {
+    $lookup: {
+      from: Bundle.collection.name,
+      let: {
+        mediaId: '$_id',
+      },
+      pipeline: [
+        {
+          $match: {
+            $expr: {
+              $in: [
+                '$$mediaId',
+                {
+                  $ifNull: ['$images.mediaId', []],
+                },
+              ],
+            },
+          },
+        },
+        {
+          $count: 'count',
+        },
+      ],
+      as: '_bundleUsageCount',
+    },
+  },
+
+  {
+    $lookup: {
+      from: Category.collection.name,
+      let: {
+        mediaId: '$_id',
+      },
+      pipeline: [
+        {
+          $match: {
+            $expr: {
+              $eq: ['$$mediaId', '$image.mediaId'],
+            },
+          },
+        },
+        {
+          $count: 'count',
+        },
+      ],
+      as: '_categoryUsageCount',
+    },
+  },
+
+  {
+    $lookup: {
+      from: Brand.collection.name,
+      let: {
+        mediaId: '$_id',
+      },
+      pipeline: [
+        {
+          $match: {
+            $expr: {
+              $eq: ['$$mediaId', '$logo.mediaId'],
+            },
+          },
+        },
+        {
+          $count: 'count',
+        },
+      ],
+      as: '_brandUsageCount',
+    },
+  },
+
+  {
+    $lookup: {
+      from: Banner.collection.name,
+      let: {
+        mediaId: '$_id',
+      },
+      pipeline: [
+        {
+          $match: {
+            $expr: {
+              $or: [
+                {
+                  $eq: ['$$mediaId', '$desktopImage.mediaId'],
+                },
+                {
+                  $eq: ['$$mediaId', '$mobileImage.mediaId'],
+                },
+              ],
+            },
+          },
+        },
+        {
+          $count: 'count',
+        },
+      ],
+      as: '_bannerUsageCount',
+    },
+  },
+
+  {
+    $lookup: {
+      from: Review.collection.name,
+      let: {
+        mediaId: '$_id',
+      },
+      pipeline: [
+        {
+          $match: {
+            $expr: {
+              $in: [
+                '$$mediaId',
+                {
+                  $ifNull: ['$images.mediaId', []],
+                },
+              ],
+            },
+          },
+        },
+        {
+          $count: 'count',
+        },
+      ],
+      as: '_reviewUsageCount',
+    },
+  },
+
+  {
+    $lookup: {
+      from: User.collection.name,
+      let: {
+        mediaId: '$_id',
+      },
+      pipeline: [
+        {
+          $match: {
+            $expr: {
+              $eq: ['$$mediaId', '$profileImage.mediaId'],
+            },
+          },
+        },
+        {
+          $count: 'count',
+        },
+      ],
+      as: '_userUsageCount',
+    },
+  },
+];
+
+/**
+ * MongoDB expression that calculates the total number
+ * of business entities currently referencing a Media document.
+ */
+const mediaUsageCountExpression = {
+  $add: [
+    {
+      $ifNull: [
+        {
+          $arrayElemAt: ['$_productUsageCount.count', 0],
+        },
+        0,
+      ],
+    },
+
+    {
+      $ifNull: [
+        {
+          $arrayElemAt: ['$_variantUsageCount.count', 0],
+        },
+        0,
+      ],
+    },
+
+    {
+      $ifNull: [
+        {
+          $arrayElemAt: ['$_bundleUsageCount.count', 0],
+        },
+        0,
+      ],
+    },
+
+    {
+      $ifNull: [
+        {
+          $arrayElemAt: ['$_categoryUsageCount.count', 0],
+        },
+        0,
+      ],
+    },
+
+    {
+      $ifNull: [
+        {
+          $arrayElemAt: ['$_brandUsageCount.count', 0],
+        },
+        0,
+      ],
+    },
+
+    {
+      $ifNull: [
+        {
+          $arrayElemAt: ['$_bannerUsageCount.count', 0],
+        },
+        0,
+      ],
+    },
+
+    {
+      $ifNull: [
+        {
+          $arrayElemAt: ['$_reviewUsageCount.count', 0],
+        },
+        0,
+      ],
+    },
+
+    {
+      $ifNull: [
+        {
+          $arrayElemAt: ['$_userUsageCount.count', 0],
         },
         0,
       ],
@@ -651,13 +971,13 @@ export const deleteMedia = async (mediaId: string) => {
  * - used / unused filtering
  * - server-side sorting
  * - pagination
+ * - lightweight usage summary
  *
  * Search fields:
  * - publicId
  * - altText
  *
- * Usage is calculated from all business entities that can
- * reference Media documents.
+ * Usage summary is calculated only for the current page.
  */
 export const getMedia = async ({
   page = 1,
@@ -760,7 +1080,12 @@ export const getMedia = async ({
    * BASE PIPELINE
    * ----------------------------------------------------------
    */
-  const pipeline: PipelineStage[] = [{ $match: filter }];
+
+  const pipeline: PipelineStage[] = [
+    {
+      $match: filter,
+    },
+  ];
 
   /*
    * ----------------------------------------------------------
@@ -769,7 +1094,7 @@ export const getMedia = async ({
    *
    * Do not execute usage lookups when `usage=all`.
    *
-   * This keeps the default Media Library query much cheaper.
+   * This keeps the default Media Library query cheaper.
    */
 
   if (usage !== 'all') {
@@ -795,112 +1120,153 @@ export const getMedia = async ({
 
   /*
    * ----------------------------------------------------------
+   * CURRENT PAGE PIPELINE
+   * ----------------------------------------------------------
+   *
+   * Sorting, skipping and limiting happen BEFORE usage
+   * summary lookups.
+   *
+   * Therefore if the page size is 20, usage summary is
+   * calculated only for those 20 media items.
+   *
+   * IMPORTANT:
+   * `$facet.items` requires FacetPipelineStage[] in the
+   * installed Mongoose typings.
+   */
+
+  const itemPipeline: PipelineStage.FacetPipelineStage[] = [
+    {
+      $sort: sortMap[sort ?? 'newest'],
+    },
+
+    {
+      $skip: skip,
+    },
+
+    {
+      $limit: normalizedLimit,
+    },
+  ];
+
+  /*
+   * ----------------------------------------------------------
+   * USAGE SUMMARY
+   * ----------------------------------------------------------
+   *
+   * Always include lightweight usage information in the
+   * paginated media response.
+   *
+   * This avoids requiring the frontend to send an
+   * `includeUsageSummary` flag.
+   */
+
+  itemPipeline.push(...buildMediaUsageSummaryLookups());
+
+  itemPipeline.push({
+    $addFields: {
+      usageCount: mediaUsageCountExpression,
+
+      isUsed: {
+        $gt: [mediaUsageCountExpression, 0],
+      },
+    },
+  });
+
+  /*
+   * ----------------------------------------------------------
+   * FOLDER LOOKUP
+   * ----------------------------------------------------------
+   */
+
+  itemPipeline.push({
+    $lookup: {
+      from: MediaFolder.collection.name,
+      localField: 'folder',
+      foreignField: '_id',
+      as: 'folder',
+    },
+  });
+
+  itemPipeline.push({
+    $unwind: {
+      path: '$folder',
+      preserveNullAndEmptyArrays: true,
+    },
+  });
+
+  /*
+   * ----------------------------------------------------------
+   * UPLOADED BY LOOKUP
+   * ----------------------------------------------------------
+   */
+
+  itemPipeline.push({
+    $lookup: {
+      from: User.collection.name,
+      localField: 'uploadedBy',
+      foreignField: '_id',
+      as: 'uploadedBy',
+    },
+  });
+
+  itemPipeline.push({
+    $unwind: {
+      path: '$uploadedBy',
+      preserveNullAndEmptyArrays: true,
+    },
+  });
+
+  /*
+   * ----------------------------------------------------------
+   * RESPONSE SHAPE
+   * ----------------------------------------------------------
+   */
+
+  itemPipeline.push({
+    $project: {
+      _id: 1,
+      publicId: 1,
+      secureUrl: 1,
+      resourceType: 1,
+      format: 1,
+      width: 1,
+      height: 1,
+      bytes: 1,
+      altText: 1,
+      createdAt: 1,
+      updatedAt: 1,
+      isUsed: 1,
+      usageCount: 1,
+
+      folder: {
+        _id: '$folder._id',
+        name: '$folder.name',
+        slug: '$folder.slug',
+        cloudinaryPath: '$folder.cloudinaryPath',
+        isSystem: '$folder.isSystem',
+        isActive: '$folder.isActive',
+      },
+
+      uploadedBy: {
+        _id: '$uploadedBy._id',
+        name: '$uploadedBy.name',
+        email: '$uploadedBy.email',
+      },
+    },
+  });
+
+  /*
+   * ----------------------------------------------------------
    * FACET
    * ----------------------------------------------------------
    *
    * Run the total count and paginated result in the same
    * aggregation pipeline.
-   *
-   * This avoids executing the complete usage/search pipeline
-   * twice.
    */
 
   pipeline.push({
     $facet: {
-      items: [
-        {
-          $sort: sortMap[sort ?? 'newest'],
-        },
-
-        {
-          $skip: skip,
-        },
-
-        {
-          $limit: normalizedLimit,
-        },
-
-        /*
-         * ------------------------------------------------------
-         * FOLDER
-         * ------------------------------------------------------
-         */
-
-        {
-          $lookup: {
-            from: MediaFolder.collection.name,
-            localField: 'folder',
-            foreignField: '_id',
-            as: 'folder',
-          },
-        },
-
-        {
-          $unwind: {
-            path: '$folder',
-            preserveNullAndEmptyArrays: true,
-          },
-        },
-
-        /*
-         * ------------------------------------------------------
-         * UPLOADED BY
-         * ------------------------------------------------------
-         */
-
-        {
-          $lookup: {
-            from: User.collection.name,
-            localField: 'uploadedBy',
-            foreignField: '_id',
-            as: 'uploadedBy',
-          },
-        },
-
-        {
-          $unwind: {
-            path: '$uploadedBy',
-            preserveNullAndEmptyArrays: true,
-          },
-        },
-
-        /*
-         * ------------------------------------------------------
-         * RESPONSE SHAPE
-         * ------------------------------------------------------
-         */
-
-        {
-          $project: {
-            _id: 1,
-            publicId: 1,
-            secureUrl: 1,
-            resourceType: 1,
-            format: 1,
-            width: 1,
-            height: 1,
-            bytes: 1,
-            altText: 1,
-            createdAt: 1,
-            updatedAt: 1,
-
-            folder: {
-              _id: '$folder._id',
-              name: '$folder.name',
-              slug: '$folder.slug',
-              cloudinaryPath: '$folder.cloudinaryPath',
-              isSystem: '$folder.isSystem',
-              isActive: '$folder.isActive',
-            },
-
-            uploadedBy: {
-              _id: '$uploadedBy._id',
-              name: '$uploadedBy.name',
-              email: '$uploadedBy.email',
-            },
-          },
-        },
-      ],
+      items: itemPipeline,
 
       metadata: [
         {
@@ -913,7 +1279,6 @@ export const getMedia = async ({
   const [result] = await Media.aggregate(pipeline);
 
   const items = result?.items ?? [];
-
   const total = result?.metadata?.[0]?.total ?? 0;
 
   return {
@@ -1019,16 +1384,18 @@ export const moveMedia = async (mediaId: string, targetFolderId: string) => {
 
   const targetFolder = await getActiveMediaFolderById(targetFolderId);
 
-  /**
+  /*
    * Moving to the same folder is a no-op.
    */
+
   if (media.folder.toString() === targetFolder._id.toString()) {
     return populateMedia(media);
   }
 
-  /**
+  /*
    * Referenced media cannot be moved.
    */
+
   if (await isMediaInUse(media._id)) {
     throw new Error('MEDIA_IN_USE');
   }
@@ -1038,9 +1405,10 @@ export const moveMedia = async (mediaId: string, targetFolderId: string) => {
   let movedCloudinaryPublicId: string | null = null;
 
   try {
-    /**
+    /*
      * Move the physical Cloudinary asset first.
      */
+
     const cloudinaryResult = await moveCloudinaryAsset(
       oldPublicId,
       targetFolder.cloudinaryPath,
@@ -1049,10 +1417,11 @@ export const moveMedia = async (mediaId: string, targetFolderId: string) => {
 
     movedCloudinaryPublicId = cloudinaryResult.publicId;
 
-    /**
+    /*
      * Update MongoDB only after Cloudinary
      * successfully moves the asset.
      */
+
     media.publicId = cloudinaryResult.publicId;
 
     media.secureUrl = cloudinaryResult.secureUrl;
@@ -1063,12 +1432,13 @@ export const moveMedia = async (mediaId: string, targetFolderId: string) => {
 
     return populateMedia(media);
   } catch (error) {
-    /**
+    /*
      * Cloudinary may have moved successfully while
      * MongoDB update failed.
      *
      * Attempt to restore the original Cloudinary location.
      */
+
     if (movedCloudinaryPublicId && movedCloudinaryPublicId !== oldPublicId) {
       try {
         const lastSlashIndex = oldPublicId.lastIndexOf('/');

@@ -1,17 +1,21 @@
 "use client";
-import ProductQuantitySelector from "./ProductQuantitySelector";
+
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+
+import ProductQuantitySelector from "./ProductQuantitySelector";
 import ProductPurchaseActions from "./ProductPurchaseActions";
 import ProductRating from "./ProductRating";
 import ProductVariantSelector from "./ProductVariantSelector";
 import ProductGallery from "./ProductGallery";
+
 import { getProductPricing } from "@/utils/pricing";
 import { useProductVariant } from "@/features/products/hooks/useProductVariant";
 import { useCart } from "@/features/cart/hooks/useCart";
 import { useAuth } from "@/features/auth/context/AuthContext";
 import WishlistButton from "@/features/wishlist/components/WishlistButton";
+
 import type { ProductDetails as ProductDetailsType } from "@/features/products/types/product.types";
 
 interface ProductDetailsProps {
@@ -21,9 +25,9 @@ interface ProductDetailsProps {
 export default function ProductDetails({ product }: ProductDetailsProps) {
   const router = useRouter();
 
-  const { user, isLoading: isAuthLoading } = useAuth();
+  const { isLoading: isAuthLoading } = useAuth();
 
-  const { variants, selectedVariant, selectedVariantId, selectAttribute } = useProductVariant(
+  const { variants, selectedVariant, selectedVariantId, selectVariant } = useProductVariant(
     product.variants
   );
 
@@ -32,43 +36,45 @@ export default function ProductDetails({ product }: ProductDetailsProps) {
   const variant = selectedVariant;
 
   /*
-   * =====================================================
-   * QUANTITY
-   * =====================================================
-   */
+
+* =====================================================
+* QUANTITY
+* =====================================================
+  */
 
   const [quantity, setQuantity] = useState(1);
 
-  /*
-   * Reset quantity when variant changes.
-   */
-
   const handleVariantChange = (variantId: string) => {
-    selectAttribute(variantId);
+    selectVariant(variantId);
     setQuantity(1);
   };
 
   /*
-   * =====================================================
-   * PRICE
-   * =====================================================
-   */
+
+* =====================================================
+* PRICE
+* =====================================================
+  */
+
   const { regularPrice, salePrice, hasDiscount, discountPercentage } = getProductPricing(variant);
+
   /*
-   * =====================================================
-   * STOCK
-   * =====================================================
-   */
+
+* =====================================================
+* STOCK
+* =====================================================
+  */
 
   const stockQuantity = variant?.stockQuantity ?? 0;
 
   const isOutOfStock = !variant || stockQuantity <= 0;
 
   /*
-   * =====================================================
-   * QUANTITY HANDLERS
-   * =====================================================
-   */
+
+* =====================================================
+* QUANTITY HANDLERS
+* =====================================================
+  */
 
   const decreaseQuantity = () => {
     setQuantity((currentQuantity) => Math.max(currentQuantity - 1, 1));
@@ -81,27 +87,26 @@ export default function ProductDetails({ product }: ProductDetailsProps) {
   };
 
   /*
-   * =====================================================
-   * ADD TO CART
-   * =====================================================
-   */
+
+* =====================================================
+* ADD TO CART
+* =====================================================
+*
+* Guest users are allowed to add products.
+*
+* Backend identifies guest cart using guestCartId
+* cookie.
+* =====================================================
+  */
 
   const handleAddToCart = async () => {
     if (!variant || isOutOfStock || isAddingToCart || isAuthLoading) {
       return;
     }
 
-    /*
-     * User must be logged in before adding to cart.
-     */
-
-    if (!user) {
-      router.push("/login");
-      return;
-    }
-
     try {
       await addToCart({
+        type: "PRODUCT",
         productId: product._id,
         variantId: variant._id,
         quantity,
@@ -112,17 +117,20 @@ export default function ProductDetails({ product }: ProductDetailsProps) {
   };
 
   /*
-   * =====================================================
-   * UI
-   * =====================================================
-   */
+
+* =====================================================
+* BUY NOW
+* =====================================================
+*
+* Guest users are allowed to start Buy Now.
+*
+* CheckoutPageContent handles authentication and
+* preserves these query parameters during login.
+* =====================================================
+  */
+
   const handleBuyNow = () => {
     if (!variant || isOutOfStock || isAuthLoading) {
-      return;
-    }
-
-    if (!user) {
-      router.push("/login");
       return;
     }
 
@@ -134,12 +142,19 @@ export default function ProductDetails({ product }: ProductDetailsProps) {
 
     router.push(`/checkout?${params.toString()}`);
   };
+
+  /*
+
+* =====================================================
+* UI
+* =====================================================
+  */
+
   return (
     <section className="mx-auto w-full max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+      {" "}
       <div className="grid gap-8 lg:grid-cols-2 lg:gap-12">
-        {/* =================================================
-            PRODUCT GALLERY
-        ================================================= */}
+        {/* PRODUCT GALLERY */}
 
         <ProductGallery
           key={variant?._id ?? "product-images"}
@@ -148,9 +163,7 @@ export default function ProductDetails({ product }: ProductDetailsProps) {
           productName={product.name}
         />
 
-        {/* =================================================
-            PRODUCT INFORMATION
-        ================================================= */}
+        {/* PRODUCT INFORMATION */}
 
         <div className="flex min-w-0 flex-col">
           {/* BRAND */}
@@ -159,15 +172,15 @@ export default function ProductDetails({ product }: ProductDetailsProps) {
             <Link
               href={`/brands/${product.brand.slug}`}
               className="
-                w-fit
-                text-xs
-                font-medium
-                uppercase
-                tracking-[0.18em]
-                text-[#6F8075]
-                transition-colors
-                hover:text-[#2F6B4F]
-              "
+            w-fit
+            text-xs
+            font-medium
+            uppercase
+            tracking-[0.18em]
+            text-[#6F8075]
+            transition-colors
+            hover:text-[#2F6B4F]
+          "
             >
               {product.brand.name}
             </Link>
@@ -177,66 +190,49 @@ export default function ProductDetails({ product }: ProductDetailsProps) {
 
           <h1
             className="
-              mt-2
-              font-['Plus_Jakarta_Sans']
-              text-2xl
-              font-semibold
-              leading-tight
-              text-[#1F2923]
-              sm:text-3xl
-            "
+          mt-2
+          font-['Plus_Jakarta_Sans']
+          text-2xl
+          font-semibold
+          leading-tight
+          text-[#1F2923]
+          sm:text-3xl
+        "
           >
             {product.name}
           </h1>
 
-          {/* RATING */}
+          {/* RATING + WISHLIST */}
 
-          <div className="mt-3">
-            <div className="mt-3 flex items-center justify-between gap-4">
-              <ProductRating
-                rating={product.rating?.average ?? 0}
-                reviewCount={product.rating?.count ?? 0}
-              />
-
+          <div className="mt-3 flex items-center justify-between gap-4">
+            {" "}
+            <ProductRating
+              rating={product.rating?.average ?? 0}
+              reviewCount={product.rating?.count ?? 0}
+            />{" "}
+            {variant && (
               <WishlistButton
                 productId={product._id}
-                className="
-      flex
-      h-10
-      w-10
-      shrink-0
-      items-center
-      justify-center
-      rounded-full
-      border
-      border-[#E8ECE8]
-      bg-white
-      text-[#4A5B50]
-      shadow-[0_2px_4px_rgba(15,23,42,0.06)]
-      transition-all
-      duration-200
-      hover:scale-105
-      hover:border-[#2F6B4F]
-      hover:text-[#2F6B4F]
-      hover:shadow-[0_6px_12px_rgba(15,23,42,0.10)]
-    "
+                variantId={variant._id}
+                className=" flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[#E8ECE8] bg-white text-[#4A5B50] shadow-[0_2px_4px_rgba(15,23,42,0.06)] transition-all duration-200 hover:scale-105 hover:border-[#2F6B4F] hover:text-[#2F6B4F] hover:shadow-[0_6px_12px_rgba(15,23,42,0.10)] "
               />
-            </div>
+            )}{" "}
           </div>
 
-          {/* DESCRIPTION */}
+          {/* SHORT DESCRIPTION */}
 
-          {product.description && (
+          {product.shortDescription && (
             <p
               className="
-                mt-5
-                max-w-xl
-                text-sm
-                leading-6
-                text-[#64766A]
-              "
+            mt-5
+            max-w-xl
+            text-sm
+            leading-6
+            text-[#64766A]
+            sm:text-[15px]
+          "
             >
-              {product.description}
+              {product.shortDescription}
             </p>
           )}
 
@@ -245,10 +241,10 @@ export default function ProductDetails({ product }: ProductDetailsProps) {
           <div className="mt-6 flex flex-wrap items-center gap-3">
             <span
               className="
-                text-2xl
-                font-semibold
-                text-[#2F6B4F]
-              "
+            text-2xl
+            font-semibold
+            text-[#2F6B4F]
+          "
             >
               ৳{salePrice.toLocaleString("en-BD")}
             </span>
@@ -256,10 +252,10 @@ export default function ProductDetails({ product }: ProductDetailsProps) {
             {hasDiscount && (
               <span
                 className="
-                  text-sm
-                  text-[#6F8075]
-                  line-through
-                "
+              text-sm
+              text-[#6F8075]
+              line-through
+            "
               >
                 ৳{regularPrice.toLocaleString("en-BD")}
               </span>
@@ -268,14 +264,14 @@ export default function ProductDetails({ product }: ProductDetailsProps) {
             {hasDiscount && (
               <span
                 className="
-                  rounded-md
-                  bg-[#2F6B4F]
-                  px-2.5
-                  py-1
-                  text-xs
-                  font-semibold
-                  text-white
-                "
+              rounded-md
+              bg-[#2F6B4F]
+              px-2.5
+              py-1
+              text-xs
+              font-semibold
+              text-white
+            "
               >
                 {discountPercentage}% OFF
               </span>
@@ -298,25 +294,21 @@ export default function ProductDetails({ product }: ProductDetailsProps) {
 
           {variant && (
             <div className="mt-6 space-y-3 text-sm">
-              {/* SKU */}
-
               <div
                 className="
-                  flex
-                  items-center
-                  justify-between
-                  gap-4
-                  border-b
-                  border-[#E8ECE8]
-                  pb-2
-                "
+              flex
+              items-center
+              justify-between
+              gap-4
+              border-b
+              border-[#E8ECE8]
+              pb-2
+            "
               >
                 <span className="text-[#6F8075]">SKU</span>
 
                 <span className="text-right font-medium text-[#334139]">{variant.sku}</span>
               </div>
-
-              {/* AVAILABILITY */}
 
               <div className="flex items-center justify-between gap-4">
                 <span className="text-[#6F8075]">Availability</span>
@@ -363,6 +355,54 @@ export default function ProductDetails({ product }: ProductDetailsProps) {
           )}
         </div>
       </div>
+      {/* FULL PRODUCT DESCRIPTION */}
+      {product.description && (
+        <section
+          className="
+        mt-12
+        border-t
+        border-[#E8ECE8]
+        pt-10
+        sm:mt-16
+        sm:pt-12
+      "
+        >
+          <div className="max-w-4xl">
+            <h2
+              className="
+            font-['Plus_Jakarta_Sans']
+            text-xl
+            font-semibold
+            text-[#1F2923]
+            sm:text-2xl
+          "
+            >
+              Product Details
+            </h2>
+
+            <div
+              className="
+            mt-5
+            text-sm
+            leading-7
+            text-[#64766A]
+            sm:text-[15px]
+            sm:leading-8
+          "
+            >
+              {product.description.split(/\r?\n/).map((paragraph, index) =>
+                paragraph.trim() ? (
+                  <p key={index} className="mb-4 last:mb-0">
+                    {paragraph}
+                  </p>
+                ) : (
+                  <div key={index} className="h-2" />
+                )
+              )}
+            </div>
+          </div>
+        </section>
+      )}
     </section>
   );
 }

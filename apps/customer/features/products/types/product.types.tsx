@@ -1,4 +1,5 @@
 export type ProductImage = {
+  mediaId?: string;
   url: string;
   publicId?: string;
   alt?: string;
@@ -18,6 +19,8 @@ export type ProductVariant = {
   price: number;
   discountPrice?: number;
   stockQuantity: number;
+  unitName?: string;
+  weight?: number;
   attributes: Record<string, string>;
   images: ProductImage[];
   isActive: boolean;
@@ -42,6 +45,7 @@ export type Product = {
   _id: string;
   name: string;
   slug: string;
+  shortDescription?: string;
   description: string;
   brand: ProductBrand;
   category: ProductCategory;
@@ -59,10 +63,12 @@ export type ProductDetails = Omit<Product, "representativeVariant"> & {
 
 export type GetProductsResponse = {
   success: boolean;
+  message?: string;
   data: Product[];
 };
 
 export type GetProductResponse = {
   success: boolean;
+  message?: string;
   data: ProductDetails;
 };

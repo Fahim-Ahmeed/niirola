@@ -15,21 +15,40 @@ export interface MediaUploader {
   name?: string;
   email?: string;
 }
-
+export interface MediaUsageSummary {
+  isUsed: boolean;
+  usageCount: number;
+}
 export interface AdminMedia {
   _id: string;
+
   publicId: string;
+
   secureUrl: string;
+
   resourceType: MediaResourceType;
+
   format: string;
+
   width?: number;
+
   height?: number;
+
   bytes: number;
+
   folder: MediaFolder;
+
   altText?: string;
+
   uploadedBy: string | MediaUploader;
+
   createdAt: string;
+
   updatedAt: string;
+
+  usageCount?: number;
+
+  isUsed?: boolean;
 }
 
 export interface MediaPagination {

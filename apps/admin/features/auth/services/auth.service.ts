@@ -29,14 +29,33 @@ export const loginUser = async (payload: LoginPayload): Promise<LoginResponse> =
 
   return result;
 };
-
 export const getCurrentUser = async (): Promise<CurrentUserResponse> => {
-  const response = await fetch(`${API_URL}/auth/admin/me`, {
+  let response = await fetch(`${API_URL}/auth/admin/me`, {
     method: 'GET',
     credentials: 'include',
   });
 
-  const result = await response.json();
+  let result = await response.json();
+
+  if (response.status === 401) {
+    const refreshResponse = await fetch(`${API_URL}/auth/admin/refresh`, {
+      method: 'POST',
+      credentials: 'include',
+    });
+
+    const refreshResult = await refreshResponse.json();
+
+    if (!refreshResponse.ok) {
+      throw new Error(refreshResult.message || 'Your session has expired. Please log in again.');
+    }
+
+    response = await fetch(`${API_URL}/auth/admin/me`, {
+      method: 'GET',
+      credentials: 'include',
+    });
+
+    result = await response.json();
+  }
 
   if (!response.ok) {
     throw new Error(result.message || 'Failed to get current admin');

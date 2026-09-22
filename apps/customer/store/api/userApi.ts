@@ -50,7 +50,9 @@ export interface RecentOrderItem {
 export interface RecentOrder {
   _id: string;
   user: string;
+
   items: RecentOrderItem[];
+
   shippingAddress: {
     firstName: string;
     lastName: string;
@@ -62,12 +64,21 @@ export interface RecentOrder {
     addressLine: string;
     postalCode?: string;
   };
-  shippingZone: "INSIDE_DHAKA" | "OUTSIDE_DHAKA";
+
+  shippingZone: string;
+
   deliveryCharge: number;
-  estimatedDeliveryDays: string;
+
+  estimatedDelivery: {
+    minDays: number;
+    maxDays: number;
+  } | null;
+
   subtotal: number;
   totalAmount: number;
+
   status: "pending" | "confirmed" | "processing" | "shipped" | "delivered" | "cancelled";
+
   createdAt: string;
   updatedAt: string;
 }

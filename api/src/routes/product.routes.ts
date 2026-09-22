@@ -23,6 +23,7 @@ import {
   updateProductValidator,
   createProductDraftValidator,
   updateProductDraftValidator,
+  getAdminProductsQueryValidator,
 } from '../validators/product.validators';
 
 const router = Router();
@@ -51,8 +52,12 @@ router.get('/slug/:slug', getProductBySlugController);
  * ?status=draft
  * ?status=all
  */
-router.get('/admin', adminAuthMiddleware, getAdminProductsController);
-
+router.get(
+  '/admin',
+  adminAuthMiddleware,
+  validate(getAdminProductsQueryValidator, 'query'),
+  getAdminProductsController,
+);
 /*
  * ADMIN - CREATE COMPLETE PRODUCT
  *

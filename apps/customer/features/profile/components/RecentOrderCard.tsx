@@ -69,6 +69,20 @@ export default function RecentOrderCard({ order, onViewOrder }: RecentOrderCardP
 
   /*
    * =====================================================
+   * ESTIMATED DELIVERY
+   * =====================================================
+   */
+
+  const estimatedDelivery = order.estimatedDelivery;
+
+  const estimatedDeliveryText = estimatedDelivery
+    ? estimatedDelivery.minDays === estimatedDelivery.maxDays
+      ? `${estimatedDelivery.minDays} day`
+      : `${estimatedDelivery.minDays}–${estimatedDelivery.maxDays} days`
+    : "Not available";
+
+  /*
+   * =====================================================
    * ORDER CARD
    * =====================================================
    */
@@ -217,9 +231,7 @@ export default function RecentOrderCard({ order, onViewOrder }: RecentOrderCardP
         <div>
           <p className="text-xs text-[#7A8A80]">Estimated delivery</p>
 
-          <p className="mt-1 text-sm font-medium text-[#334139]">
-            {order.estimatedDeliveryDays} days
-          </p>
+          <p className="mt-1 text-sm font-medium text-[#334139]">{estimatedDeliveryText}</p>
         </div>
 
         {/* View Order */}

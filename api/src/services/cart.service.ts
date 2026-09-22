@@ -12,12 +12,6 @@ import type {
   UpdateCartItemInput,
 } from '../validators/cart.validators';
 
-/*
- * ============================================================
- * CONSTANTS
- * ============================================================
- */
-
 const CART_NOT_FOUND = 'Cart not found';
 const PRODUCT_NOT_FOUND = 'Product not found';
 const VARIANT_NOT_FOUND = 'Product variant not found';
@@ -28,30 +22,9 @@ const INACTIVE_VARIANT = 'Product variant is not active';
 const INACTIVE_BUNDLE = 'Bundle is not active';
 const INSUFFICIENT_STOCK = 'Insufficient stock';
 
-/*
- * ============================================================
- * TYPES
- * ============================================================
- */
-
-// type PopulatedCartItem = {
-//   type: CartItemType;
-//   product?: Types.ObjectId;
-//   variant?: Types.ObjectId;
-//   bundle?: Types.ObjectId;
-//   quantity: number;
-// };
-
-// type BundleComponent = {
-//   productVariant: Types.ObjectId;
-//   quantity: number;
-// };
-
 type BundleAvailabilityResult = {
   availableQuantity: number;
-
   isAvailable: boolean;
-
   limitingVariant: {
     variantId: string;
     sku: string;
@@ -62,9 +35,30 @@ type BundleAvailabilityResult = {
 
 /*
  * ============================================================
- * HELPERS
+ * CART OWNER
+ * ============================================================
+ *
+ * A cart belongs to either:
+ *
+ * 1. AUTHENTICATED USER
+ * 2. GUEST
+ *
+ * Never both.
+ *
+ * This allows us to keep the existing authenticated cart
+ * behavior while adding guest cart support.
  * ============================================================
  */
+
+export type CartOwner =
+  | {
+      type: 'USER';
+      userId: string;
+    }
+  | {
+      type: 'GUEST';
+      guestId: string;
+    };
 
 const validateObjectId = (id: string, field = 'ID') => {
   if (!Types.ObjectId.isValid(id)) {
@@ -72,32 +66,49 @@ const validateObjectId = (id: string, field = 'ID') => {
   }
 };
 
+const validateGuestId = (guestId: string) => {
+  if (!guestId || typeof guestId !== 'string' || guestId.length > 100) {
+    throw new Error('Invalid guest cart ID');
+  }
+};
+
+const validateCartOwner = (owner: CartOwner) => {
+  if (owner.type === 'USER') {
+    validateObjectId(owner.userId, 'user ID');
+    return;
+  }
+
+  if (owner.type === 'GUEST') {
+    validateGuestId(owner.guestId);
+    return;
+  }
+
+  throw new Error('Invalid cart owner');
+};
+
 /*
  * ============================================================
- * FIND CART
+ * FIND CART BY OWNER
  * ============================================================
  */
 
-const findCartByUser = async (userId: string) => {
-  validateObjectId(userId, 'user ID');
+const findCartByOwner = async (owner: CartOwner) => {
+  validateCartOwner(owner);
+
+  if (owner.type === 'USER') {
+    return Cart.findOne({
+      user: new Types.ObjectId(owner.userId),
+    });
+  }
 
   return Cart.findOne({
-    user: new Types.ObjectId(userId),
+    guestId: owner.guestId,
   });
 };
 
 /*
  * ============================================================
- * GET BUNDLE AVAILABILITY
- * ============================================================
- *
- * Bundle has no independent stock.
- *
- * Availability is calculated from all component variants:
- *
- *   floor(variant stock / required quantity)
- *
- * The minimum value determines bundle availability.
+ * BUNDLE AVAILABILITY
  * ============================================================
  */
 
@@ -116,9 +127,7 @@ const getBundleAvailability = async (bundleId: string): Promise<BundleAvailabili
   if (bundle.status !== 'active') {
     return {
       availableQuantity: 0,
-
       isAvailable: false,
-
       limitingVariant: null,
     };
   }
@@ -135,22 +144,14 @@ const getBundleAvailability = async (bundleId: string): Promise<BundleAvailabili
       isActive: boolean;
     } | null;
 
-    /*
-     * Missing/inactive component.
-     */
     if (!variant || !variant.isActive) {
       return {
         availableQuantity: 0,
-
         isAvailable: false,
-
         limitingVariant: {
           variantId: variant?._id?.toString() ?? '',
-
           sku: variant?.sku ?? '',
-
           stockQuantity: 0,
-
           requiredQuantity: item.quantity,
         },
       };
@@ -163,11 +164,8 @@ const getBundleAvailability = async (bundleId: string): Promise<BundleAvailabili
 
       limitingVariant = {
         variantId: variant._id.toString(),
-
         sku: variant.sku,
-
         stockQuantity: variant.stockQuantity,
-
         requiredQuantity: item.quantity,
       };
     }
@@ -179,22 +177,22 @@ const getBundleAvailability = async (bundleId: string): Promise<BundleAvailabili
 
   return {
     availableQuantity,
-
     isAvailable: availableQuantity > 0,
-
     limitingVariant,
   };
 };
 
 /*
  * ============================================================
- * VALIDATE PRODUCT ITEM
+ * PRODUCT CART ITEM VALIDATION
+ * ============================================================
+ *
+ * Existing business rules are preserved.
  * ============================================================
  */
 
 const validateProductCartItem = async (productId: string, variantId: string, quantity: number) => {
   validateObjectId(productId, 'product ID');
-
   validateObjectId(variantId, 'variant ID');
 
   const [product, variant] = await Promise.all([
@@ -234,15 +232,13 @@ const validateProductCartItem = async (productId: string, variantId: string, qua
   }
 
   /*
-   * Variant must belong to the selected product.
+   * IMPORTANT:
+   * A variant must belong to the selected product.
    */
   if (variant.product.toString() !== product._id.toString()) {
     throw new Error('Product variant does not belong to the selected product');
   }
 
-  /*
-   * Stock validation.
-   */
   if (variant.stockQuantity < quantity) {
     throw new Error(INSUFFICIENT_STOCK);
   }
@@ -255,7 +251,7 @@ const validateProductCartItem = async (productId: string, variantId: string, qua
 
 /*
  * ============================================================
- * VALIDATE BUNDLE ITEM
+ * BUNDLE CART ITEM VALIDATION
  * ============================================================
  */
 
@@ -288,6 +284,12 @@ const validateBundleCartItem = async (bundleId: string, quantity: number) => {
  * ============================================================
  * FIND EXISTING CART ITEM
  * ============================================================
+ *
+ * PRODUCT identity  -> variantId
+ * BUNDLE identity   -> bundleId
+ *
+ * This behavior remains unchanged.
+ * ============================================================
  */
 
 const findExistingCartItem = (
@@ -319,10 +321,27 @@ const findExistingCartItem = (
  * ============================================================
  * ADD TO CART
  * ============================================================
+ *
+ * New owner-based implementation.
+ *
+ * Existing authenticated cart can call this using:
+ *
+ * {
+ *   type: 'USER',
+ *   userId
+ * }
+ *
+ * Guest cart can call it using:
+ *
+ * {
+ *   type: 'GUEST',
+ *   guestId
+ * }
+ * ============================================================
  */
 
-export const addToCart = async (userId: string, data: AddToCartInput) => {
-  validateObjectId(userId, 'user ID');
+export const addToCartForOwner = async (owner: CartOwner, data: AddToCartInput) => {
+  validateCartOwner(owner);
 
   /*
    * ----------------------------------------------------------
@@ -341,33 +360,43 @@ export const addToCart = async (userId: string, data: AddToCartInput) => {
       data.quantity,
     );
 
-    let cart = await findCartByUser(userId);
+    let cart = await findCartByOwner(owner);
 
     if (!cart) {
-      cart = new Cart({
-        user: new Types.ObjectId(userId),
+      const cartData =
+        owner.type === 'USER'
+          ? {
+              user: new Types.ObjectId(owner.userId),
+              items: [
+                {
+                  type: 'PRODUCT' as const,
+                  product: product._id,
+                  variant: variant._id,
+                  quantity: data.quantity,
+                },
+              ],
+            }
+          : {
+              guestId: owner.guestId,
+              items: [
+                {
+                  type: 'PRODUCT' as const,
+                  product: product._id,
+                  variant: variant._id,
+                  quantity: data.quantity,
+                },
+              ],
+            };
 
-        items: [
-          {
-            type: 'PRODUCT',
-
-            product: product._id,
-
-            variant: variant._id,
-
-            quantity: data.quantity,
-          },
-        ],
-      });
+      cart = new Cart(cartData);
 
       await cart.save();
 
-      return getMyCart(userId);
+      return getCartForOwner(owner);
     }
 
     const existingItem = findExistingCartItem(cart, {
       type: 'PRODUCT',
-
       variantId: data.variantId,
     });
 
@@ -382,18 +411,15 @@ export const addToCart = async (userId: string, data: AddToCartInput) => {
     } else {
       cart.items.push({
         type: 'PRODUCT',
-
         product: product._id,
-
         variant: variant._id,
-
         quantity: data.quantity,
       });
     }
 
     await cart.save();
 
-    return getMyCart(userId);
+    return getCartForOwner(owner);
   }
 
   /*
@@ -409,31 +435,41 @@ export const addToCart = async (userId: string, data: AddToCartInput) => {
 
     const { bundle } = await validateBundleCartItem(data.bundleId, data.quantity);
 
-    let cart = await findCartByUser(userId);
+    let cart = await findCartByOwner(owner);
 
     if (!cart) {
-      cart = new Cart({
-        user: new Types.ObjectId(userId),
+      const cartData =
+        owner.type === 'USER'
+          ? {
+              user: new Types.ObjectId(owner.userId),
+              items: [
+                {
+                  type: 'BUNDLE' as const,
+                  bundle: bundle._id,
+                  quantity: data.quantity,
+                },
+              ],
+            }
+          : {
+              guestId: owner.guestId,
+              items: [
+                {
+                  type: 'BUNDLE' as const,
+                  bundle: bundle._id,
+                  quantity: data.quantity,
+                },
+              ],
+            };
 
-        items: [
-          {
-            type: 'BUNDLE',
-
-            bundle: bundle._id,
-
-            quantity: data.quantity,
-          },
-        ],
-      });
+      cart = new Cart(cartData);
 
       await cart.save();
 
-      return getMyCart(userId);
+      return getCartForOwner(owner);
     }
 
     const existingItem = findExistingCartItem(cart, {
       type: 'BUNDLE',
-
       bundleId: data.bundleId,
     });
 
@@ -450,16 +486,14 @@ export const addToCart = async (userId: string, data: AddToCartInput) => {
     } else {
       cart.items.push({
         type: 'BUNDLE',
-
         bundle: bundle._id,
-
         quantity: data.quantity,
       });
     }
 
     await cart.save();
 
-    return getMyCart(userId);
+    return getCartForOwner(owner);
   }
 
   throw new Error(INVALID_CART_ITEM);
@@ -467,29 +501,43 @@ export const addToCart = async (userId: string, data: AddToCartInput) => {
 
 /*
  * ============================================================
- * UPDATE CART ITEM
+ * BACKWARD-COMPATIBLE ADD TO CART
  * ============================================================
  *
- * The controller/service identifies the item by:
+ * Existing controller can continue calling:
  *
- *   type + variantId
+ * addToCart(userId, data)
  *
- * or
- *
- *   type + bundleId
- *
- * Quantity is the only mutable field.
+ * No existing authenticated behavior is changed.
  * ============================================================
  */
 
-export const updateCartItem = async (
-  userId: string,
+export const addToCart = async (userId: string, data: AddToCartInput) => {
+  validateObjectId(userId, 'user ID');
+
+  return addToCartForOwner(
+    {
+      type: 'USER',
+      userId,
+    },
+    data,
+  );
+};
+
+/*
+ * ============================================================
+ * UPDATE CART ITEM
+ * ============================================================
+ */
+
+export const updateCartItemForOwner = async (
+  owner: CartOwner,
   item: RemoveCartItemInput,
   data: UpdateCartItemInput,
 ) => {
-  validateObjectId(userId, 'user ID');
+  validateCartOwner(owner);
 
-  const cart = await findCartByUser(userId);
+  const cart = await findCartByOwner(owner);
 
   if (!cart) {
     throw new Error(CART_NOT_FOUND);
@@ -502,9 +550,7 @@ export const updateCartItem = async (
   }
 
   /*
-   * ----------------------------------------------------------
    * PRODUCT
-   * ----------------------------------------------------------
    */
 
   if (item.type === 'PRODUCT') {
@@ -530,9 +576,7 @@ export const updateCartItem = async (
   }
 
   /*
-   * ----------------------------------------------------------
    * BUNDLE
-   * ----------------------------------------------------------
    */
 
   if (item.type === 'BUNDLE') {
@@ -547,7 +591,30 @@ export const updateCartItem = async (
 
   await cart.save();
 
-  return getMyCart(userId);
+  return getCartForOwner(owner);
+};
+
+/*
+ * ============================================================
+ * BACKWARD-COMPATIBLE USER UPDATE
+ * ============================================================
+ */
+
+export const updateCartItem = async (
+  userId: string,
+  item: RemoveCartItemInput,
+  data: UpdateCartItemInput,
+) => {
+  validateObjectId(userId, 'user ID');
+
+  return updateCartItemForOwner(
+    {
+      type: 'USER',
+      userId,
+    },
+    item,
+    data,
+  );
 };
 
 /*
@@ -556,10 +623,10 @@ export const updateCartItem = async (
  * ============================================================
  */
 
-export const removeCartItem = async (userId: string, data: RemoveCartItemInput) => {
-  validateObjectId(userId, 'user ID');
+export const removeCartItemForOwner = async (owner: CartOwner, data: RemoveCartItemInput) => {
+  validateCartOwner(owner);
 
-  const cart = await findCartByUser(userId);
+  const cart = await findCartByOwner(owner);
 
   if (!cart) {
     throw new Error(CART_NOT_FOUND);
@@ -581,7 +648,25 @@ export const removeCartItem = async (userId: string, data: RemoveCartItemInput) 
 
   await cart.save();
 
-  return getMyCart(userId);
+  return getCartForOwner(owner);
+};
+
+/*
+ * ============================================================
+ * BACKWARD-COMPATIBLE USER REMOVE
+ * ============================================================
+ */
+
+export const removeCartItem = async (userId: string, data: RemoveCartItemInput) => {
+  validateObjectId(userId, 'user ID');
+
+  return removeCartItemForOwner(
+    {
+      type: 'USER',
+      userId,
+    },
+    data,
+  );
 };
 
 /*
@@ -590,10 +675,10 @@ export const removeCartItem = async (userId: string, data: RemoveCartItemInput) 
  * ============================================================
  */
 
-export const clearCart = async (userId: string) => {
-  validateObjectId(userId, 'user ID');
+export const clearCartForOwner = async (owner: CartOwner) => {
+  validateCartOwner(owner);
 
-  const cart = await findCartByUser(userId);
+  const cart = await findCartByOwner(owner);
 
   if (!cart) {
     throw new Error(CART_NOT_FOUND);
@@ -608,55 +693,363 @@ export const clearCart = async (userId: string) => {
 
 /*
  * ============================================================
- * GET MY CART
+ * BACKWARD-COMPATIBLE USER CLEAR
+ * ============================================================
+ */
+
+export const clearCart = async (userId: string) => {
+  validateObjectId(userId, 'user ID');
+
+  return clearCartForOwner({
+    type: 'USER',
+    userId,
+  });
+};
+
+/*
+ * ============================================================
+ * MERGE GUEST CART INTO USER CART
+ * ============================================================
+ *
+ * Guest cart is merged into the authenticated user's cart.
+ *
+ * PRODUCT identity:
+ *   → variantId
+ *
+ * BUNDLE identity:
+ *   → bundleId
+ *
+ * Duplicate items:
+ *   → quantities are added
+ *
+ * Stock:
+ *   → backend remains authoritative
+ *
+ * IMPORTANT:
+ *   All guest cart items are validated BEFORE the user cart
+ *   is modified.
+ *
+ * If any guest item is invalid, inactive, or unavailable:
+ *   → merge fails
+ *   → user cart is not changed
+ *   → guest cart remains untouched
+ *
+ * Guest cart is deleted only after the complete merge is
+ * successfully saved.
+ * ============================================================
+ */
+
+export const mergeGuestCartIntoUserCart = async (userId: string, guestId: string) => {
+  validateObjectId(userId, 'user ID');
+  validateGuestId(guestId);
+
+  /*
+   * ----------------------------------------------------------
+   * FIND CARTS
+   * ----------------------------------------------------------
+   */
+
+  const [guestCart, userCart] = await Promise.all([
+    Cart.findOne({
+      guestId,
+    }),
+
+    Cart.findOne({
+      user: new Types.ObjectId(userId),
+    }),
+  ]);
+
+  /*
+   * No guest cart:
+   * Nothing needs to be merged.
+   *
+   * Return the existing user cart or the normal empty
+   * authenticated cart shape.
+   */
+
+  if (!guestCart) {
+    return getCartForOwner({
+      type: 'USER',
+      userId,
+    });
+  }
+
+  /*
+   * Empty guest cart:
+   * There is nothing to merge, so safely remove the empty
+   * guest cart.
+   */
+
+  if (guestCart.items.length === 0) {
+    await Cart.deleteOne({
+      _id: guestCart._id,
+      guestId,
+    });
+
+    return getCartForOwner({
+      type: 'USER',
+      userId,
+    });
+  }
+
+  /*
+   * ----------------------------------------------------------
+   * PREPARE USER CART
+   * ----------------------------------------------------------
+   */
+
+  const targetCart =
+    userCart ??
+    new Cart({
+      user: new Types.ObjectId(userId),
+      items: [],
+    });
+
+  /*
+   * ----------------------------------------------------------
+   * VALIDATE + PREPARE EVERY GUEST ITEM
+   * ----------------------------------------------------------
+   *
+   * We intentionally do this before saving anything.
+   *
+   * This prevents a situation where:
+   *
+   * Guest item 1 → merged
+   * Guest item 2 → fails
+   *
+   * and leaves the cart partially merged.
+   * ----------------------------------------------------------
+   */
+
+  for (const guestItem of guestCart.items) {
+    /*
+     * --------------------------------------------------------
+     * PRODUCT
+     * --------------------------------------------------------
+     */
+
+    if (guestItem.type === 'PRODUCT') {
+      if (!guestItem.product || !guestItem.variant) {
+        throw new Error(INVALID_CART_ITEM);
+      }
+
+      const productId = guestItem.product.toString();
+      const variantId = guestItem.variant.toString();
+
+      const existingItem = findExistingCartItem(targetCart, {
+        type: 'PRODUCT',
+        variantId,
+      });
+
+      const finalQuantity = existingItem
+        ? existingItem.quantity + guestItem.quantity
+        : guestItem.quantity;
+
+      /*
+       * This validates:
+       *
+       * - product exists
+       * - product is active
+       * - variant exists
+       * - variant is active
+       * - variant belongs to product
+       * - final quantity is within stock
+       */
+
+      const { product, variant } = await validateProductCartItem(
+        productId,
+        variantId,
+        finalQuantity,
+      );
+
+      if (existingItem) {
+        existingItem.quantity = finalQuantity;
+      } else {
+        targetCart.items.push({
+          type: 'PRODUCT',
+          product: product._id,
+          variant: variant._id,
+          quantity: guestItem.quantity,
+        });
+      }
+
+      continue;
+    }
+
+    /*
+     * --------------------------------------------------------
+     * BUNDLE
+     * --------------------------------------------------------
+     */
+
+    if (guestItem.type === 'BUNDLE') {
+      if (!guestItem.bundle) {
+        throw new Error(INVALID_CART_ITEM);
+      }
+
+      const bundleId = guestItem.bundle.toString();
+
+      const existingItem = findExistingCartItem(targetCart, {
+        type: 'BUNDLE',
+        bundleId,
+      });
+
+      const finalQuantity = existingItem
+        ? existingItem.quantity + guestItem.quantity
+        : guestItem.quantity;
+
+      /*
+       * This validates:
+       *
+       * - bundle exists
+       * - bundle is active
+       * - all required variants are active
+       * - required stock is available
+       * - combined quantity is available
+       */
+
+      const { bundle } = await validateBundleCartItem(bundleId, finalQuantity);
+
+      if (existingItem) {
+        existingItem.quantity = finalQuantity;
+      } else {
+        targetCart.items.push({
+          type: 'BUNDLE',
+          bundle: bundle._id,
+          quantity: guestItem.quantity,
+        });
+      }
+
+      continue;
+    }
+
+    throw new Error(INVALID_CART_ITEM);
+  }
+
+  /*
+   * ----------------------------------------------------------
+   * SAVE USER CART
+   * ----------------------------------------------------------
+   */
+
+  await targetCart.save();
+
+  /*
+   * ----------------------------------------------------------
+   * DELETE GUEST CART
+   * ----------------------------------------------------------
+   *
+   * This happens only after the complete user-cart merge
+   * has been successfully saved.
+   * ----------------------------------------------------------
+   */
+
+  await Cart.deleteOne({
+    _id: guestCart._id,
+    guestId,
+  });
+
+  /*
+   * ----------------------------------------------------------
+   * RETURN MERGED USER CART
+   * ----------------------------------------------------------
+   */
+
+  return getCartForOwner({
+    type: 'USER',
+    userId,
+  });
+};
+
+/*
+ * ============================================================
+ * POPULATE CART
+ * ============================================================
+ */
+
+const populateCart = (query: ReturnType<typeof Cart.findOne>) => {
+  return query
+    .populate({
+      path: 'items.product',
+      select: 'name slug shortDescription images status',
+    })
+    .populate({
+      path: 'items.variant',
+      select: 'product sku price discountPrice stockQuantity unitName weight attributes isActive',
+    })
+    .populate({
+      path: 'items.bundle',
+      select:
+        'name slug sku description images items regularPrice sellingPrice status startAt endAt',
+      populate: {
+        path: 'items.productVariant',
+        select: 'product sku price discountPrice stockQuantity unitName weight attributes isActive',
+        populate: {
+          path: 'product',
+          select: 'name slug images status',
+        },
+      },
+    });
+};
+
+/*
+ * ============================================================
+ * GET CART BY OWNER
+ * ============================================================
+ */
+
+export const getCartForOwner = async (owner: CartOwner) => {
+  validateCartOwner(owner);
+
+  const cartQuery =
+    owner.type === 'USER'
+      ? Cart.findOne({
+          user: new Types.ObjectId(owner.userId),
+        })
+      : Cart.findOne({
+          guestId: owner.guestId,
+        });
+
+  const cart = await populateCart(cartQuery);
+
+  if (!cart) {
+    if (owner.type === 'USER') {
+      /*
+       * Preserve the existing authenticated response shape.
+       */
+      return {
+        user: new Types.ObjectId(owner.userId),
+        items: [],
+      };
+    }
+
+    /*
+     * Guest cart response.
+     *
+     * guestId is included so the frontend can identify
+     * the guest cart if needed, while the actual ownership
+     * should still come from the HttpOnly cookie.
+     */
+    return {
+      guestId: owner.guestId,
+      items: [],
+    };
+  }
+
+  return cart;
+};
+
+/*
+ * ============================================================
+ * BACKWARD-COMPATIBLE GET MY CART
  * ============================================================
  */
 
 export const getMyCart = async (userId: string) => {
   validateObjectId(userId, 'user ID');
 
-  const cart = await Cart.findOne({
-    user: new Types.ObjectId(userId),
-  })
-    .populate({
-      path: 'items.product',
-
-      select: 'name slug shortDescription images status',
-    })
-    .populate({
-      path: 'items.variant',
-
-      select: 'product sku price discountPrice stockQuantity unitName weight attributes isActive',
-    })
-    .populate({
-      path: 'items.bundle',
-
-      select:
-        'name slug sku description images items regularPrice sellingPrice status startAt endAt',
-
-      populate: {
-        path: 'items.productVariant',
-
-        select: 'product sku price discountPrice stockQuantity unitName weight attributes isActive',
-
-        populate: {
-          path: 'product',
-
-          select: 'name slug images status',
-        },
-      },
-    });
-
-  /*
-   * No cart exists yet.
-   */
-  if (!cart) {
-    return {
-      user: new Types.ObjectId(userId),
-
-      items: [],
-    };
-  }
-
-  return cart;
+  return getCartForOwner({
+    type: 'USER',
+    userId,
+  });
 };

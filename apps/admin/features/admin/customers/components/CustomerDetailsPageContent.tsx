@@ -39,22 +39,42 @@ const getTrackingDisplay = (
   };
 };
 
-const formatDate = (date: string) => {
+const formatDate = (date?: string | null) => {
+  if (!date) {
+    return '—';
+  }
+
+  const parsedDate = new Date(date);
+
+  if (Number.isNaN(parsedDate.getTime())) {
+    return '—';
+  }
+
   return new Intl.DateTimeFormat('en-BD', {
     year: 'numeric',
     month: 'short',
     day: 'numeric',
-  }).format(new Date(date));
+  }).format(parsedDate);
 };
 
-const formatDateTime = (date: string) => {
+const formatDateTime = (date?: string | null) => {
+  if (!date) {
+    return '—';
+  }
+
+  const parsedDate = new Date(date);
+
+  if (Number.isNaN(parsedDate.getTime())) {
+    return '—';
+  }
+
   return new Intl.DateTimeFormat('en-BD', {
     year: 'numeric',
     month: 'short',
     day: 'numeric',
     hour: 'numeric',
     minute: '2-digit',
-  }).format(new Date(date));
+  }).format(parsedDate);
 };
 
 const formatCurrency = (amount: number) => {
@@ -138,25 +158,25 @@ export const CustomerDetailsPageContent = ({ customerId }: CustomerDetailsPageCo
       toast.error('Failed to update customer status');
     }
   };
+
   console.log('CUSTOMER DETAILS:', {
     customer,
     statistics,
     addresses,
     orders,
   });
+
   if (isLoading) {
     return (
       <div className="space-y-6">
+        {' '}
         <div className="h-10 w-40 animate-pulse rounded-lg bg-gray-200" />
-
         <div className="h-40 animate-pulse rounded-xl bg-gray-100" />
-
         <div className="grid gap-4 md:grid-cols-3">
           {Array.from({ length: 3 }).map((_, index) => (
             <div key={index} className="h-28 animate-pulse rounded-xl bg-gray-100" />
           ))}
         </div>
-
         <div className="h-64 animate-pulse rounded-xl bg-gray-100" />
       </div>
     );
@@ -165,12 +185,10 @@ export const CustomerDetailsPageContent = ({ customerId }: CustomerDetailsPageCo
   if (isError || !customer || !statistics) {
     return (
       <div className="rounded-xl border border-[#E4E7EC] bg-white px-6 py-16 text-center">
+        {' '}
         <XCircle className="mx-auto h-10 w-10 text-[#B9827D]" />
-
         <h2 className="mt-4 text-lg font-semibold text-[#101828]">Customer not found</h2>
-
         <p className="mt-1 text-sm text-[#667085]">We could not load the requested customer.</p>
-
         <Link
           href="/customers"
           className="mt-6 inline-flex items-center gap-2 rounded-lg bg-[#1F5C45] px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-[#164536]"
@@ -184,16 +202,17 @@ export const CustomerDetailsPageContent = ({ customerId }: CustomerDetailsPageCo
 
   return (
     <div className="space-y-6">
-      {/* Header */}
+      {/* Header */}{' '}
       <div className="rounded-xl border border-[#E4E7EC] bg-white px-5 py-4 shadow-sm">
+        {' '}
         <Link
           href="/customers"
           className="inline-flex items-center gap-2 text-sm font-medium text-[#475467] transition-colors hover:text-[#1F5C45]"
         >
+          {' '}
           <ArrowLeft className="h-4 w-4" />
-          Back to customers
+          Back to customers{' '}
         </Link>
-
         <div className="mt-4 flex items-center gap-3">
           <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[#E8F1EC]">
             <Package className="h-5 w-5 text-[#1F5C45]" />
@@ -210,7 +229,6 @@ export const CustomerDetailsPageContent = ({ customerId }: CustomerDetailsPageCo
           </div>
         </div>
       </div>
-
       {/* Customer Profile */}
       <section className="rounded-xl border border-[#E4E7EC] bg-white p-6 shadow-sm">
         <div className="flex flex-col gap-6 md:flex-row md:items-center md:justify-between">
@@ -219,13 +237,13 @@ export const CustomerDetailsPageContent = ({ customerId }: CustomerDetailsPageCo
               {customer.profileImage?.url ? (
                 <Image
                   src={customer.profileImage.url}
-                  alt={customer.name}
+                  alt={customer.name ?? 'Customer'}
                   width={64}
                   height={64}
                   className="h-full w-full object-cover"
                 />
               ) : (
-                customer.name.charAt(0).toUpperCase()
+                (customer.name?.charAt(0) ?? '?').toUpperCase()
               )}
             </div>
 
@@ -299,7 +317,6 @@ export const CustomerDetailsPageContent = ({ customerId }: CustomerDetailsPageCo
           </div>
         </div>
       </section>
-
       {/* Statistics */}
       <section className="grid gap-4 md:grid-cols-3">
         <div className="rounded-xl border border-[#E4E7EC] bg-white p-5 shadow-sm">
@@ -350,7 +367,6 @@ export const CustomerDetailsPageContent = ({ customerId }: CustomerDetailsPageCo
           </div>
         </div>
       </section>
-
       {/* Addresses */}
       <section className="rounded-xl border border-[#E4E7EC] bg-white shadow-sm">
         <div className="border-b border-[#E4E7EC] px-6 py-4">
@@ -419,7 +435,6 @@ export const CustomerDetailsPageContent = ({ customerId }: CustomerDetailsPageCo
           </div>
         )}
       </section>
-
       {/* Order History */}
       <section className="rounded-xl border border-[#E4E7EC] bg-white shadow-sm">
         <div className="border-b border-[#E4E7EC] px-6 py-4">
@@ -552,7 +567,6 @@ export const CustomerDetailsPageContent = ({ customerId }: CustomerDetailsPageCo
           </div>
         )}
       </section>
-
       {/* Customer Status Dialog */}
       <CustomerStatusDialog
         open={statusDialog.open}

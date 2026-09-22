@@ -11,7 +11,10 @@ import {
   useUpdateProductVariantMutation,
 } from '../api/product-variant.api';
 
-import type { ProductVariantPayload } from '../types/product-variant.types';
+import type {
+  ProductVariantPayload,
+  UpdateProductVariantPayload,
+} from '../types/product-variant.types';
 
 import type { ProductVariantStatus } from '../api/product-variant.api';
 
@@ -56,7 +59,7 @@ export default function useProductVariants({
   );
 
   const handleUpdate = useCallback(
-    async (id: string, payload: Partial<ProductVariantPayload>) => {
+    async (id: string, payload: UpdateProductVariantPayload) => {
       return updateProductVariant({
         id,
         data: payload,

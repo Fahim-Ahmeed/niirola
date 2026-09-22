@@ -1,15 +1,35 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, Trash2 } from "lucide-react";
 
 interface CartSummaryProps {
   itemCount: number;
   subtotal: number;
   isLoading?: boolean;
+  isClearing?: boolean;
+  onClearCart?: () => Promise<unknown>;
 }
 
-export default function CartSummary({ itemCount, subtotal, isLoading = false }: CartSummaryProps) {
+export default function CartSummary({
+  itemCount,
+  subtotal,
+  isLoading = false,
+  isClearing = false,
+  onClearCart,
+}: CartSummaryProps) {
+  const isCheckoutDisabled = isLoading || isClearing || itemCount === 0;
+
+  const isClearCartDisabled = isLoading || isClearing || itemCount === 0;
+
+  const handleClearCart = async () => {
+    if (isClearCartDisabled || !onClearCart) {
+      return;
+    }
+
+    await onClearCart();
+  };
+
   return (
     <aside
       className="
@@ -69,7 +89,8 @@ export default function CartSummary({ itemCount, subtotal, isLoading = false }: 
 
       <Link
         href="/checkout"
-        aria-disabled={isLoading || itemCount === 0}
+        aria-disabled={isCheckoutDisabled}
+        tabIndex={isCheckoutDisabled ? -1 : 0}
         className={`
           mt-6
           flex
@@ -86,12 +107,69 @@ export default function CartSummary({ itemCount, subtotal, isLoading = false }: 
           text-white
           transition-colors
           hover:bg-[#24543E]
-          ${isLoading || itemCount === 0 ? "pointer-events-none cursor-not-allowed opacity-60" : ""}
+          ${isCheckoutDisabled ? "pointer-events-none cursor-not-allowed opacity-60" : ""}
         `}
       >
         Proceed to Checkout
         <ArrowRight size={17} strokeWidth={1.8} />
       </Link>
+
+      {/* ==========================================
+          CLEAR CART
+      ========================================== */}
+
+      {itemCount > 0 && (
+        <button
+          type="button"
+          onClick={handleClearCart}
+          disabled={isClearCartDisabled}
+          className="
+            mt-3
+            flex
+            w-full
+            items-center
+            justify-center
+            gap-2
+            rounded-xl
+            border
+            border-[#E4C9C6]
+            bg-white
+            px-5
+            py-3
+            text-sm
+            font-medium
+            text-[#A65F59]
+            transition-colors
+            hover:border-[#D9A6A1]
+            hover:bg-[#FDF7F6]
+            disabled:cursor-not-allowed
+            disabled:opacity-60
+          "
+        >
+          {isClearing ? (
+            <>
+              <span
+                className="
+                  h-4
+                  w-4
+                  animate-spin
+                  rounded-full
+                  border-2
+                  border-[#A65F59]
+                  border-t-transparent
+                "
+                aria-hidden="true"
+              />
+              Clearing Cart...
+            </>
+          ) : (
+            <>
+              <Trash2 size={16} strokeWidth={1.8} />
+              Clear Cart
+            </>
+          )}
+        </button>
+      )}
 
       {/* ==========================================
           NOTE

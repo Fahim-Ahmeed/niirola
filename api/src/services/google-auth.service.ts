@@ -1,9 +1,10 @@
-import { OAuth2Client } from 'google-auth-library';
-
 import User from '../models/user.model';
+import RefreshSession from '../models/refresh-session.model';
 import { env } from '../config/env';
-import { generateAccessToken } from '../utils/jwt';
-
+import { generateAccessToken, generateRefreshToken } from '../utils/jwt';
+import { hashToken } from '../utils/token-hash';
+import { getRefreshTokenExpiryDate } from '../utils/token-expiry';
+import { OAuth2Client } from 'google-auth-library';
 const googleClient = new OAuth2Client(env.googleClientId);
 
 export const loginWithGoogle = async (idToken: string) => {
@@ -142,13 +143,33 @@ export const loginWithGoogle = async (idToken: string) => {
     });
   }
 
-  // ------------------------------------
-  // Generate Customer Access Token
-  // ------------------------------------
-
   const accessToken = generateAccessToken({
     userId: user._id.toString(),
     role: user.role,
+  });
+
+  // ------------------------------------
+  // Generate Customer Refresh Token
+  // ------------------------------------
+
+  const refreshToken = generateRefreshToken({
+    userId: user._id.toString(),
+    role: user.role,
+    tokenType: 'refresh',
+  });
+
+  // ------------------------------------
+  // Store Refresh Session
+  // ------------------------------------
+
+  const tokenHash = hashToken(refreshToken);
+
+  const expiresAt = getRefreshTokenExpiryDate(env.jwtRefreshExpiresIn);
+
+  await RefreshSession.create({
+    user: user._id,
+    tokenHash,
+    expiresAt,
   });
 
   // ------------------------------------
@@ -157,6 +178,7 @@ export const loginWithGoogle = async (idToken: string) => {
 
   return {
     accessToken,
+    refreshToken,
 
     user: {
       id: user._id,

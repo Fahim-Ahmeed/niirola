@@ -39,7 +39,7 @@ const errorStatusMap: Record<string, number> = {
   PRODUCT_DRAFT_NOT_FOUND: 404,
   PRODUCT_DRAFT_INCOMPLETE: 400,
   PRODUCT_VARIANT_REQUIRED: 400,
-
+  PRODUCT_HAS_ACTIVE_VARIANTS: 409,
   // ============================================================
   // Product Variant
   // ============================================================

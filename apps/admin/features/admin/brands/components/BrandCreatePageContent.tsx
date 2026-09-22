@@ -4,7 +4,6 @@ import { useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 
-import useMedia from '@/features/admin/media/hooks/useMedia';
 import useMediaFolders from '@/features/admin/media/hooks/useMediaFolders';
 
 import { useCreateBrandMutation } from '../api/brandApi';
@@ -25,23 +24,6 @@ export default function BrandCreatePageContent() {
     () => mediaFolders.find((folder) => folder.slug === 'brands' && folder.isActive),
     [mediaFolders],
   );
-
-  // ============================================================
-  // BRAND MEDIA
-  // ============================================================
-
-  const { mediaItems, isLoading: isMediaLoading } = useMedia(brandMediaFolder);
-
-  const brandMediaItems = useMemo(
-    () =>
-      mediaItems.filter(
-        (media) =>
-          media.resourceType === 'image' && media.folder?.cloudinaryPath === 'niirola/brands',
-      ),
-    [mediaItems],
-  );
-
-  const isMediaReady = !isMediaFoldersLoading && !!brandMediaFolder;
 
   // ============================================================
   // CREATE BRAND
@@ -76,8 +58,8 @@ export default function BrandCreatePageContent() {
   return (
     <BrandForm
       mode="create"
-      mediaItems={brandMediaItems}
-      isMediaLoading={isMediaFoldersLoading || isMediaLoading || !isMediaReady}
+      brandMediaFolder={brandMediaFolder}
+      isMediaFoldersLoading={isMediaFoldersLoading}
       isSubmitting={createState.isLoading}
       onSubmit={handleSubmit}
       onCancel={handleCancel}

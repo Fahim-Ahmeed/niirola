@@ -3,18 +3,15 @@
 import { useCallback, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
-
+import type { AdminMedia } from '@/features/admin/media/types/media.types';
 import CategoryForm from './CategoryForm';
 import MediaPickerModal from '@/features/admin/media/components/MediaPickerModal';
 
 import { useCreateCategoryMutation } from '../api/categoryApi';
-import { useGetMediaQuery } from '@/features/admin/media/api/media.api';
 import useMediaFolders from '@/features/admin/media/hooks/useMediaFolders';
 
 import type { CategoryFormData } from './CategoryForm';
 import type { CreateCategoryPayload } from '../types/category.types';
-
-const CATEGORY_MEDIA_FOLDER = 'niirola/categories';
 
 export default function CategoryCreatePageContent() {
   const router = useRouter();
@@ -44,28 +41,9 @@ export default function CategoryCreatePageContent() {
   const { folders } = useMediaFolders();
 
   const categoryMediaFolder = useMemo(
-    () => folders.find((folder) => folder.cloudinaryPath === CATEGORY_MEDIA_FOLDER),
+    () => folders.find((folder) => folder.slug === 'categories' && folder.isActive),
     [folders],
   );
-
-  /*
-   * ============================================================
-   * CATEGORY MEDIA
-   * ============================================================
-   *
-   * Media API requires the actual folder ID.
-   * The query is skipped until the folder has been resolved.
-   */
-  const { data: mediaData, isLoading: isMediaLoading } = useGetMediaQuery(
-    {
-      folderId: categoryMediaFolder?.id,
-    },
-    {
-      skip: !categoryMediaFolder?.id,
-    },
-  );
-
-  const mediaItems = useMemo(() => mediaData?.items ?? [], [mediaData?.items]);
 
   /*
    * ============================================================
@@ -104,7 +82,7 @@ export default function CategoryCreatePageContent() {
    */
 
   const handlePickerConfirm = useCallback(
-    (mediaIds: string[]) => {
+    (mediaIds: string[], selectedMediaItems: AdminMedia[]) => {
       const mediaId = mediaIds[0];
 
       if (!mediaId) {
@@ -113,7 +91,7 @@ export default function CategoryCreatePageContent() {
         return;
       }
 
-      const selectedMedia = mediaItems.find((media) => media._id === mediaId);
+      const selectedMedia = selectedMediaItems.find((media) => media._id === mediaId);
 
       if (!selectedMedia) {
         toast.error('Selected media could not be found.');
@@ -126,7 +104,7 @@ export default function CategoryCreatePageContent() {
 
       setIsPickerOpen(false);
     },
-    [mediaItems, handleRemoveImage],
+    [handleRemoveImage],
   );
 
   /*
@@ -207,13 +185,14 @@ export default function CategoryCreatePageContent() {
       {isPickerOpen && (
         <MediaPickerModal
           open
-          mediaItems={mediaItems}
+          mediaFolder={categoryMediaFolder}
           selectedMediaIds={selectedMediaId ? [selectedMediaId] : []}
-          isLoading={isMediaLoading}
+          singleSelect
+          isLoading={!categoryMediaFolder}
           title="Select category image"
-          description="Choose one image from your Media Library."
+          description="Choose one image from the Category Media Library."
           emptyTitle="No category images available"
-          emptyDescription="Upload an image to the Media Library first, then return here to select it."
+          emptyDescription="Upload an image to the Category Media Library first, then return here to select it."
           confirmLabel="Use selected image"
           onClose={() => setIsPickerOpen(false)}
           onConfirm={handlePickerConfirm}

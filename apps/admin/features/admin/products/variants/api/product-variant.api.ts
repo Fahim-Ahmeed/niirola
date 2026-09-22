@@ -1,6 +1,10 @@
 import { baseApi } from '@/store/api/baseApi';
 
-import type { ProductVariant, ProductVariantPayload } from '../types/product-variant.types';
+import type {
+  ProductVariant,
+  ProductVariantPayload,
+  UpdateProductVariantPayload,
+} from '../types/product-variant.types';
 
 interface ProductVariantsResponse {
   success: boolean;
@@ -106,6 +110,10 @@ export const productVariantApi = baseApi.injectEndpoints({
           type: 'ProductVariant',
           id: 'LIST',
         },
+        {
+          type: 'Product',
+          id: 'LIST',
+        },
       ],
     }),
 
@@ -113,7 +121,7 @@ export const productVariantApi = baseApi.injectEndpoints({
       ProductVariantResponse,
       {
         id: string;
-        data: Partial<ProductVariantPayload>;
+        data: UpdateProductVariantPayload;
       }
     >({
       query: ({ id, data }) => ({
@@ -128,6 +136,10 @@ export const productVariantApi = baseApi.injectEndpoints({
         },
         {
           type: 'ProductVariant',
+          id: 'LIST',
+        },
+        {
+          type: 'Product',
           id: 'LIST',
         },
       ],
@@ -147,6 +159,10 @@ export const productVariantApi = baseApi.injectEndpoints({
           type: 'ProductVariant',
           id: 'LIST',
         },
+        {
+          type: 'Product',
+          id: 'LIST',
+        },
       ],
     }),
 
@@ -162,6 +178,10 @@ export const productVariantApi = baseApi.injectEndpoints({
         },
         {
           type: 'ProductVariant',
+          id: 'LIST',
+        },
+        {
+          type: 'Product',
           id: 'LIST',
         },
       ],

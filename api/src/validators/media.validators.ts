@@ -83,6 +83,8 @@ export const getMediaQueryValidator = z.object({
   usage: mediaUsageSchema.default('all'),
 
   sort: mediaSortSchema.default('newest'),
+
+  includeUsageSummary: z.coerce.boolean().default(false),
 });
 
 export type GetMediaQueryInput = z.infer<typeof getMediaQueryValidator>;

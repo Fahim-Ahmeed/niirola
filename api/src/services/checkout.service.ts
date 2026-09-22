@@ -779,7 +779,11 @@ export const checkout = async (userId: string, data: CheckoutInput) => {
        */
 
       shippingZone: calculation.shippingZone.id,
-
+      /* * -------------------------------------------------------- * Immutable estimated delivery snapshot. * -------------------------------------------------------- * * Stores the delivery window that was applicable * when this order was created. * * Future ShippingZone changes must not affect * this order's historical delivery estimate. * -------------------------------------------------------- */
+      estimatedDelivery: {
+        minDays: calculation.shippingZone.estimatedDelivery.minDays,
+        maxDays: calculation.shippingZone.estimatedDelivery.maxDays,
+      },
       /*
        * --------------------------------------------------------
        * Immutable shipping policy snapshot.

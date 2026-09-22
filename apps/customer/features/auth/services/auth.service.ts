@@ -120,12 +120,42 @@ export const logoutUser = async (): Promise<LogoutResponse> => {
 // --------------------------------
 
 export const getCurrentUser = async (): Promise<CurrentUserResponse> => {
-  const response = await fetch(`${API_URL}/auth/me`, {
+  let response = await fetch(`${API_URL}/auth/me`, {
     method: "GET",
     credentials: "include",
   });
 
-  const result = await response.json();
+  let result = await response.json();
+
+  /*
+   * Access token may have expired.
+   * Try to refresh the customer session once.
+   */
+  if (response.status === 401) {
+    const refreshResponse = await fetch(`${API_URL}/auth/refresh`, {
+      method: "POST",
+      credentials: "include",
+    });
+
+    const refreshResult = await refreshResponse.json();
+
+    if (!refreshResponse.ok) {
+      throw new Error(refreshResult.message || "Your session has expired. Please log in again.");
+    }
+
+    /*
+     * Refresh succeeded.
+     * The backend has issued a new access token cookie.
+     *
+     * Retry /auth/me with the new cookie.
+     */
+    response = await fetch(`${API_URL}/auth/me`, {
+      method: "GET",
+      credentials: "include",
+    });
+
+    result = await response.json();
+  }
 
   if (!response.ok) {
     throw new Error(result.message || "Failed to get current user");

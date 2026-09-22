@@ -1,7 +1,6 @@
-import { Types, startSession } from 'mongoose';
-
+import { Types, startSession, type PipelineStage } from 'mongoose';
+import type { GetAdminProductsQuery } from '../validators/product.validators';
 import { Brand, Category, Product, ProductVariant } from '../models';
-
 import { Media } from '../models/media.model';
 import { getSystemMediaFolderBySlug } from './media-folder.service';
 import {
@@ -441,7 +440,7 @@ export const createProduct = async (data: CreateProductInput) => {
       lowStockThreshold: variant.lowStockThreshold ?? 5,
 
       unitName: variant.unitName,
-
+      weight: variant.weight,
       attributes: variant.attributes ?? {},
 
       images: resolvedVariantImagesList[index] ?? [],
@@ -760,21 +759,323 @@ export const getProductBySlug = async (slug: string) => {
  * ============================================================
  */
 
-export const getAdminProducts = async (status: 'active' | 'inactive' | 'draft' | 'all' = 'all') => {
-  const filter: {
-    status?: 'active' | 'inactive' | 'draft';
-  } = {};
+export const getAdminProducts = async (query: GetAdminProductsQuery) => {
+  const { status, search, sortBy, sortOrder } = query;
+  const page = Number(query.page ?? 1);
+  const limit = Number(query.limit ?? 12);
+  const pipeline: PipelineStage[] = [];
 
-  if (status === 'active' || status === 'inactive' || status === 'draft') {
-    filter.status = status;
+  /* ---------------------------------------------------------------------- */
+  /* Status filter                                                          */
+  /* ---------------------------------------------------------------------- */
+
+  if (status !== 'all') {
+    pipeline.push({
+      $match: {
+        status,
+      },
+    });
   }
 
-  return Product.find(filter)
-    .populate('brand', 'name slug logo')
-    .populate('category', 'name slug')
-    .sort({
-      createdAt: -1,
+  /* ---------------------------------------------------------------------- */
+  /* Variant lookup                                                         */
+  /* ---------------------------------------------------------------------- */
+
+  pipeline.push({
+    $lookup: {
+      from: 'productvariants',
+      let: { productId: '$_id' },
+      pipeline: [
+        {
+          $match: {
+            $expr: {
+              $eq: ['$product', '$$productId'],
+            },
+          },
+        },
+        {
+          $project: {
+            _id: 1,
+            sku: 1,
+            price: 1,
+            discountPrice: 1,
+            stockQuantity: 1,
+            isActive: 1,
+          },
+        },
+      ],
+      as: 'variants',
+    },
+  });
+
+  /* ---------------------------------------------------------------------- */
+  /* Variant summary                                                        */
+  /* ---------------------------------------------------------------------- */
+
+  pipeline.push({
+    $set: {
+      variantSummary: {
+        total: { $size: '$variants' },
+
+        active: {
+          $size: {
+            $filter: {
+              input: '$variants',
+              as: 'variant',
+              cond: { $eq: ['$$variant.isActive', true] },
+            },
+          },
+        },
+
+        inactive: {
+          $size: {
+            $filter: {
+              input: '$variants',
+              as: 'variant',
+              cond: { $eq: ['$$variant.isActive', false] },
+            },
+          },
+        },
+
+        totalStock: {
+          $reduce: {
+            input: '$variants',
+            initialValue: 0,
+            in: {
+              $add: ['$$value', '$$this.stockQuantity'],
+            },
+          },
+        },
+
+        lowestPrice: {
+          $let: {
+            vars: {
+              prices: {
+                $map: {
+                  input: '$variants',
+                  as: 'variant',
+                  in: {
+                    $ifNull: ['$$variant.discountPrice', '$$variant.price'],
+                  },
+                },
+              },
+            },
+            in: {
+              $cond: [{ $gt: [{ $size: '$$prices' }, 0] }, { $min: '$$prices' }, null],
+            },
+          },
+        },
+
+        highestPrice: {
+          $let: {
+            vars: {
+              prices: {
+                $map: {
+                  input: '$variants',
+                  as: 'variant',
+                  in: {
+                    $ifNull: ['$$variant.discountPrice', '$$variant.price'],
+                  },
+                },
+              },
+            },
+            in: {
+              $cond: [{ $gt: [{ $size: '$$prices' }, 0] }, { $max: '$$prices' }, null],
+            },
+          },
+        },
+      },
+    },
+  });
+
+  /* ---------------------------------------------------------------------- */
+  /* Search                                                                 */
+  /* ---------------------------------------------------------------------- */
+
+  if (search?.trim()) {
+    const escapedSearch = search.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    pipeline.push({
+      $match: {
+        $or: [
+          {
+            name: {
+              $regex: escapedSearch,
+              $options: 'i',
+            },
+          },
+          {
+            slug: {
+              $regex: escapedSearch,
+              $options: 'i',
+            },
+          },
+          {
+            'variants.sku': {
+              $regex: escapedSearch,
+              $options: 'i',
+            },
+          },
+        ],
+      },
     });
+  }
+
+  /* ---------------------------------------------------------------------- */
+  /* Sort                                                                   */
+  /* ---------------------------------------------------------------------- */
+
+  const direction = sortOrder === 'asc' ? 1 : -1;
+
+  let sortStage: Record<string, 1 | -1>;
+
+  switch (sortBy) {
+    case 'name':
+      sortStage = {
+        name: direction,
+        _id: 1,
+      };
+      break;
+
+    case 'price':
+      sortStage = {
+        'variantSummary.lowestPrice': direction,
+        _id: 1,
+      };
+      break;
+
+    case 'stock':
+      sortStage = {
+        'variantSummary.totalStock': direction,
+        _id: 1,
+      };
+      break;
+
+    case 'createdAt':
+    default:
+      sortStage = {
+        createdAt: direction,
+        _id: 1,
+      };
+      break;
+  }
+
+  /* ---------------------------------------------------------------------- */
+  /* Pagination                                                             */
+  /* ---------------------------------------------------------------------- */
+
+  const skip = (page - 1) * limit;
+
+  pipeline.push({
+    $facet: {
+      metadata: [
+        {
+          $count: 'total',
+        },
+      ],
+
+      products: [
+        {
+          $sort: sortStage,
+        },
+
+        {
+          $skip: skip,
+        },
+
+        {
+          $limit: limit,
+        },
+
+        /* -------------------------------------------------------------- */
+        /* Brand lookup                                                    */
+        /* -------------------------------------------------------------- */
+
+        {
+          $lookup: {
+            from: 'brands',
+            localField: 'brand',
+            foreignField: '_id',
+            pipeline: [
+              {
+                $project: {
+                  _id: 1,
+                  name: 1,
+                  slug: 1,
+                  logo: 1,
+                },
+              },
+            ],
+            as: 'brand',
+          },
+        },
+
+        {
+          $unwind: {
+            path: '$brand',
+            preserveNullAndEmptyArrays: true,
+          },
+        },
+
+        /* -------------------------------------------------------------- */
+        /* Category lookup                                                 */
+        /* -------------------------------------------------------------- */
+
+        {
+          $lookup: {
+            from: 'categories',
+            localField: 'category',
+            foreignField: '_id',
+            pipeline: [
+              {
+                $project: {
+                  _id: 1,
+                  name: 1,
+                  slug: 1,
+                },
+              },
+            ],
+            as: 'category',
+          },
+        },
+
+        {
+          $unwind: {
+            path: '$category',
+            preserveNullAndEmptyArrays: true,
+          },
+        },
+
+        /* -------------------------------------------------------------- */
+        /* Remove internal aggregation variants                           */
+        /* -------------------------------------------------------------- */
+
+        {
+          $project: {
+            variants: 0,
+          },
+        },
+      ],
+    },
+  });
+
+  const [result] = await Product.aggregate(pipeline);
+
+  const total = result?.metadata?.[0]?.total ?? 0;
+  const products = result?.products ?? [];
+
+  const totalPages = Math.ceil(total / limit);
+
+  return {
+    products,
+    pagination: {
+      page,
+      limit,
+      total,
+      totalPages,
+      hasNextPage: page < totalPages,
+      hasPrevPage: page > 1,
+    },
+  };
 };
 
 /*
@@ -1139,7 +1440,20 @@ export const publishProduct = async (productId: string) => {
  *
  * ACTIVE → INACTIVE
  *
- * Child active variants are also deactivated.
+ * IMPORTANT:
+ *
+ * A product cannot be deactivated while it has
+ * at least one active ProductVariant.
+ *
+ * ProductVariant lifecycle is managed independently.
+ *
+ * Therefore:
+ *
+ * ACTIVE PRODUCT
+ *   |
+ *   |-- active variant exists → BLOCK
+ *   |
+ *   `-- no active variant → deactivate product
  */
 
 export const deleteProduct = async (productId: string) => {
@@ -1161,31 +1475,41 @@ export const deleteProduct = async (productId: string) => {
       throw new Error('PRODUCT_NOT_FOUND');
     }
 
-    product.status = 'inactive';
+    /*
+     * ----------------------------------------------------------
+     * BLOCK DEACTIVATION IF AN ACTIVE VARIANT EXISTS
+     * ----------------------------------------------------------
+     */
 
-    await product.save({ session });
+    const activeVariantExists = await ProductVariant.exists({
+      product: product._id,
+      isActive: true,
+    }).session(session);
+
+    if (activeVariantExists) {
+      throw new Error('PRODUCT_HAS_ACTIVE_VARIANTS');
+    }
 
     /*
-     * Deactivate all active child variants atomically.
+     * ----------------------------------------------------------
+     * DEACTIVATE PRODUCT
+     * ----------------------------------------------------------
      */
-    await ProductVariant.updateMany(
-      {
-        product: productId,
-        isActive: true,
-      },
-      {
-        $set: {
-          isActive: false,
-        },
-      },
-      { session },
-    );
+
+    product.status = 'inactive';
+
+    await product.save({
+      session,
+    });
 
     await session.commitTransaction();
 
     return product;
   } catch (error) {
-    await session.abortTransaction();
+    if (session.inTransaction()) {
+      await session.abortTransaction();
+    }
+
     throw error;
   } finally {
     await session.endSession();

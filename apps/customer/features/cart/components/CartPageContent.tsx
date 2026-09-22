@@ -1,12 +1,11 @@
 "use client";
-
+import { useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, ShoppingBag } from "lucide-react";
-import { useAuth } from "@/features/auth/context/AuthContext";
+import { useToast } from "@/components/ui/hooks/useToast";
 import CartItem from "./CartItem";
 import CartSummary from "./CartSummary";
-import { useEffect } from "react";
-import { useRouter } from "next/navigation";
+import { useConfirm } from "@/components/ui/modal/useConfirm";
 import { useCart } from "@/features/cart/hooks/useCart";
 
 export default function CartPageContent() {
@@ -16,34 +15,97 @@ export default function CartPageContent() {
     subtotal,
     updateQuantity,
     removeItem,
+    clearCart,
     isLoading,
     isFetching,
-    isUpdatingCartItem,
-    isRemovingCartItem,
+    isClearingCart,
     error,
   } = useCart();
-  const router = useRouter();
+  const [updatingVariantId, setUpdatingVariantId] = useState<string | null>(null);
+  const { confirm } = useConfirm();
+  const [removingVariantId, setRemovingVariantId] = useState<string | null>(null);
+  const toast = useToast();
 
-  const { user, isLoading: isAuthLoading } = useAuth();
-
-  useEffect(() => {
-    if (!isAuthLoading && !user) {
-      router.replace("/login");
+  const handleUpdateQuantity = async (variantId: string, quantity: number) => {
+    if (updatingVariantId || removingVariantId) {
+      return;
     }
-  }, [user, isAuthLoading, router]);
-  if (isAuthLoading || !user) {
-    return (
-      <section className="mx-auto flex min-h-[60vh] w-full max-w-7xl items-center justify-center px-4 py-10">
-        <div className="text-sm text-[#7A8A80]">Loading...</div>
-      </section>
-    );
-  }
+
+    try {
+      setUpdatingVariantId(variantId);
+
+      await updateQuantity(variantId, quantity);
+    } catch (error: unknown) {
+      console.error("FAILED TO UPDATE CART QUANTITY:", error);
+
+      toast.error("Failed to update quantity.", {
+        description: "Please try again in a moment.",
+      });
+    } finally {
+      setUpdatingVariantId(null);
+    }
+  };
+
+  const handleRemove = async (variantId: string) => {
+    if (updatingVariantId || removingVariantId) {
+      return;
+    }
+
+    try {
+      setRemovingVariantId(variantId);
+
+      await removeItem(variantId);
+
+      toast.success("Item removed from your cart.");
+    } catch (error: unknown) {
+      console.error("FAILED TO REMOVE CART ITEM:", error);
+
+      toast.error("Failed to remove this item from your cart.", {
+        description: "Please try again in a moment.",
+      });
+    } finally {
+      setRemovingVariantId(null);
+    }
+  };
+
+  const handleClearCart = async () => {
+    if (updatingVariantId || removingVariantId || isClearingCart) {
+      return;
+    }
+
+    confirm({
+      title: "Clear your cart?",
+      description: "All items in your cart will be removed. This action cannot be undone.",
+      confirmText: "Clear Cart",
+      cancelText: "Keep Cart",
+      variant: "danger",
+
+      onConfirm: async () => {
+        try {
+          await clearCart();
+
+          toast.success("Your cart has been cleared.");
+        } catch (error: unknown) {
+          console.error("FAILED TO CLEAR CART:", error);
+
+          toast.error("Failed to clear your cart.", {
+            description: "Please try again in a moment.",
+          });
+
+          throw error;
+        }
+      },
+    });
+  };
+
   /*
    * ==========================================
    * LOADING
    * ==========================================
+   *
+   * Works for both guest and authenticated
+   * carts.
    */
-
   if (isLoading) {
     return (
       <section className="mx-auto w-full max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
@@ -229,10 +291,10 @@ export default function CartPageContent() {
               <CartItem
                 key={item.variant._id}
                 item={item}
-                onUpdateQuantity={updateQuantity}
-                onRemove={removeItem}
-                isUpdating={isUpdatingCartItem}
-                isRemoving={isRemovingCartItem}
+                onUpdateQuantity={handleUpdateQuantity}
+                onRemove={handleRemove}
+                isUpdating={updatingVariantId === item.variant._id}
+                isRemoving={removingVariantId === item.variant._id}
               />
             ))}
           </div>
@@ -264,7 +326,13 @@ export default function CartPageContent() {
         ====================================== */}
 
         <div className="lg:sticky lg:top-24 lg:self-start">
-          <CartSummary itemCount={itemCount} subtotal={subtotal} isLoading={isFetching} />
+          <CartSummary
+            itemCount={itemCount}
+            subtotal={subtotal}
+            isLoading={isFetching}
+            isClearing={isClearingCart}
+            onClearCart={handleClearCart}
+          />
         </div>
       </div>
     </section>

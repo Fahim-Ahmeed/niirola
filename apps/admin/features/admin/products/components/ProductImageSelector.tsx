@@ -6,8 +6,7 @@ import { useState } from 'react';
 
 import MediaPickerModal from '../../media/components/MediaPickerModal';
 
-import type { AdminMedia } from '../../media/types/media.types';
-
+import type { AdminMedia, MediaFolder } from '../../media/types/media.types';
 export interface ProductImageSelection {
   mediaId: string;
 
@@ -27,9 +26,26 @@ export interface ProductImageSelection {
 
 interface ProductImageSelectorProps {
   value: ProductImageSelection[];
+
   onChange: (images: ProductImageSelection[]) => void;
+
+  /*
+   * Current loaded media items.
+   *
+   * Used for preview lookup and selected media hydration.
+   */
   mediaItems?: AdminMedia[];
+
+  /*
+   * Product media folder.
+   *
+   * Passed to MediaPickerModal so it can
+   * independently query product assets.
+   */
+  productMediaFolder?: MediaFolder;
+
   isLoading?: boolean;
+
   disabled?: boolean;
 }
 
@@ -37,6 +53,7 @@ export default function ProductImageSelector({
   value,
   onChange,
   mediaItems = [],
+  productMediaFolder,
   isLoading = false,
   disabled = false,
 }: ProductImageSelectorProps) {
@@ -104,7 +121,7 @@ export default function ProductImageSelector({
    * ============================================================
    */
 
-  const handlePickerConfirm = (mediaIds: string[]) => {
+  const handlePickerConfirm = (mediaIds: string[], selectedMediaItems: AdminMedia[]) => {
     if (disabled) {
       return;
     }
@@ -137,25 +154,13 @@ export default function ProductImageSelector({
         return;
       }
 
-      const media = mediaMap.get(mediaId);
+      const media =
+        mediaMap.get(mediaId) ?? selectedMediaItems.find((item) => item._id === mediaId);
 
-      /*
-       * Media ID was selected but its details are unavailable.
-       *
-       * This should normally never happen because the picker
-       * only allows selecting from mediaItems.
-       */
       if (!media) {
         return;
       }
 
-      /*
-       * New image selected from Media Library.
-       *
-       * Store the current Media Library snapshot so the image
-       * can immediately render even if the Media Library query
-       * changes later.
-       */
       nextImages.push({
         mediaId: media._id,
         url: media.secureUrl,
@@ -432,7 +437,7 @@ export default function ProductImageSelector({
       {isPickerOpen && (
         <MediaPickerModal
           open
-          mediaItems={mediaItems}
+          mediaFolder={productMediaFolder}
           selectedMediaIds={selectedIds}
           isLoading={isLoading}
           onClose={() => setIsPickerOpen(false)}

@@ -1,9 +1,13 @@
 'use client';
 
+import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 
-import type { AdminProduct } from '../types/product.types';
+import { ConfirmationModal } from '@/features/admin/components/ConfirmationModal';
+
+import type { AdminProductListItem } from '../types/product.types';
+import { useProducts } from '../hooks/useProducts';
 
 import ProductEmptyState from './ProductEmptyState';
 import ProductFilters from './ProductFilters';
@@ -11,24 +15,50 @@ import ProductLoadingState from './ProductLoadingState';
 import ProductPageHeader from './ProductPageHeader';
 import ProductList from './ProductList';
 
-import useProducts from '../hooks/useProducts';
+type ProductAction = 'deactivate' | 'reactivate' | 'publish' | 'deleteDraft';
+
+interface PendingProductAction {
+  action: ProductAction;
+  product: AdminProductListItem;
+}
 
 export default function ProductsPageContent() {
   const router = useRouter();
 
+  const [pendingAction, setPendingAction] = useState<PendingProductAction | null>(null);
+
   const {
     products,
+    pagination,
+
     isLoading,
     error,
     refetch,
+
     status,
     setStatus,
 
+    search,
+    setSearch,
+
+    sortBy,
+    setSortBy,
+
+    sortOrder,
+    setSortOrder,
+
+    page,
+    setPage,
+
     deleteProduct,
     reactivateProduct,
-
     publishProduct,
     deleteProductDraft,
+
+    isDeleting,
+    isReactivating,
+    isPublishing,
+    isDeletingDraft,
   } = useProducts();
 
   /*
@@ -41,81 +71,167 @@ export default function ProductsPageContent() {
     router.push('/products/create');
   };
 
-  const handleViewProduct = (product: AdminProduct) => {
+  const handleViewProduct = (product: AdminProductListItem) => {
     router.push(`/products/${product._id}`);
   };
 
-  const handleEditProduct = (product: AdminProduct) => {
+  const handleEditProduct = (product: AdminProductListItem) => {
     router.push(`/products/${product._id}/edit`);
   };
 
   /*
    * ============================================================
-   * PRODUCT ACTIONS
+   * OPEN CONFIRMATION MODAL
    * ============================================================
    */
 
-  const handleDeleteProduct = async (product: AdminProduct) => {
-    try {
-      await deleteProduct(product._id);
+  const handleDeleteProduct = (product: AdminProductListItem) => {
+    setPendingAction({
+      action: 'deactivate',
+      product,
+    });
+  };
 
-      toast.success('Product deactivated successfully.');
-    } catch (error) {
-      console.error('Failed to deactivate product:', error);
+  const handleReactivateProduct = (product: AdminProductListItem) => {
+    setPendingAction({
+      action: 'reactivate',
+      product,
+    });
+  };
 
-      toast.error('Failed to deactivate product. Please try again.');
+  const handlePublishProduct = (product: AdminProductListItem) => {
+    setPendingAction({
+      action: 'publish',
+      product,
+    });
+  };
+
+  const handleDeleteDraft = (product: AdminProductListItem) => {
+    setPendingAction({
+      action: 'deleteDraft',
+      product,
+    });
+  };
+
+  /*
+   * ============================================================
+   * CONFIRMATION MODAL CONFIG
+   * ============================================================
+   */
+
+  const getConfirmationConfig = () => {
+    if (!pendingAction) {
+      return {
+        title: '',
+        description: '',
+        confirmText: 'Confirm',
+      };
+    }
+
+    const { action, product } = pendingAction;
+
+    switch (action) {
+      case 'deactivate':
+        return {
+          title: 'Deactivate Product',
+          description: `Are you sure you want to deactivate "${product.name}"? The product will no longer be available for customers.`,
+          confirmText: 'Deactivate',
+        };
+
+      case 'reactivate':
+        return {
+          title: 'Reactivate Product',
+          description: `Are you sure you want to reactivate "${product.name}"? The product will become available to customers again if it has at least one active variant.`,
+          confirmText: 'Reactivate',
+        };
+
+      case 'publish':
+        return {
+          title: 'Publish Product',
+          description: `Are you sure you want to publish "${product.name}"? Once published, the product will become active and available to customers.`,
+          confirmText: 'Publish',
+        };
+
+      case 'deleteDraft':
+        return {
+          title: 'Delete Product Draft',
+          description: `Are you sure you want to permanently delete "${product.name}"? This draft and all of its data will be permanently removed. This action cannot be undone.`,
+          confirmText: 'Delete Draft',
+        };
+
+      default:
+        return {
+          title: '',
+          description: '',
+          confirmText: 'Confirm',
+        };
     }
   };
 
-  const handleReactivateProduct = async (product: AdminProduct) => {
+  const confirmationConfig = getConfirmationConfig();
+
+  /*
+   * ============================================================
+   * CONFIRM ACTION
+   * ============================================================
+   */
+
+  const handleConfirmAction = async () => {
+    if (!pendingAction) {
+      return;
+    }
+
+    const { action, product } = pendingAction;
+
     try {
-      await reactivateProduct(product._id);
+      switch (action) {
+        case 'deactivate':
+          await deleteProduct(product._id).unwrap();
+          toast.success('Product deactivated successfully.');
+          break;
 
-      toast.success('Product reactivated successfully.');
+        case 'reactivate':
+          await reactivateProduct(product._id).unwrap();
+          toast.success('Product reactivated successfully.');
+          break;
+
+        case 'publish':
+          await publishProduct(product._id).unwrap();
+          toast.success('Product published successfully.');
+          break;
+
+        case 'deleteDraft':
+          await deleteProductDraft(product._id).unwrap();
+          toast.success('Product draft deleted permanently.');
+          break;
+      }
+
+      setPendingAction(null);
     } catch (error) {
-      console.error('Failed to reactivate product:', error);
-
-      toast.error('Failed to reactivate product. Please try again.');
+      /*
+       * API errors are already handled by apiToastMiddleware.
+       * Do not show another error toast here.
+       */
+      console.error(`Failed to ${action}:`, error);
     }
   };
 
   /*
    * ============================================================
-   * DRAFT ACTIONS
+   * MODAL LOADING STATE
    * ============================================================
    */
 
-  const handlePublishProduct = async (product: AdminProduct) => {
-    try {
-      await publishProduct(product._id);
-
-      toast.success('Product published successfully.');
-    } catch (error) {
-      console.error('Failed to publish product:', error);
-
-      toast.error('Failed to publish product. Please check the product and try again.');
-    }
-  };
-
-  const handleDeleteDraft = async (product: AdminProduct) => {
-    const confirmed = window.confirm(
-      `Delete "${product.name || 'this draft'}" permanently?\n\nThis action cannot be undone.`,
-    );
-
-    if (!confirmed) {
-      return;
-    }
-
-    try {
-      await deleteProductDraft(product._id);
-
-      toast.success('Product draft deleted permanently.');
-    } catch (error) {
-      console.error('Failed to delete product draft:', error);
-
-      toast.error('Failed to delete product draft. Please try again.');
-    }
-  };
+  const isActionLoading =
+    pendingAction?.action === 'deactivate'
+      ? isDeleting
+      : pendingAction?.action === 'reactivate'
+        ? isReactivating
+        : pendingAction?.action === 'publish'
+          ? isPublishing
+          : pendingAction?.action === 'deleteDraft'
+            ? isDeletingDraft
+            : false;
 
   /*
    * ============================================================
@@ -126,7 +242,7 @@ export default function ProductsPageContent() {
   if (isLoading) {
     return (
       <main className="space-y-6">
-        <ProductPageHeader productCount={products.length} />
+        <ProductPageHeader productCount={pagination?.total ?? 0} />
         <ProductLoadingState />
       </main>
     );
@@ -141,7 +257,7 @@ export default function ProductsPageContent() {
   if (error) {
     return (
       <main className="space-y-6">
-        <ProductPageHeader productCount={products.length} />
+        <ProductPageHeader productCount={pagination?.total ?? 0} />
 
         <section
           role="alert"
@@ -178,35 +294,137 @@ export default function ProductsPageContent() {
    * ============================================================
    */
 
+  const hasProducts = products.length > 0;
+
   return (
-    <main className="space-y-6">
-      <ProductPageHeader productCount={products.length} />
+    <>
+      <main className="space-y-6">
+        <ProductPageHeader productCount={pagination?.total ?? 0} />
 
-      <ProductFilters status={status} onStatusChange={setStatus} />
+        <ProductFilters
+          search={search}
+          onSearchChange={setSearch}
+          status={status}
+          onStatusChange={setStatus}
+          sortBy={sortBy}
+          onSortByChange={setSortBy}
+          sortOrder={sortOrder}
+          onSortOrderChange={setSortOrder}
+        />
 
-      {products.length === 0 ? (
-        <ProductEmptyState
-          title={status === 'all' ? 'No products yet' : `No ${status} products`}
-          description={
-            status === 'all'
-              ? 'Create your first product to start managing your store catalog.'
-              : 'Try another product status filter.'
+        {!hasProducts ? (
+          <ProductEmptyState
+            title={
+              search.trim()
+                ? 'No products found'
+                : status === 'all'
+                  ? 'No products yet'
+                  : `No ${status} products`
+            }
+            description={
+              search.trim()
+                ? 'Try a different product name, slug, or SKU.'
+                : status === 'all'
+                  ? 'Create your first product to start managing your store catalog.'
+                  : 'Try another product status filter.'
+            }
+            actionLabel={status === 'all' && !search.trim() ? 'Add Product' : undefined}
+            onAction={status === 'all' && !search.trim() ? handleAddProduct : undefined}
+          />
+        ) : (
+          <>
+            <ProductList
+              products={products}
+              isLoading={false}
+              onView={handleViewProduct}
+              onEdit={handleEditProduct}
+              onDelete={handleDeleteProduct}
+              onReactivate={handleReactivateProduct}
+              onPublish={handlePublishProduct}
+              onDeleteDraft={handleDeleteDraft}
+            />
+
+            {pagination && pagination.totalPages > 1 && (
+              <ProductPagination
+                page={page}
+                totalPages={pagination.totalPages}
+                hasNextPage={pagination.hasNextPage}
+                hasPrevPage={pagination.hasPrevPage}
+                onPageChange={setPage}
+              />
+            )}
+          </>
+        )}
+      </main>
+
+      <ConfirmationModal
+        isOpen={Boolean(pendingAction)}
+        title={confirmationConfig.title}
+        description={confirmationConfig.description}
+        confirmText={confirmationConfig.confirmText}
+        cancelText="Cancel"
+        isLoading={isActionLoading}
+        onConfirm={() => void handleConfirmAction()}
+        onCancel={() => {
+          if (!isActionLoading) {
+            setPendingAction(null);
           }
-          actionLabel={status === 'all' ? 'Add Product' : undefined}
-          onAction={status === 'all' ? handleAddProduct : undefined}
-        />
-      ) : (
-        <ProductList
-          products={products}
-          isLoading={false}
-          onView={handleViewProduct}
-          onEdit={handleEditProduct}
-          onDelete={handleDeleteProduct}
-          onReactivate={handleReactivateProduct}
-          onPublish={handlePublishProduct}
-          onDeleteDraft={handleDeleteDraft}
-        />
-      )}
-    </main>
+        }}
+      />
+    </>
+  );
+}
+
+/*
+ * ============================================================
+ * PAGINATION
+ * ============================================================
+ */
+
+interface ProductPaginationProps {
+  page: number;
+  totalPages: number;
+  hasNextPage: boolean;
+  hasPrevPage: boolean;
+  onPageChange: (page: number) => void;
+}
+
+function ProductPagination({
+  page,
+  totalPages,
+  hasNextPage,
+  hasPrevPage,
+  onPageChange,
+}: ProductPaginationProps) {
+  return (
+    <nav
+      aria-label="Product pagination"
+      className="flex flex-col gap-3 rounded-2xl border border-[#E1E7E2] bg-white p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between"
+    >
+      <p className="text-sm text-[#6F8075]">
+        Page <span className="font-semibold text-[#263A31]">{page}</span> of{' '}
+        <span className="font-semibold text-[#263A31]">{totalPages}</span>
+      </p>
+
+      <div className="flex items-center gap-2">
+        <button
+          type="button"
+          disabled={!hasPrevPage}
+          onClick={() => onPageChange(page - 1)}
+          className="rounded-lg border border-[#DDE5DF] bg-white px-3.5 py-2 text-sm font-medium text-[#263A31] transition hover:bg-[#F8FAF8] disabled:cursor-not-allowed disabled:opacity-40"
+        >
+          Previous
+        </button>
+
+        <button
+          type="button"
+          disabled={!hasNextPage}
+          onClick={() => onPageChange(page + 1)}
+          className="rounded-lg border border-[#DDE5DF] bg-white px-3.5 py-2 text-sm font-medium text-[#263A31] transition hover:bg-[#F8FAF8] disabled:cursor-not-allowed disabled:opacity-40"
+        >
+          Next
+        </button>
+      </div>
+    </nav>
   );
 }

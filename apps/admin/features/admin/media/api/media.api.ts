@@ -101,9 +101,9 @@ const normalizeMedia = (media: AdminMediaApi): AdminMedia => {
 export const mediaApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
     /*
-     * ============================================================
+     * ========================================================
      * GET MEDIA
-     * ============================================================
+     * ========================================================
      */
 
     getMedia: builder.query<GetMediaResponse, MediaListParams | void>({
@@ -166,9 +166,9 @@ export const mediaApi = baseApi.injectEndpoints({
     }),
 
     /*
-     * ============================================================
+     * ========================================================
      * GET MEDIA BY ID
-     * ============================================================
+     * ========================================================
      */
 
     getMediaById: builder.query<AdminMedia, string>({
@@ -188,9 +188,9 @@ export const mediaApi = baseApi.injectEndpoints({
     }),
 
     /*
-     * ============================================================
+     * ========================================================
      * GET MEDIA USAGE
-     * ============================================================
+     * ========================================================
      */
 
     getMediaUsage: builder.query<MediaUsageResponse, string>({
@@ -199,7 +199,7 @@ export const mediaApi = baseApi.injectEndpoints({
         method: 'GET',
       }),
 
-      transformResponse: (response: MediaUsageApiResponse) => response.data,
+      transformResponse: (response: MediaUsageApiResponse): MediaUsageResponse => response.data,
 
       providesTags: (_result, _error, id) => [
         {
@@ -210,9 +210,9 @@ export const mediaApi = baseApi.injectEndpoints({
     }),
 
     /*
-     * ============================================================
+     * ========================================================
      * UPLOAD MEDIA
-     * ============================================================
+     * ========================================================
      */
 
     uploadMedia: builder.mutation<AdminMedia, FormData>({
@@ -233,9 +233,9 @@ export const mediaApi = baseApi.injectEndpoints({
     }),
 
     /*
-     * ============================================================
+     * ========================================================
      * UPDATE MEDIA
-     * ============================================================
+     * ========================================================
      */
 
     updateMedia: builder.mutation<
@@ -266,9 +266,9 @@ export const mediaApi = baseApi.injectEndpoints({
     }),
 
     /*
-     * ============================================================
+     * ========================================================
      * MOVE MEDIA
-     * ============================================================
+     * ========================================================
      */
 
     moveMedia: builder.mutation<
@@ -303,9 +303,9 @@ export const mediaApi = baseApi.injectEndpoints({
     }),
 
     /*
-     * ============================================================
+     * ========================================================
      * DELETE MEDIA
-     * ============================================================
+     * ========================================================
      */
 
     deleteMedia: builder.mutation<DeleteMediaResponse['data'], string>({
@@ -348,6 +348,7 @@ export const mediaApi = baseApi.injectEndpoints({
 export const {
   useGetMediaQuery,
   useGetMediaByIdQuery,
+  useLazyGetMediaByIdQuery,
   useGetMediaUsageQuery,
   useUploadMediaMutation,
   useUpdateMediaMutation,

@@ -1,36 +1,27 @@
 import { baseApi } from "./baseApi";
 
 import type {
-  GetCartResponse,
   AddToCartPayload,
+  AddToCartResponse,
+  ClearCartResponse,
+  GetCartResponse,
+  MergeGuestCartResponse,
+  RemoveCartItemResponse,
   UpdateCartItemPayload,
   UpdateCartItemResponse,
-  RemoveCartItemResponse,
-  ClearCartResponse,
 } from "@/features/cart/types/cart.types";
 
 export const cartApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
-    /*
-     * ==========================================
-     * GET CART
-     * GET /cart
-     * ==========================================
-     */
-
     getCart: builder.query<GetCartResponse, void>({
-      query: () => "/cart",
+      query: () => ({
+        url: "/cart",
+        method: "GET",
+      }),
       providesTags: ["Cart"],
     }),
 
-    /*
-     * ==========================================
-     * ADD TO CART
-     * POST /cart/items
-     * ==========================================
-     */
-
-    addToCart: builder.mutation<GetCartResponse, AddToCartPayload>({
+    addToCart: builder.mutation<AddToCartResponse, AddToCartPayload>({
       query: (body) => ({
         url: "/cart/items",
         method: "POST",
@@ -38,13 +29,6 @@ export const cartApi = baseApi.injectEndpoints({
       }),
       invalidatesTags: ["Cart"],
     }),
-
-    /*
-     * ==========================================
-     * UPDATE CART ITEM
-     * PATCH /cart/items/:variantId
-     * ==========================================
-     */
 
     updateCartItem: builder.mutation<
       UpdateCartItemResponse,
@@ -61,13 +45,6 @@ export const cartApi = baseApi.injectEndpoints({
       invalidatesTags: ["Cart"],
     }),
 
-    /*
-     * ==========================================
-     * REMOVE CART ITEM
-     * DELETE /cart/items/:variantId
-     * ==========================================
-     */
-
     removeCartItem: builder.mutation<RemoveCartItemResponse, string>({
       query: (variantId) => ({
         url: `/cart/items/${variantId}`,
@@ -76,17 +53,18 @@ export const cartApi = baseApi.injectEndpoints({
       invalidatesTags: ["Cart"],
     }),
 
-    /*
-     * ==========================================
-     * CLEAR CART
-     * DELETE /cart
-     * ==========================================
-     */
-
     clearCart: builder.mutation<ClearCartResponse, void>({
       query: () => ({
         url: "/cart",
         method: "DELETE",
+      }),
+      invalidatesTags: ["Cart"],
+    }),
+
+    mergeGuestCart: builder.mutation<MergeGuestCartResponse, void>({
+      query: () => ({
+        url: "/cart/merge",
+        method: "POST",
       }),
       invalidatesTags: ["Cart"],
     }),
@@ -99,4 +77,5 @@ export const {
   useUpdateCartItemMutation,
   useRemoveCartItemMutation,
   useClearCartMutation,
+  useMergeGuestCartMutation,
 } = cartApi;

@@ -1,5 +1,5 @@
 import { Request, Response } from 'express';
-
+import type { GetAdminProductsQuery } from '../validators/product.validators';
 import {
   createProduct,
   createProductDraft,
@@ -133,19 +133,13 @@ export const getProductBySlugController = async (req: Request<{ slug: string }>,
  */
 
 export const getAdminProductsController = async (req: Request, res: Response) => {
-  const status =
-    req.query.status === 'active' ||
-    req.query.status === 'inactive' ||
-    req.query.status === 'draft' ||
-    req.query.status === 'all'
-      ? req.query.status
-      : 'all';
+  const query = req.query as unknown as GetAdminProductsQuery;
 
-  const products = await getAdminProducts(status);
+  const result = await getAdminProducts(query);
 
   res.status(200).json({
     success: true,
-    data: products,
+    data: result,
   });
 };
 

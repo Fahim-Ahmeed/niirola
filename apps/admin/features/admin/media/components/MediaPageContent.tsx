@@ -339,9 +339,10 @@ export default function MediaPageContent() {
    * TOOLBAR
    * ============================================================
    */
+
   const toolbar = (
     <MediaToolbar
-      folder={folder}
+      folder={folder ?? undefined}
       search={search}
       usage={usage}
       sort={sort}
@@ -364,7 +365,7 @@ export default function MediaPageContent() {
   const folderSidebar = (
     <MediaFolderSidebar
       folders={folders}
-      selectedFolder={folder}
+      selectedFolder={folder ?? undefined}
       isLoading={isFoldersLoading}
       isDeleting={isDeletingFolder}
       onSelectFolder={handleFolderChange}
@@ -438,6 +439,7 @@ export default function MediaPageContent() {
    */
 
   const hasMediaFilter = Boolean(folder) || Boolean(search) || usage !== 'all' || sort !== 'newest';
+
   /*
    * ============================================================
    * PAGE CONTENT
@@ -466,6 +468,7 @@ export default function MediaPageContent() {
               onSelect={handleSelect}
               onView={handleView}
             />
+
             {pagination.totalPages > 1 && (
               <MediaPagination
                 page={pagination.page}

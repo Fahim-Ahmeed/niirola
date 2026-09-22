@@ -5,6 +5,9 @@ import {
   loginUser,
   registerUser,
   loginAdmin,
+  refreshCustomerSession,
+  refreshAdminSession,
+  revokeRefreshSession,
   resendVerificationEmail,
   forgotPassword as forgotPasswordService,
   resetPassword as resetPasswordService,
@@ -77,7 +80,16 @@ export const login = async (req: Request, res: Response): Promise<void> => {
       httpOnly: true,
       secure: process.env.NODE_ENV === 'production',
       sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax',
+      path: '/',
       maxAge: 60 * 60 * 1000,
+    });
+
+    res.cookie('customerRefreshToken', result.refreshToken, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax',
+      path: '/',
+      maxAge: 30 * 24 * 60 * 60 * 1000,
     });
 
     res.status(200).json({
@@ -166,6 +178,14 @@ export const adminLogin = async (req: Request, res: Response): Promise<void> => 
       maxAge: 60 * 60 * 1000,
     });
 
+    res.cookie('adminRefreshToken', result.refreshToken, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax',
+      path: '/',
+      maxAge: 30 * 24 * 60 * 60 * 1000,
+    });
+
     res.status(200).json({
       success: true,
       message: 'Admin login successful',
@@ -250,7 +270,16 @@ export const googleLogin = async (req: Request, res: Response): Promise<void> =>
       httpOnly: true,
       secure: process.env.NODE_ENV === 'production',
       sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax',
+      path: '/',
       maxAge: 60 * 60 * 1000,
+    });
+
+    res.cookie('customerRefreshToken', result.refreshToken, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax',
+      path: '/',
+      maxAge: 30 * 24 * 60 * 60 * 1000,
     });
 
     res.status(200).json({
@@ -316,6 +345,162 @@ export const googleLogin = async (req: Request, res: Response): Promise<void> =>
     });
   }
 };
+// ------------------------------------
+// Refresh Customer Session
+// ------------------------------------
+
+export const refresh = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const refreshToken = req.cookies?.customerRefreshToken;
+
+    if (!refreshToken) {
+      res.status(401).json({
+        success: false,
+        message: 'Refresh token is required',
+      });
+      return;
+    }
+
+    const result = await refreshCustomerSession(refreshToken);
+
+    res.cookie('customerAccessToken', result.accessToken, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax',
+      path: '/',
+      maxAge: 60 * 60 * 1000,
+    });
+
+    res.cookie('customerRefreshToken', result.refreshToken, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax',
+      path: '/',
+      maxAge: 30 * 24 * 60 * 60 * 1000,
+    });
+
+    res.status(200).json({
+      success: true,
+      message: 'Session refreshed successfully',
+    });
+  } catch (error) {
+    if (error instanceof Error) {
+      if (
+        error.message === 'INVALID_REFRESH_TOKEN' ||
+        error.message === 'REFRESH_SESSION_NOT_FOUND' ||
+        error.message === 'REFRESH_SESSION_REVOKED' ||
+        error.message === 'REFRESH_TOKEN_EXPIRED'
+      ) {
+        res.clearCookie('adminAccessToken', {
+          httpOnly: true,
+          secure: process.env.NODE_ENV === 'production',
+          sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax',
+          path: '/',
+        });
+
+        res.clearCookie('adminRefreshToken', {
+          httpOnly: true,
+          secure: process.env.NODE_ENV === 'production',
+          sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax',
+          path: '/',
+        });
+
+        res.status(401).json({
+          success: false,
+          message: 'Invalid or expired refresh token',
+        });
+
+        return;
+      }
+    }
+
+    console.error('CUSTOMER TOKEN REFRESH ERROR:', error);
+
+    res.status(500).json({
+      success: false,
+      message: 'Unable to refresh session',
+    });
+  }
+};
+
+// ------------------------------------
+// Refresh Admin Session
+// ------------------------------------
+
+export const adminRefresh = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const refreshToken = req.cookies?.adminRefreshToken;
+
+    if (!refreshToken) {
+      res.status(401).json({
+        success: false,
+        message: 'Refresh token is required',
+      });
+      return;
+    }
+
+    const result = await refreshAdminSession(refreshToken);
+
+    res.cookie('adminAccessToken', result.accessToken, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax',
+      path: '/',
+      maxAge: 60 * 60 * 1000,
+    });
+
+    res.cookie('adminRefreshToken', result.refreshToken, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax',
+      path: '/',
+      maxAge: 30 * 24 * 60 * 60 * 1000,
+    });
+
+    res.status(200).json({
+      success: true,
+      message: 'Admin session refreshed successfully',
+    });
+  } catch (error) {
+    if (error instanceof Error) {
+      if (
+        error.message === 'INVALID_REFRESH_TOKEN' ||
+        error.message === 'REFRESH_SESSION_NOT_FOUND' ||
+        error.message === 'REFRESH_SESSION_REVOKED' ||
+        error.message === 'REFRESH_TOKEN_EXPIRED'
+      ) {
+        res.clearCookie('adminAccessToken', {
+          httpOnly: true,
+          secure: process.env.NODE_ENV === 'production',
+          sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax',
+          path: '/',
+        });
+
+        res.clearCookie('adminRefreshToken', {
+          httpOnly: true,
+          secure: process.env.NODE_ENV === 'production',
+          sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax',
+          path: '/',
+        });
+
+        res.status(401).json({
+          success: false,
+          message: 'Invalid or expired refresh token',
+        });
+
+        return;
+      }
+    }
+
+    console.error('ADMIN TOKEN REFRESH ERROR:', error);
+
+    res.status(500).json({
+      success: false,
+      message: 'Unable to refresh admin session',
+    });
+  }
+};
+
 //current/getMe
 export const getMe = async (req: AuthenticatedRequest, res: Response): Promise<void> => {
   try {
@@ -463,11 +648,29 @@ export const verifyEmail = async (req: Request, res: Response): Promise<void> =>
       .json({ success: false, message: 'Something went wrong during email verification' });
   }
 };
-export const logout = async (_req: Request, res: Response): Promise<void> => {
+export const logout = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const refreshToken = req.cookies?.customerRefreshToken;
+
+    if (refreshToken) {
+      await revokeRefreshSession(refreshToken);
+    }
+  } catch (error) {
+    console.error('CUSTOMER LOGOUT SESSION REVOKE ERROR:', error);
+  }
+
   res.clearCookie('customerAccessToken', {
     httpOnly: true,
     secure: process.env.NODE_ENV === 'production',
     sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax',
+    path: '/',
+  });
+
+  res.clearCookie('customerRefreshToken', {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === 'production',
+    sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax',
+    path: '/',
   });
 
   res.status(200).json({
@@ -477,11 +680,29 @@ export const logout = async (_req: Request, res: Response): Promise<void> => {
 };
 
 //admin logout
-export const adminLogout = async (_req: Request, res: Response): Promise<void> => {
+export const adminLogout = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const refreshToken = req.cookies?.adminRefreshToken;
+
+    if (refreshToken) {
+      await revokeRefreshSession(refreshToken);
+    }
+  } catch (error) {
+    console.error('ADMIN LOGOUT SESSION REVOKE ERROR:', error);
+  }
+
   res.clearCookie('adminAccessToken', {
     httpOnly: true,
     secure: process.env.NODE_ENV === 'production',
     sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax',
+    path: '/',
+  });
+
+  res.clearCookie('adminRefreshToken', {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === 'production',
+    sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax',
+    path: '/',
   });
 
   res.status(200).json({

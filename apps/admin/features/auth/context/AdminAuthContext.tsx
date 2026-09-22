@@ -2,6 +2,10 @@
 
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 
+import { useRouter } from 'next/navigation';
+
+import { toast } from 'sonner';
+
 import { getCurrentUser, loginUser, logoutUser } from '../services/auth.service';
 
 import type { AuthUser, LoginPayload } from '../types/auth.types';
@@ -22,7 +26,10 @@ type AdminAuthProviderProps = {
 };
 
 export function AdminAuthProvider({ children }: AdminAuthProviderProps) {
+  const router = useRouter();
+
   const [user, setUser] = useState<AuthUser | null>(null);
+
   const [isLoading, setIsLoading] = useState(true);
 
   // --------------------------------
@@ -46,10 +53,17 @@ export function AdminAuthProvider({ children }: AdminAuthProviderProps) {
         }
 
         setUser(currentUser);
-      } catch {
-        if (mounted) {
-          setUser(null);
-        }
+      } catch (error) {
+        if (!mounted) return;
+
+        setUser(null);
+
+        const message =
+          error instanceof Error ? error.message : 'Your session has expired. Please log in again.';
+
+        toast.error(message);
+
+        router.replace('/login');
       } finally {
         if (mounted) {
           setIsLoading(false);
@@ -62,13 +76,33 @@ export function AdminAuthProvider({ children }: AdminAuthProviderProps) {
     return () => {
       mounted = false;
     };
-  }, []);
+  }, [router]);
+
+  // --------------------------------
+  // Handle expired admin session
+  // --------------------------------
+
+  useEffect(() => {
+    const handleSessionExpired = () => {
+      setUser(null);
+
+      toast.error('Your session has expired. Please log in again.');
+
+      router.replace('/login');
+    };
+
+    window.addEventListener('auth:admin-session-expired', handleSessionExpired);
+
+    return () => {
+      window.removeEventListener('auth:admin-session-expired', handleSessionExpired);
+    };
+  }, [router]);
 
   // --------------------------------
   // Admin Login
   // --------------------------------
 
-  const login = async (payload: LoginPayload) => {
+  const login = async (payload: LoginPayload): Promise<void> => {
     const response = await loginUser(payload);
 
     const loggedInUser = response.data.user;
@@ -78,16 +112,20 @@ export function AdminAuthProvider({ children }: AdminAuthProviderProps) {
     }
 
     setUser(loggedInUser);
+
+    toast.success('Login successful.');
   };
 
   // --------------------------------
   // Logout
   // --------------------------------
 
-  const logout = async () => {
+  const logout = async (): Promise<void> => {
     await logoutUser();
 
     setUser(null);
+
+    toast.success('Logged out successfully.');
   };
 
   const value: AdminAuthContextType = {

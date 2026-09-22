@@ -1,43 +1,72 @@
 'use client';
 
 import { useState } from 'react';
-import { Plus } from 'lucide-react';
+import { Pencil, Plus, Power, PowerOff, X } from 'lucide-react';
 import { toast } from 'sonner';
 
-import ProductVariantList from '../variants/components/ProductVariantList';
-import ProductVariantForm from '../variants/components/ProductVariantForm';
+import type { MediaFolder } from '@/features/admin/media/types/media.types';
+import { ConfirmationModal } from '@/features/admin/components/ConfirmationModal';
 
+import ProductVariantForm from '../variants/components/ProductVariantForm';
 import useProductVariants from '../variants/hooks/useProductVariants';
 
 import type {
   ProductVariant,
   ProductVariantFormValue,
-  ProductVariantPayload,
 } from '../variants/types/product-variant.types';
 
 interface ProductVariantSectionProps {
   productId: string;
+  variantMediaFolder?: MediaFolder;
 }
 
-export default function ProductVariantSection({ productId }: ProductVariantSectionProps) {
-  const [isCreating, setIsCreating] = useState(false);
+const createInitialVariant = (): ProductVariantFormValue => ({
+  sku: '',
+  price: '',
+  discountPrice: '',
+  buyingPrice: '',
+  stockQuantity: '',
+  lowStockThreshold: '5',
+  unitName: '',
+  weight: '',
+  attributes: {},
+  images: [],
+  isActive: true,
+});
 
-  const [newVariant, setNewVariant] = useState<ProductVariantFormValue | null>(null);
+const mapVariantToFormValue = (variant: ProductVariant): ProductVariantFormValue => ({
+  sku: variant.sku,
+  price: String(variant.price),
+  discountPrice: variant.discountPrice !== undefined ? String(variant.discountPrice) : '',
+  buyingPrice: String(variant.buyingPrice),
+  stockQuantity: String(variant.stockQuantity),
+  lowStockThreshold: String(variant.lowStockThreshold),
+  unitName: variant.unitName ?? '',
+  weight: String(variant.weight),
+  attributes: variant.attributes ?? {},
+  images: variant.images ?? [],
+  isActive: variant.isActive,
+});
 
-  const [editingVariantId, setEditingVariantId] = useState<string | null>(null);
-
-  const [editingVariant, setEditingVariant] = useState<ProductVariantFormValue | null>(null);
-
+export default function ProductVariantSection({
+  productId,
+  variantMediaFolder,
+}: ProductVariantSectionProps) {
   const {
     variants,
     isLoading,
-    isFetching,
+    error,
+    refetch,
+
     createProductVariant,
-    isCreating: isCreatingVariant,
+    isCreating,
+
     updateProductVariant,
     isUpdating,
+
     deleteProductVariant,
     isDeleting,
+
     reactivateProductVariant,
     isReactivating,
   } = useProductVariants({
@@ -45,245 +74,84 @@ export default function ProductVariantSection({ productId }: ProductVariantSecti
     admin: true,
   });
 
-  /*
-   * ============================================================
-   * HELPERS
-   * ============================================================
-   */
+  const [isCreatingNew, setIsCreatingNew] = useState(false);
 
-  const createEmptyVariant = (): ProductVariantFormValue => ({
-    sku: '',
-    price: '',
-    discountPrice: '',
-    buyingPrice: '',
-    stockQuantity: '0',
-    lowStockThreshold: '5',
-    unitName: '',
-    attributes: {},
-    images: [],
-    isActive: true,
-  });
+  const [newVariant, setNewVariant] = useState<ProductVariantFormValue>(createInitialVariant);
 
-  /**
-   * Convert API variant data into frontend form state.
-   *
-   * `url` and `publicId` are intentionally preserved here
-   * because the form needs them for image preview/fallback.
-   *
-   * They are stripped again inside `toVariantPayload()`
-   * before sending data to the API.
-   */
-  const variantToFormValue = (variant: ProductVariant): ProductVariantFormValue => ({
-    sku: variant.sku ?? '',
+  const [editingVariantId, setEditingVariantId] = useState<string | null>(null);
 
-    price: String(variant.price ?? ''),
+  const [editingVariant, setEditingVariant] = useState<ProductVariantFormValue | null>(null);
 
-    discountPrice: variant.discountPrice != null ? String(variant.discountPrice) : '',
+  const [pendingDeleteVariant, setPendingDeleteVariant] = useState<ProductVariant | null>(null);
 
-    buyingPrice: variant.buyingPrice != null ? String(variant.buyingPrice) : '',
-
-    stockQuantity: String(variant.stockQuantity ?? 0),
-
-    lowStockThreshold: String(variant.lowStockThreshold ?? 5),
-
-    unitName: variant.unitName ?? '',
-
-    attributes:
-      variant.attributes && typeof variant.attributes === 'object'
-        ? Object.fromEntries(
-            Object.entries(variant.attributes).map(([key, value]) => [key, String(value)]),
-          )
-        : {},
-
-    images:
-      variant.images?.map((image) => ({
-        mediaId: image.mediaId,
-        url: image.url,
-        publicId: image.publicId,
-        alt: image.alt,
-        isPrimary: image.isPrimary,
-        sortOrder: image.sortOrder,
-      })) ?? [],
-
-    isActive: variant.isActive ?? true,
-  });
-
-  const parseNumber = (value: string): number => {
-    if (value.trim() === '') {
-      return NaN;
-    }
-
-    return Number(value);
-  };
-
-  /**
-   * Convert frontend form state into the API payload.
-   *
-   * `url` and `publicId` are frontend-only snapshot fields.
-   * The backend only needs the Media Library `mediaId`
-   * together with image metadata.
-   */
-  const toVariantPayload = (variant: ProductVariantFormValue): ProductVariantPayload => ({
-    product: productId,
-
-    sku: variant.sku.trim().toUpperCase(),
-
-    price: parseNumber(variant.price),
-
-    discountPrice:
-      variant.discountPrice.trim() === '' ? undefined : parseNumber(variant.discountPrice),
-
-    buyingPrice: parseNumber(variant.buyingPrice),
-
-    stockQuantity: parseNumber(variant.stockQuantity),
-
-    lowStockThreshold: parseNumber(variant.lowStockThreshold),
-
-    unitName: variant.unitName.trim() || undefined,
-
-    attributes: variant.attributes,
-
-    images: variant.images.map((image) => ({
-      mediaId: image.mediaId,
-      alt: image.alt?.trim() || undefined,
-      isPrimary: image.isPrimary,
-      sortOrder: image.sortOrder,
-    })),
-
-    isActive: variant.isActive,
-  });
-
-  /*
-   * ============================================================
-   * CREATE
-   * ============================================================
-   */
+  const [pendingReactivateVariant, setPendingReactivateVariant] = useState<ProductVariant | null>(
+    null,
+  );
 
   const handleStartCreate = () => {
     setEditingVariantId(null);
     setEditingVariant(null);
-
-    setNewVariant(createEmptyVariant());
-    setIsCreating(true);
+    setNewVariant(createInitialVariant());
+    setIsCreatingNew(true);
   };
 
   const handleCancelCreate = () => {
-    setNewVariant(null);
-    setIsCreating(false);
+    setIsCreatingNew(false);
+    setNewVariant(createInitialVariant());
   };
 
   const handleCreate = async () => {
-    if (!newVariant) {
-      return;
-    }
-
-    const payload = toVariantPayload(newVariant);
-
-    /*
-     * ----------------------------------------------------------
-     * BASIC VALIDATION
-     * ----------------------------------------------------------
-     */
-
-    if (!payload.sku) {
-      toast.error('SKU is required.');
-      return;
-    }
-
-    if (!Number.isFinite(payload.price) || payload.price < 0) {
-      toast.error('Please enter a valid price.');
-      return;
-    }
-
-    if (
-      payload.discountPrice !== undefined &&
-      (!Number.isFinite(payload.discountPrice) || payload.discountPrice < 0)
-    ) {
-      toast.error('Please enter a valid selling price.');
-      return;
-    }
-
-    if (payload.discountPrice !== undefined && payload.discountPrice > payload.price) {
-      toast.error('Selling price cannot be greater than price.');
-      return;
-    }
-
-    if (!Number.isFinite(payload.buyingPrice) || payload.buyingPrice < 0) {
-      toast.error('Please enter a valid buying price.');
-      return;
-    }
-
-    if (payload.buyingPrice > payload.price) {
-      toast.error('Buying price cannot be greater than price.');
-      return;
-    }
-
-    if (
-      !Number.isFinite(payload.stockQuantity) ||
-      payload.stockQuantity < 0 ||
-      !Number.isInteger(payload.stockQuantity)
-    ) {
-      toast.error('Stock quantity must be a valid whole number.');
-      return;
-    }
-
-    if (
-      !Number.isFinite(payload.lowStockThreshold) ||
-      payload.lowStockThreshold < 0 ||
-      !Number.isInteger(payload.lowStockThreshold)
-    ) {
-      toast.error('Low stock threshold must be a valid whole number.');
-      return;
-    }
-
-    /*
-     * ----------------------------------------------------------
-     * DUPLICATE SKU VALIDATION
-     * ----------------------------------------------------------
-     */
-
-    const normalizedSku = payload.sku.trim().toUpperCase();
-
-    const duplicateSku = variants.some(
-      (variant) => variant.sku.trim().toUpperCase() === normalizedSku,
-    );
-
-    if (duplicateSku) {
-      toast.error('A variant with this SKU already exists.');
-      return;
-    }
-
-    /*
-     * ----------------------------------------------------------
-     * CREATE REQUEST
-     * ----------------------------------------------------------
-     */
-
     try {
-      await createProductVariant(payload);
+      await createProductVariant({
+        product: productId,
+        sku: newVariant.sku.trim(),
+        price: Number(newVariant.price),
+
+        ...(newVariant.discountPrice.trim()
+          ? {
+              discountPrice: Number(newVariant.discountPrice),
+            }
+          : {}),
+
+        buyingPrice: Number(newVariant.buyingPrice),
+        stockQuantity: Number(newVariant.stockQuantity),
+        lowStockThreshold: Number(newVariant.lowStockThreshold),
+
+        ...(newVariant.unitName.trim()
+          ? {
+              unitName: newVariant.unitName.trim(),
+            }
+          : {}),
+
+        weight: Number(newVariant.weight),
+
+        attributes: newVariant.attributes,
+
+        images: newVariant.images.map((image, index) => ({
+          mediaId: image.mediaId,
+          ...(image.alt ? { alt: image.alt } : {}),
+          isPrimary: image.isPrimary ?? index === 0,
+          sortOrder: image.sortOrder ?? index,
+        })),
+
+        isActive: newVariant.isActive,
+      });
 
       toast.success('Product variant created successfully.');
 
-      setNewVariant(null);
-      setIsCreating(false);
+      handleCancelCreate();
+      await refetch();
     } catch (error) {
       console.error('Failed to create product variant:', error);
     }
   };
 
-  /*
-   * ============================================================
-   * EDIT
-   * ============================================================
-   */
+  const handleStartEdit = (variant: ProductVariant) => {
+    setIsCreatingNew(false);
+    setNewVariant(createInitialVariant());
 
-  const handleEdit = (variant: ProductVariant) => {
     setEditingVariantId(variant._id);
-
-    setEditingVariant(variantToFormValue(variant));
-
-    setNewVariant(null);
-    setIsCreating(false);
+    setEditingVariant(mapVariantToFormValue(variant));
   };
 
   const handleCancelEdit = () => {
@@ -296,212 +164,417 @@ export default function ProductVariantSection({ productId }: ProductVariantSecti
       return;
     }
 
-    const payload = toVariantPayload(editingVariant);
-
-    /*
-     * Product relationship is immutable during
-     * variant update.
-     */
-    const updatePayload: Omit<ProductVariantPayload, 'product'> = {
-      sku: payload.sku,
-      price: payload.price,
-      discountPrice: payload.discountPrice,
-      buyingPrice: payload.buyingPrice,
-      stockQuantity: payload.stockQuantity,
-      lowStockThreshold: payload.lowStockThreshold,
-      unitName: payload.unitName,
-      attributes: payload.attributes,
-      images: payload.images,
-      isActive: payload.isActive,
-    };
-
     try {
-      await updateProductVariant(editingVariantId, updatePayload);
+      await updateProductVariant(editingVariantId, {
+        sku: editingVariant.sku.trim(),
+        price: Number(editingVariant.price),
+
+        ...(editingVariant.discountPrice.trim()
+          ? {
+              discountPrice: Number(editingVariant.discountPrice),
+            }
+          : {
+              discountPrice: undefined,
+            }),
+
+        buyingPrice: Number(editingVariant.buyingPrice),
+        stockQuantity: Number(editingVariant.stockQuantity),
+        lowStockThreshold: Number(editingVariant.lowStockThreshold),
+
+        ...(editingVariant.unitName.trim()
+          ? {
+              unitName: editingVariant.unitName.trim(),
+            }
+          : {
+              unitName: undefined,
+            }),
+
+        weight: Number(editingVariant.weight),
+
+        attributes: editingVariant.attributes,
+
+        images: editingVariant.images.map((image, index) => ({
+          mediaId: image.mediaId,
+          ...(image.alt ? { alt: image.alt } : {}),
+          isPrimary: image.isPrimary ?? index === 0,
+          sortOrder: image.sortOrder ?? index,
+        })),
+
+        isActive: editingVariant.isActive,
+      });
 
       toast.success('Product variant updated successfully.');
 
-      setEditingVariantId(null);
-      setEditingVariant(null);
+      handleCancelEdit();
+      await refetch();
     } catch (error) {
       console.error('Failed to update product variant:', error);
     }
   };
 
-  /*
-   * ============================================================
-   * DEACTIVATE
-   * ============================================================
-   */
+  const handleDelete = async () => {
+    if (!pendingDeleteVariant) {
+      return;
+    }
 
-  const handleDeactivate = async (variant: ProductVariant) => {
     try {
-      await deleteProductVariant(variant._id);
+      await deleteProductVariant(pendingDeleteVariant._id);
 
       toast.success('Product variant deactivated successfully.');
+
+      setPendingDeleteVariant(null);
+      await refetch();
     } catch (error) {
       console.error('Failed to deactivate product variant:', error);
     }
   };
 
-  /*
-   * ============================================================
-   * REACTIVATE
-   * ============================================================
-   */
+  const handleReactivate = async () => {
+    if (!pendingReactivateVariant) {
+      return;
+    }
 
-  const handleReactivate = async (variant: ProductVariant) => {
     try {
-      await reactivateProductVariant(variant._id);
+      await reactivateProductVariant(pendingReactivateVariant._id);
 
       toast.success('Product variant reactivated successfully.');
+
+      setPendingReactivateVariant(null);
+      await refetch();
     } catch (error) {
       console.error('Failed to reactivate product variant:', error);
     }
   };
 
-  /*
-   * ============================================================
-   * FORM STATE
-   * ============================================================
-   */
+  if (isLoading) {
+    return (
+      <section className="rounded-2xl border border-[#E4EAE6] bg-white p-6">
+        <div className="h-7 w-48 animate-pulse rounded bg-[#EEF3EF]" />
 
-  const isFormOpen = isCreating || editingVariantId !== null;
+        <div className="mt-5 space-y-3">
+          <div className="h-24 animate-pulse rounded-xl bg-[#F5F8F6]" />
+          <div className="h-24 animate-pulse rounded-xl bg-[#F5F8F6]" />
+        </div>
+      </section>
+    );
+  }
 
-  /*
-   * ============================================================
-   * RENDER
-   * ============================================================
-   */
+  if (error) {
+    return (
+      <section className="rounded-2xl border border-[#E4EAE6] bg-white p-6">
+        <h2 className="text-lg font-bold text-[#164536]">Product Variants</h2>
+
+        <p className="mt-2 text-sm text-[#7A8981]">Unable to load product variants.</p>
+
+        <button
+          type="button"
+          onClick={() => refetch()}
+          className="mt-4 rounded-xl bg-[#1F5C45] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[#164536]"
+        >
+          Try Again
+        </button>
+      </section>
+    );
+  }
 
   return (
-    <section className="rounded-2xl border border-[#E4EAE6] bg-white">
-      {/* ======================================================
-          HEADER
-      ======================================================= */}
+    <>
+      <section className="rounded-2xl border border-[#E4EAE6] bg-white p-6">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h2 className="text-lg font-bold text-[#164536]">Product Variants</h2>
 
-      <div className="flex flex-col gap-4 border-b border-[#E8EDE9] px-6 py-5 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h2 className="text-lg font-bold text-[#164536]">Product Variants</h2>
+            <p className="mt-1 text-sm text-[#7A8981]">
+              Manage pricing, stock, attributes, weight, and variant images.
+            </p>
+          </div>
 
-          <p className="mt-1 text-sm text-[#7A8981]">
-            Manage pricing, stock, SKU, attributes, and variant status.
-          </p>
+          {!isCreatingNew && !editingVariantId && (
+            <button
+              type="button"
+              onClick={handleStartCreate}
+              className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#1F5C45] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#164536]"
+            >
+              <Plus size={17} aria-hidden="true" />
+              Add Variant
+            </button>
+          )}
         </div>
 
-        {!isFormOpen && (
-          <button
-            type="button"
-            onClick={handleStartCreate}
-            className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#1F5C45] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#164536]"
-          >
-            <Plus size={17} />
-            Add Variant
-          </button>
+        {isCreatingNew && (
+          <div className="mt-6 rounded-2xl border border-[#DCE7E0] bg-[#FAFCFA] p-5">
+            <div className="mb-5 flex items-center justify-between">
+              <div>
+                <h3 className="text-base font-semibold text-[#263A31]">Add New Variant</h3>
+
+                <p className="mt-1 text-xs text-[#7A8981]">
+                  Create a new variant for this product.
+                </p>
+              </div>
+
+              <button
+                type="button"
+                onClick={handleCancelCreate}
+                disabled={isCreating}
+                className="rounded-lg p-2 text-gray-400 transition hover:bg-gray-100 hover:text-gray-600 disabled:cursor-not-allowed disabled:opacity-50"
+                aria-label="Cancel creating variant"
+              >
+                <X size={18} aria-hidden="true" />
+              </button>
+            </div>
+
+            <ProductVariantForm
+              value={newVariant}
+              index={0}
+              canRemove={false}
+              disabled={isCreating}
+              variantMediaFolder={variantMediaFolder}
+              onChange={setNewVariant}
+              onRemove={handleCancelCreate}
+            />
+
+            <div className="mt-6 flex justify-end gap-3 border-t border-[#E4EAE6] pt-5">
+              <button
+                type="button"
+                onClick={handleCancelCreate}
+                disabled={isCreating}
+                className="rounded-xl border border-[#DCE5DF] bg-white px-4 py-2.5 text-sm font-semibold text-[#43564B] transition hover:bg-[#F8FAF9] disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                Cancel
+              </button>
+
+              <button
+                type="button"
+                onClick={handleCreate}
+                disabled={isCreating}
+                className="rounded-xl bg-[#1F5C45] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[#164536] disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {isCreating ? 'Creating...' : 'Create Variant'}
+              </button>
+            </div>
+          </div>
         )}
-      </div>
 
-      {/* ======================================================
-          CREATE FORM
-      ======================================================= */}
+        {variants.length === 0 && !isCreatingNew ? (
+          <div className="mt-6 rounded-2xl border border-dashed border-[#DCE5DF] bg-[#FAFCFA] px-6 py-10 text-center">
+            <p className="text-sm font-medium text-[#43564B]">No variants found.</p>
 
-      {isCreating && newVariant && (
-        <div className="border-b border-[#E8EDE9] px-6 py-6">
-          <div className="mb-5">
-            <h3 className="text-base font-bold text-[#164536]">Add Product Variant</h3>
-
-            <p className="mt-1 text-sm text-[#7A8981]">Add a new variant for this product.</p>
+            <p className="mt-1 text-xs text-[#7A8981]">
+              Add at least one variant before publishing this product.
+            </p>
           </div>
+        ) : (
+          <div className="mt-6 space-y-4">
+            {variants.map((variant) => {
+              const isEditing = editingVariantId === variant._id;
 
-          <ProductVariantForm
-            value={newVariant}
-            index={0}
-            canRemove={false}
-            disabled={isCreatingVariant}
-            onChange={setNewVariant}
-            onRemove={handleCancelCreate}
-          />
+              if (isEditing && editingVariant) {
+                return (
+                  <div
+                    key={variant._id}
+                    className="rounded-2xl border border-[#DCE7E0] bg-[#FAFCFA] p-5"
+                  >
+                    <div className="mb-5 flex items-center justify-between">
+                      <div>
+                        <h3 className="text-base font-semibold text-[#263A31]">Edit Variant</h3>
 
-          <div className="mt-5 flex justify-end gap-3">
-            <button
-              type="button"
-              onClick={handleCancelCreate}
-              disabled={isCreatingVariant}
-              className="rounded-xl border border-[#DCE5DF] px-4 py-2.5 text-sm font-semibold text-[#43564B] hover:bg-[#F8FAF9] disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              Cancel
-            </button>
+                        <p className="mt-1 text-xs text-[#7A8981]">
+                          Update this variant&apos;s information.
+                        </p>
+                      </div>
 
-            <button
-              type="button"
-              onClick={handleCreate}
-              disabled={isCreatingVariant}
-              className="rounded-xl bg-[#1F5C45] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#164536] disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              {isCreatingVariant ? 'Creating...' : 'Create Variant'}
-            </button>
+                      <button
+                        type="button"
+                        onClick={handleCancelEdit}
+                        disabled={isUpdating}
+                        className="rounded-lg p-2 text-gray-400 transition hover:bg-gray-100 hover:text-gray-600 disabled:cursor-not-allowed disabled:opacity-50"
+                        aria-label="Cancel editing variant"
+                      >
+                        <X size={18} aria-hidden="true" />
+                      </button>
+                    </div>
+
+                    <ProductVariantForm
+                      value={editingVariant}
+                      index={0}
+                      canRemove={false}
+                      disabled={isUpdating}
+                      variantMediaFolder={variantMediaFolder}
+                      onChange={setEditingVariant}
+                      onRemove={handleCancelEdit}
+                    />
+
+                    <div className="mt-6 flex justify-end gap-3 border-t border-[#E4EAE6] pt-5">
+                      <button
+                        type="button"
+                        onClick={handleCancelEdit}
+                        disabled={isUpdating}
+                        className="rounded-xl border border-[#DCE5DF] bg-white px-4 py-2.5 text-sm font-semibold text-[#43564B] transition hover:bg-[#F8FAF9] disabled:cursor-not-allowed disabled:opacity-50"
+                      >
+                        Cancel
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={handleUpdate}
+                        disabled={isUpdating}
+                        className="rounded-xl bg-[#1F5C45] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[#164536] disabled:cursor-not-allowed disabled:opacity-60"
+                      >
+                        {isUpdating ? 'Saving...' : 'Save Changes'}
+                      </button>
+                    </div>
+                  </div>
+                );
+              }
+
+              return (
+                <div key={variant._id} className="rounded-2xl border border-[#E4EAE6] bg-white p-5">
+                  <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <h3 className="text-base font-semibold text-[#263A31]">{variant.sku}</h3>
+
+                        <span
+                          className={`rounded-full px-2.5 py-1 text-xs font-semibold ${
+                            variant.isActive
+                              ? 'bg-[#E8F1EC] text-[#1F5C45]'
+                              : 'bg-gray-100 text-gray-600'
+                          }`}
+                        >
+                          {variant.isActive ? 'Active' : 'Inactive'}
+                        </span>
+                      </div>
+
+                      <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-5">
+                        <div className="rounded-xl bg-[#F8FAF8] px-3 py-2.5">
+                          <p className="text-[11px] font-medium uppercase tracking-wide text-[#8A9990]">
+                            Price
+                          </p>
+
+                          <p className="mt-1 text-sm font-semibold text-[#263A31]">
+                            ৳{variant.price}
+                          </p>
+                        </div>
+
+                        <div className="rounded-xl bg-[#F8FAF8] px-3 py-2.5">
+                          <p className="text-[11px] font-medium uppercase tracking-wide text-[#8A9990]">
+                            Stock
+                          </p>
+
+                          <p className="mt-1 text-sm font-semibold text-[#263A31]">
+                            {variant.stockQuantity}
+                          </p>
+                        </div>
+
+                        <div className="rounded-xl bg-[#F8FAF8] px-3 py-2.5">
+                          <p className="text-[11px] font-medium uppercase tracking-wide text-[#8A9990]">
+                            Weight
+                          </p>
+
+                          <p className="mt-1 text-sm font-semibold text-[#263A31]">
+                            {variant.weight} g
+                          </p>
+                        </div>
+
+                        <div className="rounded-xl bg-[#F8FAF8] px-3 py-2.5">
+                          <p className="text-[11px] font-medium uppercase tracking-wide text-[#8A9990]">
+                            Images
+                          </p>
+
+                          <p className="mt-1 text-sm font-semibold text-[#263A31]">
+                            {variant.images?.length ?? 0}
+                          </p>
+                        </div>
+
+                        <div className="rounded-xl bg-[#F8FAF8] px-3 py-2.5">
+                          <p className="text-[11px] font-medium uppercase tracking-wide text-[#8A9990]">
+                            Unit
+                          </p>
+
+                          <p className="mt-1 text-sm font-semibold text-[#263A31]">
+                            {variant.unitName || '—'}
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="flex shrink-0 items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => handleStartEdit(variant)}
+                        disabled={isDeleting || isReactivating}
+                        className="inline-flex items-center gap-2 rounded-lg border border-[#DCE5DF] bg-white px-3 py-2 text-sm font-medium text-[#43564B] transition hover:bg-[#F8FAF9] disabled:cursor-not-allowed disabled:opacity-50"
+                      >
+                        <Pencil size={15} aria-hidden="true" />
+                        Edit
+                      </button>
+
+                      {variant.isActive ? (
+                        <button
+                          type="button"
+                          onClick={() => setPendingDeleteVariant(variant)}
+                          disabled={isDeleting}
+                          className="inline-flex items-center gap-2 rounded-lg border border-red-200 bg-white px-3 py-2 text-sm font-medium text-red-600 transition hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50"
+                        >
+                          <PowerOff size={15} aria-hidden="true" />
+                          Deactivate
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => setPendingReactivateVariant(variant)}
+                          disabled={isReactivating}
+                          className="inline-flex items-center gap-2 rounded-lg border border-[#DCE5DF] bg-white px-3 py-2 text-sm font-medium text-[#1F5C45] transition hover:bg-[#E8F1EC] disabled:cursor-not-allowed disabled:opacity-50"
+                        >
+                          <Power size={15} aria-hidden="true" />
+                          Reactivate
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
           </div>
-        </div>
-      )}
+        )}
+      </section>
 
-      {/* ======================================================
-          EDIT FORM
-      ======================================================= */}
+      <ConfirmationModal
+        isOpen={Boolean(pendingDeleteVariant)}
+        title="Deactivate Variant"
+        description={
+          pendingDeleteVariant
+            ? `Are you sure you want to deactivate variant "${pendingDeleteVariant.sku}"? The variant will no longer be available for purchase.`
+            : ''
+        }
+        confirmText="Deactivate"
+        variant="danger"
+        isLoading={isDeleting}
+        onConfirm={handleDelete}
+        onCancel={() => {
+          if (!isDeleting) {
+            setPendingDeleteVariant(null);
+          }
+        }}
+      />
 
-      {editingVariantId && editingVariant && (
-        <div className="border-b border-[#E8EDE9] px-6 py-6">
-          <div className="mb-5">
-            <h3 className="text-base font-bold text-[#164536]">Edit Product Variant</h3>
-
-            <p className="mt-1 text-sm text-[#7A8981]">Update the variant information below.</p>
-          </div>
-
-          <ProductVariantForm
-            value={editingVariant}
-            index={0}
-            canRemove={false}
-            disabled={isUpdating}
-            onChange={setEditingVariant}
-            onRemove={handleCancelEdit}
-          />
-
-          <div className="mt-5 flex justify-end gap-3">
-            <button
-              type="button"
-              onClick={handleCancelEdit}
-              disabled={isUpdating}
-              className="rounded-xl border border-[#DCE5DF] px-4 py-2.5 text-sm font-semibold text-[#43564B] hover:bg-[#F8FAF9] disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              Cancel
-            </button>
-
-            <button
-              type="button"
-              onClick={handleUpdate}
-              disabled={isUpdating}
-              className="rounded-xl bg-[#1F5C45] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#164536] disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              {isUpdating ? 'Updating...' : 'Update Variant'}
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* ======================================================
-          VARIANT LIST
-      ======================================================= */}
-
-      <div className="px-6 py-6">
-        <ProductVariantList
-          variants={variants}
-          isLoading={isLoading}
-          isFetching={isFetching}
-          onEdit={handleEdit}
-          onDeactivate={handleDeactivate}
-          onReactivate={handleReactivate}
-          isDeactivating={isDeleting}
-          isReactivating={isReactivating}
-        />
-      </div>
-    </section>
+      <ConfirmationModal
+        isOpen={Boolean(pendingReactivateVariant)}
+        title="Reactivate Variant"
+        description={
+          pendingReactivateVariant
+            ? `Are you sure you want to reactivate variant "${pendingReactivateVariant.sku}"?`
+            : ''
+        }
+        confirmText="Reactivate"
+        isLoading={isReactivating}
+        onConfirm={handleReactivate}
+        onCancel={() => {
+          if (!isReactivating) {
+            setPendingReactivateVariant(null);
+          }
+        }}
+      />
+    </>
   );
 }

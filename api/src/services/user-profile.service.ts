@@ -1,4 +1,5 @@
 import { Types } from 'mongoose';
+
 import { Address, Order, User, Wishlist } from '../models';
 
 export const getUserProfileOverview = async (userId: string) => {
@@ -66,10 +67,39 @@ export const getUserProfileOverview = async (userId: string) => {
 
     Order.findOne({
       user: objectUserId,
-    }).sort({
-      createdAt: -1,
-    }),
+    })
+      .sort({
+        createdAt: -1,
+      })
+      .select(
+        '_id user items shippingAddress shippingZone customerShippingCharge estimatedDelivery subtotal totalAmount status createdAt updatedAt',
+      ),
   ]);
+
+  const normalizedRecentOrder = recentOrder
+    ? {
+        _id: recentOrder._id,
+        user: recentOrder.user,
+
+        items: recentOrder.items,
+
+        shippingAddress: recentOrder.shippingAddress,
+
+        shippingZone: recentOrder.shippingZone,
+
+        deliveryCharge: recentOrder.customerShippingCharge,
+
+        estimatedDelivery: recentOrder.estimatedDelivery ?? null,
+
+        subtotal: recentOrder.subtotal,
+        totalAmount: recentOrder.totalAmount,
+
+        status: recentOrder.status,
+
+        createdAt: recentOrder.createdAt,
+        updatedAt: recentOrder.updatedAt,
+      }
+    : null;
 
   return {
     user: {
@@ -89,12 +119,12 @@ export const getUserProfileOverview = async (userId: string) => {
       processingOrders,
       deliveredOrders,
       cancelledOrders,
-      wishlistItems: wishlist?.products.length ?? 0,
+      wishlistItems: wishlist?.products?.length ?? 0,
       addresses: addressCount,
     },
 
     defaultAddress,
 
-    recentOrder,
+    recentOrder: normalizedRecentOrder,
   };
 };

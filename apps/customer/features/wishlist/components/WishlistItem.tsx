@@ -2,20 +2,63 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { Trash2 } from "lucide-react";
+import { Check, ShoppingCart, Trash2 } from "lucide-react";
+import { useState } from "react";
 
-import type { WishlistProduct } from "@/features/wishlist/types/wishlist.types";
+import { useToast } from "@/components/ui/hooks/useToast";
+import { useCart } from "@/features/cart/hooks/useCart";
+import type { WishlistItem as WishlistItemType } from "@/features/wishlist/types/wishlist.types";
 
 interface WishlistItemProps {
-  product: WishlistProduct;
-  onRemove: (productId: string) => Promise<unknown>;
+  item: WishlistItemType;
+  onRemove: (variantId: string) => Promise<unknown>;
   isRemoving?: boolean;
 }
 
-export default function WishlistItem({ product, onRemove, isRemoving = false }: WishlistItemProps) {
-  const primaryImage =
-    product.images?.find((image) => image.isPrimary)?.url ?? product.images?.[0]?.url;
+export default function WishlistItem({ item, onRemove, isRemoving = false }: WishlistItemProps) {
+  const { product, variant } = item;
 
+  const { addToCart, items: cartItems, isAddingToCart } = useCart();
+
+  const [addToCartError, setAddToCartError] = useState<string | null>(null);
+  const toast = useToast();
+  const primaryImage =
+    variant.images?.find((image) => image.isPrimary)?.url ??
+    variant.images?.[0]?.url ??
+    product.images?.find((image) => image.isPrimary)?.url ??
+    product.images?.[0]?.url;
+
+  const isAvailable = product.status === "active" && variant.isActive;
+
+  const isOutOfStock = variant.stockQuantity <= 0;
+
+  const isInCart = cartItems.some((cartItem) => cartItem.variant._id === variant._id);
+
+  const hasDiscount =
+    typeof variant.discountPrice === "number" && variant.discountPrice < variant.price;
+
+  const displayPrice =
+    hasDiscount && variant.discountPrice !== undefined ? variant.discountPrice : variant.price;
+
+  const handleAddToCart = async () => {
+    if (isAddingToCart || isInCart || !isAvailable || isOutOfStock) {
+      return;
+    }
+    try {
+      await addToCart({
+        type: "PRODUCT",
+        productId: product._id,
+        variantId: variant._id,
+        quantity: 1,
+      });
+      toast.success("Item added to your cart.", { description: product.name });
+    } catch (error: unknown) {
+      console.error("FAILED TO ADD WISHLIST ITEM TO CART:", error);
+      toast.error("Failed to add this item to your cart.", {
+        description: "Please try again in a moment.",
+      });
+    }
+  };
   return (
     <article
       className="
@@ -28,10 +71,7 @@ export default function WishlistItem({ product, onRemove, isRemoving = false }: 
         last:border-b-0
       "
     >
-      {/* ==========================================
-          PRODUCT IMAGE
-      ========================================== */}
-
+      {/* Product Image */}
       <Link
         href={`/product/${product.slug}`}
         className="
@@ -61,13 +101,11 @@ export default function WishlistItem({ product, onRemove, isRemoving = false }: 
         )}
       </Link>
 
-      {/* ==========================================
-          PRODUCT INFORMATION
-      ========================================== */}
-
+      {/* Product Information */}
       <div className="flex min-w-0 flex-1 flex-col">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
+            {/* Brand */}
             {product.brand?.name && (
               <p
                 className="
@@ -82,6 +120,7 @@ export default function WishlistItem({ product, onRemove, isRemoving = false }: 
               </p>
             )}
 
+            {/* Product Name */}
             <Link
               href={`/product/${product.slug}`}
               className="
@@ -99,18 +138,55 @@ export default function WishlistItem({ product, onRemove, isRemoving = false }: 
               {product.name}
             </Link>
 
-            {!product.isActive && (
+            {/* Variant Information */}
+            <div className="mt-2 space-y-1">
+              {variant.sku && <p className="text-xs text-[#7A8A80]">SKU: {variant.sku}</p>}
+
+              {variant.attributes && Object.keys(variant.attributes).length > 0 && (
+                <div className="flex flex-wrap gap-1.5">
+                  {Object.entries(variant.attributes).map(([key, value]) => (
+                    <span
+                      key={key}
+                      className="
+                          rounded-md
+                          bg-[#F3F6F3]
+                          px-2
+                          py-1
+                          text-[11px]
+                          font-medium
+                          text-[#596A60]
+                        "
+                    >
+                      {key}: {String(value)}
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Price */}
+            <div className="mt-2 flex items-center gap-2">
+              <span className="text-sm font-semibold text-[#2F6B4F]">
+                ৳{displayPrice.toLocaleString("en-BD")}
+              </span>
+
+              {hasDiscount && (
+                <span className="text-xs text-[#7A8A80] line-through">
+                  ৳{variant.price.toLocaleString("en-BD")}
+                </span>
+              )}
+            </div>
+
+            {/* Availability */}
+            {!isAvailable && (
               <p className="mt-2 text-xs font-medium text-[#B64A4A]">Currently unavailable</p>
             )}
           </div>
 
-          {/* ======================================
-              REMOVE
-          ====================================== */}
-
+          {/* Remove */}
           <button
             type="button"
-            onClick={() => void onRemove(product._id)}
+            onClick={() => void onRemove(variant._id)}
             disabled={isRemoving}
             aria-label={`Remove ${product.name} from wishlist`}
             className="
@@ -129,20 +205,89 @@ export default function WishlistItem({ product, onRemove, isRemoving = false }: 
           </button>
         </div>
 
-        {/* ==========================================
-            STATUS
-        ========================================== */}
-
+        {/* Bottom Actions */}
         <div className="mt-auto pt-4">
-          <span
-            className={
-              product.isActive
-                ? "text-xs font-medium text-[#2E7D32]"
-                : "text-xs font-medium text-[#B64A4A]"
-            }
-          >
-            {product.isActive ? "Available" : "Unavailable"}
-          </span>
+          <div className="flex flex-wrap items-center gap-3">
+            {/* Stock Status */}
+            <span
+              className={
+                isAvailable
+                  ? "text-xs font-medium text-[#2E7D32]"
+                  : "text-xs font-medium text-[#B64A4A]"
+              }
+            >
+              {isAvailable ? (isOutOfStock ? "Out of stock" : "Available") : "Unavailable"}
+            </span>
+
+            {/* Add to Cart */}
+
+            {/* Add to Cart */}
+            {isAvailable && !isOutOfStock && (
+              <>
+                {isInCart ? (
+                  <Link
+                    href="/cart"
+                    className="
+          inline-flex
+          items-center
+          gap-1.5
+          rounded-lg
+          bg-[#E8F1EC]
+          px-3
+          py-2
+          text-xs
+          font-medium
+          text-[#2F6B4F]
+          transition-colors
+          hover:bg-[#DCEBE2]
+        "
+                  >
+                    <Check size={14} strokeWidth={2} />
+                    In Cart
+                  </Link>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => void handleAddToCart()}
+                    disabled={isAddingToCart}
+                    className="
+          inline-flex
+          items-center
+          gap-1.5
+          rounded-lg
+          bg-[#1F5C45]
+          px-3
+          py-2
+          text-xs
+          font-medium
+          text-white
+          transition-colors
+          hover:bg-[#164536]
+          disabled:cursor-not-allowed
+          disabled:opacity-70
+        "
+                  >
+                    {isAddingToCart ? (
+                      <>
+                        <ShoppingCart size={14} strokeWidth={1.8} className="animate-pulse" />
+                        Adding...
+                      </>
+                    ) : (
+                      <>
+                        <ShoppingCart size={14} strokeWidth={1.8} />
+                        Add to Cart
+                      </>
+                    )}
+                  </button>
+                )}
+              </>
+            )}
+          </div>
+
+          {/* Add to Cart Error */}
+          {addToCartError && (
+            <p className="mt-2 text-xs font-medium text-[#B64A4A]">{addToCartError}</p>
+          )}
         </div>
       </div>
     </article>

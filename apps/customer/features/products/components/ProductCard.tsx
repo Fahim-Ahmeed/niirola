@@ -81,32 +81,13 @@ export default function ProductCard({ product }: ProductCardProps) {
             WISHLIST
         ================================================= */}
 
-        <WishlistButton
-          productId={product._id}
-          className="
-    absolute
-    bottom-3
-    right-3
-    z-20
-    flex
-    h-9
-    w-9
-    items-center
-    justify-center
-    rounded-full
-    border
-    border-[#E8ECE8]
-    bg-white/95
-    text-[#4A5B50]
-    shadow-[0_2px_4px_rgba(15,23,42,0.08)]
-    backdrop-blur-sm
-    transition-all
-    duration-200
-    hover:scale-105
-    hover:bg-white
-    hover:shadow-[0_6px_12px_rgba(15,23,42,0.10)]
-  "
-        />
+        {variant && (
+          <WishlistButton
+            productId={product._id}
+            variantId={variant._id}
+            className=" absolute bottom-3 right-3 z-20 flex h-9 w-9 items-center justify-center rounded-full border border-[#E8ECE8] bg-white/95 text-[#4A5B50] shadow-[0_2px_4px_rgba(15,23,42,0.08)] backdrop-blur-sm transition-all duration-200 hover:scale-105 hover:bg-white hover:shadow-[0_6px_12px_rgba(15,23,42,0.10)] "
+          />
+        )}
       </div>
 
       {/* =================================================

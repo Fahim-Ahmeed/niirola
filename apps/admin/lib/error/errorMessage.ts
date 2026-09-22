@@ -41,18 +41,14 @@ const ERROR_MESSAGES: Record<string, string> = {
   // Product
   // ============================================================
   INVALID_PRODUCT_ID: 'Invalid product ID.',
-
   PRODUCT_SLUG_ALREADY_EXISTS: 'A product with this slug already exists.',
-
   PRODUCT_NOT_FOUND: 'Product not found.',
-
   PRODUCT_DRAFT_NOT_FOUND: 'Product draft not found.',
-
   PRODUCT_DRAFT_INCOMPLETE:
     'This product draft is incomplete. Please complete all required information before publishing.',
-
   PRODUCT_VARIANT_REQUIRED: 'At least one active product variant is required.',
-
+  PRODUCT_HAS_ACTIVE_VARIANTS:
+    'This product cannot be deactivated because it has active variants. Please deactivate all active variants first.',
   MEDIA_NOT_ALLOWED_FOR_PRODUCT: 'Please select images from the product media folder.',
 
   // ============================================================

@@ -72,7 +72,9 @@ export default function MiniCart() {
             text-white
             shadow-sm
           "
-          style={{ backgroundColor: "#1F5C45" }}
+          style={{
+            backgroundColor: "#1F5C45",
+          }}
         >
           {itemCount}
         </span>

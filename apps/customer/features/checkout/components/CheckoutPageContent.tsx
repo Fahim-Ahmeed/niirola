@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import { AlertCircle, ArrowLeft, CalendarDays, ShoppingBag, Truck } from "lucide-react";
 
@@ -14,6 +14,7 @@ import CheckoutOrderSummary from "@/features/checkout/components/CheckoutOrderSu
 import { useAddresses } from "@/features/address/hooks/useAddress";
 import { useCart } from "@/features/cart/hooks/useCart";
 import { useCheckout } from "@/features/checkout/hooks/useCheckout";
+import { useAuth } from "@/features/auth/context/AuthContext";
 
 import { useGetCheckoutPreviewQuery } from "@/store/api/checkoutApi";
 import { useInitiatePaymentMutation } from "@/store/api/paymentApi";
@@ -30,6 +31,27 @@ import type {
   CheckoutPayload,
   CheckoutShippingZoneType,
 } from "@/features/checkout/types/checkout.types";
+
+/*
+ * ============================================================
+ * LOADING
+ * ============================================================
+ */
+
+function CheckoutLoading() {
+  return (
+    <main className="mx-auto w-full max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
+      <div className="animate-pulse space-y-6">
+        <div className="h-8 w-40 rounded bg-[#E8ECE8]" />
+
+        <div className="grid gap-6 lg:grid-cols-[1.4fr_0.8fr]">
+          <div className="h-72 rounded-2xl bg-[#F3F6F4]" />
+          <div className="h-72 rounded-2xl bg-[#F3F6F4]" />
+        </div>
+      </div>
+    </main>
+  );
+}
 
 /*
  * ============================================================
@@ -67,26 +89,40 @@ const getEstimatedDeliveryLabel = (minDays: number, maxDays: number) => {
   return `${minDays}–${maxDays} days`;
 };
 
-export default function CheckoutPageContent() {
+/*
+ * ============================================================
+ * AUTHENTICATED CHECKOUT CONTENT
+ * ============================================================
+ *
+ * All authenticated-only hooks live inside this component.
+ *
+ * This prevents:
+ *
+ * Guest
+ *   ↓
+ * /checkout
+ *   ↓
+ * login
+ *
+ * from executing authenticated address / checkout APIs
+ * before authentication is available.
+ * ============================================================
+ */
+
+interface AuthenticatedCheckoutContentProps {
+  productId: string | null;
+  variantId: string | null;
+  buyNowQuantity: number | null;
+  isBuyNow: boolean;
+}
+
+function AuthenticatedCheckoutContent({
+  productId,
+  variantId,
+  buyNowQuantity,
+  isBuyNow,
+}: AuthenticatedCheckoutContentProps) {
   const router = useRouter();
-  const searchParams = useSearchParams();
-
-  /*
-   * ============================================================
-   * BUY NOW PARAMETERS
-   * ============================================================
-   */
-
-  const productId = searchParams.get("productId");
-  const variantId = searchParams.get("variantId");
-
-  const quantityParam = searchParams.get("quantity");
-  const parsedQuantity = Number(quantityParam);
-
-  const buyNowQuantity =
-    Number.isInteger(parsedQuantity) && parsedQuantity > 0 ? parsedQuantity : null;
-
-  const isBuyNow = Boolean(productId && variantId && buyNowQuantity);
 
   /*
    * ============================================================
@@ -563,18 +599,7 @@ export default function CheckoutPageContent() {
    */
 
   if (isAddressLoading || (!isBuyNow && isCartLoading) || (isBuyNow && isBuyNowProductLoading)) {
-    return (
-      <main className="mx-auto w-full max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
-        <div className="animate-pulse space-y-6">
-          <div className="h-8 w-40 rounded bg-[#E8ECE8]" />
-
-          <div className="grid gap-6 lg:grid-cols-[1.4fr_0.8fr]">
-            <div className="h-72 rounded-2xl bg-[#F3F6F4]" />
-            <div className="h-72 rounded-2xl bg-[#F3F6F4]" />
-          </div>
-        </div>
-      </main>
-    );
+    return <CheckoutLoading />;
   }
 
   /*
@@ -803,13 +828,13 @@ export default function CheckoutPageContent() {
               </div>
 
               {/* ------------------------------------------------
-                  SHIPPING DETAILS
-              ------------------------------------------------ */}
+                    SHIPPING DETAILS
+                ------------------------------------------------ */}
 
               <div className="mt-5 overflow-hidden rounded-xl border border-[#E8ECE8] bg-[#F8FBF9]">
                 {/* ----------------------------------------------
-                    DELIVERY ZONE
-                ---------------------------------------------- */}
+                      DELIVERY ZONE
+                  ---------------------------------------------- */}
 
                 <div className="p-4 sm:p-5">
                   <div className="flex items-start justify-between gap-4">
@@ -840,8 +865,8 @@ export default function CheckoutPageContent() {
                 </div>
 
                 {/* ----------------------------------------------
-                    ESTIMATED DELIVERY + CHARGE
-                ---------------------------------------------- */}
+                      ESTIMATED DELIVERY + CHARGE
+                  ---------------------------------------------- */}
 
                 {checkoutPreview && !isPreviewLoading && (
                   <div className="grid border-t border-[#E8ECE8] sm:grid-cols-2">
@@ -861,9 +886,9 @@ export default function CheckoutPageContent() {
                       </div>
                     </div>
 
-                    {/* --------------------------------------------
-                        CUSTOMER SHIPPING CHARGE
-                    -------------------------------------------- */}
+                    {/* ------------------------------------------
+                            CUSTOMER SHIPPING CHARGE
+                        ------------------------------------------ */}
 
                     <div className="border-t border-[#E8ECE8] p-4 sm:border-l sm:border-t-0 sm:p-5">
                       <p className="text-xs font-medium uppercase tracking-wide text-[#7A8A80]">
@@ -888,8 +913,8 @@ export default function CheckoutPageContent() {
                 )}
 
                 {/* ----------------------------------------------
-                    STANDARD CHARGE NOTE
-                ---------------------------------------------- */}
+                      STANDARD CHARGE NOTE
+                  ---------------------------------------------- */}
 
                 {checkoutPreview &&
                   !isPreviewLoading &&
@@ -908,8 +933,8 @@ export default function CheckoutPageContent() {
               </div>
 
               {/* ------------------------------------------------
-                  COD ADVANCE ALERT
-              ------------------------------------------------ */}
+                    COD ADVANCE ALERT
+                ------------------------------------------------ */}
 
               {isCodAdvanceRequired && checkoutPreview && (
                 <div className="mt-4 rounded-xl border border-[#E8C9C5] bg-[#FDF5F4] p-4">
@@ -963,5 +988,137 @@ export default function CheckoutPageContent() {
         />
       </div>
     </main>
+  );
+}
+
+/*
+ * ============================================================
+ * CHECKOUT PAGE AUTH GATE
+ * ============================================================
+ *
+ * Guest:
+ *
+ * /checkout
+ *      ↓
+ * /login?redirect=/checkout
+ *      ↓
+ * login
+ *      ↓
+ * merge guest cart
+ *      ↓
+ * /checkout
+ *
+ *
+ * Buy Now guest:
+ *
+ * /checkout?productId=...&variantId=...&quantity=...
+ *      ↓
+ * /login?redirect=<same checkout URL>
+ *      ↓
+ * login
+ *      ↓
+ * merge guest cart
+ *      ↓
+ * original Buy Now checkout URL
+ * ============================================================
+ */
+
+export default function CheckoutPageContent() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+
+  const { user, isLoading: isAuthLoading } = useAuth();
+
+  /*
+   * ============================================================
+   * BUY NOW PARAMETERS
+   * ============================================================
+   */
+
+  const productId = searchParams.get("productId");
+  const variantId = searchParams.get("variantId");
+
+  const quantityParam = searchParams.get("quantity");
+
+  const parsedQuantity = Number(quantityParam);
+
+  const buyNowQuantity =
+    Number.isInteger(parsedQuantity) && parsedQuantity > 0 ? parsedQuantity : null;
+
+  const isBuyNow = Boolean(productId && variantId && buyNowQuantity);
+
+  /*
+   * ============================================================
+   * LOGIN REDIRECT
+   * ============================================================
+   */
+
+  const loginRedirectPath = useMemo(() => {
+    const currentParams = new URLSearchParams();
+
+    if (isBuyNow && productId && variantId && buyNowQuantity) {
+      currentParams.set("productId", productId);
+
+      currentParams.set("variantId", variantId);
+
+      currentParams.set("quantity", String(buyNowQuantity));
+    }
+
+    const checkoutPath =
+      currentParams.toString().length > 0 ? `/checkout?${currentParams.toString()}` : "/checkout";
+
+    return `/login?redirect=${encodeURIComponent(checkoutPath)}`;
+  }, [isBuyNow, productId, variantId, buyNowQuantity]);
+
+  /*
+   * ============================================================
+   * AUTH REDIRECT EFFECT
+   * ============================================================
+   */
+
+  useEffect(() => {
+    if (isAuthLoading) {
+      return;
+    }
+
+    if (user) {
+      return;
+    }
+
+    router.replace(loginRedirectPath);
+  }, [isAuthLoading, user, router, loginRedirectPath]);
+
+  /*
+   * ============================================================
+   * AUTH LOADING / REDIRECTING
+   * ============================================================
+   *
+   * Do not render authenticated checkout hooks while:
+   *
+   * - authentication state is loading
+   * - user is not authenticated
+   *
+   * This is important because useAddresses(),
+   * useGetCheckoutPreviewQuery(), etc. are authenticated APIs.
+   * ============================================================
+   */
+
+  if (isAuthLoading || !user) {
+    return <CheckoutLoading />;
+  }
+
+  /*
+   * ============================================================
+   * AUTHENTICATED CHECKOUT
+   * ============================================================
+   */
+
+  return (
+    <AuthenticatedCheckoutContent
+      productId={productId}
+      variantId={variantId}
+      buyNowQuantity={buyNowQuantity}
+      isBuyNow={isBuyNow}
+    />
   );
 }

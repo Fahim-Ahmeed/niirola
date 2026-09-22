@@ -1,11 +1,10 @@
 'use client';
-
+import type { AdminMedia } from '@/features/admin/media/types/media.types';
 import { useCallback, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 
 import CategoryForm from './CategoryForm';
 import MediaPickerModal from '@/features/admin/media/components/MediaPickerModal';
-import useMedia from '@/features/admin/media/hooks/useMedia';
 import useMediaFolders from '@/features/admin/media/hooks/useMediaFolders';
 
 import { useUpdateCategoryMutation } from '../api/categoryApi';
@@ -70,23 +69,6 @@ export default function CategoryEditPageContent({ categoryId }: CategoryEditPage
   );
 
   // ============================================================
-  // CATEGORY MEDIA LIBRARY
-  // ============================================================
-
-  const { mediaItems, isLoading: isMediaLoading } = useMedia(categoryMediaFolder);
-
-  const mediaImages = useMemo(
-    () =>
-      mediaItems.filter(
-        (media) =>
-          media.resourceType === 'image' && media.folder?.cloudinaryPath === 'niirola/categories',
-      ),
-    [mediaItems],
-  );
-
-  const isMediaReady = !isMediaFoldersLoading && !!categoryMediaFolder;
-
-  // ============================================================
   // IMAGE PREVIEW
   // ============================================================
 
@@ -135,13 +117,9 @@ export default function CategoryEditPageContent({ categoryId }: CategoryEditPage
   // ============================================================
 
   const handlePickerConfirm = useCallback(
-    (mediaIds: string[]) => {
+    (mediaIds: string[], selectedMediaItems: AdminMedia[]) => {
       const mediaId = mediaIds[0];
 
-      /*
-       * In single-select mode, confirming with no selection
-       * means the current image should be removed.
-       */
       if (!mediaId) {
         handleRemoveImage();
         setIsPickerOpen(false);
@@ -149,7 +127,7 @@ export default function CategoryEditPageContent({ categoryId }: CategoryEditPage
         return;
       }
 
-      const selectedMedia = mediaImages.find((media) => media._id === mediaId);
+      const selectedMedia = selectedMediaItems.find((media) => media._id === mediaId);
 
       if (!selectedMedia) {
         return;
@@ -159,15 +137,10 @@ export default function CategoryEditPageContent({ categoryId }: CategoryEditPage
       setSelectedImageUrl(selectedMedia.secureUrl);
       setSelectedImageAlt(selectedMedia.altText || undefined);
 
-      /*
-       * A new image has been selected,
-       * so the image is no longer considered removed.
-       */
       setIsImageRemoved(false);
-
       setIsPickerOpen(false);
     },
-    [mediaImages, handleRemoveImage],
+    [handleRemoveImage],
   );
 
   // ============================================================
@@ -304,7 +277,7 @@ export default function CategoryEditPageContent({ categoryId }: CategoryEditPage
       {isPickerOpen && (
         <MediaPickerModal
           open
-          mediaItems={mediaImages}
+          mediaFolder={categoryMediaFolder}
           selectedMediaIds={
             selectedMediaId
               ? [selectedMediaId]
@@ -313,11 +286,11 @@ export default function CategoryEditPageContent({ categoryId }: CategoryEditPage
                 : []
           }
           singleSelect
-          isLoading={isMediaFoldersLoading || isMediaLoading || !isMediaReady}
+          isLoading={isMediaFoldersLoading || !categoryMediaFolder}
           title="Select category image"
           description="Choose one image from the Category Media Library."
           emptyTitle="No category images available"
-          emptyDescription="Upload an image to the category Media Library first, then return here to select it."
+          emptyDescription="Upload an image to the Category Media Library first, then return here to select it."
           confirmLabel="Use selected image"
           onClose={() => setIsPickerOpen(false)}
           onConfirm={handlePickerConfirm}

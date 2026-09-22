@@ -160,7 +160,7 @@ export const createProductVariantSchema = z
     lowStockThreshold: z.number().int().min(0, 'Low stock threshold cannot be negative').default(5),
 
     unitName: z.string().trim().max(30, 'Unit name cannot exceed 30 characters').optional(),
-
+    weight: z.number().min(1, 'Weight must be at least 1'),
     attributes: attributesSchema.default({}),
 
     images: z
@@ -366,6 +366,19 @@ export const publishProductValidator = z.object({
 
   initialSoldCount: completeProductFields.initialSoldCount,
 });
+export const getAdminProductsQueryValidator = z.object({
+  status: z.enum(['active', 'inactive', 'draft', 'all']).default('all'),
+
+  search: z.string().trim().max(100).optional(),
+
+  sortBy: z.enum(['createdAt', 'name', 'price', 'stock']).default('createdAt'),
+
+  sortOrder: z.enum(['asc', 'desc']).default('desc'),
+
+  page: z.coerce.number().int().min(1).default(1),
+
+  limit: z.coerce.number().int().min(1).max(50).default(12),
+});
 
 /* -------------------------------------------------------------------------- */
 /* Types                                                                      */
@@ -382,3 +395,4 @@ export type CreateProductDraftInput = z.infer<typeof createProductDraftValidator
 export type UpdateProductDraftInput = z.infer<typeof updateProductDraftValidator>;
 
 export type PublishProductInput = z.infer<typeof publishProductValidator>;
+export type GetAdminProductsQuery = z.infer<typeof getAdminProductsQueryValidator>;

@@ -1,5 +1,7 @@
 "use client";
 
+import { useMergeGuestCartMutation } from "@/store/api/cartApi";
+import { useMergeGuestWishlistMutation } from "@/store/api/wishlistApi";
 import { FormEvent, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -17,16 +19,124 @@ type FormErrors = {
 export default function LoginForm() {
   const router = useRouter();
 
+  const [mergeGuestCartMutation] = useMergeGuestCartMutation();
+
+  const [mergeGuestWishlistMutation] = useMergeGuestWishlistMutation();
+
   const { login, googleLogin } = useAuth();
 
   const [errors, setErrors] = useState<FormErrors>({});
+
   const [serverError, setServerError] = useState("");
+
   const [successMessage, setSuccessMessage] = useState("");
+
   const [isLoading, setIsLoading] = useState(false);
+
   const [showPassword, setShowPassword] = useState(false);
+
   const [showResendVerification, setShowResendVerification] = useState(false);
+
   const [isResendingVerification, setIsResendingVerification] = useState(false);
+
   const [resendMessage, setResendMessage] = useState("");
+
+  const getRedirectPath = () => {
+    const redirect = new URLSearchParams(window.location.search).get("redirect");
+
+    if (!redirect || !redirect.startsWith("/")) {
+      return "/";
+    }
+
+    return redirect;
+  };
+
+  /*
+   * =====================================================
+   * MERGE GUEST CART
+   * =====================================================
+   */
+
+  const mergeGuestCart = async () => {
+    try {
+      await mergeGuestCartMutation().unwrap();
+
+      return true;
+    } catch (error: unknown) {
+      console.error("GUEST CART MERGE FAILED:", error);
+
+      if (error instanceof Error) {
+        setServerError(error.message);
+      } else {
+        setServerError("We could not merge your guest cart. Please try again.");
+      }
+
+      return false;
+    }
+  };
+
+  /*
+   * =====================================================
+   * MERGE GUEST WISHLIST
+   * =====================================================
+   *
+   * The backend reads guestWishlistId from
+   * the HttpOnly cookie.
+   *
+   * If no guest wishlist exists, the backend
+   * safely returns the authenticated wishlist.
+   * =====================================================
+   */
+
+  const mergeGuestWishlist = async () => {
+    try {
+      await mergeGuestWishlistMutation().unwrap();
+
+      return true;
+    } catch (error: unknown) {
+      console.error("GUEST WISHLIST MERGE FAILED:", error);
+
+      if (error instanceof Error) {
+        setServerError(error.message);
+      } else {
+        setServerError("We could not merge your guest wishlist. Please try again.");
+      }
+
+      return false;
+    }
+  };
+
+  /*
+   * =====================================================
+   * MERGE GUEST DATA
+   * =====================================================
+   *
+   * Cart and wishlist are both merged after
+   * successful authentication.
+   * =====================================================
+   */
+
+  const mergeGuestData = async () => {
+    const cartMerged = await mergeGuestCart();
+
+    if (!cartMerged) {
+      return false;
+    }
+
+    const wishlistMerged = await mergeGuestWishlist();
+
+    if (!wishlistMerged) {
+      return false;
+    }
+
+    return true;
+  };
+
+  /*
+   * =====================================================
+   * GOOGLE LOGIN
+   * =====================================================
+   */
 
   const handleGoogleLogin = async (credential: string) => {
     setServerError("");
@@ -37,10 +147,18 @@ export default function LoginForm() {
 
       await googleLogin(credential);
 
+      const merged = await mergeGuestData();
+
+      if (!merged) {
+        return;
+      }
+
+      const redirectPath = getRedirectPath();
+
       setSuccessMessage("Google login successful. Redirecting...");
 
       setTimeout(() => {
-        router.push("/");
+        router.push(redirectPath);
       }, 500);
     } catch (error) {
       console.error("GOOGLE LOGIN FAILED:", error);
@@ -55,11 +173,24 @@ export default function LoginForm() {
     }
   };
 
+  /*
+   * =====================================================
+   * RESEND VERIFICATION EMAIL
+   * =====================================================
+   */
+
   const handleResendVerification = async () => {
     setResendMessage("");
     setServerError("");
 
-    const formData = new FormData(document.querySelector("form") as HTMLFormElement);
+    const formElement = document.querySelector("form");
+
+    if (!(formElement instanceof HTMLFormElement)) {
+      setServerError("Unable to read the email address. Please try again.");
+      return;
+    }
+
+    const formData = new FormData(formElement);
 
     const email = String(formData.get("email") ?? "").trim();
 
@@ -69,6 +200,7 @@ export default function LoginForm() {
       setErrors({
         email: "Please enter a valid email address first.",
       });
+
       return;
     }
 
@@ -89,6 +221,12 @@ export default function LoginForm() {
     }
   };
 
+  /*
+   * =====================================================
+   * EMAIL / PASSWORD LOGIN
+   * =====================================================
+   */
+
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
 
@@ -100,6 +238,7 @@ export default function LoginForm() {
     const formData = new FormData(event.currentTarget);
 
     const email = String(formData.get("email") ?? "");
+
     const password = String(formData.get("password") ?? "");
 
     const result = loginSchema.safeParse({
@@ -123,6 +262,7 @@ export default function LoginForm() {
       }
 
       setErrors(newErrors);
+
       return;
     }
 
@@ -134,10 +274,18 @@ export default function LoginForm() {
         password: result.data.password,
       });
 
+      const merged = await mergeGuestData();
+
+      if (!merged) {
+        return;
+      }
+
+      const redirectPath = getRedirectPath();
+
       setSuccessMessage("Login successful. Redirecting...");
 
       setTimeout(() => {
-        router.push("/");
+        router.push(redirectPath);
       }, 800);
     } catch (error) {
       console.error("LOGIN FAILED", error);
@@ -145,7 +293,9 @@ export default function LoginForm() {
       if (error instanceof Error) {
         if (error.message === "Please verify your email before logging in") {
           setServerError("Please verify your email before logging in.");
+
           setShowResendVerification(true);
+
           return;
         }
 

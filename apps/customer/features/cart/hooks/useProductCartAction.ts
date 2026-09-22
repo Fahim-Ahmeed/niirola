@@ -1,9 +1,6 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-
 import { useCart } from "@/features/cart/hooks/useCart";
-import { useAuth } from "@/features/auth/context/AuthContext";
 
 interface AddToCartParams {
   productId: string;
@@ -12,23 +9,16 @@ interface AddToCartParams {
 }
 
 export function useProductCartAction() {
-  const router = useRouter();
-
-  const { user, isLoading: isAuthLoading } = useAuth();
-  const { addToCart, isAddingToCart } = useCart();
+  const { addToCart, isAddingToCart, isAuthLoading } = useCart();
 
   const handleAddToCart = async ({ productId, variantId, quantity = 1 }: AddToCartParams) => {
     if (isAddingToCart || isAuthLoading) {
       return;
     }
 
-    if (!user) {
-      router.push("/login");
-      return;
-    }
-
     try {
       await addToCart({
+        type: "PRODUCT",
         productId,
         variantId,
         quantity,

@@ -1,5 +1,6 @@
 "use client";
 
+import { useMergeGuestCartMutation } from "@/store/api/cartApi";
 import { useRouter } from "next/navigation";
 import { ChangeEvent, FormEvent, useState } from "react";
 
@@ -27,11 +28,15 @@ type PasswordStrength = "Weak" | "Medium" | "Strong" | "";
 
 export default function RegisterForm() {
   const router = useRouter();
+
   const { googleLogin } = useAuth();
+
+  const [mergeGuestCartMutation] = useMergeGuestCartMutation();
 
   const [errors, setErrors] = useState<FormErrors>({});
 
   const [showPassword, setShowPassword] = useState(false);
+
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
 
   const [acceptedTerms, setAcceptedTerms] = useState(false);
@@ -41,7 +46,22 @@ export default function RegisterForm() {
   const [isLoading, setIsLoading] = useState(false);
 
   const [successMessage, setSuccessMessage] = useState("");
+
   const [serverError, setServerError] = useState("");
+
+  /* =====================================================
+     REDIRECT DESTINATION
+  ===================================================== */
+
+  const getRedirectPath = () => {
+    const redirect = new URLSearchParams(window.location.search).get("redirect");
+
+    if (!redirect || !redirect.startsWith("/")) {
+      return "/";
+    }
+
+    return redirect;
+  };
 
   /* =====================================================
      FORM DATA
@@ -120,6 +140,7 @@ export default function RegisterForm() {
     }
 
     const field = event.target.name as keyof FormData;
+
     const data = getFormData(form);
 
     validateField(field, data);
@@ -156,12 +177,27 @@ export default function RegisterForm() {
     setIsLoading(true);
 
     try {
+      /*
+       * Google authentication creates/authenticates
+       * the customer first.
+       */
       await googleLogin(credential);
+
+      /*
+       * If a guest cart exists, the backend merges it
+       * into the authenticated customer's cart.
+       *
+       * The backend is responsible for reading and
+       * clearing the guestCartId cookie.
+       */
+      await mergeGuestCartMutation().unwrap();
+
+      const redirectPath = getRedirectPath();
 
       setSuccessMessage("Google account connected successfully. Redirecting...");
 
       setTimeout(() => {
-        router.push("/");
+        router.push(redirectPath);
       }, 500);
     } catch (error) {
       console.error("GOOGLE SIGN UP FAILED:", error);
@@ -237,10 +273,15 @@ export default function RegisterForm() {
       console.log("REGISTRATION SUCCESS");
       console.log(response);
 
+      const redirectPath = getRedirectPath();
+
+      const loginUrl =
+        redirectPath === "/" ? "/login" : `/login?redirect=${encodeURIComponent(redirectPath)}`;
+
       setSuccessMessage("Account created successfully!");
 
       setTimeout(() => {
-        router.push("/login");
+        router.push(loginUrl);
       }, 1500);
     } catch (error) {
       console.error("REGISTRATION FAILED", error);

@@ -1,11 +1,11 @@
 import bcrypt from 'bcrypt';
-
 import PasswordResetToken from '../models/password-reset-token.model';
 import User from '../models/user.model';
-
+import RefreshSession from '../models/refresh-session.model';
+import { getRefreshTokenExpiryDate } from '../utils/token-expiry';
+import { hashToken } from '../utils/token-hash';
 import { env } from '../config/env';
-import { generateAccessToken } from '../utils/jwt';
-
+import { generateAccessToken, generateRefreshToken, verifyRefreshToken } from '../utils/jwt';
 import {
   RegisterInput,
   LoginInput,
@@ -126,13 +126,45 @@ export const loginUser = async (data: LoginInput) => {
     throw new Error('EMAIL_NOT_VERIFIED');
   }
 
+  // ------------------------------------
+  // Access Token
+  // ------------------------------------
+
   const accessToken = generateAccessToken({
     userId: user._id.toString(),
     role: user.role,
   });
 
+  // ------------------------------------
+  // Refresh Token
+  // ------------------------------------
+
+  const refreshToken = generateRefreshToken({
+    userId: user._id.toString(),
+    role: user.role,
+    tokenType: 'refresh',
+  });
+
+  // ------------------------------------
+  // Store Refresh Session
+  // ------------------------------------
+
+  const tokenHash = hashToken(refreshToken);
+
+  const refreshTokenExpiresIn = env.jwtRefreshExpiresIn;
+
+  const expiresAt = getRefreshTokenExpiryDate(refreshTokenExpiresIn);
+
+  await RefreshSession.create({
+    user: user._id,
+    tokenHash,
+    expiresAt,
+  });
+
   return {
     accessToken,
+    refreshToken,
+
     user: {
       id: user._id,
       name: user.name,
@@ -183,13 +215,45 @@ export const loginAdmin = async (data: LoginInput) => {
     throw new Error('EMAIL_NOT_VERIFIED');
   }
 
+  // ------------------------------------
+  // Access Token
+  // ------------------------------------
+
   const accessToken = generateAccessToken({
     userId: user._id.toString(),
     role: user.role,
   });
 
+  // ------------------------------------
+  // Refresh Token
+  // ------------------------------------
+
+  const refreshToken = generateRefreshToken({
+    userId: user._id.toString(),
+    role: user.role,
+    tokenType: 'refresh',
+  });
+
+  // ------------------------------------
+  // Store Refresh Session
+  // ------------------------------------
+
+  const tokenHash = hashToken(refreshToken);
+
+  const refreshTokenExpiresIn = env.jwtRefreshExpiresIn;
+
+  const expiresAt = getRefreshTokenExpiryDate(refreshTokenExpiresIn);
+
+  await RefreshSession.create({
+    user: user._id,
+    tokenHash,
+    expiresAt,
+  });
+
   return {
     accessToken,
+    refreshToken,
+
     user: {
       id: user._id,
       name: user.name,
@@ -201,7 +265,231 @@ export const loginAdmin = async (data: LoginInput) => {
     },
   };
 };
+// ------------------------------------
+// Refresh Customer Session
+// ------------------------------------
 
+export const refreshCustomerSession = async (refreshToken: string) => {
+  let payload;
+
+  try {
+    payload = verifyRefreshToken(refreshToken);
+  } catch (error) {
+    if (error instanceof Error && error.name === 'TokenExpiredError') {
+      throw new Error('REFRESH_TOKEN_EXPIRED');
+    }
+
+    throw new Error('INVALID_REFRESH_TOKEN');
+  }
+
+  if (payload.role !== 'customer') {
+    throw new Error('CUSTOMER_ACCESS_REQUIRED');
+  }
+
+  const tokenHash = hashToken(refreshToken);
+
+  const oldSession = await RefreshSession.findOneAndUpdate(
+    {
+      tokenHash,
+      user: payload.userId,
+      revokedAt: null,
+      expiresAt: {
+        $gt: new Date(),
+      },
+    },
+    {
+      $set: {
+        revokedAt: new Date(),
+      },
+    },
+    {
+      returnDocument: 'before',
+    },
+  );
+
+  if (!oldSession) {
+    throw new Error('REFRESH_SESSION_NOT_FOUND');
+  }
+
+  const user = await User.findById(payload.userId);
+
+  if (!user) {
+    throw new Error('USER_NOT_FOUND');
+  }
+
+  if (user.role !== 'customer') {
+    throw new Error('CUSTOMER_ACCESS_REQUIRED');
+  }
+
+  if (!user.isActive) {
+    throw new Error('ACCOUNT_INACTIVE');
+  }
+
+  if (!user.isEmailVerified) {
+    throw new Error('EMAIL_NOT_VERIFIED');
+  }
+
+  // ------------------------------------
+  // Generate New Access Token
+  // ------------------------------------
+
+  const accessToken = generateAccessToken({
+    userId: user._id.toString(),
+    role: user.role,
+  });
+
+  // ------------------------------------
+  // Generate New Refresh Token
+  // ------------------------------------
+
+  const newRefreshToken = generateRefreshToken({
+    userId: user._id.toString(),
+    role: user.role,
+    tokenType: 'refresh',
+  });
+
+  // ------------------------------------
+  // Store New Refresh Session
+  // ------------------------------------
+
+  const newTokenHash = hashToken(newRefreshToken);
+
+  const expiresAt = getRefreshTokenExpiryDate(env.jwtRefreshExpiresIn);
+
+  await RefreshSession.create({
+    user: user._id,
+    tokenHash: newTokenHash,
+    expiresAt,
+  });
+
+  return {
+    accessToken,
+    refreshToken: newRefreshToken,
+  };
+};
+
+// ------------------------------------
+// Refresh Admin Session
+// ------------------------------------
+
+export const refreshAdminSession = async (refreshToken: string) => {
+  let payload;
+
+  try {
+    payload = verifyRefreshToken(refreshToken);
+  } catch (error) {
+    if (error instanceof Error && error.name === 'TokenExpiredError') {
+      throw new Error('REFRESH_TOKEN_EXPIRED');
+    }
+
+    throw new Error('INVALID_REFRESH_TOKEN');
+  }
+
+  if (payload.role !== 'admin') {
+    throw new Error('ADMIN_ACCESS_REQUIRED');
+  }
+
+  const tokenHash = hashToken(refreshToken);
+
+  const oldSession = await RefreshSession.findOneAndUpdate(
+    {
+      tokenHash,
+      user: payload.userId,
+      revokedAt: null,
+      expiresAt: {
+        $gt: new Date(),
+      },
+    },
+    {
+      $set: {
+        revokedAt: new Date(),
+      },
+    },
+    {
+      returnDocument: 'before',
+    },
+  );
+
+  if (!oldSession) {
+    throw new Error('REFRESH_SESSION_NOT_FOUND');
+  }
+
+  const user = await User.findById(payload.userId);
+
+  if (!user) {
+    throw new Error('USER_NOT_FOUND');
+  }
+
+  if (user.role !== 'admin') {
+    throw new Error('ADMIN_ACCESS_REQUIRED');
+  }
+
+  if (!user.isActive) {
+    throw new Error('ACCOUNT_INACTIVE');
+  }
+
+  if (!user.isEmailVerified) {
+    throw new Error('EMAIL_NOT_VERIFIED');
+  }
+
+  // ------------------------------------
+  // Generate New Access Token
+  // ------------------------------------
+
+  const accessToken = generateAccessToken({
+    userId: user._id.toString(),
+    role: user.role,
+  });
+
+  // ------------------------------------
+  // Generate New Refresh Token
+  // ------------------------------------
+
+  const newRefreshToken = generateRefreshToken({
+    userId: user._id.toString(),
+    role: user.role,
+    tokenType: 'refresh',
+  });
+
+  // ------------------------------------
+  // Store New Refresh Session
+  // ------------------------------------
+
+  const newTokenHash = hashToken(newRefreshToken);
+
+  const expiresAt = getRefreshTokenExpiryDate(env.jwtRefreshExpiresIn);
+
+  await RefreshSession.create({
+    user: user._id,
+    tokenHash: newTokenHash,
+    expiresAt,
+  });
+
+  return {
+    accessToken,
+    refreshToken: newRefreshToken,
+  };
+};
+
+// ------------------------------------
+// Revoke Refresh Session
+// ------------------------------------
+
+export const revokeRefreshSession = async (refreshToken: string): Promise<void> => {
+  const tokenHash = hashToken(refreshToken);
+
+  await RefreshSession.findOneAndUpdate(
+    {
+      tokenHash,
+      revokedAt: null,
+    },
+    {
+      $set: {
+        revokedAt: new Date(),
+      },
+    },
+  );
+};
 // ------------------------------------
 // Resend Verification Email
 // ------------------------------------

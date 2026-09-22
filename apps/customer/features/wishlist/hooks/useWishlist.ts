@@ -9,11 +9,29 @@ import {
 } from "@/store/api/wishlistApi";
 
 export function useWishlist() {
-  const { user, isLoading: isAuthLoading } = useAuth();
+  const { isLoading: isAuthLoading } = useAuth();
+
+  /*
+   * ==========================================
+   * GET WISHLIST
+   * ==========================================
+   *
+   * Guest + Authenticated
+   *
+   * The backend decides the owner:
+   * - authenticated user -> user wishlist
+   * - guest -> guestWishlistId cookie
+   */
 
   const { data, isLoading, isFetching, error, refetch } = useGetWishlistQuery(undefined, {
-    skip: isAuthLoading || !user,
+    skip: isAuthLoading,
   });
+
+  /*
+   * ==========================================
+   * MUTATIONS
+   * ==========================================
+   */
 
   const [addToWishlistMutation, addToWishlistState] = useAddToWishlistMutation();
 
@@ -21,67 +39,168 @@ export function useWishlist() {
 
   const [clearWishlistMutation, clearWishlistState] = useClearWishlistMutation();
 
+  /*
+   * ==========================================
+   * WISHLIST DATA
+   * ==========================================
+   */
+
   const wishlist = data?.data;
 
-  const products = wishlist?.products ?? [];
+  const items = wishlist?.items ?? [];
 
-  const itemCount = products.length;
+  /*
+   * ==========================================
+   * COUNTS
+   * ==========================================
+   *
+   * itemCount:
+   * Number of wishlist variants.
+   *
+   * productCount:
+   * Number of unique products represented
+   * in the wishlist.
+   */
 
-  const isInWishlist = (productId: string) => {
-    return products.some((product) => product._id === productId);
+  const itemCount = items.length;
+
+  const productCount = new Set(items.map((item) => item.product._id)).size;
+
+  /*
+   * ==========================================
+   * CHECK WISHLIST
+   * ==========================================
+   *
+   * Wishlist identity is variantId.
+   *
+   * Same product + different variant
+   * can therefore exist as separate items.
+   */
+
+  const isInWishlist = (variantId: string) => {
+    return items.some((item) => item.variant._id === variantId);
   };
+
+  /*
+   * Backward-friendly alias used by existing
+   * wishlist UI components.
+   */
 
   const isWishlisted = isInWishlist;
 
-  const addToWishlist = async (productId: string) => {
+  /*
+   * ==========================================
+   * ADD TO WISHLIST
+   * ==========================================
+   */
+
+  const addToWishlist = async (productId: string, variantId: string) => {
     return addToWishlistMutation({
+      type: "PRODUCT",
       productId,
+      variantId,
     }).unwrap();
   };
 
-  const removeFromWishlist = async (productId: string) => {
-    return removeFromWishlistMutation(productId).unwrap();
+  /*
+   * ==========================================
+   * REMOVE FROM WISHLIST
+   * ==========================================
+   *
+   * Remove by variantId because variant is
+   * the wishlist item's identity.
+   */
+
+  const removeFromWishlist = async (variantId: string) => {
+    return removeFromWishlistMutation(variantId).unwrap();
   };
+
+  /*
+   * ==========================================
+   * CLEAR WISHLIST
+   * ==========================================
+   */
 
   const clearWishlist = async () => {
     return clearWishlistMutation().unwrap();
   };
 
-  const toggleWishlist = async (productId: string) => {
-    if (isInWishlist(productId)) {
-      return removeFromWishlist(productId);
+  /*
+   * ==========================================
+   * TOGGLE WISHLIST
+   * ==========================================
+   */
+
+  const toggleWishlist = async (productId: string, variantId: string) => {
+    if (isInWishlist(variantId)) {
+      return removeFromWishlist(variantId);
     }
 
-    return addToWishlist(productId);
+    return addToWishlist(productId, variantId);
   };
 
   return {
     wishlist,
-    products,
 
+    /*
+     * New wishlist structure
+     */
+    items,
+
+    /*
+     * Compatibility-style alias for code that
+     * expects a collection of wishlist entries.
+     */
+    products: items,
+
+    /*
+     * Counts
+     */
     itemCount,
-    productCount: itemCount,
+    productCount,
 
+    /*
+     * Wishlist state
+     */
     isInWishlist,
     isWishlisted,
 
+    /*
+     * Actions
+     */
     addToWishlist,
     removeFromWishlist,
     clearWishlist,
     toggleWishlist,
 
+    /*
+     * Query controls
+     */
     refetch,
 
+    /*
+     * Query state
+     */
     isLoading,
     isFetching,
     error,
 
+    /*
+     * Mutation state
+     */
     isAddingToWishlist: addToWishlistState.isLoading,
+
     isRemovingFromWishlist: removeFromWishlistState.isLoading,
+
     isClearingWishlist: clearWishlistState.isLoading,
 
+    /*
+     * Mutation errors
+     */
     addToWishlistError: addToWishlistState.error,
+
     removeFromWishlistError: removeFromWishlistState.error,
+
     clearWishlistError: clearWishlistState.error,
   };
 }
