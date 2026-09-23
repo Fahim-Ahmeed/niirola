@@ -10,7 +10,7 @@ import {
   type UpdateProductDraftInput,
   type UpdateProductInput,
 } from '../validators/product.validators';
-
+import mongoose from 'mongoose';
 /*
  * ============================================================
  * PRODUCT IMAGE TYPES
@@ -1457,59 +1457,63 @@ export const publishProduct = async (productId: string) => {
  */
 
 export const deleteProduct = async (productId: string) => {
-  if (!Types.ObjectId.isValid(productId)) {
-    throw new Error('INVALID_PRODUCT_ID');
-  }
-
-  const session = await startSession();
+  const session = await mongoose.startSession();
 
   try {
     session.startTransaction();
 
-    const product = await Product.findOne({
-      _id: productId,
-      status: 'active',
-    }).session(session);
+    const product = await Product.findById(productId).session(session);
 
     if (!product) {
       throw new Error('PRODUCT_NOT_FOUND');
     }
 
-    /*
-     * ----------------------------------------------------------
-     * BLOCK DEACTIVATION IF AN ACTIVE VARIANT EXISTS
-     * ----------------------------------------------------------
-     */
-
-    const activeVariantExists = await ProductVariant.exists({
-      product: product._id,
-      isActive: true,
-    }).session(session);
-
-    if (activeVariantExists) {
-      throw new Error('PRODUCT_HAS_ACTIVE_VARIANTS');
+    if (product.status !== 'active') {
+      throw new Error('PRODUCT_NOT_ACTIVE');
     }
 
-    /*
-     * ----------------------------------------------------------
-     * DEACTIVATE PRODUCT
-     * ----------------------------------------------------------
+    /**
+     * ACTIVE → INACTIVE
+     *
+     * When a product is deactivated:
+     * 1. Remember all currently active variants.
+     * 2. Deactivate ALL variants of the product.
+     * 3. Deactivate the product.
+     *
+     * Variants that were already inactive remain inactive
+     * after the product is reactivated.
      */
+
+    const activeVariants = await ProductVariant.find({
+      product: product._id,
+      isActive: true,
+    })
+      .select('_id')
+      .session(session);
+
+    product.deactivatedActiveVariantIds = activeVariants.map((variant) => variant._id);
+
+    await ProductVariant.updateMany(
+      {
+        product: product._id,
+      },
+      {
+        $set: {
+          isActive: false,
+        },
+      },
+      { session },
+    );
 
     product.status = 'inactive';
 
-    await product.save({
-      session,
-    });
+    await product.save({ session });
 
     await session.commitTransaction();
 
     return product;
   } catch (error) {
-    if (session.inTransaction()) {
-      await session.abortTransaction();
-    }
-
+    await session.abortTransaction();
     throw error;
   } finally {
     await session.endSession();
@@ -1567,47 +1571,59 @@ export const deleteProductDraft = async (productId: string) => {
  * Draft must be published.
  */
 export const reactivateProduct = async (productId: string) => {
-  if (!Types.ObjectId.isValid(productId)) {
-    throw new Error('INVALID_PRODUCT_ID');
-  }
-
-  const session = await startSession();
+  const session = await mongoose.startSession();
 
   try {
     session.startTransaction();
 
-    const product = await Product.findOne({
-      _id: productId,
-      status: 'inactive',
-    }).session(session);
+    const product = await Product.findById(productId).session(session);
 
     if (!product) {
       throw new Error('PRODUCT_NOT_FOUND');
     }
 
-    const activeVariantExists = await ProductVariant.exists({
-      product: product._id,
-      isActive: true,
-    }).session(session);
+    if (product.status !== 'inactive') {
+      throw new Error('PRODUCT_NOT_INACTIVE');
+    }
 
-    if (!activeVariantExists) {
-      throw new Error('PRODUCT_VARIANT_REQUIRED');
+    /**
+     * INACTIVE → ACTIVE
+     *
+     * Restore only the variants that were active
+     * immediately before product deactivation.
+     *
+     * Variants that were already inactive remain inactive.
+     */
+
+    const variantIds = product.deactivatedActiveVariantIds ?? [];
+
+    if (variantIds.length > 0) {
+      await ProductVariant.updateMany(
+        {
+          _id: { $in: variantIds },
+          product: product._id,
+        },
+        {
+          $set: {
+            isActive: true,
+          },
+        },
+        { session },
+      );
     }
 
     product.status = 'active';
 
-    await product.save({
-      session,
-    });
+    // Snapshot has served its purpose.
+    product.deactivatedActiveVariantIds = [];
+
+    await product.save({ session });
 
     await session.commitTransaction();
 
     return product;
   } catch (error) {
-    if (session.inTransaction()) {
-      await session.abortTransaction();
-    }
-
+    await session.abortTransaction();
     throw error;
   } finally {
     await session.endSession();

@@ -82,6 +82,18 @@ const productSchema = new Schema(
       default: 'active',
       required: true,
     },
+    /**
+     * Variant IDs that were active when the product
+     * was deactivated.
+     *
+     * Used to restore the same variant active/inactive
+     * state when the product is reactivated.
+     */
+    deactivatedActiveVariantIds: {
+      type: [Schema.Types.ObjectId],
+      ref: 'ProductVariant',
+      default: [],
+    },
 
     condition: {
       type: String,

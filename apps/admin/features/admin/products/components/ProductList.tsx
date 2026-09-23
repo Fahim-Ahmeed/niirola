@@ -114,7 +114,7 @@ export default function ProductList({
         const statusLabel = STATUS_LABELS[product.status] ?? 'Draft';
 
         const variantSummary = product.variantSummary;
-        const hasActiveVariants = (variantSummary?.active ?? 0) > 0;
+
         const isMenuOpen = openMenuId === product._id;
 
         const closeMenu = () => {
@@ -331,31 +331,12 @@ export default function ProductList({
                               <button
                                 type="button"
                                 role="menuitem"
-                                disabled={hasActiveVariants}
-                                onClick={() => {
-                                  if (hasActiveVariants) {
-                                    return;
-                                  }
-
-                                  handleAction(() => onDelete(product));
-                                }}
-                                title={
-                                  hasActiveVariants
-                                    ? 'Deactivate all active variants first'
-                                    : 'Deactivate product'
-                                }
-                                className={`flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm font-medium transition ${
-                                  hasActiveVariants
-                                    ? 'cursor-not-allowed text-[#B8C1BC]'
-                                    : 'text-[#B9827D] hover:bg-[#F6E9E7]'
-                                }`}
+                                onClick={() => handleAction(() => onDelete(product))}
+                                title="Deactivate product"
+                                className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm font-medium text-[#B9827D] transition hover:bg-[#F6E9E7]"
                               >
                                 <Trash2 size={16} />
-                                <span>
-                                  {hasActiveVariants
-                                    ? 'Deactivate Unavailable'
-                                    : 'Deactivate Product'}
-                                </span>
+                                <span>Deactivate Product</span>
                               </button>
                             </>
                           )}
