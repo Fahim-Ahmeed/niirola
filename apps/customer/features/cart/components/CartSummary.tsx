@@ -45,7 +45,7 @@ export default function CartSummary({
           TITLE
       ========================================== */}
 
-      <h2 className="text-lg font-semibold text-[#1F2923]">Order Summary</h2>
+      <h2 className="text-lg font-semibold text-[var(--color-text)]">Order Summary</h2>
 
       {/* ==========================================
           SUMMARY
@@ -77,7 +77,7 @@ export default function CartSummary({
         <div className="flex items-center justify-between gap-4">
           <span className="text-base font-semibold text-[#334139]">Subtotal</span>
 
-          <span className="text-xl font-semibold text-[#2F6B4F]">
+          <span className="text-xl font-semibold text-[var(--color-primary)]">
             ৳{subtotal.toLocaleString("en-BD")}
           </span>
         </div>
@@ -99,7 +99,7 @@ export default function CartSummary({
           justify-center
           gap-2
           rounded-xl
-          bg-[#2F6B4F]
+          bg-[var(--color-button)]
           px-5
           py-3.5
           text-sm

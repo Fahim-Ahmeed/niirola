@@ -16,12 +16,14 @@ export default function AccountPageContent() {
 
         <div>
           <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#E8F1EC] text-[#2F6B4F]">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#E8F1EC] text-[var(--color-primary)]">
               <User size={20} strokeWidth={1.8} />
             </div>
 
             <div>
-              <h1 className="text-2xl font-semibold text-[#1F2923] sm:text-3xl">My Account</h1>
+              <h1 className="text-2xl font-semibold text-[var(--color-text)] sm:text-3xl">
+                My Account
+              </h1>
 
               <p className="mt-1 text-sm text-[#7A8A80]">
                 Manage your account information and security.
@@ -38,7 +40,7 @@ export default function AccountPageContent() {
           {/* Section Header */}
 
           <div className="border-b border-[#E8ECE8] px-5 py-5 sm:px-6">
-            <h2 className="text-lg font-semibold text-[#1F2923]">Account Information</h2>
+            <h2 className="text-lg font-semibold text-[var(--color-text)]">Account Information</h2>
 
             <p className="mt-1 text-sm text-[#7A8A80]">Your basic account information.</p>
           </div>
@@ -50,36 +52,40 @@ export default function AccountPageContent() {
 
             <div className="rounded-xl bg-[#F8FBF9] p-4">
               <div className="flex items-center gap-2">
-                <User size={16} strokeWidth={1.8} className="text-[#2F6B4F]" />
+                <User size={16} strokeWidth={1.8} className="text-[var(--color-primary)]" />
 
                 <p className="text-xs font-medium uppercase tracking-wide text-[#6F8075]">Name</p>
               </div>
 
-              <p className="mt-2 font-medium text-[#1F2923]">{user?.name || "—"}</p>
+              <p className="mt-2 font-medium text-[var(--color-text)]">{user?.name || "—"}</p>
             </div>
 
             {/* Email */}
 
             <div className="rounded-xl bg-[#F8FBF9] p-4">
               <div className="flex items-center gap-2">
-                <Mail size={16} strokeWidth={1.8} className="text-[#2F6B4F]" />
+                <Mail size={16} strokeWidth={1.8} className="text-[var(--color-primary)]" />
 
                 <p className="text-xs font-medium uppercase tracking-wide text-[#6F8075]">Email</p>
               </div>
 
-              <p className="mt-2 break-all font-medium text-[#1F2923]">{user?.email || "—"}</p>
+              <p className="mt-2 break-all font-medium text-[var(--color-text)]">
+                {user?.email || "—"}
+              </p>
             </div>
 
             {/* Role */}
 
             <div className="rounded-xl bg-[#F8FBF9] p-4">
               <div className="flex items-center gap-2">
-                <ShieldCheck size={16} strokeWidth={1.8} className="text-[#2F6B4F]" />
+                <ShieldCheck size={16} strokeWidth={1.8} className="text-[var(--color-primary)]" />
 
                 <p className="text-xs font-medium uppercase tracking-wide text-[#6F8075]">Role</p>
               </div>
 
-              <p className="mt-2 font-medium capitalize text-[#1F2923]">{user?.role || "—"}</p>
+              <p className="mt-2 font-medium capitalize text-[var(--color-text)]">
+                {user?.role || "—"}
+              </p>
             </div>
           </div>
         </section>
@@ -92,7 +98,7 @@ export default function AccountPageContent() {
           {/* Section Header */}
 
           <div className="border-b border-[#E8ECE8] px-5 py-5 sm:px-6">
-            <h2 className="text-lg font-semibold text-[#1F2923]">Email Verification</h2>
+            <h2 className="text-lg font-semibold text-[var(--color-text)]">Email Verification</h2>
 
             <p className="mt-1 text-sm text-[#7A8A80]">Your email verification status.</p>
           </div>
@@ -109,7 +115,7 @@ export default function AccountPageContent() {
                 <CheckCircle2
                   size={20}
                   strokeWidth={1.8}
-                  className="mt-0.5 shrink-0 text-[#2F6B4F]"
+                  className="mt-0.5 shrink-0 text-[var(--color-primary)]"
                 />
               ) : (
                 <ShieldCheck
@@ -122,7 +128,7 @@ export default function AccountPageContent() {
               <div>
                 <p
                   className={`text-sm font-semibold ${
-                    user?.isEmailVerified ? "text-[#2F6B4F]" : "text-[#B44A43]"
+                    user?.isEmailVerified ? "text-[var(--color-primary)]" : "text-[#B44A43]"
                   }`}
                 >
                   {user?.isEmailVerified ? "Email verified" : "Email not verified"}

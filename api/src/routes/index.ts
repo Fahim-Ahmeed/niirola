@@ -2,10 +2,12 @@ import { Router } from 'express';
 
 import shippingPolicyRoutes from './shipping-policy.route';
 import shippingPoliciesRoutes from './shipping-policies.route';
-
+import storefrontSettingsRoutes from './storefront-settings.route';
 import authRoutes from './auth.routes';
 import adminRoutes from './admin.routes';
 import productRoutes from './product.routes';
+import bundleRoutes from './bundle.routes';
+import bannerRoutes from './banner.routes';
 import brandRoutes from './brand.routes';
 import categoryRoutes from './category.routes';
 import productVariantRoutes from './product-variant.routes';
@@ -27,7 +29,6 @@ import shipmentRoutes from './shipment.route';
 import courierWebhookRoutes from './courier-webhook.routes';
 import locationRoutes from './location.routes';
 import shippingZoneLocationRuleRoutes from './shipping-zone-location-rule.routes';
-
 const router = Router();
 
 router.use('/auth', authRoutes);
@@ -35,13 +36,13 @@ router.use('/auth', authRoutes);
 router.use('/user', userRoutes);
 
 router.use('/admin', adminRoutes);
-
+router.use('/storefront-settings', storefrontSettingsRoutes);
 router.use('/product', productRoutes);
-
+router.use('/bundle', bundleRoutes);
 router.use('/brands', brandRoutes);
 
 router.use('/categories', categoryRoutes);
-
+router.use('/banners', bannerRoutes);
 router.use('/product-variants', productVariantRoutes);
 
 router.use('/cart', cartRoutes);

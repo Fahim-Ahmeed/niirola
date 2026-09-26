@@ -2,7 +2,7 @@ import ForgotPasswordForm from "@/features/auth/components/ForgotPasswordForm";
 
 export default function ForgotPasswordPage() {
   return (
-    <main className="min-h-screen bg-stone-50 px-6 py-16">
+    <main className="min-h-screen bg-[var(--color-background)] px-6 py-16">
       <div className="mx-auto flex min-h-[70vh] max-w-md items-center justify-center">
         <div className="w-full rounded-3xl border border-stone-200 bg-white p-8 shadow-sm md:p-10">
           <div className="mb-8">

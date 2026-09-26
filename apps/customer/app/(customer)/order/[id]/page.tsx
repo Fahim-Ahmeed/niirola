@@ -35,7 +35,7 @@ const getStatusClasses = (status: OrderStatus) => {
       return "bg-[#FFF7E8] text-[#9A6A1F]";
 
     case "confirmed":
-      return "bg-[#E8F1EC] text-[#2F6B4F]";
+      return "bg-[#E8F1EC] text-[var(--color-primary)]";
 
     case "processing":
       return "bg-[#EEF4F1] text-[#376D57]";
@@ -409,7 +409,9 @@ export default function OrderDetailsPage({ params }: OrderDetailsPageProps) {
             <AlertCircle size={25} />
           </div>
 
-          <h1 className="mt-4 text-lg font-semibold text-[#1F2923]">Unable to load order</h1>
+          <h1 className="mt-4 text-lg font-semibold text-[var(--color-text)]">
+            Unable to load order
+          </h1>
 
           <p className="mt-1 text-sm text-[#7A8A80]">
             The order could not be found or something went wrong.
@@ -419,7 +421,7 @@ export default function OrderDetailsPage({ params }: OrderDetailsPageProps) {
             <button
               type="button"
               onClick={() => refetch()}
-              className="rounded-xl bg-[#2F6B4F] px-5 py-3 text-sm font-medium text-white transition-colors hover:bg-[#24543E]"
+              className="rounded-xl bg-[var(--color-button)] px-5 py-3 text-sm font-medium text-white transition-colors hover:bg-[#24543E]"
             >
               Try Again
             </button>
@@ -451,7 +453,7 @@ export default function OrderDetailsPage({ params }: OrderDetailsPageProps) {
 
         <Link
           href="/order"
-          className="inline-flex items-center gap-2 text-sm font-medium text-[#6F8075] transition-colors hover:text-[#2F6B4F]"
+          className="inline-flex items-center gap-2 text-sm font-medium text-[#6F8075] transition-colors hover:text-[var(--color-primary)]"
         >
           <ArrowLeft size={17} />
           Back to Orders
@@ -461,7 +463,7 @@ export default function OrderDetailsPage({ params }: OrderDetailsPageProps) {
 
         {orderCreated && (
           <div className="mt-6 flex items-start gap-3 rounded-2xl border border-[#CFE3D7] bg-[#E8F1EC] p-4">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white text-[#2F6B4F]">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white text-[var(--color-primary)]">
               <CheckCircle2 size={19} strokeWidth={2} />
             </div>
 
@@ -481,7 +483,7 @@ export default function OrderDetailsPage({ params }: OrderDetailsPageProps) {
         <div className="mt-6 rounded-2xl border border-[#E8ECE8] bg-white p-5 sm:p-6">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-start gap-3">
-              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[#E8F1EC] text-[#2F6B4F]">
+              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[#E8F1EC] text-[var(--color-primary)]">
                 <Package size={22} strokeWidth={1.8} />
               </div>
 
@@ -490,7 +492,7 @@ export default function OrderDetailsPage({ params }: OrderDetailsPageProps) {
                   Order placed on {formatDate(order.createdAt)}
                 </p>
 
-                <h1 className="mt-1 break-all text-lg font-semibold text-[#1F2923] sm:text-xl">
+                <h1 className="mt-1 break-all text-lg font-semibold text-[var(--color-text)] sm:text-xl">
                   Order #{order._id}
                 </h1>
               </div>
@@ -510,7 +512,7 @@ export default function OrderDetailsPage({ params }: OrderDetailsPageProps) {
 
         {cancelSuccess && order.status === "cancelled" && (
           <div className="mt-6 flex items-start gap-3 rounded-2xl border border-[#CFE3D7] bg-[#E8F1EC] p-4">
-            <CheckCircle2 size={20} className="mt-0.5 shrink-0 text-[#2F6B4F]" />
+            <CheckCircle2 size={20} className="mt-0.5 shrink-0 text-[var(--color-primary)]" />
 
             <div>
               <p className="text-sm font-medium text-[#24543E]">Order cancelled successfully</p>
@@ -528,7 +530,7 @@ export default function OrderDetailsPage({ params }: OrderDetailsPageProps) {
           {/* ORDER ITEMS */}
 
           <section className="rounded-2xl border border-[#E8ECE8] bg-white p-5 sm:p-6 lg:col-span-2">
-            <h2 className="text-base font-semibold text-[#1F2923]">Order Items</h2>
+            <h2 className="text-base font-semibold text-[var(--color-text)]">Order Items</h2>
 
             <div className="mt-5 divide-y divide-[#E8ECE8]">
               {order.items.map((item) => (
@@ -536,7 +538,7 @@ export default function OrderDetailsPage({ params }: OrderDetailsPageProps) {
                   key={`${item.variant}-${item.sku}`}
                   className="flex gap-4 py-4 first:pt-0 last:pb-0"
                 >
-                  <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-[#F8FBF9] text-[#2F6B4F]">
+                  <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-[#F8FBF9] text-[var(--color-primary)]">
                     <Package size={21} strokeWidth={1.7} />
                   </div>
 
@@ -563,7 +565,7 @@ export default function OrderDetailsPage({ params }: OrderDetailsPageProps) {
           {/* ORDER SUMMARY */}
 
           <section className="rounded-2xl border border-[#E8ECE8] bg-white p-5 sm:p-6">
-            <h2 className="text-base font-semibold text-[#1F2923]">Order Summary</h2>
+            <h2 className="text-base font-semibold text-[var(--color-text)]">Order Summary</h2>
 
             <div className="mt-5 space-y-3">
               {/* SUBTOTAL */}
@@ -582,7 +584,7 @@ export default function OrderDetailsPage({ params }: OrderDetailsPageProps) {
                 <div className="flex items-center justify-between text-sm">
                   <span className="text-[#7A8A80]">Discount</span>
 
-                  <span className="font-medium text-[#2F6B4F]">
+                  <span className="font-medium text-[var(--color-primary)]">
                     -৳
                     {order.discountAmount.toLocaleString("en-BD")}
                   </span>
@@ -605,7 +607,7 @@ export default function OrderDetailsPage({ params }: OrderDetailsPageProps) {
                 <div className="flex items-center justify-between">
                   <span className="text-sm font-medium text-[#334139]">Total</span>
 
-                  <span className="text-lg font-semibold text-[#2F6B4F]">
+                  <span className="text-lg font-semibold text-[var(--color-primary)]">
                     ৳{order.totalAmount.toLocaleString("en-BD")}
                   </span>
                 </div>
@@ -646,7 +648,7 @@ export default function OrderDetailsPage({ params }: OrderDetailsPageProps) {
                   <div className="flex items-center justify-between text-xs">
                     <span className="text-[#7A8A80]">Paid</span>
 
-                    <span className="font-medium text-[#2F6B4F]">
+                    <span className="font-medium text-[var(--color-primary)]">
                       ৳{order.paidAmount.toLocaleString("en-BD")}
                     </span>
                   </div>
@@ -693,7 +695,7 @@ export default function OrderDetailsPage({ params }: OrderDetailsPageProps) {
                   type="button"
                   onClick={handlePayNow}
                   disabled={isInitiating}
-                  className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#2F6B4F] px-5 py-3 text-sm font-medium text-white transition-colors hover:bg-[#24543E] disabled:cursor-not-allowed disabled:opacity-60"
+                  className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[var(--color-button)] px-5 py-3 text-sm font-medium text-white transition-colors hover:bg-[#24543E] disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   {isInitiating ? (
                     <>
@@ -724,7 +726,7 @@ export default function OrderDetailsPage({ params }: OrderDetailsPageProps) {
         {/* SHIPPING ADDRESS */}
 
         <section className="mt-6 rounded-2xl border border-[#E8ECE8] bg-white p-5 sm:p-6">
-          <h2 className="text-base font-semibold text-[#1F2923]">Shipping Address</h2>
+          <h2 className="text-base font-semibold text-[var(--color-text)]">Shipping Address</h2>
 
           <div className="mt-4 grid gap-5 sm:grid-cols-2">
             <div>
@@ -781,7 +783,7 @@ export default function OrderDetailsPage({ params }: OrderDetailsPageProps) {
         {/* DELIVERY INFORMATION */}
 
         <section className="mt-6 rounded-2xl border border-[#E8ECE8] bg-white p-5 sm:p-6">
-          <h2 className="text-base font-semibold text-[#1F2923]">Delivery Information</h2>
+          <h2 className="text-base font-semibold text-[var(--color-text)]">Delivery Information</h2>
 
           {isTrackingLoading ? (
             <div className="mt-4 grid gap-4 sm:grid-cols-2">
@@ -913,7 +915,10 @@ export default function OrderDetailsPage({ params }: OrderDetailsPageProps) {
               <XCircle size={24} strokeWidth={1.8} />
             </div>
 
-            <h2 id="cancel-order-title" className="mt-5 text-lg font-semibold text-[#1F2923]">
+            <h2
+              id="cancel-order-title"
+              className="mt-5 text-lg font-semibold text-[var(--color-text)]"
+            >
               Cancel this order?
             </h2>
 

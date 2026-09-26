@@ -73,7 +73,7 @@ export default function ProfileHeader({ user, onEdit }: ProfileHeaderProps) {
                 justify-center
                 text-xl
                 font-semibold
-                text-[#1F5C45]
+                text-[var(--color-primary)]
               "
             >
               {initials}
@@ -84,7 +84,7 @@ export default function ProfileHeader({ user, onEdit }: ProfileHeaderProps) {
         {/* User information */}
 
         <div className="min-w-0">
-          <h1 className="truncate text-xl font-semibold text-[#1F2923]">{user.name}</h1>
+          <h1 className="truncate text-xl font-semibold text-[var(--color-text)]">{user.name}</h1>
 
           <p className="mt-0.5 truncate text-sm text-[#64766A]">{user.email}</p>
 
@@ -110,7 +110,7 @@ export default function ProfileHeader({ user, onEdit }: ProfileHeaderProps) {
                     py-0.5
                     text-xs
                     font-medium
-                    text-[#1F5C45]
+                    text-[var(--color-primary)]
                   "
                 >
                   <span className="text-[10px]">✓</span>
@@ -138,10 +138,10 @@ export default function ProfileHeader({ user, onEdit }: ProfileHeaderProps) {
           py-2
           text-sm
           font-medium
-          text-[#1F5C45]
+          text-[var(--color-primary)]
           transition-all
           duration-200
-          hover:border-[#1F5C45]
+          hover:border-[var(--color-primary)]
           hover:bg-[#F1F6F3]
         "
       >

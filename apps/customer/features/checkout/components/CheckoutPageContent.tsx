@@ -616,7 +616,9 @@ function AuthenticatedCheckoutContent({
             <AlertCircle size={25} />
           </div>
 
-          <h1 className="mt-4 text-lg font-semibold text-[#1F2923]">Product unavailable</h1>
+          <h1 className="mt-4 text-lg font-semibold text-[var(--color-text)]">
+            Product unavailable
+          </h1>
 
           <p className="mt-1 text-sm text-[#7A8A80]">
             This product or variant could not be loaded.
@@ -624,7 +626,7 @@ function AuthenticatedCheckoutContent({
 
           <Link
             href="/shop"
-            className="mt-5 inline-flex rounded-xl bg-[#2F6B4F] px-5 py-3 text-sm font-medium text-white hover:bg-[#24543E]"
+            className="mt-5 inline-flex rounded-xl bg-[var(--color-primary)] px-5 py-3 text-sm font-medium text-white hover:bg-[#24543E]"
           >
             Continue Shopping
           </Link>
@@ -647,7 +649,9 @@ function AuthenticatedCheckoutContent({
             <AlertCircle size={25} />
           </div>
 
-          <h1 className="mt-4 text-lg font-semibold text-[#1F2923]">Unable to load cart</h1>
+          <h1 className="mt-4 text-lg font-semibold text-[var(--color-text)]">
+            Unable to load cart
+          </h1>
 
           <p className="mt-1 text-sm text-[#7A8A80]">Please refresh the page and try again.</p>
         </div>
@@ -665,11 +669,13 @@ function AuthenticatedCheckoutContent({
     return (
       <main className="flex min-h-[500px] items-center justify-center px-4">
         <div className="text-center">
-          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-[#E8F1EC] text-[#2F6B4F]">
+          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-[#E8F1EC] text-[var(--color-primary)]">
             <ShoppingBag size={25} />
           </div>
 
-          <h1 className="mt-4 text-lg font-semibold text-[#1F2923]">Your cart is empty</h1>
+          <h1 className="mt-4 text-lg font-semibold text-[var(--color-text)]">
+            Your cart is empty
+          </h1>
 
           <p className="mt-1 text-sm text-[#7A8A80]">
             Add some products before proceeding to checkout.
@@ -677,7 +683,7 @@ function AuthenticatedCheckoutContent({
 
           <Link
             href="/shop"
-            className="mt-5 inline-flex rounded-xl bg-[#2F6B4F] px-5 py-3 text-sm font-medium text-white hover:bg-[#24543E]"
+            className="mt-5 inline-flex rounded-xl bg-[var(--color-primary)] px-5 py-3 text-sm font-medium text-white hover:bg-[#24543E]"
           >
             Continue Shopping
           </Link>
@@ -741,13 +747,15 @@ function AuthenticatedCheckoutContent({
       <div className="mb-7">
         <Link
           href="/cart"
-          className="inline-flex items-center gap-1.5 text-sm text-[#6F8075] transition-colors hover:text-[#2F6B4F]"
+          className="inline-flex items-center gap-1.5 text-sm text-[#6F8075] transition-colors hover:text-[var(--color-primary)]"
         >
           <ArrowLeft size={16} />
           Back to Cart
         </Link>
 
-        <h1 className="mt-4 text-2xl font-semibold text-[#1F2923] sm:text-3xl">Checkout</h1>
+        <h1 className="mt-4 text-2xl font-semibold text-[var(--color-text)] sm:text-3xl">
+          Checkout
+        </h1>
 
         <p className="mt-1 text-sm text-[#7A8A80]">
           {isBuyNow
@@ -814,12 +822,12 @@ function AuthenticatedCheckoutContent({
           {!showAddressForm && activeAddress && (
             <section className="rounded-2xl border border-[#E8ECE8] bg-white p-5 sm:p-6">
               <div className="flex items-start gap-3">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#E8F1EC] text-[#2F6B4F]">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#E8F1EC] text-[var(--color-primary)]">
                   <Truck size={19} strokeWidth={1.8} />
                 </div>
 
                 <div className="min-w-0">
-                  <h2 className="text-lg font-semibold text-[#1F2923]">Delivery</h2>
+                  <h2 className="text-lg font-semibold text-[var(--color-text)]">Delivery</h2>
 
                   <p className="mt-1 text-sm text-[#7A8A80]">
                     Delivery details are determined automatically from your selected address.
@@ -857,7 +865,7 @@ function AuthenticatedCheckoutContent({
                     </div>
 
                     {checkoutPreview && !isPreviewLoading && (
-                      <span className="shrink-0 rounded-full bg-[#E8F1EC] px-3 py-1.5 text-xs font-medium text-[#2F6B4F]">
+                      <span className="shrink-0 rounded-full bg-[#E8F1EC] px-3 py-1.5 text-xs font-medium text-[var(--color-primary)]">
                         Automatically assigned
                       </span>
                     )}
@@ -871,7 +879,7 @@ function AuthenticatedCheckoutContent({
                 {checkoutPreview && !isPreviewLoading && (
                   <div className="grid border-t border-[#E8ECE8] sm:grid-cols-2">
                     <div className="flex items-start gap-3 p-4 sm:p-5">
-                      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white text-[#2F6B4F]">
+                      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white text-[var(--color-primary)]">
                         <CalendarDays size={17} />
                       </div>
 
@@ -897,7 +905,9 @@ function AuthenticatedCheckoutContent({
 
                       {isFreeDelivery ? (
                         <div className="mt-1">
-                          <p className="text-sm font-semibold text-[#2F6B4F]">Free Delivery</p>
+                          <p className="text-sm font-semibold text-[var(--color-primary)]">
+                            Free Delivery
+                          </p>
 
                           <p className="mt-0.5 text-xs text-[#7A8A80]">
                             Your order qualifies for free delivery.

@@ -60,7 +60,7 @@ export default function ProductGallery({
           items-center
           justify-center
           rounded-2xl
-          bg-[#F1F3EF]
+          bg-[var(--color-background)]
           text-sm
           text-[#6F8075]
         "
@@ -91,7 +91,7 @@ export default function ProductGallery({
           w-full
           overflow-hidden
           rounded-2xl
-          bg-[#F1F3EF]
+          bg-[var(--color-background)]
         "
       >
         <Image
@@ -137,16 +137,16 @@ export default function ProductGallery({
                   overflow-hidden
                   rounded-xl
                   border-2
-                  bg-[#F1F3EF]
+                  bg-[var(--color-background)]
                   transition-all
                   duration-200
                   focus:outline-none
                   focus:ring-2
-                  focus:ring-[#2F6B4F]/30
+                  focus:ring-[var(--color-primary)]/30
                   focus:ring-offset-2
                   sm:h-24
                   sm:w-24
-                  ${isSelected ? "border-[#2F6B4F]" : "border-transparent hover:border-[#B7C2BA]"}
+                  ${isSelected ? "border-[var(--color-primary)]" : "border-transparent hover:border-[#B7C2BA]"}
                 `}
               >
                 <Image

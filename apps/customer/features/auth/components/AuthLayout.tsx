@@ -10,7 +10,7 @@ type AuthLayoutProps = {
 
 export default function AuthLayout({ children, title, description }: AuthLayoutProps) {
   return (
-    <main className="min-h-screen bg-[#FCFCFA]">
+    <main className="min-h-screen bg-[var(--color-background)]">
       <div className="grid min-h-screen lg:grid-cols-2">
         {/* =================================================
             BRAND SECTION
@@ -51,12 +51,16 @@ export default function AuthLayout({ children, title, description }: AuthLayoutP
           <div className="w-full max-w-md">
             {/* Mobile Brand */}
             <div className="mb-10 lg:hidden">
-              <h1 className="text-2xl font-semibold tracking-[0.2em] text-[#1F2923]">NIIROLA</h1>
+              <h1 className="text-2xl font-semibold tracking-[0.2em] text-[var(--color-text)]">
+                NIIROLA
+              </h1>
             </div>
 
             {/* Heading */}
             <div className="mb-8">
-              <h2 className="text-3xl font-semibold tracking-tight text-[#1F2923]">{title}</h2>
+              <h2 className="text-3xl font-semibold tracking-tight text-[var(--color-text)]">
+                {title}
+              </h2>
 
               <p className="mt-2 text-sm leading-6 text-[#6F8075]">{description}</p>
             </div>

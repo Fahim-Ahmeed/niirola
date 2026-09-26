@@ -19,15 +19,15 @@ export const sendVerificationEmail = async ({
   }
 
   const { data, error } = await resend.emails.send({
-    from: 'Niirola <onboarding@resend.dev>',
+    from: 'Niroola <support@niroolabd.com>', // 👈 পরিবর্তন এখানে
     to: email,
-    subject: 'Verify your Niirola account',
+    subject: 'Verify your Niroola account',
     html: `
       <div style="font-family: Arial, sans-serif; line-height: 1.6; color: #292524;">
-        <h2>Welcome to Niirola, ${name}!</h2>
+        <h2>Welcome to Niroola, ${name}!</h2>
 
         <p>
-          Thank you for creating your Niirola account.
+          Thank you for creating your Niroola account.
         </p>
 
         <p>
@@ -61,7 +61,7 @@ export const sendVerificationEmail = async ({
 
         <p>
           Regards,<br />
-          Niirola Team
+          Niroola Team
         </p>
       </div>
     `,
@@ -74,6 +74,7 @@ export const sendVerificationEmail = async ({
 
   console.log('VERIFICATION EMAIL SENT:', data?.id);
 };
+
 export interface SendPasswordResetEmailInput {
   email: string;
   name: string;
@@ -90,9 +91,9 @@ export const sendPasswordResetEmail = async ({
   }
 
   const { data, error } = await resend.emails.send({
-    from: 'Niirola <onboarding@resend.dev>',
+    from: 'Niroola <support@niroolabd.com>', // 👈 পরিবর্তন এখানে
     to: email,
-    subject: 'Reset your Niirola password',
+    subject: 'Reset your Niroola password',
     html: `
       <div style="font-family: Arial, sans-serif; line-height: 1.6; color: #292524;">
         <h2>Password reset request</h2>
@@ -100,7 +101,7 @@ export const sendPasswordResetEmail = async ({
         <p>Hello ${name},</p>
 
         <p>
-          We received a request to reset your Niirola account password.
+          We received a request to reset your Niroola account password.
         </p>
 
         <p>
@@ -131,7 +132,7 @@ export const sendPasswordResetEmail = async ({
 
         <p>
           Regards,<br />
-          Niirola Team
+          Niroola Team
         </p>
       </div>
     `,

@@ -1,13 +1,31 @@
 @import "tailwindcss";
 
 :root {
-  --background: #fcfcfa;
-  --foreground: #1f2923;
+  /* Storefront Theme */
+  --color-primary: #e86a17;
+  --color-secondary: #121212;
+  --color-accent: #f4e2d8;
+  --color-background: #fafafa;
+  --color-text: #222222;
+  --color-button: #e86a17;
+
+  /* Derived UI color */
+  --color-primary-hover: #c85000;
+
+  /* Existing aliases */
+  --background: var(--color-background);
+  --foreground: var(--color-text);
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
+
+  --color-primary: var(--color-primary);
+  --color-secondary: var(--color-secondary);
+  --color-accent: var(--color-accent);
+  --color-button: var(--color-button);
+  --color-primary-hover: var(--color-primary-hover);
 
   --font-heading: "Plus Jakarta Sans", sans-serif;
   --font-body: "Inter", sans-serif;

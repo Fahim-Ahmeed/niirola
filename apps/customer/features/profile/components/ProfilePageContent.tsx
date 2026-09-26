@@ -66,7 +66,7 @@ export default function ProfilePageContent() {
             mt-4
             cursor-pointer
             rounded-xl
-            bg-[#2F6B4F]
+            bg-[var(--color-button)]
             px-5
             py-2.5
             text-sm

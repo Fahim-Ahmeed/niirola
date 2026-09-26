@@ -55,7 +55,7 @@ export default function ProfileAvatar({
               justify-center
               text-xl
               font-semibold
-              text-[#1F5C45]
+              text-[var(--color-primary)]
             "
           >
             {initials}
@@ -83,7 +83,7 @@ export default function ProfileAvatar({
             rounded-full
             border-2
             border-white
-            bg-[#1F5C45]
+            text-[var(--color-primary)]
             text-white
             shadow-sm
             transition-all

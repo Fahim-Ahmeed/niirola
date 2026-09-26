@@ -55,7 +55,7 @@ export default function ProductCard({ product }: ProductCardProps) {
           PRODUCT IMAGE
       ================================================= */}
 
-      <div className="relative aspect-square overflow-hidden rounded-2xl bg-[#F7F8F5]">
+      <div className="relative aspect-square overflow-hidden rounded-2xl bg-[var(--color-background)]">
         <Link href={`/product/${product.slug}`} className="relative block h-full w-full">
           <Image
             src={primaryImage}
@@ -136,10 +136,10 @@ export default function ProductCard({ product }: ProductCardProps) {
             text-sm
             font-medium
             leading-5
-            text-[#1F2923]
+            text-[var(--color-text)]
             transition-colors
             duration-200
-            hover:text-[#2F6B4F]
+            hover:text-[var(--color-primary)]
           "
         >
           {product.name}
@@ -196,8 +196,8 @@ export default function ProductCard({ product }: ProductCardProps) {
     gap-2
     rounded-xl
     border
-    border-[#2F6B4F]
-    bg-[#2F6B4F]
+    border-[var(--color-primary)]
+    bg-[var(--color-button)]
     px-4
     py-3
     text-sm

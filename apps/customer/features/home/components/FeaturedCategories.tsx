@@ -33,7 +33,10 @@ export default function FeaturedCategories({
           {/* Category Skeleton */}
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
             {Array.from({ length: 6 }).map((_, index) => (
-              <div key={index} className="aspect-square animate-pulse rounded-2xl bg-[#F1F3EF]" />
+              <div
+                key={index}
+                className="aspect-square animate-pulse rounded-2xl bg-[var(--color-background)]"
+              />
             ))}
           </div>
         </div>
@@ -52,7 +55,7 @@ export default function FeaturedCategories({
         <div className="mb-6 text-center">
           <p className="text-xs font-medium uppercase tracking-[0.2em] text-[#6F8075]">Explore</p>
 
-          <h2 className="mt-2 text-2xl font-semibold text-[#1F2923]">Shop by Category</h2>
+          <h2 className="mt-2 text-2xl font-semibold text-[var(--color-text)]">Shop by Category</h2>
         </div>
 
         {/* Categories */}
@@ -65,7 +68,7 @@ export default function FeaturedCategories({
                 group
                 overflow-hidden
                 rounded-2xl
-                bg-[#F7F8F5]
+                bg-[var(--color-background)]
                 transition-all
                 duration-250
                 hover:shadow-md
@@ -93,7 +96,7 @@ export default function FeaturedCategories({
                     "
                   />
                 ) : (
-                  <div className="flex h-full items-center justify-center bg-[#F1F3EF] px-3 text-center">
+                  <div className="flex h-full items-center justify-center bg-[var(--color-background)] px-3 text-center">
                     <span className="text-sm font-medium text-[#4A5B50]">{category.name}</span>
                   </div>
                 )}
@@ -105,10 +108,10 @@ export default function FeaturedCategories({
                   className="
                     text-sm
                     font-medium
-                    text-[#1F2923]
+                    text-[var(--color-text)]
                     transition-colors
                     duration-200
-                    group-hover:text-[#2F6B4F]
+                    group-hover:text-[var(--color-primary)]
                   "
                 >
                   {category.name}

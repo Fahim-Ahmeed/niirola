@@ -11,7 +11,7 @@ export default function ProductCardSkeleton() {
       "
     >
       {/* Image */}
-      <div className="aspect-square animate-pulse rounded-2xl bg-[#F1F3EF]" />
+      <div className="aspect-square animate-pulse rounded-2xl bg-[var(--color-background)]" />
 
       {/* Product Information */}
       <div className="flex flex-col items-center px-3 pb-4 pt-4">

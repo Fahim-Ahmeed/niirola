@@ -11,9 +11,15 @@ import { Product } from '../models/product.model';
 import { Category } from '../models/category.model';
 import { Brand } from '../models/brand.model';
 import { Media } from '../models/media.model';
-import { deleteMedia } from './media.service';
 
-const BANNER_MEDIA_FOLDER = 'niirola/banners';
+import { deleteMedia } from './media.service';
+import { getSystemMediaFolderBySlug } from './media-folder.service';
+
+/*
+ * ============================================================
+ * TYPES
+ * ============================================================
+ */
 
 interface BannerImageInput {
   mediaId: string;
@@ -34,21 +40,26 @@ interface CreateBannerInput {
   title: string;
   subtitle?: string;
   description?: string;
+
   desktopImage: BannerImageInput;
   mobileImage?: BannerImageInput | null;
+
   buttonText?: string;
+
   linkType?: BannerLinkType;
   product?: string;
   category?: string;
   brand?: string;
   customUrl?: string;
+
   placement: BannerPlacement;
+
   sortOrder?: number;
   isActive?: boolean;
+
   startAt?: Date | string;
   endAt?: Date | string;
 }
-
 interface UpdateBannerInput {
   title?: string;
   subtitle?: string;
@@ -64,8 +75,8 @@ interface UpdateBannerInput {
   placement?: BannerPlacement;
   sortOrder?: number;
   isActive?: boolean;
-  startAt?: Date | string;
-  endAt?: Date | string;
+  startAt?: Date | string | null;
+  endAt?: Date | string | null;
 }
 
 interface GetAdminBannersQuery {
@@ -75,6 +86,12 @@ interface GetAdminBannersQuery {
   placement?: BannerPlacement | 'all';
   status?: 'active' | 'inactive' | 'all';
 }
+
+/*
+ * ============================================================
+ * COMMON HELPERS
+ * ============================================================
+ */
 
 const isValidObjectId = (id?: string | null): boolean => {
   return !!id && Types.ObjectId.isValid(id);
@@ -92,7 +109,9 @@ const isValidLinkType = (value: string): value is BannerLinkType => {
   return (BANNER_LINK_TYPES as readonly string[]).includes(value);
 };
 
-const normalizeDate = (value?: Date | string | null): Date | undefined => {
+const normalizeDate = (
+  value?: Date | string | null,
+): Date | undefined => {
   if (value === undefined || value === null || value === '') {
     return undefined;
   }
@@ -106,20 +125,37 @@ const normalizeDate = (value?: Date | string | null): Date | undefined => {
   return date;
 };
 
-/**
- * Resolve a Media Library item and create
- * a snapshot for the Banner document.
+/*
+ * ============================================================
+ * MEDIA RESOLUTION
+ * ============================================================
+ *
+ * Banner media must belong to the protected system media
+ * folder:
+ *
+ *   banners
+ *
+ * Client-provided URL/publicId are never trusted.
+ * The values are resolved from the Media Library.
+ * ============================================================
  */
+
 const resolveBannerImage = async (image: BannerImageInput) => {
   if (!isValidObjectId(image.mediaId)) {
     throw new Error('INVALID_MEDIA_ID');
   }
 
+  const bannerMediaFolder = await getSystemMediaFolderBySlug('banners');
+
   const media = await Media.findOne({
     _id: image.mediaId,
-    folder: BANNER_MEDIA_FOLDER,
+    folder: bannerMediaFolder._id,
     resourceType: 'image',
-  });
+  })
+    .select(
+      '_id publicId secureUrl resourceType format width height bytes folder altText',
+    )
+    .lean();
 
   if (!media) {
     throw new Error('INVALID_BANNER_MEDIA');
@@ -129,18 +165,28 @@ const resolveBannerImage = async (image: BannerImageInput) => {
     mediaId: media._id,
     url: media.secureUrl,
     publicId: media.publicId,
-    alt: image.alt?.trim() || undefined,
+    alt: image.alt?.trim() || media.altText || undefined,
   };
 };
 
-/**
- * Validate Banner CTA target.
+/*
+ * ============================================================
+ * BANNER CTA TARGET VALIDATION
+ * ============================================================
  *
- * Important:
  * category can have two meanings:
- * 1. placement reference when placement === 'category'
- * 2. CTA target when linkType === 'category'
+ *
+ * 1. placement === 'category'
+ *    → category is the display/placement reference.
+ *
+ * 2. linkType === 'category'
+ *    → category is the CTA target.
+ *
+ * Placement validation and CTA validation are therefore kept
+ * separate.
+ * ============================================================
  */
+
 const validateBannerTarget = async ({
   linkType,
   product,
@@ -148,6 +194,9 @@ const validateBannerTarget = async ({
   brand,
   customUrl,
 }: BannerTargetInput) => {
+  /*
+   * No linkType means the banner has no CTA.
+   */
   if (!linkType) {
     return;
   }
@@ -215,12 +264,23 @@ const validateBannerTarget = async ({
   }
 };
 
-/**
- * Validate category placement.
+/*
+ * ============================================================
+ * BANNER PLACEMENT VALIDATION
+ * ============================================================
  *
- * A category banner must always belong to a category,
- * regardless of whether its CTA is product/category/brand/custom.
+ * A category-placement banner must always have a valid
+ * category reference.
+ *
+ * This remains true even when its CTA points to:
+ *
+ * - product
+ * - category
+ * - brand
+ * - custom URL
+ * ============================================================
  */
+
 const validateBannerPlacement = async ({
   placement,
   category,
@@ -249,9 +309,12 @@ const validateBannerPlacement = async ({
   }
 };
 
-/**
- * Validate schedule.
+/*
+ * ============================================================
+ * SCHEDULE VALIDATION
+ * ============================================================
  */
+
 const validateBannerSchedule = ({
   startAt,
   endAt,
@@ -262,7 +325,11 @@ const validateBannerSchedule = ({
   const normalizedStartAt = normalizeDate(startAt);
   const normalizedEndAt = normalizeDate(endAt);
 
-  if (normalizedStartAt && normalizedEndAt && normalizedEndAt <= normalizedStartAt) {
+  if (
+    normalizedStartAt &&
+    normalizedEndAt &&
+    normalizedEndAt <= normalizedStartAt
+  ) {
     throw new Error('BANNER_END_DATE_MUST_BE_AFTER_START_DATE');
   }
 
@@ -272,17 +339,26 @@ const validateBannerSchedule = ({
   };
 };
 
-/**
- * Create Banner
+/*
+ * ============================================================
+ * CREATE BANNER
+ * ============================================================
  */
+
 export const createBanner = async (data: CreateBannerInput) => {
   const placement = data.placement;
 
+  /*
+   * Validate display placement first.
+   */
   await validateBannerPlacement({
     placement,
     category: data.category,
   });
 
+  /*
+   * Validate CTA target.
+   */
   await validateBannerTarget({
     linkType: data.linkType,
     product: data.product,
@@ -291,13 +367,22 @@ export const createBanner = async (data: CreateBannerInput) => {
     customUrl: data.customUrl,
   });
 
+  /*
+   * Validate schedule.
+   */
   const { startAt, endAt } = validateBannerSchedule({
     startAt: data.startAt,
     endAt: data.endAt,
   });
 
+  /*
+   * Resolve desktop media from the protected banners folder.
+   */
   const desktopImage = await resolveBannerImage(data.desktopImage);
 
+  /*
+   * Resolve optional mobile media.
+   */
   let mobileImage = null;
 
   if (data.mobileImage) {
@@ -306,44 +391,82 @@ export const createBanner = async (data: CreateBannerInput) => {
 
   const banner = await Banner.create({
     title: data.title.trim(),
+
     subtitle: data.subtitle?.trim(),
+
     description: data.description?.trim(),
+
     desktopImage,
+
     mobileImage,
+
     buttonText: data.buttonText?.trim(),
+
     linkType: data.linkType,
-    product: data.product ? new Types.ObjectId(data.product) : undefined,
-    category: data.category ? new Types.ObjectId(data.category) : undefined,
-    brand: data.brand ? new Types.ObjectId(data.brand) : undefined,
+
+    product: data.product
+      ? new Types.ObjectId(data.product)
+      : undefined,
+
+    category: data.category
+      ? new Types.ObjectId(data.category)
+      : undefined,
+
+    brand: data.brand
+      ? new Types.ObjectId(data.brand)
+      : undefined,
+
     customUrl: data.customUrl?.trim(),
+
     placement,
+
     sortOrder: data.sortOrder ?? 0,
+
     isActive: data.isActive ?? true,
+
     startAt,
+
     endAt,
   });
 
   return banner;
 };
 
-/**
- * Public Banner list
+/*
+ * ============================================================
+ * PUBLIC BANNER LIST
+ * ============================================================
  *
  * Returns only:
+ *
  * - active banners
  * - currently scheduled banners
+ * ============================================================
  */
-export const getBanners = async (placement?: BannerPlacement) => {
+
+export const getBanners = async (
+  placement?: BannerPlacement,
+) => {
   const now = new Date();
 
   const filter: Record<string, unknown> = {
     isActive: true,
+
     $and: [
       {
-        $or: [{ startAt: { $exists: false } }, { startAt: null }, { startAt: { $lte: now } }],
+        $or: [
+          { startAt: { $exists: false } },
+          { startAt: null },
+          { startAt: { $lte: now } },
+        ],
       },
+
       {
-        $or: [{ endAt: { $exists: false } }, { endAt: null }, { endAt: { $gt: now } }],
+        $or: [
+          { endAt: { $exists: false } },
+          { endAt: null },
+          { endAt: { $gt: now } },
+        ],
       },
     ],
   };
@@ -367,9 +490,12 @@ export const getBanners = async (placement?: BannerPlacement) => {
     .lean();
 };
 
-/**
- * Public Banner details
+/*
+ * ============================================================
+ * PUBLIC BANNER DETAILS
+ * ============================================================
  */
+
 export const getBannerById = async (bannerId: string) => {
   if (!isValidObjectId(bannerId)) {
     throw new Error('INVALID_BANNER_ID');
@@ -379,13 +505,24 @@ export const getBannerById = async (bannerId: string) => {
 
   const banner = await Banner.findOne({
     _id: bannerId,
+
     isActive: true,
+
     $and: [
       {
-        $or: [{ startAt: { $exists: false } }, { startAt: null }, { startAt: { $lte: now } }],
+        $or: [
+          { startAt: { $exists: false } },
+          { startAt: null },
+          { startAt: { $lte: now } },
+        ],
       },
+
       {
-        $or: [{ endAt: { $exists: false } }, { endAt: null }, { endAt: { $gt: now } }],
+        $or: [
+          { endAt: { $exists: false } },
+          { endAt: null },
+          { endAt: { $gt: now } },
+        ],
       },
     ],
   })
@@ -401,24 +538,45 @@ export const getBannerById = async (bannerId: string) => {
   return banner;
 };
 
-/**
- * Admin Banner list
+/*
+ * ============================================================
+ * ADMIN BANNER LIST
+ * ============================================================
  */
-export const getAdminBanners = async (query: GetAdminBannersQuery = {}) => {
+
+export const getAdminBanners = async (
+  query: GetAdminBannersQuery = {},
+) => {
   const page = Math.max(Number(query.page) || 1, 1);
 
-  const limit = Math.min(Math.max(Number(query.limit) || 10, 1), 100);
+  const limit = Math.min(
+    Math.max(Number(query.limit) || 10, 1),
+    100,
+  );
 
   const skip = (page - 1) * limit;
 
   const filter: Record<string, unknown> = {};
 
+  /*
+   * Search
+   */
   if (query.search?.trim()) {
-    const searchRegex = new RegExp(escapeRegex(query.search.trim()), 'i');
+    const searchRegex = new RegExp(
+      escapeRegex(query.search.trim()),
+      'i',
+    );
 
-    filter.$or = [{ title: searchRegex }, { subtitle: searchRegex }, { description: searchRegex }];
+    filter.$or = [
+      { title: searchRegex },
+      { subtitle: searchRegex },
+      { description: searchRegex },
+    ];
   }
 
+  /*
+   * Placement filter
+   */
   if (query.placement && query.placement !== 'all') {
     if (!isValidPlacement(query.placement)) {
       throw new Error('INVALID_BANNER_PLACEMENT');
@@ -427,6 +585,9 @@ export const getAdminBanners = async (query: GetAdminBannersQuery = {}) => {
     filter.placement = query.placement;
   }
 
+  /*
+   * Active / inactive filter
+   */
   if (query.status && query.status !== 'all') {
     filter.isActive = query.status === 'active';
   }
@@ -449,6 +610,7 @@ export const getAdminBanners = async (query: GetAdminBannersQuery = {}) => {
 
   return {
     items,
+
     pagination: {
       page,
       limit,
@@ -458,10 +620,15 @@ export const getAdminBanners = async (query: GetAdminBannersQuery = {}) => {
   };
 };
 
-/**
- * Admin Banner details
+/*
+ * ============================================================
+ * ADMIN BANNER DETAILS
+ * ============================================================
  */
-export const getAdminBannerById = async (bannerId: string) => {
+
+export const getAdminBannerById = async (
+  bannerId: string,
+) => {
   if (!isValidObjectId(bannerId)) {
     throw new Error('INVALID_BANNER_ID');
   }
@@ -479,10 +646,31 @@ export const getAdminBannerById = async (bannerId: string) => {
   return banner;
 };
 
-/**
- * Update Banner
+/*
+ * ============================================================
+ * UPDATE BANNER
+ * ============================================================
+ *
+ * PATCH is handled as:
+ *
+ * existing Banner
+ *      +
+ * update payload
+ *      ↓
+ * final state
+ *      ↓
+ * business validation
+ *      ↓
+ * save
+ *
+ * This prevents partial-update validation problems.
+ * ============================================================
  */
-export const updateBanner = async (bannerId: string, data: UpdateBannerInput) => {
+
+export const updateBanner = async (
+  bannerId: string,
+  data: UpdateBannerInput,
+) => {
   if (!isValidObjectId(bannerId)) {
     throw new Error('INVALID_BANNER_ID');
   }
@@ -493,65 +681,136 @@ export const updateBanner = async (bannerId: string, data: UpdateBannerInput) =>
     throw new Error('BANNER_NOT_FOUND');
   }
 
-  /**
-   * Build final state first.
-   *
-   * This is important because PATCH only contains changed fields.
-   * Business validation must run against the complete resulting state.
+  /*
+   * ----------------------------------------------------------
+   * BUILD FINAL STATE
+   * ----------------------------------------------------------
    */
-  const finalPlacement = data.placement ?? banner.placement;
 
-  const finalLinkType = data.linkType !== undefined ? data.linkType : banner.linkType;
+  const finalPlacement =
+    data.placement ?? banner.placement;
 
-  let finalProduct = data.product !== undefined ? data.product : banner.product?.toString();
+const finalLinkType =
+    data.linkType !== undefined
+      ? data.linkType
+      : banner.linkType;
 
-  let finalCategory = data.category !== undefined ? data.category : banner.category?.toString();
+  let finalProduct =
+    data.product !== undefined
+      ? data.product
+      : banner.product?.toString();
 
-  let finalBrand = data.brand !== undefined ? data.brand : banner.brand?.toString();
+  let finalCategory =
+    data.category !== undefined
+      ? data.category
+      : banner.category?.toString();
 
-  let finalCustomUrl = data.customUrl !== undefined ? data.customUrl : banner.customUrl;
+  let finalBrand =
+    data.brand !== undefined
+      ? data.brand
+      : banner.brand?.toString();
 
-  /**
-   * If linkType is explicitly changed, clear old CTA target.
-   *
-   * Category needs special handling because it may also be
-   * required as the placement reference.
+  let finalCustomUrl =
+    data.customUrl !== undefined
+      ? data.customUrl
+      : banner.customUrl;
+
+  /*
+   * ----------------------------------------------------------
+   * HANDLE EXPLICIT LINK TYPE CHANGE
+   * ----------------------------------------------------------
    */
+
   if (data.linkType !== undefined) {
     switch (data.linkType) {
+      /*
+       * ------------------------------------------------------
+       * PRODUCT CTA
+       * ------------------------------------------------------
+       */
+
       case 'product':
-        finalProduct = data.product ?? undefined;
+        finalProduct =
+          data.product ?? undefined;
+
         finalBrand = undefined;
+
         finalCustomUrl = undefined;
 
+        /*
+         * Category may remain only when it is the placement
+         * reference for a category banner.
+         */
         if (finalPlacement !== 'category') {
           finalCategory = undefined;
         }
 
         break;
+
+      /*
+       * ------------------------------------------------------
+       * CATEGORY CTA
+       * ------------------------------------------------------
+       */
 
       case 'category':
         finalProduct = undefined;
+
         finalBrand = undefined;
+
         finalCustomUrl = undefined;
+
+        /*
+         * Existing category can be preserved if no new
+         * category was supplied.
+         */
+        finalCategory =
+          data.category ?? finalCategory;
+
         break;
+
+      /*
+       * ------------------------------------------------------
+       * BRAND CTA
+       * ------------------------------------------------------
+       */
 
       case 'brand':
         finalProduct = undefined;
-        finalBrand = data.brand ?? undefined;
+
+        finalBrand =
+          data.brand ?? undefined;
+
         finalCustomUrl = undefined;
 
+        /*
+         * Category may remain only as category-placement
+         * reference.
+         */
         if (finalPlacement !== 'category') {
           finalCategory = undefined;
         }
 
         break;
 
+      /*
+       * ------------------------------------------------------
+       * CUSTOM CTA
+       * ------------------------------------------------------
+       */
+
       case 'custom':
         finalProduct = undefined;
-        finalBrand = undefined;
-        finalCustomUrl = data.customUrl ?? undefined;
 
+        finalBrand = undefined;
+
+        finalCustomUrl =
+          data.customUrl ?? undefined;
+
+        /*
+         * Category may remain only as category-placement
+         * reference.
+         */
         if (finalPlacement !== 'category') {
           finalCategory = undefined;
         }
@@ -560,12 +819,16 @@ export const updateBanner = async (bannerId: string, data: UpdateBannerInput) =>
     }
   }
 
-  /**
-   * If placement changes away from category,
-   * category is no longer needed as placement reference.
+  /*
+   * ----------------------------------------------------------
+   * PLACEMENT CHANGED AWAY FROM CATEGORY
+   * ----------------------------------------------------------
    *
-   * But if linkType === category, it remains the CTA target.
+   * If category is not being used as a category CTA,
+   * it is no longer needed.
+   * ----------------------------------------------------------
    */
+
   if (
     data.placement !== undefined &&
     data.placement !== 'category' &&
@@ -574,18 +837,37 @@ export const updateBanner = async (bannerId: string, data: UpdateBannerInput) =>
     finalCategory = undefined;
   }
 
-  /**
-   * If placement changes to category and category was not
-   * supplied, preserve the existing category reference.
+  /*
+   * ----------------------------------------------------------
+   * CATEGORY PLACEMENT REQUIRES CATEGORY
+   * ----------------------------------------------------------
    */
-  if (finalPlacement === 'category' && !finalCategory) {
-    throw new Error('BANNER_PLACEMENT_CATEGORY_REQUIRED');
+
+  if (
+    finalPlacement === 'category' &&
+    !finalCategory
+  ) {
+    throw new Error(
+      'BANNER_PLACEMENT_CATEGORY_REQUIRED',
+    );
   }
+
+  /*
+   * ----------------------------------------------------------
+   * VALIDATE FINAL PLACEMENT
+   * ----------------------------------------------------------
+   */
 
   await validateBannerPlacement({
     placement: finalPlacement,
     category: finalCategory,
   });
+
+  /*
+   * ----------------------------------------------------------
+   * VALIDATE FINAL CTA
+   * ----------------------------------------------------------
+   */
 
   await validateBannerTarget({
     linkType: finalLinkType,
@@ -595,75 +877,142 @@ export const updateBanner = async (bannerId: string, data: UpdateBannerInput) =>
     customUrl: finalCustomUrl,
   });
 
-  const finalStartAt = data.startAt !== undefined ? data.startAt : banner.startAt;
-
-  const finalEndAt = data.endAt !== undefined ? data.endAt : banner.endAt;
-
-  const { startAt, endAt } = validateBannerSchedule({
-    startAt: finalStartAt,
-    endAt: finalEndAt,
-  });
-
-  /**
-   * Track old media so it can be removed only after
-   * the Banner successfully points to the new media.
+  /*
+   * ----------------------------------------------------------
+   * VALIDATE FINAL SCHEDULE
+   * ----------------------------------------------------------
    */
-  const oldDesktopMediaId = banner.desktopImage?.mediaId;
 
-  const oldMobileMediaId = banner.mobileImage?.mediaId;
+  const finalStartAt =
+    data.startAt !== undefined
+      ? data.startAt
+      : banner.startAt;
+
+  const finalEndAt =
+    data.endAt !== undefined
+      ? data.endAt
+      : banner.endAt;
+
+  const { startAt, endAt } =
+    validateBannerSchedule({
+      startAt: finalStartAt,
+      endAt: finalEndAt,
+    });
+
+  /*
+   * ----------------------------------------------------------
+   * MEDIA REPLACEMENT
+   * ----------------------------------------------------------
+   *
+   * Old media is deleted only after Banner successfully
+   * points to the new media.
+   * ----------------------------------------------------------
+   */
+
+  const oldDesktopMediaId =
+    banner.desktopImage?.mediaId;
+
+  const oldMobileMediaId =
+    banner.mobileImage?.mediaId;
 
   let newDesktopImage;
 
   let newMobileImage;
 
+  /*
+   * New desktop image
+   */
   if (data.desktopImage) {
-    newDesktopImage = await resolveBannerImage(data.desktopImage);
+    newDesktopImage =
+      await resolveBannerImage(
+        data.desktopImage,
+      );
   }
 
+  /*
+   * New / removed mobile image
+   */
   if (data.mobileImage !== undefined) {
     if (data.mobileImage) {
-      newMobileImage = await resolveBannerImage(data.mobileImage);
+      newMobileImage =
+        await resolveBannerImage(
+          data.mobileImage,
+        );
     } else {
       newMobileImage = null;
     }
   }
+
+  /*
+   * ----------------------------------------------------------
+   * APPLY BASIC FIELDS
+   * ----------------------------------------------------------
+   */
 
   if (data.title !== undefined) {
     banner.title = data.title.trim();
   }
 
   if (data.subtitle !== undefined) {
-    banner.subtitle = data.subtitle?.trim() || undefined;
+    banner.subtitle =
+      data.subtitle.trim() || undefined;
   }
 
   if (data.description !== undefined) {
-    banner.description = data.description?.trim() || undefined;
+    banner.description =
+      data.description.trim() || undefined;
   }
 
+  /*
+   * Desktop image
+   */
   if (newDesktopImage) {
     banner.desktopImage = newDesktopImage;
   }
 
+  /*
+   * Mobile image
+   */
   if (data.mobileImage !== undefined) {
     banner.mobileImage = newMobileImage;
   }
 
+  /*
+   * CTA button text
+   */
   if (data.buttonText !== undefined) {
-    banner.buttonText = data.buttonText?.trim() || undefined;
+    banner.buttonText =
+      data.buttonText.trim() || undefined;
   }
 
+  /*
+   * Final CTA state
+   */
   banner.linkType = finalLinkType;
 
-  banner.product = finalProduct ? new Types.ObjectId(finalProduct) : undefined;
+  banner.product = finalProduct
+    ? new Types.ObjectId(finalProduct)
+    : undefined;
 
-  banner.category = finalCategory ? new Types.ObjectId(finalCategory) : undefined;
+  banner.category = finalCategory
+    ? new Types.ObjectId(finalCategory)
+    : undefined;
 
-  banner.brand = finalBrand ? new Types.ObjectId(finalBrand) : undefined;
+  banner.brand = finalBrand
+    ? new Types.ObjectId(finalBrand)
+    : undefined;
 
-  banner.customUrl = finalCustomUrl?.trim() || undefined;
+  banner.customUrl =
+    finalCustomUrl?.trim() || undefined;
 
+  /*
+   * Final placement
+   */
   banner.placement = finalPlacement;
 
+  /*
+   * Display
+   */
   if (data.sortOrder !== undefined) {
     banner.sortOrder = data.sortOrder;
   }
@@ -672,46 +1021,89 @@ export const updateBanner = async (bannerId: string, data: UpdateBannerInput) =>
     banner.isActive = data.isActive;
   }
 
+  /*
+   * Schedule
+   */
   banner.startAt = startAt;
+
   banner.endAt = endAt;
+
+  /*
+   * ----------------------------------------------------------
+   * SAVE FIRST
+   * ----------------------------------------------------------
+   */
 
   await banner.save();
 
-  /**
-   * Delete old desktop media only when it was actually replaced.
+  /*
+   * ----------------------------------------------------------
+   * DELETE OLD DESKTOP MEDIA
+   * ----------------------------------------------------------
    */
+
   if (
     data.desktopImage &&
     oldDesktopMediaId &&
-    oldDesktopMediaId.toString() !== banner.desktopImage.mediaId.toString()
+    oldDesktopMediaId.toString() !==
+      banner.desktopImage.mediaId.toString()
   ) {
     try {
-      await deleteMedia(oldDesktopMediaId.toString());
+      await deleteMedia(
+        oldDesktopMediaId.toString(),
+      );
     } catch (error) {
-      console.error('Failed to delete old Banner desktop media:', {
-        mediaId: oldDesktopMediaId.toString(),
-        error,
-      });
+      console.error(
+        'Failed to delete old Banner desktop media:',
+        {
+          mediaId:
+            oldDesktopMediaId.toString(),
+          error,
+        },
+      );
     }
   }
 
-  /**
-   * Delete old mobile media only when it was replaced/removed.
+  /*
+   * ----------------------------------------------------------
+   * DELETE OLD MOBILE MEDIA
+   * ----------------------------------------------------------
    */
-  if (data.mobileImage !== undefined && oldMobileMediaId) {
-    const newMobileMediaId = banner.mobileImage?.mediaId?.toString();
 
-    if (!newMobileMediaId || newMobileMediaId !== oldMobileMediaId.toString()) {
+  if (
+    data.mobileImage !== undefined &&
+    oldMobileMediaId
+  ) {
+    const newMobileMediaId =
+      banner.mobileImage?.mediaId?.toString();
+
+    if (
+      !newMobileMediaId ||
+      newMobileMediaId !==
+        oldMobileMediaId.toString()
+    ) {
       try {
-        await deleteMedia(oldMobileMediaId.toString());
+        await deleteMedia(
+          oldMobileMediaId.toString(),
+        );
       } catch (error) {
-        console.error('Failed to delete old Banner mobile media:', {
-          mediaId: oldMobileMediaId.toString(),
-          error,
-        });
+        console.error(
+          'Failed to delete old Banner mobile media:',
+          {
+            mediaId:
+              oldMobileMediaId.toString(),
+            error,
+          },
+        );
       }
     }
   }
+
+  /*
+   * ----------------------------------------------------------
+   * RETURN UPDATED BANNER
+   * ----------------------------------------------------------
+   */
 
   return Banner.findById(banner._id)
     .populate('product', 'name slug')
@@ -720,10 +1112,15 @@ export const updateBanner = async (bannerId: string, data: UpdateBannerInput) =>
     .lean();
 };
 
-/**
- * Deactivate Banner
+/*
+ * ============================================================
+ * DEACTIVATE BANNER
+ * ============================================================
  */
-export const deactivateBanner = async (bannerId: string) => {
+
+export const deactivateBanner = async (
+  bannerId: string,
+) => {
   if (!isValidObjectId(bannerId)) {
     throw new Error('INVALID_BANNER_ID');
   }
@@ -745,10 +1142,15 @@ export const deactivateBanner = async (bannerId: string) => {
   return banner;
 };
 
-/**
- * Activate Banner
+/*
+ * ============================================================
+ * ACTIVATE BANNER
+ * ============================================================
  */
-export const activateBanner = async (bannerId: string) => {
+
+export const activateBanner = async (
+  bannerId: string,
+) => {
   if (!isValidObjectId(bannerId)) {
     throw new Error('INVALID_BANNER_ID');
   }
@@ -763,15 +1165,17 @@ export const activateBanner = async (bannerId: string) => {
     throw new Error('BANNER_ALREADY_ACTIVE');
   }
 
-  /**
-   * Validate the current banner configuration before
-   * allowing it to become active.
+  /*
+   * Validate current placement configuration.
    */
   await validateBannerPlacement({
     placement: banner.placement,
     category: banner.category?.toString(),
   });
 
+  /*
+   * Validate current CTA configuration.
+   */
   await validateBannerTarget({
     linkType: banner.linkType,
     product: banner.product?.toString(),
@@ -780,6 +1184,9 @@ export const activateBanner = async (bannerId: string) => {
     customUrl: banner.customUrl,
   });
 
+  /*
+   * Validate current schedule.
+   */
   validateBannerSchedule({
     startAt: banner.startAt,
     endAt: banner.endAt,
@@ -792,13 +1199,23 @@ export const activateBanner = async (bannerId: string) => {
   return banner;
 };
 
-/**
- * Delete Banner
+/*
+ * ============================================================
+ * DELETE BANNER
+ * ============================================================
  *
- * Banner itself owns its desktop/mobile Media references.
- * Therefore Banner must be deleted first, then Media.
+ * Banner owns its desktop/mobile media references.
+ *
+ * Therefore:
+ *
+ * 1. Delete Banner document first.
+ * 2. Delete its Media references afterwards.
+ * ============================================================
  */
-export const deleteBanner = async (bannerId: string) => {
+
+export const deleteBanner = async (
+  bannerId: string,
+) => {
   if (!isValidObjectId(bannerId)) {
     throw new Error('INVALID_BANNER_ID');
   }
@@ -809,41 +1226,61 @@ export const deleteBanner = async (bannerId: string) => {
     throw new Error('BANNER_NOT_FOUND');
   }
 
-  const desktopMediaId = banner.desktopImage?.mediaId?.toString();
+  const desktopMediaId =
+    banner.desktopImage?.mediaId?.toString();
 
-  const mobileMediaId = banner.mobileImage?.mediaId?.toString();
+  const mobileMediaId =
+    banner.mobileImage?.mediaId?.toString();
 
+  /*
+   * Delete Banner first.
+   */
   await Banner.deleteOne({
     _id: banner._id,
   });
 
-  /**
-   * Desktop media
+  /*
+   * ----------------------------------------------------------
+   * DELETE DESKTOP MEDIA
+   * ----------------------------------------------------------
    */
+
   if (desktopMediaId) {
     try {
       await deleteMedia(desktopMediaId);
     } catch (error) {
-      console.error('Failed to delete Banner desktop media:', {
-        bannerId,
-        mediaId: desktopMediaId,
-        error,
-      });
+      console.error(
+        'Failed to delete Banner desktop media:',
+        {
+          bannerId,
+          mediaId: desktopMediaId,
+          error,
+        },
+      );
     }
   }
 
-  /**
-   * Mobile media
+  /*
+   * ----------------------------------------------------------
+   * DELETE MOBILE MEDIA
+   * ----------------------------------------------------------
    */
-  if (mobileMediaId && mobileMediaId !== desktopMediaId) {
+
+  if (
+    mobileMediaId &&
+    mobileMediaId !== desktopMediaId
+  ) {
     try {
       await deleteMedia(mobileMediaId);
     } catch (error) {
-      console.error('Failed to delete Banner mobile media:', {
-        bannerId,
-        mediaId: mobileMediaId,
-        error,
-      });
+      console.error(
+        'Failed to delete Banner mobile media:',
+        {
+          bannerId,
+          mediaId: mobileMediaId,
+          error,
+        },
+      );
     }
   }
 

@@ -14,10 +14,6 @@ import {
 
 import { adminAuthMiddleware } from '../middlewares/admin-auth.middleware';
 
-import { validate } from '../middlewares/validate.middleware';
-
-import { createBannerValidator, updateBannerValidator } from '../validators/banner.validators';
-
 const router = Router();
 
 /* =========================================================
@@ -32,25 +28,53 @@ router.get('/', getBannersController);
    ========================================================= */
 
 // GET /banners/admin
-router.get('/admin', adminAuthMiddleware, getAdminBannersController);
+router.get(
+  '/admin',
+  adminAuthMiddleware,
+  getAdminBannersController,
+);
 
 // GET /banners/admin/:id
-router.get('/admin/:id', adminAuthMiddleware, getAdminBannerByIdController);
+router.get(
+  '/admin/:id',
+  adminAuthMiddleware,
+  getAdminBannerByIdController,
+);
 
 // POST /banners
-router.post('/', adminAuthMiddleware, validate(createBannerValidator), createBannerController);
+router.post(
+  '/',
+  adminAuthMiddleware,
+  createBannerController,
+);
 
 // PATCH /banners/:id
-router.patch('/:id', adminAuthMiddleware, validate(updateBannerValidator), updateBannerController);
+router.patch(
+  '/:id',
+  adminAuthMiddleware,
+  updateBannerController,
+);
 
 // PATCH /banners/:id/deactivate
-router.patch('/:id/deactivate', adminAuthMiddleware, deactivateBannerController);
+router.patch(
+  '/:id/deactivate',
+  adminAuthMiddleware,
+  deactivateBannerController,
+);
 
 // PATCH /banners/:id/activate
-router.patch('/:id/activate', adminAuthMiddleware, activateBannerController);
+router.patch(
+  '/:id/activate',
+  adminAuthMiddleware,
+  activateBannerController,
+);
 
 // DELETE /banners/:id
-router.delete('/:id', adminAuthMiddleware, deleteBannerController);
+router.delete(
+  '/:id',
+  adminAuthMiddleware,
+  deleteBannerController,
+);
 
 /* =========================================================
    PUBLIC - SINGLE BANNER

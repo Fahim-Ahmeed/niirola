@@ -10,11 +10,11 @@ export default function ShopPageContent() {
       ===================================================== */}
 
       <header>
-        <p className="text-xs font-medium uppercase tracking-[0.2em] text-[#2F6B4F]">
+        <p className="text-xs font-medium uppercase tracking-[0.2em] text-[var(--color-primary)]">
           Niirola Beauty
         </p>
 
-        <h1 className="mt-2 text-2xl font-semibold text-[#1F2923] sm:text-3xl">Shop</h1>
+        <h1 className="mt-2 text-2xl font-semibold text-[var(--color-text)] sm:text-3xl">Shop</h1>
 
         <p className="mt-2 max-w-2xl text-sm leading-6 text-[#7A8A80]">
           Discover skincare and beauty essentials curated for your everyday routine.

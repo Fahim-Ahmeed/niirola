@@ -38,13 +38,13 @@ export default function MiniCart() {
           border
           border-[#E8F1EC]
           bg-white
-          text-[#1F5C45]
+          text-[var(--color-primary)]
           shadow-lg
           transition-all
           duration-200
           hover:-translate-y-0.5
           hover:bg-[#E8F1EC]
-          hover:text-[#164536]
+          hover:text-[var(--color-secondary)]
           hover:shadow-xl
         "
       >
@@ -73,7 +73,7 @@ export default function MiniCart() {
             shadow-sm
           "
           style={{
-            backgroundColor: "#1F5C45",
+            backgroundColor: "var(--color-primary)",
           }}
         >
           {itemCount}

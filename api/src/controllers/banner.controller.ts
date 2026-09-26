@@ -12,9 +12,22 @@ import {
   deleteBanner,
 } from '../services/banner.service';
 
-import { createBannerValidator, updateBannerValidator } from '../validators/banner.validators';
+import {
+  createBannerValidator,
+  updateBannerValidator,
+  bannerQueryValidator,
+} from '../validators/banner.validators';
 
-import { BANNER_PLACEMENTS, type BannerPlacement } from '../models/banner.model';
+import {
+  BANNER_PLACEMENTS,
+  type BannerPlacement,
+} from '../models/banner.model';
+
+/**
+ * ============================================================
+ * COMMON HELPERS
+ * ============================================================
+ */
 
 /**
  * Safely get banner ID from route params.
@@ -32,14 +45,20 @@ const getParamId = (req: Request): string => {
 /**
  * Safely get banner placement from query params.
  */
-const getPlacementParam = (req: Request): BannerPlacement | undefined => {
+const getPlacementParam = (
+  req: Request,
+): BannerPlacement | undefined => {
   const { placement } = req.query;
 
   if (typeof placement !== 'string') {
     return undefined;
   }
 
-  if (!BANNER_PLACEMENTS.includes(placement as BannerPlacement)) {
+  if (
+    !BANNER_PLACEMENTS.includes(
+      placement as BannerPlacement,
+    )
+  ) {
     throw new Error('INVALID_BANNER_PLACEMENT');
   }
 
@@ -67,16 +86,25 @@ const isZodError = (
     error !== null &&
     'name' in error &&
     error.name === 'ZodError' &&
-    'issues' in error
+    'issues' in error &&
+    error.name === 'ZodError'
   );
 };
 
 /**
- * Create banner
+ * ============================================================
+ * CREATE BANNER
+ * ============================================================
  */
-export const createBannerController = async (req: Request, res: Response): Promise<void> => {
+
+export const createBannerController = async (
+  req: Request,
+  res: Response,
+): Promise<void> => {
   try {
-    const data = createBannerValidator.parse(req.body);
+    const data = createBannerValidator.parse(
+      req.body,
+    );
 
     const banner = await createBanner(data);
 
@@ -86,6 +114,9 @@ export const createBannerController = async (req: Request, res: Response): Promi
       data: banner,
     });
   } catch (error: unknown) {
+    /*
+     * Zod validation
+     */
     if (isZodError(error)) {
       res.status(400).json({
         success: false,
@@ -97,30 +128,98 @@ export const createBannerController = async (req: Request, res: Response): Promi
 
     const message = getErrorMessage(error);
 
-    if (message === 'MEDIA_NOT_FOUND') {
-      res.status(404).json({
-        success: false,
-        message: 'Banner media not found',
-      });
-      return;
-    }
-
-    if (message === 'INVALID_MEDIA_FOLDER') {
+    /*
+     * Media validation
+     */
+    if (message === 'INVALID_MEDIA_ID') {
       res.status(400).json({
         success: false,
-        message: 'Invalid banner media folder',
+        message: 'Invalid media ID',
       });
       return;
     }
 
-    if (message === 'INVALID_MEDIA_TYPE') {
+    if (message === 'INVALID_BANNER_MEDIA') {
       res.status(400).json({
         success: false,
-        message: 'Banner media must be an image',
+        message:
+          'Media must belong to the banners folder and be an image',
       });
       return;
     }
 
+    /*
+     * Placement validation
+     */
+    if (message === 'INVALID_BANNER_PLACEMENT') {
+      res.status(400).json({
+        success: false,
+        message: 'Invalid banner placement',
+      });
+      return;
+    }
+
+    if (
+      message === 'BANNER_PLACEMENT_CATEGORY_REQUIRED'
+    ) {
+      res.status(400).json({
+        success: false,
+        message:
+          'Category is required for category placement',
+      });
+      return;
+    }
+
+    /*
+     * CTA validation
+     */
+    if (message === 'INVALID_BANNER_LINK_TYPE') {
+      res.status(400).json({
+        success: false,
+        message: 'Invalid banner link type',
+      });
+      return;
+    }
+
+    if (message === 'BANNER_PRODUCT_REQUIRED') {
+      res.status(400).json({
+        success: false,
+        message:
+          'Product is required for product link',
+      });
+      return;
+    }
+
+    if (message === 'BANNER_CATEGORY_REQUIRED') {
+      res.status(400).json({
+        success: false,
+        message:
+          'Category is required for category link',
+      });
+      return;
+    }
+
+    if (message === 'BANNER_BRAND_REQUIRED') {
+      res.status(400).json({
+        success: false,
+        message:
+          'Brand is required for brand link',
+      });
+      return;
+    }
+
+    if (message === 'BANNER_CUSTOM_URL_REQUIRED') {
+      res.status(400).json({
+        success: false,
+        message:
+          'Custom URL is required for custom link',
+      });
+      return;
+    }
+
+    /*
+     * Reference validation
+     */
     if (message === 'PRODUCT_NOT_FOUND') {
       res.status(404).json({
         success: false,
@@ -145,26 +244,25 @@ export const createBannerController = async (req: Request, res: Response): Promi
       return;
     }
 
-    if (message === 'INVALID_PRODUCT_ID') {
+    /*
+     * Schedule validation
+     */
+    if (message === 'INVALID_DATE') {
       res.status(400).json({
         success: false,
-        message: 'Invalid product ID',
+        message: 'Invalid date',
       });
       return;
     }
 
-    if (message === 'INVALID_CATEGORY_ID') {
+    if (
+      message ===
+      'BANNER_END_DATE_MUST_BE_AFTER_START_DATE'
+    ) {
       res.status(400).json({
         success: false,
-        message: 'Invalid category ID',
-      });
-      return;
-    }
-
-    if (message === 'INVALID_BRAND_ID') {
-      res.status(400).json({
-        success: false,
-        message: 'Invalid brand ID',
+        message:
+          'End date must be greater than start date',
       });
       return;
     }
@@ -177,9 +275,15 @@ export const createBannerController = async (req: Request, res: Response): Promi
 };
 
 /**
- * Get active banners
+ * ============================================================
+ * GET ACTIVE BANNERS
+ * ============================================================
  */
-export const getBannersController = async (req: Request, res: Response): Promise<void> => {
+
+export const getBannersController = async (
+  req: Request,
+  res: Response,
+): Promise<void> => {
   try {
     const placement = getPlacementParam(req);
 
@@ -192,7 +296,9 @@ export const getBannersController = async (req: Request, res: Response): Promise
   } catch (error: unknown) {
     const message = getErrorMessage(error);
 
-    if (message === 'INVALID_BANNER_PLACEMENT') {
+    if (
+      message === 'INVALID_BANNER_PLACEMENT'
+    ) {
       res.status(400).json({
         success: false,
         message: 'Invalid banner placement',
@@ -208,11 +314,19 @@ export const getBannersController = async (req: Request, res: Response): Promise
 };
 
 /**
- * Get banner by ID
+ * ============================================================
+ * GET BANNER BY ID
+ * ============================================================
  */
-export const getBannerByIdController = async (req: Request, res: Response): Promise<void> => {
+
+export const getBannerByIdController = async (
+  req: Request,
+  res: Response,
+): Promise<void> => {
   try {
-    const banner = await getBannerById(getParamId(req));
+    const banner = await getBannerById(
+      getParamId(req),
+    );
 
     res.status(200).json({
       success: true,
@@ -245,74 +359,31 @@ export const getBannerByIdController = async (req: Request, res: Response): Prom
 };
 
 /**
- * Get admin banners
+ * ============================================================
+ * GET ADMIN BANNERS
+ * ============================================================
  */
-export const getAdminBannersController = async (req: Request, res: Response): Promise<void> => {
+
+export const getAdminBannersController = async (
+  req: Request,
+  res: Response,
+): Promise<void> => {
   try {
-    const banners = await getAdminBanners(req.query);
+    /*
+     * Parse and normalize query parameters through Zod.
+     *
+     * This prevents ParsedQs from being passed directly
+     * into the service.
+     */
+    const query = bannerQueryValidator.parse(
+      req.query,
+    );
+
+    const banners = await getAdminBanners(query);
 
     res.status(200).json({
       success: true,
       data: banners,
-    });
-  } catch {
-    res.status(500).json({
-      success: false,
-      message: 'Failed to fetch admin banners',
-    });
-  }
-};
-
-/**
- * Get admin banner by ID
- */
-export const getAdminBannerByIdController = async (req: Request, res: Response): Promise<void> => {
-  try {
-    const banner = await getAdminBannerById(getParamId(req));
-
-    res.status(200).json({
-      success: true,
-      data: banner,
-    });
-  } catch (error: unknown) {
-    const message = getErrorMessage(error);
-
-    if (message === 'INVALID_BANNER_ID') {
-      res.status(400).json({
-        success: false,
-        message: 'Invalid banner ID',
-      });
-      return;
-    }
-
-    if (message === 'BANNER_NOT_FOUND') {
-      res.status(404).json({
-        success: false,
-        message: 'Banner not found',
-      });
-      return;
-    }
-
-    res.status(500).json({
-      success: false,
-      message: 'Failed to fetch banner',
-    });
-  }
-};
-
-/**
- * Update banner
- */
-export const updateBannerController = async (req: Request, res: Response): Promise<void> => {
-  try {
-    const data = updateBannerValidator.parse(req.body);
-
-    const banner = await updateBanner(getParamId(req), data);
-
-    res.status(200).json({
-      success: true,
-      message: 'Banner updated successfully',
-      data: banner,
     });
   } catch (error: unknown) {
     if (isZodError(error)) {
@@ -326,6 +397,45 @@ export const updateBannerController = async (req: Request, res: Response): Promi
 
     const message = getErrorMessage(error);
 
+    if (
+      message === 'INVALID_BANNER_PLACEMENT'
+    ) {
+      res.status(400).json({
+        success: false,
+        message: 'Invalid banner placement',
+      });
+      return;
+    }
+
+    res.status(500).json({
+      success: false,
+      message: 'Failed to fetch admin banners',
+    });
+  }
+};
+
+/**
+ * ============================================================
+ * GET ADMIN BANNER BY ID
+ * ============================================================
+ */
+
+export const getAdminBannerByIdController = async (
+  req: Request,
+  res: Response,
+): Promise<void> => {
+  try {
+    const banner = await getAdminBannerById(
+      getParamId(req),
+    );
+
+    res.status(200).json({
+      success: true,
+      data: banner,
+    });
+  } catch (error: unknown) {
+    const message = getErrorMessage(error);
+
     if (message === 'INVALID_BANNER_ID') {
       res.status(400).json({
         success: false,
@@ -342,30 +452,165 @@ export const updateBannerController = async (req: Request, res: Response): Promi
       return;
     }
 
-    if (message === 'MEDIA_NOT_FOUND') {
+    res.status(500).json({
+      success: false,
+      message: 'Failed to fetch banner',
+    });
+  }
+};
+
+/**
+ * ============================================================
+ * UPDATE BANNER
+ * ============================================================
+ */
+
+export const updateBannerController = async (
+  req: Request,
+  res: Response,
+): Promise<void> => {
+  try {
+    const data = updateBannerValidator.parse(
+      req.body,
+    );
+
+    const banner = await updateBanner(
+      getParamId(req),
+      data,
+    );
+
+    res.status(200).json({
+      success: true,
+      message: 'Banner updated successfully',
+      data: banner,
+    });
+  } catch (error: unknown) {
+    /*
+     * Zod validation
+     */
+    if (isZodError(error)) {
+      res.status(400).json({
+        success: false,
+        message: 'Validation failed',
+        errors: error.issues,
+      });
+      return;
+    }
+
+    const message = getErrorMessage(error);
+
+    /*
+     * Banner ID
+     */
+    if (message === 'INVALID_BANNER_ID') {
+      res.status(400).json({
+        success: false,
+        message: 'Invalid banner ID',
+      });
+      return;
+    }
+
+    if (message === 'BANNER_NOT_FOUND') {
       res.status(404).json({
         success: false,
-        message: 'Banner media not found',
+        message: 'Banner not found',
       });
       return;
     }
 
-    if (message === 'INVALID_MEDIA_FOLDER') {
+    /*
+     * Media
+     */
+    if (message === 'INVALID_MEDIA_ID') {
       res.status(400).json({
         success: false,
-        message: 'Invalid banner media folder',
+        message: 'Invalid media ID',
       });
       return;
     }
 
-    if (message === 'INVALID_MEDIA_TYPE') {
+    if (message === 'INVALID_BANNER_MEDIA') {
       res.status(400).json({
         success: false,
-        message: 'Banner media must be an image',
+        message:
+          'Media must belong to the banners folder and be an image',
       });
       return;
     }
 
+    /*
+     * Placement
+     */
+    if (message === 'INVALID_BANNER_PLACEMENT') {
+      res.status(400).json({
+        success: false,
+        message: 'Invalid banner placement',
+      });
+      return;
+    }
+
+    if (
+      message ===
+      'BANNER_PLACEMENT_CATEGORY_REQUIRED'
+    ) {
+      res.status(400).json({
+        success: false,
+        message:
+          'Category is required for category placement',
+      });
+      return;
+    }
+
+    /*
+     * CTA
+     */
+    if (message === 'INVALID_BANNER_LINK_TYPE') {
+      res.status(400).json({
+        success: false,
+        message: 'Invalid banner link type',
+      });
+      return;
+    }
+
+    if (message === 'BANNER_PRODUCT_REQUIRED') {
+      res.status(400).json({
+        success: false,
+        message:
+          'Product is required for product link',
+      });
+      return;
+    }
+
+    if (message === 'BANNER_CATEGORY_REQUIRED') {
+      res.status(400).json({
+        success: false,
+        message:
+          'Category is required for category link',
+      });
+      return;
+    }
+
+    if (message === 'BANNER_BRAND_REQUIRED') {
+      res.status(400).json({
+        success: false,
+        message:
+          'Brand is required for brand link',
+      });
+      return;
+    }
+
+    if (message === 'BANNER_CUSTOM_URL_REQUIRED') {
+      res.status(400).json({
+        success: false,
+        message:
+          'Custom URL is required for custom link',
+      });
+      return;
+    }
+
+    /*
+     * References
+     */
     if (message === 'PRODUCT_NOT_FOUND') {
       res.status(404).json({
         success: false,
@@ -390,26 +635,25 @@ export const updateBannerController = async (req: Request, res: Response): Promi
       return;
     }
 
-    if (message === 'INVALID_PRODUCT_ID') {
+    /*
+     * Schedule
+     */
+    if (message === 'INVALID_DATE') {
       res.status(400).json({
         success: false,
-        message: 'Invalid product ID',
+        message: 'Invalid date',
       });
       return;
     }
 
-    if (message === 'INVALID_CATEGORY_ID') {
+    if (
+      message ===
+      'BANNER_END_DATE_MUST_BE_AFTER_START_DATE'
+    ) {
       res.status(400).json({
         success: false,
-        message: 'Invalid category ID',
-      });
-      return;
-    }
-
-    if (message === 'INVALID_BRAND_ID') {
-      res.status(400).json({
-        success: false,
-        message: 'Invalid brand ID',
+        message:
+          'End date must be greater than start date',
       });
       return;
     }
@@ -422,11 +666,19 @@ export const updateBannerController = async (req: Request, res: Response): Promi
 };
 
 /**
- * Deactivate banner
+ * ============================================================
+ * DEACTIVATE BANNER
+ * ============================================================
  */
-export const deactivateBannerController = async (req: Request, res: Response): Promise<void> => {
+
+export const deactivateBannerController = async (
+  req: Request,
+  res: Response,
+): Promise<void> => {
   try {
-    const banner = await deactivateBanner(getParamId(req));
+    const banner = await deactivateBanner(
+      getParamId(req),
+    );
 
     res.status(200).json({
       success: true,
@@ -452,6 +704,14 @@ export const deactivateBannerController = async (req: Request, res: Response): P
       return;
     }
 
+    if (message === 'BANNER_ALREADY_INACTIVE') {
+      res.status(400).json({
+        success: false,
+        message: 'Banner is already inactive',
+      });
+      return;
+    }
+
     res.status(500).json({
       success: false,
       message: 'Failed to deactivate banner',
@@ -460,11 +720,19 @@ export const deactivateBannerController = async (req: Request, res: Response): P
 };
 
 /**
- * Activate banner
+ * ============================================================
+ * ACTIVATE BANNER
+ * ============================================================
  */
-export const activateBannerController = async (req: Request, res: Response): Promise<void> => {
+
+export const activateBannerController = async (
+  req: Request,
+  res: Response,
+): Promise<void> => {
   try {
-    const banner = await activateBanner(getParamId(req));
+    const banner = await activateBanner(
+      getParamId(req),
+    );
 
     res.status(200).json({
       success: true,
@@ -490,6 +758,122 @@ export const activateBannerController = async (req: Request, res: Response): Pro
       return;
     }
 
+    if (message === 'BANNER_ALREADY_ACTIVE') {
+      res.status(400).json({
+        success: false,
+        message: 'Banner is already active',
+      });
+      return;
+    }
+
+    if (message === 'INVALID_BANNER_PLACEMENT') {
+      res.status(400).json({
+        success: false,
+        message: 'Invalid banner placement',
+      });
+      return;
+    }
+
+    if (
+      message ===
+      'BANNER_PLACEMENT_CATEGORY_REQUIRED'
+    ) {
+      res.status(400).json({
+        success: false,
+        message:
+          'Category is required for category placement',
+      });
+      return;
+    }
+
+    if (message === 'INVALID_BANNER_LINK_TYPE') {
+      res.status(400).json({
+        success: false,
+        message: 'Invalid banner link type',
+      });
+      return;
+    }
+
+    if (message === 'BANNER_PRODUCT_REQUIRED') {
+      res.status(400).json({
+        success: false,
+        message:
+          'Product is required for product link',
+      });
+      return;
+    }
+
+    if (message === 'BANNER_CATEGORY_REQUIRED') {
+      res.status(400).json({
+        success: false,
+        message:
+          'Category is required for category link',
+      });
+      return;
+    }
+
+    if (message === 'BANNER_BRAND_REQUIRED') {
+      res.status(400).json({
+        success: false,
+        message:
+          'Brand is required for brand link',
+      });
+      return;
+    }
+
+    if (message === 'BANNER_CUSTOM_URL_REQUIRED') {
+      res.status(400).json({
+        success: false,
+        message:
+          'Custom URL is required for custom link',
+      });
+      return;
+    }
+
+    if (message === 'PRODUCT_NOT_FOUND') {
+      res.status(404).json({
+        success: false,
+        message: 'Product not found',
+      });
+      return;
+    }
+
+    if (message === 'CATEGORY_NOT_FOUND') {
+      res.status(404).json({
+        success: false,
+        message: 'Category not found',
+      });
+      return;
+    }
+
+    if (message === 'BRAND_NOT_FOUND') {
+      res.status(404).json({
+        success: false,
+        message: 'Brand not found',
+      });
+      return;
+    }
+
+    if (message === 'INVALID_DATE') {
+      res.status(400).json({
+        success: false,
+        message: 'Invalid date',
+      });
+      return;
+    }
+
+    if (
+      message ===
+      'BANNER_END_DATE_MUST_BE_AFTER_START_DATE'
+    ) {
+      res.status(400).json({
+        success: false,
+        message:
+          'End date must be greater than start date',
+      });
+      return;
+    }
+
     res.status(500).json({
       success: false,
       message: 'Failed to activate banner',
@@ -498,9 +882,15 @@ export const activateBannerController = async (req: Request, res: Response): Pro
 };
 
 /**
- * Delete banner
+ * ============================================================
+ * DELETE BANNER
+ * ============================================================
  */
-export const deleteBannerController = async (req: Request, res: Response): Promise<void> => {
+
+export const deleteBannerController = async (
+  req: Request,
+  res: Response,
+): Promise<void> => {
   try {
     await deleteBanner(getParamId(req));
 
@@ -530,7 +920,8 @@ export const deleteBannerController = async (req: Request, res: Response): Promi
     if (message === 'MEDIA_DELETE_FAILED') {
       res.status(500).json({
         success: false,
-        message: 'Banner deleted, but associated media cleanup failed',
+        message:
+          'Banner deleted, but associated media cleanup failed',
       });
       return;
     }

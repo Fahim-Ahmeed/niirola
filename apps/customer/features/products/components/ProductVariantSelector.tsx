@@ -31,7 +31,9 @@ export default function ProductVariantSelector({
       {attributeGroups.map(([attributeName, values]) => (
         <div key={attributeName}>
           <div className="mb-2 flex items-center gap-2">
-            <span className="text-sm font-medium capitalize text-[#1F2923]">{attributeName}</span>
+            <span className="text-sm font-medium capitalize text-[var(--color-text)]">
+              {attributeName}
+            </span>
 
             {selectedVariant?.attributes?.[attributeName] && (
               <span className="text-sm text-[#6F8075]">
@@ -86,12 +88,12 @@ export default function ProductVariantSelector({
                     duration-200
                     focus:outline-none
                     focus:ring-2
-                    focus:ring-[#2F6B4F]/30
+                    focus:ring-[var(--color-primary)]/30
                     focus:ring-offset-1
                     ${
                       isSelected
-                        ? "border-[#2F6B4F] bg-[#2F6B4F] text-white"
-                        : "border-[#D8DED9] bg-white text-[#4A5B50] hover:border-[#2F6B4F] hover:bg-[#F7F8F5]"
+                        ? "border-[var(--color-primary)] bg-[var(--color-primary)] text-white"
+                        : "border-[#D8DED9] bg-white text-[#4A5B50] hover:border-[var(--color-primary)] hover:bg-[#F7F8F5]"
                     }
                     ${
                       isDisabled

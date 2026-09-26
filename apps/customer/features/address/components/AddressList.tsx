@@ -101,11 +101,13 @@ export default function AddressList({
     return (
       <section className="rounded-2xl border border-[#E8ECE8] bg-white p-5 sm:p-6">
         <div className="text-center">
-          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-[#E8F1EC] text-[#2F6B4F]">
+          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-[#E8F1EC] text-[var(--color-primary)]">
             <MapPin size={25} strokeWidth={1.7} />
           </div>
 
-          <h2 className="mt-4 text-lg font-semibold text-[#1F2923]">No delivery address</h2>
+          <h2 className="mt-4 text-lg font-semibold text-[var(--color-text)]">
+            No delivery address
+          </h2>
 
           <p className="mx-auto mt-1 max-w-sm text-sm leading-5 text-[#7A8A80]">
             Add an address to continue with your order.
@@ -123,7 +125,7 @@ export default function AddressList({
                 justify-center
                 gap-2
                 rounded-xl
-                bg-[#2F6B4F]
+                bg-[var(--color-button)]
                 px-5
                 py-3
                 text-sm
@@ -154,7 +156,7 @@ export default function AddressList({
 
       <div className="flex items-center justify-between gap-4">
         <div>
-          <h2 className="text-lg font-semibold text-[#1F2923]">Delivery Address</h2>
+          <h2 className="text-lg font-semibold text-[var(--color-text)]">Delivery Address</h2>
 
           <p className="mt-1 text-sm text-[#7A8A80]">Select where you want your order delivered.</p>
         </div>
@@ -170,12 +172,12 @@ export default function AddressList({
               gap-1.5
               rounded-xl
               border
-              border-[#2F6B4F]
+              border-[var(--color-primary)]
               px-3.5
               py-2.5
               text-sm
               font-medium
-              text-[#2F6B4F]
+              text-[var(--color-primary)]
               transition-colors
               hover:bg-[#E8F1EC]
             "
@@ -208,7 +210,7 @@ export default function AddressList({
                 transition-all
                 ${
                   isSelected
-                    ? "border-[#2F6B4F] bg-[#F8FBF9] shadow-[0_2px_8px_rgba(31,92,69,0.08)]"
+                    ? "border-[var(--color-primary)] bg-[#F8FBF9] shadow-[0_2px_8px_rgba(31,92,69,0.08)]"
                     : "border-[#E8ECE8] bg-white hover:border-[#C7D4CB]"
                 }
               `}
@@ -234,7 +236,7 @@ export default function AddressList({
                       justify-center
                       rounded-full
                       border
-                      ${isSelected ? "border-[#2F6B4F] bg-[#2F6B4F]" : "border-[#B7C3BA] bg-white"}
+                      ${isSelected ? "border-[var(--color-primary)] bg-[var(--color-button)]" : "border-[#B7C3BA] bg-white"}
                     `}
                   >
                     {isSelected && <Check size={13} strokeWidth={2.5} className="text-white" />}
@@ -246,11 +248,11 @@ export default function AddressList({
                     {/* NAME + BADGES */}
 
                     <div className="flex flex-wrap items-center gap-2">
-                      <h3 className="text-sm font-semibold text-[#1F2923]">
+                      <h3 className="text-sm font-semibold text-[var(--color-text)]">
                         {address.firstName} {address.lastName}
                       </h3>
 
-                      <span className="rounded-md bg-[#E8F1EC] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-[#2F6B4F]">
+                      <span className="rounded-md bg-[#E8F1EC] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-[var(--color-primary)]">
                         {address.label}
                       </span>
 
@@ -317,7 +319,7 @@ export default function AddressList({
                       font-medium
                       text-[#6F8075]
                       transition-colors
-                      hover:text-[#2F6B4F]
+                      hover:text-[var(--color-primary)]
                     "
                   >
                     <Pencil size={14} strokeWidth={1.8} />
@@ -339,7 +341,7 @@ export default function AddressList({
                         font-medium
                         text-[#6F8075]
                         transition-colors
-                        hover:text-[#2F6B4F]
+                        hover:text-[var(--color-primary)]
                         disabled:cursor-not-allowed
                         disabled:opacity-50
                       "

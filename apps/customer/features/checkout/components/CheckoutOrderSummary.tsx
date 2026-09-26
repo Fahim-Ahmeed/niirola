@@ -159,7 +159,7 @@ export default function CheckoutOrderSummary({
           HEADER
       ===================================================== */}
 
-      <h2 className="text-lg font-semibold text-[#1F2923]">Order Summary</h2>
+      <h2 className="text-lg font-semibold text-[var(--color-text)]">Order Summary</h2>
 
       {/* =====================================================
           ITEMS
@@ -253,7 +253,7 @@ export default function CheckoutOrderSummary({
                   transition-colors
                   ${
                     isSelected
-                      ? "border-[#2F6B4F] bg-[#F3F8F5]"
+                      ? "border-[var(--color-primary)] bg-[#F3F8F5]"
                       : "border-[#E8ECE8] bg-white hover:border-[#B9C9BF]"
                   }
                   ${method.disabled ? "cursor-not-allowed opacity-50" : "cursor-pointer"}
@@ -272,7 +272,7 @@ export default function CheckoutOrderSummary({
                     justify-center
                     rounded-full
                     border
-                    ${isSelected ? "border-[#2F6B4F] bg-[#2F6B4F]" : "border-[#B9C4BD]"}
+                    ${isSelected ? "border-[var(--color-primary)] bg-[var(--color-primary)]" : "border-[#B9C4BD]"}
                   `}
                 >
                   {isSelected ? <Check size={10} strokeWidth={3} className="text-white" /> : null}
@@ -329,7 +329,7 @@ export default function CheckoutOrderSummary({
               <div className="flex items-center justify-between text-sm">
                 <span className="text-[#6F8075]">Discount</span>
 
-                <span className="font-medium text-[#2F6B4F]">
+                <span className="font-medium text-[var(--color-primary)]">
                   -{formatAmount(preview.discountAmount)}
                 </span>
               </div>
@@ -341,7 +341,7 @@ export default function CheckoutOrderSummary({
               <span className="text-[#6F8075]">Delivery</span>
 
               {preview.freeDelivery.eligible ? (
-                <span className="font-medium text-[#2F6B4F]">FREE</span>
+                <span className="font-medium text-[var(--color-primary)]">FREE</span>
               ) : (
                 <span className="font-medium text-[#334139]">
                   {formatAmount(preview.customerShippingCharge)}
@@ -354,7 +354,7 @@ export default function CheckoutOrderSummary({
             <div className="flex items-center justify-between border-t border-[#E8ECE8] pt-3">
               <span className="text-sm font-semibold text-[#334139]">Total</span>
 
-              <span className="text-base font-semibold text-[#2F6B4F]">
+              <span className="text-base font-semibold text-[var(--color-primary)]">
                 {formatAmount(preview.totalAmount)}
               </span>
             </div>
@@ -418,7 +418,7 @@ export default function CheckoutOrderSummary({
           justify-center
           gap-2
           rounded-xl
-          bg-[#2F6B4F]
+          bg-[var(--color-button)]
           px-5
           py-3.5
           text-sm

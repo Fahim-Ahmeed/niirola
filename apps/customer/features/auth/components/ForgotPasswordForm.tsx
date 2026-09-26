@@ -38,7 +38,7 @@ export default function ForgotPasswordForm() {
     <form onSubmit={handleSubmit} className="space-y-5">
       {/* Email */}
       <div>
-        <label htmlFor="email" className="mb-2 block text-sm font-medium text-[#1F2923]">
+        <label htmlFor="email" className="mb-2 block text-sm font-medium text-[var(--color-text)]">
           Email address
         </label>
 
@@ -61,16 +61,16 @@ export default function ForgotPasswordForm() {
             px-4
             py-3.5
             text-sm
-            text-[#1F2923]
+            text-[var(--color-text)]
             outline-none
             transition-all
             duration-200
             placeholder:text-[#9AA69F]
-            focus:border-[#2F6B4F]
+            focus:border-[var(--color-primary)]
             focus:ring-2
-            focus:ring-[#2F6B4F]/10
+            focus:ring-[var(--color-primary)]/10
             disabled:cursor-not-allowed
-            disabled:bg-[#F7F8F5]
+            disabled:bg-[var(--color-background)]
           "
         />
       </div>
@@ -108,7 +108,7 @@ export default function ForgotPasswordForm() {
             py-3
             text-sm
             leading-6
-            text-[#2F6B4F]
+            text-[var(--color-primary)]
           "
         >
           {message}
@@ -123,8 +123,8 @@ export default function ForgotPasswordForm() {
           w-full
           rounded-xl
           border
-          border-[#2F6B4F]
-          bg-[#2F6B4F]
+          border-[var(--color-primary)]
+          bg-[var(--color-button)]
           px-5
           py-3.5
           text-sm
@@ -149,7 +149,7 @@ export default function ForgotPasswordForm() {
           href="/login"
           className="
             font-semibold
-            text-[#2F6B4F]
+            text-[var(--color-primary)]
             transition-colors
             duration-200
             hover:text-[#24543E]

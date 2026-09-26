@@ -40,7 +40,7 @@ const getStatusClasses = (status: OrderStatus) => {
       return "bg-[#FFF7E8] text-[#9A6A1F]";
 
     case "confirmed":
-      return "bg-[#E8F1EC] text-[#2F6B4F]";
+      return "bg-[#E8F1EC] text-[var(--color-primary)]";
 
     case "processing":
       return "bg-[#EEF4F1] text-[#376D57]";
@@ -252,7 +252,7 @@ export default function OrdersPage() {
           ====================================================== */}
 
       <div className="mb-7">
-        <h1 className="text-2xl font-semibold text-[#1F2923] sm:text-3xl">My Orders</h1>
+        <h1 className="text-2xl font-semibold text-[var(--color-text)] sm:text-3xl">My Orders</h1>
 
         <p className="mt-1 text-sm text-[#7A8A80]">View and track your orders.</p>
       </div>
@@ -281,8 +281,8 @@ export default function OrdersPage() {
                   transition-colors
                   ${
                     isActive
-                      ? "bg-[#2F6B4F] text-white"
-                      : "border border-[#E8ECE8] bg-white text-[#6F8075] hover:bg-[#F8FBF9] hover:text-[#2F6B4F]"
+                      ? "bg-[var(--color-button)] text-white"
+                      : "border border-[#E8ECE8] bg-white text-[#6F8075] hover:bg-[#F8FBF9] hover:text-[var(--color-primary)]"
                   }
                 `}
               >
@@ -316,7 +316,9 @@ export default function OrdersPage() {
               <AlertCircle size={25} />
             </div>
 
-            <h2 className="mt-4 text-lg font-semibold text-[#1F2923]">Unable to load orders</h2>
+            <h2 className="mt-4 text-lg font-semibold text-[var(--color-text)]">
+              Unable to load orders
+            </h2>
 
             <p className="mt-1 text-sm text-[#7A8A80]">
               Something went wrong while loading your orders.
@@ -325,7 +327,7 @@ export default function OrdersPage() {
             <button
               type="button"
               onClick={() => refetch()}
-              className="mt-5 cursor-pointer rounded-xl bg-[#2F6B4F] px-5 py-3 text-sm font-medium text-white transition-colors hover:bg-[#24543E]"
+              className="mt-5 cursor-pointer rounded-xl bg-[var(--color-button)] px-5 py-3 text-sm font-medium text-white transition-colors hover:bg-[#24543E]"
             >
               Try Again
             </button>
@@ -340,11 +342,13 @@ export default function OrdersPage() {
       {!isLoading && !isError && orders.length === 0 && (
         <div className="flex min-h-[400px] items-center justify-center">
           <div className="text-center">
-            <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-[#E8F1EC] text-[#2F6B4F]">
+            <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-[#E8F1EC] text-[var(--color-primary)]">
               <ShoppingBag size={28} strokeWidth={1.8} />
             </div>
 
-            <h2 className="mt-5 text-xl font-semibold text-[#1F2923]">{emptyState.title}</h2>
+            <h2 className="mt-5 text-xl font-semibold text-[var(--color-text)]">
+              {emptyState.title}
+            </h2>
 
             <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-[#7A8A80]">
               {emptyState.description}
@@ -353,7 +357,7 @@ export default function OrdersPage() {
             {status === "all" ? (
               <Link
                 href="/shop"
-                className="mt-5 inline-flex items-center gap-2 rounded-xl bg-[#2F6B4F] px-5 py-3 text-sm font-medium text-white transition-colors hover:bg-[#24543E]"
+                className="mt-5 inline-flex items-center gap-2 rounded-xl bg-[var(--color-primary)] px-5 py-3 text-sm font-medium text-white transition-colors hover:bg-[#24543E]"
               >
                 <ShoppingBag size={17} />
                 Start Shopping
@@ -388,7 +392,7 @@ export default function OrdersPage() {
 
                 <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
                   <div className="flex items-start gap-3">
-                    <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#E8F1EC] text-[#2F6B4F]">
+                    <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#E8F1EC] text-[var(--color-primary)]">
                       <Package size={20} strokeWidth={1.8} />
                     </div>
 
@@ -434,7 +438,7 @@ export default function OrdersPage() {
                   <div>
                     <p className="text-xs text-[#8A968F]">Total</p>
 
-                    <p className="mt-1 text-sm font-semibold text-[#2F6B4F]">
+                    <p className="mt-1 text-sm font-semibold text-[var(--color-primary)]">
                       ৳{order.totalAmount.toLocaleString("en-BD")}
                     </p>
                   </div>
@@ -470,7 +474,7 @@ export default function OrdersPage() {
                 <div className="mt-5 flex justify-end">
                   <Link
                     href={`/order/${order._id}`}
-                    className="inline-flex items-center justify-center rounded-xl bg-[#2F6B4F] px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-[#24543E]"
+                    className="inline-flex items-center justify-center rounded-xl bg-[var(--color-primary)] px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-[#24543E]"
                   >
                     View Details
                   </Link>

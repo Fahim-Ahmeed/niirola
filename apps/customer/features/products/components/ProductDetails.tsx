@@ -179,7 +179,7 @@ export default function ProductDetails({ product }: ProductDetailsProps) {
             tracking-[0.18em]
             text-[#6F8075]
             transition-colors
-            hover:text-[#2F6B4F]
+            hover:text-[var(--color-primary)]
           "
             >
               {product.brand.name}
@@ -195,7 +195,7 @@ export default function ProductDetails({ product }: ProductDetailsProps) {
           text-2xl
           font-semibold
           leading-tight
-          text-[#1F2923]
+          text-[var(--color-text)]
           sm:text-3xl
         "
           >
@@ -214,7 +214,7 @@ export default function ProductDetails({ product }: ProductDetailsProps) {
               <WishlistButton
                 productId={product._id}
                 variantId={variant._id}
-                className=" flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[#E8ECE8] bg-white text-[#4A5B50] shadow-[0_2px_4px_rgba(15,23,42,0.06)] transition-all duration-200 hover:scale-105 hover:border-[#2F6B4F] hover:text-[#2F6B4F] hover:shadow-[0_6px_12px_rgba(15,23,42,0.10)] "
+                className=" flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[#E8ECE8] bg-white text-[#4A5B50] shadow-[0_2px_4px_rgba(15,23,42,0.06)] transition-all duration-200 hover:scale-105 hover:border-[var(--color-primary)] hover:text-[var(--color-primary)] hover:shadow-[0_6px_12px_rgba(15,23,42,0.10)] "
               />
             )}{" "}
           </div>
@@ -243,7 +243,7 @@ export default function ProductDetails({ product }: ProductDetailsProps) {
               className="
             text-2xl
             font-semibold
-            text-[#2F6B4F]
+            text-[var(--color-primary)]
           "
             >
               ৳{salePrice.toLocaleString("en-BD")}
@@ -265,7 +265,7 @@ export default function ProductDetails({ product }: ProductDetailsProps) {
               <span
                 className="
               rounded-md
-              bg-[#2F6B4F]
+              bg-[var(--color-primary)]
               px-2.5
               py-1
               text-xs
@@ -373,7 +373,7 @@ export default function ProductDetails({ product }: ProductDetailsProps) {
             font-['Plus_Jakarta_Sans']
             text-xl
             font-semibold
-            text-[#1F2923]
+            text-[var(--color-text)]
             sm:text-2xl
           "
             >

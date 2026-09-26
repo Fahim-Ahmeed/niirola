@@ -26,7 +26,12 @@ export default function ProductRating({ rating, reviewCount }: ProductRatingProp
                 className="absolute inset-0 overflow-hidden"
                 style={{ width: `${fillPercentage}%` }}
               >
-                <Star size={16} strokeWidth={1.8} fill="currentColor" className="text-[#D9B65D]" />
+                <Star
+                  size={16}
+                  strokeWidth={1.8}
+                  fill="currentColor"
+                  className="text-[var(--color-accent)]"
+                />
               </span>
             </span>
           );

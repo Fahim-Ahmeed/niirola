@@ -1,8 +1,17 @@
 // Niirola Theme Colors v1.0
 
 export const colors = {
+  storefront: {
+    primary: "#E86A17",
+    secondary: "#121212",
+    accent: "#F4E2D8",
+    background: "#FAFAFA",
+    text: "#222222",
+    button: "#E86A17",
+  },
+
   brand: {
-    primary: "#2F6B4F",
+    primary: "var(--color-primary)",
     secondary: "#7FAF91",
     accent: "#D9B65D",
   },
@@ -23,7 +32,7 @@ export const colors = {
 
   background: {
     primary: "#FCFCFA",
-    secondary: "#F7F8F5",
+    secondary: "var(--color-background)",
     muted: "#F1F3EF",
   },
 

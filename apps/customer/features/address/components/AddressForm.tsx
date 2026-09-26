@@ -75,7 +75,7 @@ function getInitialForm(editingAddress?: Address | null): FormState {
 
     district: editingAddress.district,
     parentLocation: editingAddress.parentLocation,
-    area: editingAddress.area ?? "",
+    area: editingAddress.parentLocationType === "UPAZILA" ? (editingAddress.area ?? "") : "",
 
     addressLine: editingAddress.addressLine,
     postalCode: editingAddress.postalCode ?? "",
@@ -85,7 +85,6 @@ function getInitialForm(editingAddress?: Address | null): FormState {
     isDefault: editingAddress.isDefault,
   };
 }
-
 /*
  * ==========================================
  * ADDRESS FORM WRAPPER
@@ -384,10 +383,10 @@ function AddressFormContent({
     bg-white
     px-3.5
     text-sm
-    text-[#1F2923]
+    text-[var(--color-text)]
     outline-none
     transition-colors
-    focus:border-[#2F6B4F]
+    focus:border-[var(--color-primary)]
     disabled:cursor-not-allowed
     disabled:bg-[#F3F6F4]
     disabled:text-[#9AA59E]
@@ -403,11 +402,11 @@ function AddressFormContent({
     bg-white
     px-3.5
     text-sm
-    text-[#1F2923]
+    text-[var(--color-text)]
     outline-none
     transition-colors
     placeholder:text-[#A0ACA4]
-    focus:border-[#2F6B4F]
+    focus:border-[var(--color-primary)]
     disabled:bg-[#F3F6F4]
   `;
 
@@ -425,7 +424,7 @@ function AddressFormContent({
 
       <div className="flex items-start justify-between gap-4">
         <div>
-          <h2 className="text-lg font-semibold text-[#1F2923]">
+          <h2 className="text-lg font-semibold text-[var(--color-text)]">
             {editingAddress ? "Edit Address" : "Add New Address"}
           </h2>
 
@@ -641,6 +640,8 @@ function AddressFormContent({
 
         {/* ADDRESS */}
 
+        {/* ADDRESS */}
+
         <div>
           <label htmlFor="addressLine" className="text-sm font-medium text-[#334139]">
             Full Address
@@ -654,35 +655,39 @@ function AddressFormContent({
             rows={3}
             placeholder={
               selectedLocationType === "THANA"
-                ? "House, road, apartment, floor, landmark, etc."
-                : "House, road, apartment, floor, etc."
+                ? "Ward / Area name, road, house or holding no., landmark"
+                : selectedLocationType === "UPAZILA"
+                  ? "Village / Para, road, house or holding no., nearby landmark"
+                  : "House, road, area, village, landmark, etc."
             }
             className="
-              mt-2
-              w-full
-              resize-none
-              rounded-xl
-              border
-              border-[#D4DCD6]
-              bg-white
-              px-3.5
-              py-3
-              text-sm
-              leading-5
-              text-[#1F2923]
-              outline-none
-              transition-colors
-              placeholder:text-[#A0ACA4]
-              focus:border-[#2F6B4F]
-              disabled:bg-[#F3F6F4]
-            "
+      mt-2
+      w-full
+      resize-none
+      rounded-xl
+      border
+      border-[#D4DCD6]
+      bg-white
+      px-3.5
+      py-3
+      text-sm
+      leading-5
+      text-[var(--color-text)]
+      outline-none
+      transition-colors
+      placeholder:text-[#A0ACA4]
+      focus:border-[var(--color-primary)]
+      disabled:bg-[#F3F6F4]
+    "
           />
 
-          {selectedLocationType === "THANA" && (
-            <p className="mt-1.5 text-xs text-[#7A8A80]">
-              Include your detailed locality, road, landmark, or other useful delivery details.
-            </p>
-          )}
+          <p className="mt-1.5 text-xs leading-5 text-[#7A8A80]">
+            {selectedLocationType === "THANA"
+              ? "Include your ward or area name, road, house or holding number, and a nearby landmark such as a market, mosque, school, or hospital."
+              : selectedLocationType === "UPAZILA"
+                ? "Include your village or para, road, house or holding number, and a nearby landmark such as a market, mosque, school, or hospital."
+                : "Include your detailed locality, road, house or holding number, and a nearby landmark."}
+          </p>
         </div>
 
         {/* POSTAL CODE */}
@@ -732,7 +737,7 @@ function AddressFormContent({
                     disabled:opacity-50
                     ${
                       isSelected
-                        ? "border-[#2F6B4F] bg-[#E8F1EC] text-[#2F6B4F]"
+                        ? "border-[var(--color-primary)] bg-[#E8F1EC] text-[var(--color-primary)]"
                         : "border-[#D4DCD6] bg-white text-[#6F8075] hover:border-[#AEBBB2] hover:bg-[#F7F9F7]"
                     }
                   `}
@@ -756,7 +761,7 @@ function AddressFormContent({
             checked={form.isDefault}
             onChange={(event) => updateField("isDefault", event.target.checked)}
             disabled={isSubmitting || isEditingDefaultAddress}
-            className="mt-0.5 h-4 w-4 cursor-pointer accent-[#2F6B4F] disabled:cursor-not-allowed"
+            className="mt-0.5 h-4 w-4 cursor-pointer accent-[var(--color-primary)] disabled:cursor-not-allowed"
           />
 
           <span>
@@ -811,7 +816,7 @@ function AddressFormContent({
             className="
               cursor-pointer
               rounded-xl
-              bg-[#2F6B4F]
+              bg-[var(--color-button)]
               px-5
               py-3
               text-sm

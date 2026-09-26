@@ -35,7 +35,7 @@ export default function ConfirmModal({
       {" "}
       {/* ========================================== ICON ========================================== */}{" "}
       <div
-        className={` flex h-12 w-12 items-center justify-center rounded-full ${isDanger ? "bg-[#F6E9E7] text-[#A65F59]" : "bg-[#E8F1EC] text-[#2F6B4F]"} `}
+        className={` flex h-12 w-12 items-center justify-center rounded-full ${isDanger ? "bg-[#F6E9E7] text-[#A65F59]" : "bg-[#E8F1EC] text-[var(--color-primary)]"} `}
       >
         {" "}
         <AlertTriangle size={22} strokeWidth={1.8} />{" "}
@@ -43,7 +43,7 @@ export default function ConfirmModal({
       {/* ========================================== CONTENT ========================================== */}{" "}
       <div>
         {" "}
-        <h3 className="text-base font-semibold text-[#1F2923]"> {title} </h3>{" "}
+        <h3 className="text-base font-semibold text-[var(--color-text)]"> {title} </h3>{" "}
         {description && (
           <p className="mt-2 text-sm leading-6 text-[#6F8075]"> {description} </p>
         )}{" "}
@@ -64,7 +64,7 @@ export default function ConfirmModal({
           type="button"
           onClick={handleConfirm}
           disabled={isConfirming}
-          className={` flex items-center justify-center gap-2 rounded-xl px-5 py-3 text-sm font-medium text-white transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${isDanger ? "bg-[#A65F59] hover:bg-[#8F4F4A]" : "bg-[#2F6B4F] hover:bg-[#24543E]"} `}
+          className={` flex items-center justify-center gap-2 rounded-xl px-5 py-3 text-sm font-medium text-white transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${isDanger ? "bg-[#A65F59] hover:bg-[#8F4F4A]" : "bg-[var(--color-button)] hover:bg-[#24543E]"} `}
         >
           {" "}
           {isConfirming && <Loader2 size={16} className="animate-spin" strokeWidth={2} />}{" "}

@@ -65,7 +65,9 @@ export default function WishlistPageContent() {
     return (
       <section className="mx-auto flex min-h-[60vh] w-full max-w-7xl items-center justify-center px-4 py-10">
         <div className="text-center">
-          <h1 className="text-xl font-semibold text-[#1F2923]">Unable to load your wishlist</h1>
+          <h1 className="text-xl font-semibold text-[var(--color-text)]">
+            Unable to load your wishlist
+          </h1>
 
           <p className="mt-2 text-sm text-[#7A8A80]">
             Something went wrong while loading your wishlist.
@@ -79,7 +81,7 @@ export default function WishlistPageContent() {
               items-center
               gap-2
               rounded-xl
-              bg-[#2F6B4F]
+              bg-[var(--color-primary)]
               px-5
               py-3
               text-sm
@@ -123,7 +125,9 @@ export default function WishlistPageContent() {
             <Heart size={32} strokeWidth={1.5} />
           </div>
 
-          <h1 className="mt-6 text-2xl font-semibold text-[#1F2923]">Your wishlist is empty</h1>
+          <h1 className="mt-6 text-2xl font-semibold text-[var(--color-text)]">
+            Your wishlist is empty
+          </h1>
 
           <p className="mt-2 text-sm leading-6 text-[#7A8A80]">
             Save your favorite products here and come back to them anytime.
@@ -137,7 +141,7 @@ export default function WishlistPageContent() {
               items-center
               gap-2
               rounded-xl
-              bg-[#2F6B4F]
+              bg-[var(--color-primary)]
               px-6
               py-3.5
               text-sm
@@ -171,7 +175,9 @@ export default function WishlistPageContent() {
         <div>
           <p className="text-xs font-medium uppercase tracking-[0.2em] text-[#9A8174]">Saved</p>
 
-          <h1 className="mt-2 text-2xl font-semibold text-[#1F2923] sm:text-3xl">Your Wishlist</h1>
+          <h1 className="mt-2 text-2xl font-semibold text-[var(--color-text)] sm:text-3xl">
+            Your Wishlist
+          </h1>
 
           <p className="mt-2 text-sm text-[#7A8A80]">
             {itemCount} {itemCount === 1 ? "item" : "items"} saved
@@ -188,7 +194,7 @@ export default function WishlistPageContent() {
             font-medium
             text-[#6F8075]
             transition-colors
-            hover:text-[#2F6B4F]
+            hover:text-[var(--color-primary)]
             sm:inline-flex
           "
         >
@@ -236,7 +242,7 @@ export default function WishlistPageContent() {
             font-medium
             text-[#6F8075]
             transition-colors
-            hover:text-[#2F6B4F]
+            hover:text-[var(--color-primary)]
             sm:hidden
           "
         >

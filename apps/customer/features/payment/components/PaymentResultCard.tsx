@@ -14,8 +14,8 @@ const statusConfig = {
     title: "Payment Successful",
     description: "Your payment has been received successfully.",
     icon: CheckCircle2,
-    iconWrapper: "bg-[#E8F1EC] text-[#1F5C45]",
-    badge: "bg-[#E8F1EC] text-[#1F5C45]",
+    iconWrapper: "bg-[#E8F1EC] text-[var(--color-primary)]",
+    badge: "bg-[#E8F1EC] text-[var(--color-primary)]",
     label: "Paid",
   },
 
@@ -51,8 +51,8 @@ const statusConfig = {
     title: "Payment Refunded",
     description: "This payment has been refunded.",
     icon: CreditCard,
-    iconWrapper: "bg-[#E8F1EC] text-[#1F5C45]",
-    badge: "bg-[#E8F1EC] text-[#1F5C45]",
+    iconWrapper: "bg-[#E8F1EC] text-[var(--color-primary)]",
+    badge: "bg-[#E8F1EC] text-[var(--color-primary)]",
     label: "Refunded",
   },
 } as const;
@@ -80,7 +80,7 @@ export default function PaymentResultCard({ payment }: PaymentResultCardProps) {
           <Icon size={30} />
         </div>
 
-        <h1 className="mt-5 text-2xl font-semibold text-[#1F2923]">{config.title}</h1>
+        <h1 className="mt-5 text-2xl font-semibold text-[var(--color-text)]">{config.title}</h1>
 
         <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-[#7A8A80]">
           {config.description}
@@ -104,7 +104,9 @@ export default function PaymentResultCard({ payment }: PaymentResultCardProps) {
           <div className="flex items-center justify-between gap-4 px-4 py-3">
             <span className="text-sm text-[#7A8A80]">Amount</span>
 
-            <span className="text-sm font-semibold text-[#1F2923]">৳{formattedAmount}</span>
+            <span className="text-sm font-semibold text-[var(--color-text)]">
+              ৳{formattedAmount}
+            </span>
           </div>
 
           {/* Payment Method */}
@@ -158,7 +160,7 @@ export default function PaymentResultCard({ payment }: PaymentResultCardProps) {
       <div className="flex flex-col gap-3 border-t border-[#E8ECE8] px-6 py-6 sm:flex-row sm:justify-center sm:px-8">
         <Link
           href="/order"
-          className="inline-flex items-center justify-center rounded-xl bg-[#1F5C45] px-5 py-3 text-sm font-medium text-white transition-colors hover:bg-[#164536]"
+          className="inline-flex items-center justify-center rounded-xl text-[var(--color-primary)] px-5 py-3 text-sm font-medium text-white transition-colors hover:bg-[var(--color-secondary)]"
         >
           View My Orders
         </Link>

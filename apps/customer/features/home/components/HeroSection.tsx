@@ -11,7 +11,7 @@ export default function HeroSection() {
           max-w-7xl
           overflow-hidden
           rounded-3xl
-          bg-[#F7F8F5]
+          bg-[var(--color-background)]
           lg:grid-cols-2
         "
       >
@@ -40,7 +40,7 @@ export default function HeroSection() {
                 font-medium
                 uppercase
                 tracking-[0.25em]
-                text-[#2F6B4F]
+                text-[var(--color-primary)]
               "
             >
               Beauty & Skincare
@@ -54,7 +54,7 @@ export default function HeroSection() {
                 text-3xl
                 font-semibold
                 leading-tight
-                text-[#1F2923]
+                text-[var(--color-text)]
                 sm:text-4xl
                 lg:text-5xl
               "
@@ -89,7 +89,7 @@ export default function HeroSection() {
                 items-center
                 justify-center
                 rounded-xl
-                bg-[#2F6B4F]
+                bg-[var(--color-primary)]
                 px-6
                 py-3
                 text-sm

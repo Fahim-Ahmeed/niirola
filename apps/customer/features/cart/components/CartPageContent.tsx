@@ -135,7 +135,9 @@ export default function CartPageContent() {
     return (
       <section className="mx-auto flex min-h-[60vh] w-full max-w-7xl items-center justify-center px-4 py-10">
         <div className="text-center">
-          <h1 className="text-xl font-semibold text-[#1F2923]">Unable to load your cart</h1>
+          <h1 className="text-xl font-semibold text-[var(--color-text)]">
+            Unable to load your cart
+          </h1>
 
           <p className="mt-2 text-sm text-[#7A8A80]">
             Something went wrong while loading your cart.
@@ -149,7 +151,7 @@ export default function CartPageContent() {
               items-center
               gap-2
               rounded-xl
-              bg-[#2F6B4F]
+              bg-[var(--color-primary)]
               px-5
               py-3
               text-sm
@@ -193,7 +195,9 @@ export default function CartPageContent() {
             <ShoppingBag size={32} strokeWidth={1.5} />
           </div>
 
-          <h1 className="mt-6 text-2xl font-semibold text-[#1F2923]">Your cart is empty</h1>
+          <h1 className="mt-6 text-2xl font-semibold text-[var(--color-text)]">
+            Your cart is empty
+          </h1>
 
           <p className="mt-2 text-sm leading-6 text-[#7A8A80]">
             Looks like you haven&apos;t added anything to your cart yet.
@@ -207,7 +211,7 @@ export default function CartPageContent() {
               items-center
               gap-2
               rounded-xl
-              bg-[#2F6B4F]
+              bg-[var(--color-primary)]
               px-6
               py-3.5
               text-sm
@@ -241,7 +245,9 @@ export default function CartPageContent() {
         <div>
           <p className="text-xs font-medium uppercase tracking-[0.2em] text-[#9A8174]">Shopping</p>
 
-          <h1 className="mt-2 text-2xl font-semibold text-[#1F2923] sm:text-3xl">Your Cart</h1>
+          <h1 className="mt-2 text-2xl font-semibold text-[var(--color-text)] sm:text-3xl">
+            Your Cart
+          </h1>
 
           <p className="mt-2 text-sm text-[#7A8A80]">
             {itemCount} {itemCount === 1 ? "item" : "items"} in your cart
@@ -258,7 +264,7 @@ export default function CartPageContent() {
             font-medium
             text-[#6F8075]
             transition-colors
-            hover:text-[#2F6B4F]
+            hover:text-[var(--color-primary)]
             sm:inline-flex
           "
         >
@@ -312,7 +318,7 @@ export default function CartPageContent() {
               font-medium
               text-[#6F8075]
               transition-colors
-              hover:text-[#2F6B4F]
+              hover:text-[var(--color-primary)]
               sm:hidden
             "
           >

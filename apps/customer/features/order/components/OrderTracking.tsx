@@ -231,7 +231,7 @@ export default function OrderTracking({ orderId, compact = false }: OrderTrackin
           </div>
 
           <div>
-            <h2 className="text-sm font-semibold text-[#1F2923]">Tracking unavailable</h2>
+            <h2 className="text-sm font-semibold text-[var(--color-text)]">Tracking unavailable</h2>
 
             <p className="mt-1 text-xs leading-5 text-[#7A8A80]">
               A valid order ID is required to load tracking information.
@@ -286,7 +286,9 @@ export default function OrderTracking({ orderId, compact = false }: OrderTrackin
           </div>
 
           <div className="min-w-0 flex-1">
-            <h2 className="text-sm font-semibold text-[#1F2923]">Unable to load tracking</h2>
+            <h2 className="text-sm font-semibold text-[var(--color-text)]">
+              Unable to load tracking
+            </h2>
 
             <p className="mt-1 text-xs leading-5 text-[#7A8A80]">
               We couldn&apos;t load the latest tracking information for this order.
@@ -295,7 +297,7 @@ export default function OrderTracking({ orderId, compact = false }: OrderTrackin
             <button
               type="button"
               onClick={() => refetch()}
-              className="mt-4 rounded-lg bg-[#2F6B4F] px-4 py-2 text-xs font-medium text-white transition-colors hover:bg-[#24543E]"
+              className="mt-4 rounded-lg bg-[var(--color-button)] px-4 py-2 text-xs font-medium text-white transition-colors hover:bg-[#24543E]"
             >
               Try Again
             </button>
@@ -356,7 +358,7 @@ export default function OrderTracking({ orderId, compact = false }: OrderTrackin
           </div>
 
           {isFetching && !isLoading && (
-            <span className="h-4 w-4 animate-spin rounded-full border-2 border-[#CFE3D7] border-t-[#2F6B4F]" />
+            <span className="h-4 w-4 animate-spin rounded-full border-2 border-[#CFE3D7] border-t-[var(--color-primary)]" />
           )}
         </div>
 
@@ -397,9 +399,9 @@ export default function OrderTracking({ orderId, compact = false }: OrderTrackin
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div>
           <div className="flex items-center gap-2">
-            <Truck size={19} className="text-[#2F6B4F]" />
+            <Truck size={19} className="text-[var(--color-primary)]" />
 
-            <h2 className="text-base font-semibold text-[#1F2923]">Order Tracking</h2>
+            <h2 className="text-base font-semibold text-[var(--color-text)]">Order Tracking</h2>
           </div>
 
           <p className="mt-1 text-xs leading-5 text-[#7A8A80]">
@@ -409,7 +411,7 @@ export default function OrderTracking({ orderId, compact = false }: OrderTrackin
 
         {isFetching && !isLoading && (
           <div className="flex items-center gap-2 text-xs text-[#7A8A80]">
-            <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-[#CFE3D7] border-t-[#2F6B4F]" />
+            <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-[#CFE3D7] border-t-[var(--color-primary)]" />
             Updating...
           </div>
         )}
@@ -427,7 +429,7 @@ export default function OrderTracking({ orderId, compact = false }: OrderTrackin
         <div className="flex items-start gap-3">
           <div
             className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full ${
-              isCancelled ? "bg-white text-[#B44A43]" : "bg-white text-[#2F6B4F]"
+              isCancelled ? "bg-white text-[#B44A43]" : "bg-white text-[var(--color-primary)]"
             }`}
           >
             {isCancelled ? <AlertCircle size={19} /> : <CheckCircle2 size={19} />}
@@ -435,7 +437,7 @@ export default function OrderTracking({ orderId, compact = false }: OrderTrackin
 
           <div className="min-w-0 flex-1">
             <p
-              className={`text-xs font-medium ${isCancelled ? "text-[#B44A43]" : "text-[#2F6B4F]"}`}
+              className={`text-xs font-medium ${isCancelled ? "text-[#B44A43]" : "text-[var(--color-primary)]"}`}
             >
               Current Status
             </p>
@@ -535,7 +537,7 @@ export default function OrderTracking({ orderId, compact = false }: OrderTrackin
 
                 {currentStatusIndex > 0 && (
                   <div
-                    className="absolute left-[8.33%] top-5 h-0.5 bg-[#2F6B4F] transition-all duration-500"
+                    className="absolute left-[8.33%] top-5 h-0.5 bg-[var(--color-primary)] transition-all duration-500"
                     style={{
                       width: `calc(${(
                         (currentStatusIndex / (statusSequence.length - 1)) *
@@ -556,9 +558,9 @@ export default function OrderTracking({ orderId, compact = false }: OrderTrackin
                         <div
                           className={`relative z-10 flex h-10 w-10 items-center justify-center rounded-full border-2 bg-white ${
                             completed
-                              ? "border-[#2F6B4F] bg-[#2F6B4F] text-white"
+                              ? "border-[var(--color-primary)] bg-[var(--color-primary)] text-white"
                               : active
-                                ? "border-[#2F6B4F] text-[#2F6B4F]"
+                                ? "border-[var(--color-primary)] text-[var(--color-primary)]"
                                 : "border-[#D9E1DC] text-[#9AA69F]"
                           }`}
                         >
@@ -615,13 +617,15 @@ export default function OrderTracking({ orderId, compact = false }: OrderTrackin
                   <div className="flex w-6 shrink-0 flex-col items-center">
                     <div
                       className={`flex h-6 w-6 items-center justify-center rounded-full ${
-                        isLatest ? "bg-[#2F6B4F] text-white" : "bg-[#E8F1EC] text-[#2F6B4F]"
+                        isLatest
+                          ? "bg-[var(--color-primary)] text-white"
+                          : "bg-[#E8F1EC] text-[var(--color-primary)]"
                       }`}
                     >
                       {isLatest ? (
                         <CheckCircle2 size={14} />
                       ) : (
-                        <div className="h-2 w-2 rounded-full bg-[#2F6B4F]" />
+                        <div className="h-2 w-2 rounded-full bg-[var(--color-primary)]" />
                       )}
                     </div>
 

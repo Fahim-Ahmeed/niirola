@@ -328,7 +328,7 @@ export default function RegisterForm() {
       ================================================= */}
 
       <div>
-        <label htmlFor="name" className="mb-2 block text-sm font-medium text-[#1F2923]">
+        <label htmlFor="name" className="mb-2 block text-sm font-medium text-[var(--color-text)]">
           Full name
         </label>
 
@@ -339,10 +339,10 @@ export default function RegisterForm() {
           placeholder="Enter your full name"
           onBlur={handleBlur}
           disabled={isLoading}
-          className={`w-full rounded-xl border bg-white px-4 py-3.5 text-sm text-[#1F2923] outline-none transition placeholder:text-[#9AA8A0] focus:ring-2 ${
+          className={`w-full rounded-xl border bg-white px-4 py-3.5 text-sm text-[var(--color-text)] outline-none transition placeholder:text-[#9AA8A0] focus:ring-2 ${
             errors.name
               ? "border-red-400 focus:border-red-400 focus:ring-red-100"
-              : "border-[#DCE3DE] focus:border-[#2F6B4F] focus:ring-[#2F6B4F]/10"
+              : "border-[#DCE3DE] focus:border-[var(--color-primary)] focus:ring-[var(--color-primary)]/10"
           } disabled:cursor-not-allowed disabled:bg-[#F4F6F4]`}
         />
 
@@ -354,7 +354,7 @@ export default function RegisterForm() {
       ================================================= */}
 
       <div>
-        <label htmlFor="email" className="mb-2 block text-sm font-medium text-[#1F2923]">
+        <label htmlFor="email" className="mb-2 block text-sm font-medium text-[var(--color-text)]">
           Email address
         </label>
 
@@ -366,10 +366,10 @@ export default function RegisterForm() {
           autoComplete="email"
           onBlur={handleBlur}
           disabled={isLoading}
-          className={`w-full rounded-xl border bg-white px-4 py-3.5 text-sm text-[#1F2923] outline-none transition placeholder:text-[#9AA8A0] focus:ring-2 ${
+          className={`w-full rounded-xl border bg-white px-4 py-3.5 text-sm text-[var(--color-text)] outline-none transition placeholder:text-[#9AA8A0] focus:ring-2 ${
             errors.email
               ? "border-red-400 focus:border-red-400 focus:ring-red-100"
-              : "border-[#DCE3DE] focus:border-[#2F6B4F] focus:ring-[#2F6B4F]/10"
+              : "border-[#DCE3DE] focus:border-[var(--color-primary)] focus:ring-[var(--color-primary)]/10"
           } disabled:cursor-not-allowed disabled:bg-[#F4F6F4]`}
         />
 
@@ -381,7 +381,10 @@ export default function RegisterForm() {
       ================================================= */}
 
       <div>
-        <label htmlFor="password" className="mb-2 block text-sm font-medium text-[#1F2923]">
+        <label
+          htmlFor="password"
+          className="mb-2 block text-sm font-medium text-[var(--color-text)]"
+        >
           Password
         </label>
 
@@ -395,10 +398,10 @@ export default function RegisterForm() {
             onChange={handlePasswordChange}
             onBlur={handleBlur}
             disabled={isLoading}
-            className={`w-full rounded-xl border bg-white px-4 py-3.5 pr-20 text-sm text-[#1F2923] outline-none transition placeholder:text-[#9AA8A0] focus:ring-2 ${
+            className={`w-full rounded-xl border bg-white px-4 py-3.5 pr-20 text-sm text-[var(--color-text)] outline-none transition placeholder:text-[#9AA8A0] focus:ring-2 ${
               errors.password
                 ? "border-red-400 focus:border-red-400 focus:ring-red-100"
-                : "border-[#DCE3DE] focus:border-[#2F6B4F] focus:ring-[#2F6B4F]/10"
+                : "border-[#DCE3DE] focus:border-[var(--color-primary)] focus:ring-[var(--color-primary)]/10"
             } disabled:cursor-not-allowed disabled:bg-[#F4F6F4]`}
           />
 
@@ -406,7 +409,7 @@ export default function RegisterForm() {
             type="button"
             onClick={() => setShowPassword((value) => !value)}
             disabled={isLoading}
-            className="absolute right-3 top-1/2 -translate-y-1/2 rounded-lg px-2 py-1 text-xs font-medium text-[#6F8075] transition hover:bg-[#F1F4F1] hover:text-[#2F6B4F] disabled:cursor-not-allowed"
+            className="absolute right-3 top-1/2 -translate-y-1/2 rounded-lg px-2 py-1 text-xs font-medium text-[#6F8075] transition hover:bg-[#F1F4F1] hover:text-[var(--color-primary)] disabled:cursor-not-allowed"
           >
             {showPassword ? "Hide" : "Show"}
           </button>
@@ -415,15 +418,17 @@ export default function RegisterForm() {
         {/* Password Requirements */}
 
         <div className="mt-3 space-y-1.5 text-xs">
-          <p className={password.length >= 8 ? "text-[#2F6B4F]" : "text-[#9AA8A0]"}>
+          <p className={password.length >= 8 ? "text-[var(--color-primary)]" : "text-[#9AA8A0]"}>
             {password.length >= 8 ? "✓" : "•"} At least 8 characters
           </p>
 
-          <p className={/[A-Za-z]/.test(password) ? "text-[#2F6B4F]" : "text-[#9AA8A0]"}>
+          <p
+            className={/[A-Za-z]/.test(password) ? "text-[var(--color-primary)]" : "text-[#9AA8A0]"}
+          >
             {/[A-Za-z]/.test(password) ? "✓" : "•"} At least one letter
           </p>
 
-          <p className={/[0-9]/.test(password) ? "text-[#2F6B4F]" : "text-[#9AA8A0]"}>
+          <p className={/[0-9]/.test(password) ? "text-[var(--color-primary)]" : "text-[#9AA8A0]"}>
             {/[0-9]/.test(password) ? "✓" : "•"} At least one number
           </p>
         </div>
@@ -437,7 +442,7 @@ export default function RegisterForm() {
             <span
               className={`text-xs font-semibold ${
                 passwordStrength === "Strong"
-                  ? "text-[#2F6B4F]"
+                  ? "text-[var(--color-primary)]"
                   : passwordStrength === "Medium"
                     ? "text-amber-600"
                     : "text-red-600"
@@ -458,7 +463,10 @@ export default function RegisterForm() {
       ================================================= */}
 
       <div>
-        <label htmlFor="confirmPassword" className="mb-2 block text-sm font-medium text-[#1F2923]">
+        <label
+          htmlFor="confirmPassword"
+          className="mb-2 block text-sm font-medium text-[var(--color-text)]"
+        >
           Confirm password
         </label>
 
@@ -471,10 +479,10 @@ export default function RegisterForm() {
             autoComplete="new-password"
             onBlur={handleBlur}
             disabled={isLoading}
-            className={`w-full rounded-xl border bg-white px-4 py-3.5 pr-20 text-sm text-[#1F2923] outline-none transition placeholder:text-[#9AA8A0] focus:ring-2 ${
+            className={`w-full rounded-xl border bg-white px-4 py-3.5 pr-20 text-sm text-[var(--color-text)] outline-none transition placeholder:text-[#9AA8A0] focus:ring-2 ${
               errors.confirmPassword
                 ? "border-red-400 focus:border-red-400 focus:ring-red-100"
-                : "border-[#DCE3DE] focus:border-[#2F6B4F] focus:ring-[#2F6B4F]/10"
+                : "border-[#DCE3DE] focus:border-[var(--color-primary)] focus:ring-[var(--color-primary)]/10"
             } disabled:cursor-not-allowed disabled:bg-[#F4F6F4]`}
           />
 
@@ -482,7 +490,7 @@ export default function RegisterForm() {
             type="button"
             onClick={() => setShowConfirmPassword((value) => !value)}
             disabled={isLoading}
-            className="absolute right-3 top-1/2 -translate-y-1/2 rounded-lg px-2 py-1 text-xs font-medium text-[#6F8075] transition hover:bg-[#F1F4F1] hover:text-[#2F6B4F] disabled:cursor-not-allowed"
+            className="absolute right-3 top-1/2 -translate-y-1/2 rounded-lg px-2 py-1 text-xs font-medium text-[#6F8075] transition hover:bg-[#F1F4F1] hover:text-[var(--color-primary)] disabled:cursor-not-allowed"
           >
             {showConfirmPassword ? "Hide" : "Show"}
           </button>
@@ -504,21 +512,21 @@ export default function RegisterForm() {
             checked={acceptedTerms}
             onChange={(event) => setAcceptedTerms(event.target.checked)}
             disabled={isLoading}
-            className="mt-1 h-4 w-4 rounded border-[#C9D4CD] accent-[#2F6B4F]"
+            className="mt-1 h-4 w-4 rounded border-[#C9D4CD] accent-[var(--color-primary)]"
           />
 
           <span className="text-xs leading-5 text-[#6F8075]">
             I agree to the{" "}
             <a
               href="#"
-              className="font-medium text-[#1F2923] underline decoration-[#C8D2CB] underline-offset-2 transition hover:text-[#2F6B4F]"
+              className="font-medium text-[var(--color-text)] underline decoration-[#C8D2CB] underline-offset-2 transition hover:text-[var(--color-primary)]"
             >
               Terms & Conditions
             </a>{" "}
             and{" "}
             <a
               href="#"
-              className="font-medium text-[#1F2923] underline decoration-[#C8D2CB] underline-offset-2 transition hover:text-[#2F6B4F]"
+              className="font-medium text-[var(--color-text)] underline decoration-[#C8D2CB] underline-offset-2 transition hover:text-[var(--color-primary)]"
             >
               Privacy Policy
             </a>
@@ -547,7 +555,7 @@ export default function RegisterForm() {
       {successMessage && (
         <div
           role="status"
-          className="rounded-xl border border-[#D5E4DA] bg-[#F0F6F2] px-4 py-3 text-sm leading-6 text-[#2F6B4F]"
+          className="rounded-xl border border-[#D5E4DA] bg-[#F0F6F2] px-4 py-3 text-sm leading-6 text-[var(--color-primary)]"
         >
           {successMessage}
         </div>
@@ -563,7 +571,7 @@ export default function RegisterForm() {
         className="
           w-full
           rounded-xl
-          bg-[#2F6B4F]
+          bg-[var(--color-primary)]
           px-5
           py-3.5
           text-sm
@@ -589,7 +597,7 @@ export default function RegisterForm() {
         Already have an account?{" "}
         <a
           href="/login"
-          className="font-semibold text-[#1F2923] transition-colors hover:text-[#2F6B4F]"
+          className="font-semibold text-[var(--color-text)] transition-colors hover:text-[var(--color-primary)]"
         >
           Sign in
         </a>

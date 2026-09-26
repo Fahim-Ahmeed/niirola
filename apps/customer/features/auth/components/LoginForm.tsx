@@ -332,7 +332,7 @@ export default function LoginForm() {
 
       {/* Email */}
       <div>
-        <label htmlFor="email" className="mb-2 block text-sm font-medium text-[#1F2923]">
+        <label htmlFor="email" className="mb-2 block text-sm font-medium text-[var(--color-text)]">
           Email address
         </label>
 
@@ -351,18 +351,18 @@ export default function LoginForm() {
             px-4
             py-3.5
             text-sm
-            text-[#1F2923]
+            text-[var(--color-text)]
             outline-none
             transition-all
             duration-200
             placeholder:text-[#9AA69F]
             focus:ring-2
             disabled:cursor-not-allowed
-            disabled:bg-[#F7F8F5]
+            disabled:bg-[var(--color-background)]
             ${
               errors.email
                 ? "border-red-400 focus:border-red-400 focus:ring-red-100"
-                : "border-[#D4DCD6] focus:border-[#2F6B4F] focus:ring-[#2F6B4F]/10"
+                : "border-[#D4DCD6] focus:border-[var(--color-primary)] focus:ring-[var(--color-primary)]/10"
             }
           `}
         />
@@ -373,7 +373,7 @@ export default function LoginForm() {
       {/* Password */}
       <div>
         <div className="mb-2 flex items-center justify-between">
-          <label htmlFor="password" className="block text-sm font-medium text-[#1F2923]">
+          <label htmlFor="password" className="block text-sm font-medium text-[var(--color-text)]">
             Password
           </label>
 
@@ -385,7 +385,7 @@ export default function LoginForm() {
               text-[#6F8075]
               transition-colors
               duration-200
-              hover:text-[#2F6B4F]
+              hover:text-[var(--color-primary)]
             "
           >
             Forgot password?
@@ -409,18 +409,18 @@ export default function LoginForm() {
               py-3.5
               pr-20
               text-sm
-              text-[#1F2923]
+              text-[var(--color-text)]
               outline-none
               transition-all
               duration-200
               placeholder:text-[#9AA69F]
               focus:ring-2
               disabled:cursor-not-allowed
-              disabled:bg-[#F7F8F5]
+              disabled:bg-[var(--color-background)]
               ${
                 errors.password
                   ? "border-red-400 focus:border-red-400 focus:ring-red-100"
-                  : "border-[#D4DCD6] focus:border-[#2F6B4F] focus:ring-[#2F6B4F]/10"
+                  : "border-[#D4DCD6] focus:border-[var(--color-primary)] focus:ring-[var(--color-primary)]/10"
               }
             `}
           />
@@ -442,8 +442,8 @@ export default function LoginForm() {
               text-[#6F8075]
               transition-all
               duration-200
-              hover:bg-[#F7F8F5]
-              hover:text-[#2F6B4F]
+              hover:bg-[var(--color-background)]
+              hover:text-[var(--color-primary)]
               disabled:cursor-not-allowed
             "
           >
@@ -483,7 +483,7 @@ export default function LoginForm() {
             rounded-xl
             border
             border-[#D4DCD6]
-            bg-[#F7F8F5]
+            bg-[var(--color-background)]
             px-4
             py-4
           "
@@ -500,7 +500,7 @@ export default function LoginForm() {
               mt-3
               text-sm
               font-semibold
-              text-[#2F6B4F]
+              text-[var(--color-primary)]
               underline
               decoration-[#B8C9BF]
               underline-offset-4
@@ -535,7 +535,7 @@ export default function LoginForm() {
             py-3
             text-sm
             leading-6
-            text-[#2F6B4F]
+            text-[var(--color-primary)]
           "
         >
           {successMessage}
@@ -550,8 +550,8 @@ export default function LoginForm() {
           w-full
           rounded-xl
           border
-          border-[#2F6B4F]
-          bg-[#2F6B4F]
+          border-[var(--color-primary)]
+          bg-[var(--color-button)]
           px-5
           py-3.5
           text-sm
@@ -577,7 +577,7 @@ export default function LoginForm() {
           href="/register"
           className="
             font-semibold
-            text-[#2F6B4F]
+            text-[var(--color-primary)]
             transition-colors
             duration-200
             hover:text-[#24543E]

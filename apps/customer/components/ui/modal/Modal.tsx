@@ -133,7 +133,7 @@ export default function Modal({ isOpen, onClose, content, options }: ModalProps)
                   className="
                     text-lg
                     font-semibold
-                    text-[#1F2923]
+                    text-[var(--color-text)]
                   "
                 >
                   {title}
@@ -174,7 +174,7 @@ export default function Modal({ isOpen, onClose, content, options }: ModalProps)
                   hover:text-[#334139]
                   focus:outline-none
                   focus:ring-2
-                  focus:ring-[#2F6B4F]/30
+                  focus:ring-[var(--color-primary)]/30
                 "
               >
                 <X size={18} strokeWidth={1.8} />

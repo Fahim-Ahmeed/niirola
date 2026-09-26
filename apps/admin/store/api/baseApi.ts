@@ -98,7 +98,8 @@ export const baseApi = createApi({
 
     'Category',
     'Brand',
-
+    'Bundle',
+'StorefrontSettings',
     'Order',
     'Inventory',
     'Review',

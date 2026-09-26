@@ -43,7 +43,7 @@ export default function ProfileSummary({
       label: "Orders",
       value: summary.orders,
       icon: <ClipboardList size={20} strokeWidth={1.8} />,
-      className: "bg-[#E8F0EC] text-[#1F5C45]",
+      className: "bg-[#E8F0EC] text-[var(--color-primary)]",
       onClick: onViewAllOrders,
     },
     {
@@ -85,7 +85,7 @@ export default function ProfileSummary({
 
   return (
     <section>
-      <h2 className="mb-4 text-lg font-semibold text-[#1F2923]">Account Overview</h2>
+      <h2 className="mb-4 text-lg font-semibold text-[var(--color-text)]">Account Overview</h2>
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
         {items.map((item) => (
@@ -135,7 +135,7 @@ export default function ProfileSummary({
 
             {/* Value */}
 
-            <p className="mt-1 text-2xl font-semibold text-[#1F2923]">{item.value}</p>
+            <p className="mt-1 text-2xl font-semibold text-[var(--color-text)]">{item.value}</p>
           </button>
         ))}
       </div>

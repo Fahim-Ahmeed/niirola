@@ -48,7 +48,9 @@ export default function ShopProductGrid() {
           <AlertCircle size={25} />
         </div>
 
-        <h2 className="mt-4 text-lg font-semibold text-[#1F2923]">Unable to load products</h2>
+        <h2 className="mt-4 text-lg font-semibold text-[var(--color-text)]">
+          Unable to load products
+        </h2>
 
         <p className="mt-1 max-w-sm text-sm text-[#7A8A80]">
           Something went wrong while loading the products. Please try again.
@@ -66,11 +68,11 @@ export default function ShopProductGrid() {
   if (products.length === 0) {
     return (
       <div className="flex min-h-[300px] flex-col items-center justify-center text-center">
-        <div className="flex h-14 w-14 items-center justify-center rounded-full bg-[#E8F1EC] text-[#2F6B4F]">
+        <div className="flex h-14 w-14 items-center justify-center rounded-full bg-[#E8F1EC] text-[var(--color-primary)]">
           <PackageSearch size={25} />
         </div>
 
-        <h2 className="mt-4 text-lg font-semibold text-[#1F2923]">No products found</h2>
+        <h2 className="mt-4 text-lg font-semibold text-[var(--color-text)]">No products found</h2>
 
         <p className="mt-1 text-sm text-[#7A8A80]">
           There are no products available at the moment.

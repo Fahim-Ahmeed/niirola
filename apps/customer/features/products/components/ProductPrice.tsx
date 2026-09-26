@@ -12,7 +12,7 @@ export default function ProductPrice({ variant }: ProductPriceProps) {
 
   return (
     <div className="flex items-center justify-center gap-2">
-      <span className="text-base font-semibold text-[#2F6B4F]">
+      <span className="text-base font-semibold text-[var(--color-primary)]">
         ৳{salePrice.toLocaleString("en-BD")}
       </span>
 

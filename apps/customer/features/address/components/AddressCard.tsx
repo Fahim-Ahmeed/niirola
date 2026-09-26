@@ -339,7 +339,7 @@ export default function AddressForm({
 
       <div className="flex items-start justify-between gap-4">
         <div>
-          <h2 className="text-lg font-semibold text-[#1F2923]">
+          <h2 className="text-lg font-semibold text-[var(--color-text)]">
             {editingAddress ? "Edit Address" : "Add New Address"}
           </h2>
 
@@ -404,11 +404,11 @@ export default function AddressForm({
                 bg-white
                 px-3.5
                 text-sm
-                text-[#1F2923]
+                text-[var(--color-text)]
                 outline-none
                 transition-colors
                 placeholder:text-[#A0ACA4]
-                focus:border-[#2F6B4F]
+                focus:border-[var(--color-primary)]
                 disabled:bg-[#F3F6F4]
               "
             />
@@ -436,11 +436,11 @@ export default function AddressForm({
                 bg-white
                 px-3.5
                 text-sm
-                text-[#1F2923]
+                text-[var(--color-text)]
                 outline-none
                 transition-colors
                 placeholder:text-[#A0ACA4]
-                focus:border-[#2F6B4F]
+                focus:border-[var(--color-primary)]
                 disabled:bg-[#F3F6F4]
               "
             />
@@ -471,11 +471,11 @@ export default function AddressForm({
               bg-white
               px-3.5
               text-sm
-              text-[#1F2923]
+              text-[var(--color-text)]
               outline-none
               transition-colors
               placeholder:text-[#A0ACA4]
-              focus:border-[#2F6B4F]
+              focus:border-[var(--color-primary)]
               disabled:bg-[#F3F6F4]
             "
           />
@@ -505,11 +505,11 @@ export default function AddressForm({
               bg-white
               px-3.5
               text-sm
-              text-[#1F2923]
+              text-[var(--color-text)]
               outline-none
               transition-colors
               placeholder:text-[#A0ACA4]
-              focus:border-[#2F6B4F]
+              focus:border-[var(--color-primary)]
               disabled:bg-[#F3F6F4]
             "
           />
@@ -538,10 +538,10 @@ export default function AddressForm({
               bg-white
               px-3.5
               text-sm
-              text-[#1F2923]
+              text-[var(--color-text)]
               outline-none
               transition-colors
-              focus:border-[#2F6B4F]
+              focus:border-[var(--color-primary)]
               disabled:cursor-not-allowed
               disabled:bg-[#F3F6F4]
             "
@@ -581,10 +581,10 @@ export default function AddressForm({
               bg-white
               px-3.5
               text-sm
-              text-[#1F2923]
+              text-[var(--color-text)]
               outline-none
               transition-colors
-              focus:border-[#2F6B4F]
+              focus:border-[var(--color-primary)]
               disabled:cursor-not-allowed
               disabled:bg-[#F3F6F4]
             "
@@ -635,10 +635,10 @@ export default function AddressForm({
                 bg-white
                 px-3.5
                 text-sm
-                text-[#1F2923]
+                text-[var(--color-text)]
                 outline-none
                 transition-colors
-                focus:border-[#2F6B4F]
+                focus:border-[var(--color-primary)]
                 disabled:cursor-not-allowed
                 disabled:bg-[#F3F6F4]
               "
@@ -691,11 +691,11 @@ export default function AddressForm({
               py-3
               text-sm
               leading-5
-              text-[#1F2923]
+              text-[var(--color-text)]
               outline-none
               transition-colors
               placeholder:text-[#A0ACA4]
-              focus:border-[#2F6B4F]
+              focus:border-[var(--color-primary)]
               disabled:bg-[#F3F6F4]
             "
           />
@@ -726,11 +726,11 @@ export default function AddressForm({
               bg-white
               px-3.5
               text-sm
-              text-[#1F2923]
+              text-[var(--color-text)]
               outline-none
               transition-colors
               placeholder:text-[#A0ACA4]
-              focus:border-[#2F6B4F]
+              focus:border-[var(--color-primary)]
               disabled:bg-[#F3F6F4]
             "
           />
@@ -762,7 +762,7 @@ export default function AddressForm({
                     transition-colors
                     ${
                       isSelected
-                        ? "border-[#2F6B4F] bg-[#E8F1EC] text-[#2F6B4F]"
+                        ? "border-[var(--color-primary)] bg-[#E8F1EC] text-[var(--color-primary)]"
                         : "border-[#D4DCD6] bg-white text-[#6F8075] hover:border-[#AEBBB2] hover:bg-[#F7F9F7]"
                     }
                   `}
@@ -782,7 +782,7 @@ export default function AddressForm({
             checked={form.isDefault}
             onChange={(event) => updateField("isDefault", event.target.checked)}
             disabled={isSubmitting}
-            className="mt-0.5 h-4 w-4 cursor-pointer accent-[#2F6B4F]"
+            className="mt-0.5 h-4 w-4 cursor-pointer accent-[var(--color-primary)]"
           />
 
           <span>
@@ -835,7 +835,7 @@ export default function AddressForm({
             className="
               cursor-pointer
               rounded-xl
-              bg-[#2F6B4F]
+              bg-[var(--color-button)]
               px-5
               py-3
               text-sm

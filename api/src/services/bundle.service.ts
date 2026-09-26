@@ -161,7 +161,25 @@ export const createBundle = async (data: CreateBundleInput) => {
 
   return bundle;
 };
+const validateCustomerBundle = (bundle: {
+  status: string;
+  startAt?: Date | null;
+  endAt?: Date | null;
+}) => {
+  const now = new Date();
 
+  if (bundle.status !== 'active') {
+    throw new Error(BUNDLE_NOT_FOUND);
+  }
+
+  if (bundle.startAt && bundle.startAt > now) {
+    throw new Error(BUNDLE_NOT_FOUND);
+  }
+
+  if (bundle.endAt && bundle.endAt < now) {
+    throw new Error(BUNDLE_NOT_FOUND);
+  }
+};
 /*
  * ============================================================
  * GET BUNDLE BY ID
@@ -190,7 +208,60 @@ export const getBundleById = async (bundleId: string) => {
 
   return bundle;
 };
+ /*
+  * ============================================================
+  * GET CUSTOMER BUNDLE BY ID
+  * ============================================================
+  *
+  * Returns only a currently customer-visible bundle.
+  * ============================================================
+  */
 
+export const getCustomerBundleById = async (bundleId: string) => {
+  validateObjectId(bundleId, 'bundle ID');
+
+  const bundle = await Bundle.findById(bundleId).populate({
+    path: 'items.productVariant',
+
+    select:
+      'product sku price discountPrice stockQuantity lowStockThreshold unitName weight attributes isActive',
+
+    populate: {
+      path: 'product',
+
+      select: 'name slug images status',
+    },
+  });
+
+  if (!bundle) {
+    throw new Error(BUNDLE_NOT_FOUND);
+  }
+
+  validateCustomerBundle(bundle);
+
+  /*
+   * A bundle with an inactive/missing component variant
+   * remains active in the database but is not purchasable.
+   */
+
+  for (const item of bundle.items) {
+    const variant = item.productVariant as unknown as BundleVariantForAvailability | null;
+
+    if (!variant || !variant.isActive) {
+      throw new Error(BUNDLE_NOT_FOUND);
+    }
+
+    const availableQuantity = Math.floor(
+      variant.stockQuantity / item.quantity,
+    );
+
+    if (availableQuantity <= 0) {
+      throw new Error(BUNDLE_NOT_FOUND);
+    }
+  }
+
+  return bundle;
+};
 /*
  * ============================================================
  * GET BUNDLE BY SLUG
@@ -220,7 +291,61 @@ export const getBundleBySlug = async (slug: string) => {
 
   return bundle;
 };
+ /*
+  * ============================================================
+  * GET CUSTOMER BUNDLE BY SLUG
+  * ============================================================
+  *
+  * Returns only a currently customer-visible bundle.
+  * ============================================================
+  */
 
+export const getCustomerBundleBySlug = async (slug: string) => {
+  const normalizedSlug = slug.trim().toLowerCase();
+
+  const bundle = await Bundle.findOne({
+    slug: normalizedSlug,
+  }).populate({
+    path: 'items.productVariant',
+
+    select:
+      'product sku price discountPrice stockQuantity lowStockThreshold unitName weight attributes isActive',
+
+    populate: {
+      path: 'product',
+
+      select: 'name slug images status',
+    },
+  });
+
+  if (!bundle) {
+    throw new Error(BUNDLE_NOT_FOUND);
+  }
+
+  validateCustomerBundle(bundle);
+
+  /*
+   * Component variants must currently be purchasable.
+   */
+
+  for (const item of bundle.items) {
+    const variant = item.productVariant as unknown as BundleVariantForAvailability | null;
+
+    if (!variant || !variant.isActive) {
+      throw new Error(BUNDLE_NOT_FOUND);
+    }
+
+    const availableQuantity = Math.floor(
+      variant.stockQuantity / item.quantity,
+    );
+
+    if (availableQuantity <= 0) {
+      throw new Error(BUNDLE_NOT_FOUND);
+    }
+  }
+
+  return bundle;
+};
 /*
  * ============================================================
  * GET ALL BUNDLES
@@ -296,7 +421,159 @@ export const getAllBundles = async (params?: {
     },
   };
 };
+/*
+ * ============================================================
+ * GET CUSTOMER BUNDLES
+ * ============================================================
+ *
+ * Customer-facing bundle listing.
+ *
+ * A bundle is customer-visible only when:
+ *
+ * 1. status === active
+ * 2. startAt is not set OR startAt <= now
+ * 3. endAt is not set OR endAt >= now
+ * 4. all component variants are active
+ * 5. bundle has available stock
+ *
+ * Bundle status is NOT changed based on component
+ * variant availability.
+ * ============================================================
+ */
 
+export const getCustomerBundles = async (params?: {
+  page?: number;
+
+  limit?: number;
+
+  search?: string;
+}) => {
+  const page = Math.max(params?.page ?? 1, 1);
+
+  const limit = Math.min(Math.max(params?.limit ?? 20, 1), 100);
+
+  const now = new Date();
+
+  const filter: Record<string, unknown> = {
+    status: 'active',
+
+    $and: [
+      {
+        $or: [
+          {
+            startAt: {
+              $exists: false,
+            },
+          },
+          {
+            startAt: null,
+          },
+          {
+            startAt: {
+              $lte: now,
+            },
+          },
+        ],
+      },
+      {
+        $or: [
+          {
+            endAt: {
+              $exists: false,
+            },
+          },
+          {
+            endAt: null,
+          },
+          {
+            endAt: {
+              $gte: now,
+            },
+          },
+        ],
+      },
+    ],
+  };
+
+  /*
+   * Search by bundle name or SKU.
+   */
+  if (params?.search?.trim()) {
+    const search = params.search.trim();
+
+    filter.$or = [
+      {
+        name: {
+          $regex: search,
+          $options: 'i',
+        },
+      },
+      {
+        sku: {
+          $regex: search,
+          $options: 'i',
+        },
+      },
+    ];
+  }
+
+  const skip = (page - 1) * limit;
+
+  const bundles = await Bundle.find(filter)
+    .sort({
+      createdAt: -1,
+    })
+    .skip(skip)
+    .limit(limit)
+    .populate({
+      path: 'items.productVariant',
+      select:
+        'product sku price discountPrice stockQuantity lowStockThreshold unitName weight attributes isActive',
+      populate: {
+        path: 'product',
+        select: 'name slug images status',
+      },
+    });
+
+  /*
+   * ----------------------------------------------------------
+   * REMOVE BUNDLES THAT ARE CURRENTLY UNAVAILABLE
+   * ----------------------------------------------------------
+   *
+   * Bundle stock is derived from component variants.
+   *
+   * We intentionally do not change Bundle.status.
+   */
+
+  const availableBundles = bundles.filter((bundle) => {
+    for (const item of bundle.items) {
+      const variant = item.productVariant as unknown as BundleVariantForAvailability | null;
+
+      if (!variant || !variant.isActive) {
+        return false;
+      }
+
+      const availableQuantity = Math.floor(variant.stockQuantity / item.quantity);
+
+      if (availableQuantity <= 0) {
+        return false;
+      }
+    }
+
+    return true;
+  });
+
+  return {
+    bundles: availableBundles,
+
+    pagination: {
+      page,
+      limit,
+      total: availableBundles.length,
+      totalPages: Math.ceil(availableBundles.length / limit),
+    },
+  };
+};
 /*
  * ============================================================
  * UPDATE BUNDLE
@@ -378,16 +655,6 @@ export const updateBundle = async (bundleId: string, data: UpdateBundleInput) =>
 
   /*
    * ----------------------------------------------------------
-   * STATUS
-   * ----------------------------------------------------------
-   */
-
-  if (data.status !== undefined) {
-    bundle.status = data.status;
-  }
-
-  /*
-   * ----------------------------------------------------------
    * ITEMS
    * ----------------------------------------------------------
    *
@@ -458,7 +725,113 @@ export const updateBundle = async (bundleId: string, data: UpdateBundleInput) =>
 
   return bundle;
 };
+/*
+ * ============================================================
+ * PUBLISH BUNDLE
+ * ============================================================
+ */
 
+export const publishBundle = async (bundleId: string) => {
+  validateObjectId(bundleId, 'bundle ID');
+
+  const bundle = await Bundle.findById(bundleId);
+
+  if (!bundle) {
+    throw new Error(BUNDLE_NOT_FOUND);
+  }
+
+  if (bundle.status !== 'draft') {
+    throw new Error('Only draft bundles can be published');
+  }
+
+  /*
+   * Recalculate regular price from current variants.
+   *
+   * This also verifies that every component variant
+   * currently exists and is active.
+   */
+  const items = bundle.items.map((item) => ({
+    productVariantId: item.productVariant.toString(),
+    quantity: item.quantity,
+  }));
+
+  const regularPrice = await calculateRegularPrice(items);
+
+  validateSellingPrice(bundle.sellingPrice, regularPrice);
+
+  bundle.regularPrice = regularPrice;
+  bundle.status = 'active';
+
+  await bundle.save();
+
+  return bundle;
+};
+/*
+ * ============================================================
+ * DEACTIVATE BUNDLE
+ * ============================================================
+ */
+
+export const deactivateBundle = async (bundleId: string) => {
+  validateObjectId(bundleId, 'bundle ID');
+
+  const bundle = await Bundle.findById(bundleId);
+
+  if (!bundle) {
+    throw new Error(BUNDLE_NOT_FOUND);
+  }
+
+  if (bundle.status !== 'active') {
+    throw new Error('Only active bundles can be deactivated');
+  }
+
+  bundle.status = 'inactive';
+
+  await bundle.save();
+
+  return bundle;
+};
+/*
+ * ============================================================
+ * REACTIVATE BUNDLE
+ * ============================================================
+ */
+
+export const reactivateBundle = async (bundleId: string) => {
+  validateObjectId(bundleId, 'bundle ID');
+
+  const bundle = await Bundle.findById(bundleId);
+
+  if (!bundle) {
+    throw new Error(BUNDLE_NOT_FOUND);
+  }
+
+  if (bundle.status !== 'inactive') {
+    throw new Error('Only inactive bundles can be reactivated');
+  }
+
+  /*
+   * Revalidate all component variants.
+   *
+   * A bundle cannot become active if one of its
+   * component variants no longer exists or is inactive.
+   */
+  const items = bundle.items.map((item) => ({
+    productVariantId: item.productVariant.toString(),
+    quantity: item.quantity,
+  }));
+
+  const regularPrice = await calculateRegularPrice(items);
+
+  validateSellingPrice(bundle.sellingPrice, regularPrice);
+
+  bundle.regularPrice = regularPrice;
+  bundle.status = 'active';
+
+  await bundle.save();
+
+  return bundle;
+};
 /*
  * ============================================================
  * DELETE BUNDLE
@@ -472,6 +845,10 @@ export const deleteBundle = async (bundleId: string) => {
 
   if (!bundle) {
     throw new Error(BUNDLE_NOT_FOUND);
+  }
+
+  if (bundle.status !== 'draft') {
+    throw new Error('Only draft bundles can be deleted');
   }
 
   await bundle.deleteOne();

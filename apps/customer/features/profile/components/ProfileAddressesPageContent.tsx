@@ -226,7 +226,9 @@ export default function ProfileAddressesPageContent() {
             <AlertCircle size={24} />
           </div>
 
-          <h2 className="mt-4 text-lg font-semibold text-[#1F2923]">Unable to load addresses</h2>
+          <h2 className="mt-4 text-lg font-semibold text-[var(--color-text)]">
+            Unable to load addresses
+          </h2>
 
           <p className="mt-1 text-sm text-[#7A8A80]">
             Something went wrong while loading your saved addresses.
@@ -254,14 +256,14 @@ export default function ProfileAddressesPageContent() {
             <AlertCircle size={24} />
           </div>
 
-          <h2 className="mt-4 text-lg font-semibold text-[#1F2923]">Address not found</h2>
+          <h2 className="mt-4 text-lg font-semibold text-[var(--color-text)]">Address not found</h2>
 
           <p className="mt-1 text-sm text-[#7A8A80]">The selected address could not be found.</p>
 
           <button
             type="button"
             onClick={() => router.replace("/address")}
-            className="mt-5 inline-flex cursor-pointer items-center justify-center rounded-xl bg-[#2F6B4F] px-5 py-3 text-sm font-medium text-white transition-colors hover:bg-[#24543E]"
+            className="mt-5 inline-flex cursor-pointer items-center justify-center rounded-xl bg-[var(--color-button)] px-5 py-3 text-sm font-medium text-white transition-colors hover:bg-[#24543E]"
           >
             Back to Addresses
           </button>
@@ -285,19 +287,19 @@ export default function ProfileAddressesPageContent() {
           <button
             type="button"
             onClick={handleCancel}
-            className="mb-4 inline-flex cursor-pointer items-center gap-1.5 text-sm text-[#6F8075] transition-colors hover:text-[#2F6B4F]"
+            className="mb-4 inline-flex cursor-pointer items-center gap-1.5 text-sm text-[#6F8075] transition-colors hover:text-[var(--color-primary)]"
           >
             <ArrowLeft size={16} />
             Back to Addresses
           </button>
 
           <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#E8F1EC] text-[#2F6B4F]">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#E8F1EC] text-[var(--color-primary)]">
               <MapPin size={20} strokeWidth={1.8} />
             </div>
 
             <div>
-              <h1 className="text-2xl font-semibold text-[#1F2923] sm:text-3xl">
+              <h1 className="text-2xl font-semibold text-[var(--color-text)] sm:text-3xl">
                 {activeEditingAddress ? "Edit Address" : "Add New Address"}
               </h1>
 
@@ -348,12 +350,14 @@ export default function ProfileAddressesPageContent() {
       <div className="flex flex-col gap-8 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#E8F1EC] text-[#2F6B4F]">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#E8F1EC] text-[var(--color-primary)]">
               <MapPin size={20} strokeWidth={1.8} />
             </div>
 
             <div>
-              <h1 className="text-2xl font-semibold text-[#1F2923] sm:text-3xl">My Addresses</h1>
+              <h1 className="text-2xl font-semibold text-[var(--color-text)] sm:text-3xl">
+                My Addresses
+              </h1>
 
               <p className="mt-1 text-sm text-[#7A8A80]">Manage your saved delivery addresses.</p>
             </div>
@@ -376,11 +380,13 @@ export default function ProfileAddressesPageContent() {
       {addresses.length === 0 ? (
         <div className="flex min-h-[360px] items-center justify-center rounded-2xl border border-[#E8ECE8] bg-white p-6">
           <div className="text-center">
-            <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-[#E8F1EC] text-[#2F6B4F]">
+            <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-[#E8F1EC] text-[var(--color-primary)]">
               <MapPin size={28} strokeWidth={1.8} />
             </div>
 
-            <h2 className="mt-5 text-xl font-semibold text-[#1F2923]">No Saved Addresses</h2>
+            <h2 className="mt-5 text-xl font-semibold text-[var(--color-text)]">
+              No Saved Addresses
+            </h2>
 
             <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-[#7A8A80]">
               Add a delivery address so you can complete checkout faster.
@@ -389,7 +395,7 @@ export default function ProfileAddressesPageContent() {
             <button
               type="button"
               onClick={handleAddNew}
-              className="mt-5 inline-flex cursor-pointer items-center justify-center rounded-xl bg-[#2F6B4F] px-5 py-3 text-sm font-medium text-white transition-colors hover:bg-[#24543E]"
+              className="mt-5 inline-flex cursor-pointer items-center justify-center rounded-xl bg-[var(--color-button)] px-5 py-3 text-sm font-medium text-white transition-colors hover:bg-[#24543E]"
             >
               Add Your First Address
             </button>

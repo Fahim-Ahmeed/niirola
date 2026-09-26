@@ -165,15 +165,16 @@ export default function ShippingZoneEditDialog({
         role="dialog"
         aria-modal="true"
         aria-labelledby="shipping-zone-dialog-title"
-        className="w-full max-w-lg rounded-2xl bg-white shadow-xl"
+        className="w-full max-w-lg overflow-hidden rounded-2xl border border-[#DCE5DF] bg-white shadow-xl"
       >
-        <div className="flex items-center justify-between border-b border-gray-200 px-6 py-4">
+        {/* Header */}
+        <div className="flex items-center justify-between border-b border-[#DCE5DF] px-6 py-4">
           <div>
-            <h2 id="shipping-zone-dialog-title" className="text-lg font-semibold text-gray-900">
+            <h2 id="shipping-zone-dialog-title" className="text-lg font-semibold text-[#164536]">
               {mode === 'create' ? 'Add Shipping Zone' : 'Edit Shipping Zone'}
             </h2>
 
-            <p className="mt-1 text-sm text-gray-500">
+            <p className="mt-1 text-sm text-[#64756D]">
               {mode === 'create'
                 ? 'Create a new customer delivery zone.'
                 : 'Update customer delivery zone configuration.'}
@@ -184,7 +185,7 @@ export default function ShippingZoneEditDialog({
             type="button"
             onClick={onClose}
             disabled={isSaving}
-            className="rounded-lg p-2 text-gray-500 transition hover:bg-gray-100 hover:text-gray-700 disabled:cursor-not-allowed disabled:opacity-50"
+            className="rounded-lg p-2 text-[#64756D] transition hover:bg-[#F3F6F4] hover:text-[#164536] disabled:cursor-not-allowed disabled:opacity-50"
             aria-label="Close"
           >
             <X className="h-5 w-5" />
@@ -193,21 +194,23 @@ export default function ShippingZoneEditDialog({
 
         <form onSubmit={handleSubmit}>
           <div className="space-y-5 px-6 py-6">
+            {/* Admin Guidance */}
             {mode === 'create' && (
-              <div className="rounded-lg border border-amber-200 bg-amber-50 p-3">
-                <p className="text-sm font-medium text-amber-800">Admin guidance</p>
+              <div className="rounded-lg border border-[#E7D6A8] bg-[#FFF9E8] p-3">
+                <p className="text-sm font-semibold text-[#7A5B16]">Admin guidance</p>
 
-                <p className="mt-1 text-xs leading-5 text-amber-700">
+                <p className="mt-1 text-xs leading-5 text-[#8A6A24]">
                   Shipping zones are normally managed by the system configuration. Create a new zone
                   only when your delivery coverage or business rules require it.
                 </p>
               </div>
             )}
 
+            {/* Zone Name */}
             <div>
               <label
                 htmlFor="shipping-zone-name"
-                className="mb-1.5 block text-sm font-medium text-gray-700"
+                className="mb-1.5 block text-sm font-semibold text-[#43564B]"
               >
                 Zone Name
               </label>
@@ -220,14 +223,15 @@ export default function ShippingZoneEditDialog({
                 maxLength={100}
                 placeholder="e.g. Inside Dhaka"
                 disabled={isSaving}
-                className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm outline-none transition focus:border-[#1F5C45] focus:ring-2 focus:ring-[#1F5C45]/10 disabled:cursor-not-allowed disabled:bg-gray-50"
+                className="h-11 w-full appearance-none rounded-lg border border-[#C9D6CF] bg-white px-3 text-sm font-medium text-[#164536] caret-[#1F5C45] placeholder:text-[#8A9891] outline-none transition focus:border-[#1F5C45] focus:ring-2 focus:ring-[#1F5C45]/10 disabled:cursor-not-allowed disabled:bg-[#F3F6F4] disabled:text-[#8A9891]"
               />
             </div>
 
+            {/* Zone Type */}
             <div>
               <label
                 htmlFor="shipping-zone-type"
-                className="mb-1.5 block text-sm font-medium text-gray-700"
+                className="mb-1.5 block text-sm font-semibold text-[#43564B]"
               >
                 Zone Type
               </label>
@@ -237,33 +241,39 @@ export default function ShippingZoneEditDialog({
                 value={type}
                 onChange={(event) => setType(event.target.value as ShippingZoneType)}
                 disabled={mode === 'edit' || isSaving}
-                className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm outline-none transition focus:border-[#1F5C45] focus:ring-2 focus:ring-[#1F5C45]/10 disabled:cursor-not-allowed disabled:bg-gray-100 disabled:text-gray-500"
+                className="h-11 w-full appearance-none rounded-lg border border-[#C9D6CF] bg-white px-3 text-sm font-medium text-[#164536] outline-none transition focus:border-[#1F5C45] focus:ring-2 focus:ring-[#1F5C45]/10 disabled:cursor-not-allowed disabled:bg-[#F3F6F4] disabled:text-[#8A9891]"
               >
                 {zoneTypeOptions.map((option) => (
-                  <option key={option.value} value={option.value}>
+                  <option
+                    key={option.value}
+                    value={option.value}
+                    className="bg-white text-[#164536]"
+                  >
                     {option.label}
                   </option>
                 ))}
               </select>
 
               {mode === 'edit' && (
-                <p className="mt-1.5 text-xs text-gray-500">
+                <p className="mt-1.5 text-xs text-[#64756D]">
                   Zone type cannot be changed after creation.
                 </p>
               )}
             </div>
 
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            {/* Charge + Delivery */}
+            <div className="grid grid-cols-2 gap-4">
+              {/* Customer Delivery Charge */}
               <div>
                 <label
                   htmlFor="shipping-zone-charge"
-                  className="mb-1.5 block text-sm font-medium text-gray-700"
+                  className="mb-1.5 block h-5 text-sm font-semibold leading-5 text-[#43564B]"
                 >
                   Customer Delivery Charge
                 </label>
 
                 <div className="relative">
-                  <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-gray-500">
+                  <span className="absolute left-3 top-1/2 z-10 -translate-y-1/2 text-sm font-semibold text-[#64756D]">
                     ৳
                   </span>
 
@@ -276,21 +286,23 @@ export default function ShippingZoneEditDialog({
                     onChange={(event) => setDeliveryCharge(event.target.value)}
                     placeholder="60"
                     disabled={isSaving}
-                    className="w-full rounded-lg border border-gray-300 py-2.5 pl-8 pr-3 text-sm outline-none transition focus:border-[#1F5C45] focus:ring-2 focus:ring-[#1F5C45]/10 disabled:cursor-not-allowed disabled:bg-gray-50"
+                    className="h-11 w-full appearance-none rounded-lg border border-[#C9D6CF] bg-white py-2.5 pl-8 pr-3 text-sm font-medium text-[#164536] caret-[#1F5C45] placeholder:text-[#8A9891] outline-none transition focus:border-[#1F5C45] focus:ring-2 focus:ring-[#1F5C45]/10 disabled:cursor-not-allowed disabled:bg-[#F3F6F4] disabled:text-[#8A9891]"
                   />
                 </div>
               </div>
 
+              {/* Estimated Delivery */}
               <div>
-                <label className="mb-1.5 block text-sm font-medium text-gray-700">
+                <div className="mb-1.5 h-5 text-sm font-semibold leading-5 text-[#43564B]">
                   Estimated Delivery
-                </label>
+                </div>
 
                 <div className="grid grid-cols-2 gap-2">
+                  {/* Min Days */}
                   <div>
                     <label
                       htmlFor="shipping-zone-min-days"
-                      className="mb-1 block text-xs text-gray-500"
+                      className="mb-1 block h-4 text-xs font-medium leading-4 text-[#64756D]"
                     >
                       Min Days
                     </label>
@@ -304,14 +316,15 @@ export default function ShippingZoneEditDialog({
                       onChange={(event) => setMinDeliveryDays(event.target.value)}
                       placeholder="1"
                       disabled={isSaving}
-                      className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm outline-none transition focus:border-[#1F5C45] focus:ring-2 focus:ring-[#1F5C45]/10 disabled:cursor-not-allowed disabled:bg-gray-50"
+                      className="h-11 w-full appearance-none rounded-lg border border-[#C9D6CF] bg-white px-3 py-2.5 text-sm font-medium text-[#164536] caret-[#1F5C45] placeholder:text-[#8A9891] outline-none transition focus:border-[#1F5C45] focus:ring-2 focus:ring-[#1F5C45]/10 disabled:cursor-not-allowed disabled:bg-[#F3F6F4] disabled:text-[#8A9891]"
                     />
                   </div>
 
+                  {/* Max Days */}
                   <div>
                     <label
                       htmlFor="shipping-zone-max-days"
-                      className="mb-1 block text-xs text-gray-500"
+                      className="mb-1 block h-4 text-xs font-medium leading-4 text-[#64756D]"
                     >
                       Max Days
                     </label>
@@ -325,13 +338,14 @@ export default function ShippingZoneEditDialog({
                       onChange={(event) => setMaxDeliveryDays(event.target.value)}
                       placeholder="2"
                       disabled={isSaving}
-                      className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm outline-none transition focus:border-[#1F5C45] focus:ring-2 focus:ring-[#1F5C45]/10 disabled:cursor-not-allowed disabled:bg-gray-50"
+                      className="h-11 w-full appearance-none rounded-lg border border-[#C9D6CF] bg-white px-3 py-2.5 text-sm font-medium text-[#164536] caret-[#1F5C45] placeholder:text-[#8A9891] outline-none transition focus:border-[#1F5C45] focus:ring-2 focus:ring-[#1F5C45]/10 disabled:cursor-not-allowed disabled:bg-[#F3F6F4] disabled:text-[#8A9891]"
                     />
                   </div>
                 </div>
               </div>
             </div>
 
+            {/* Active */}
             <div className="flex items-start gap-3">
               <input
                 id="shipping-zone-active"
@@ -339,41 +353,47 @@ export default function ShippingZoneEditDialog({
                 checked={isActive}
                 onChange={(event) => setIsActive(event.target.checked)}
                 disabled={isSaving}
-                className="mt-0.5 h-4 w-4 rounded border-gray-300 text-[#1F5C45] focus:ring-[#1F5C45]"
+                className="mt-0.5 h-4 w-4 rounded border-[#C9D6CF] text-[#1F5C45] focus:ring-[#1F5C45]"
               />
 
               <div>
-                <label htmlFor="shipping-zone-active" className="text-sm font-medium text-gray-700">
+                <label
+                  htmlFor="shipping-zone-active"
+                  className="text-sm font-semibold text-[#43564B]"
+                >
                   Active
                 </label>
 
-                <p className="mt-0.5 text-xs text-gray-500">
+                <p className="mt-0.5 text-xs text-[#64756D]">
                   Inactive zones cannot be resolved for checkout.
                 </p>
               </div>
             </div>
 
-            <div className="rounded-lg bg-gray-50 p-3">
-              <p className="text-xs leading-5 text-gray-600">
-                <span className="font-medium text-gray-800">Note:</span> Customer Delivery Charge is
-                the amount Niirola charges the customer. It is separate from the courier&apos;s
+            {/* Note */}
+            <div className="rounded-lg border border-[#DCE5DF] bg-[#F8FAF9] p-3">
+              <p className="text-xs leading-5 text-[#64756D]">
+                <span className="font-semibold text-[#43564B]">Note:</span> Customer Delivery Charge
+                is the amount Niirola charges the customer. It is separate from the courier&apos;s
                 operational shipping cost configured in Shipping Rates.
               </p>
             </div>
 
+            {/* Error */}
             {formError && (
               <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2.5">
-                <p className="text-sm text-red-700">{formError}</p>
+                <p className="text-sm font-medium text-red-700">{formError}</p>
               </div>
             )}
           </div>
 
-          <div className="flex justify-end gap-3 border-t border-gray-200 px-6 py-4">
+          {/* Footer */}
+          <div className="flex justify-end gap-3 border-t border-[#DCE5DF] bg-[#FCFDFC] px-6 py-4">
             <button
               type="button"
               onClick={onClose}
               disabled={isSaving}
-              className="rounded-lg border border-gray-300 px-4 py-2.5 text-sm font-medium text-gray-700 transition hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50"
+              className="rounded-lg border border-[#C9D6CF] bg-white px-4 py-2.5 text-sm font-semibold text-[#43564B] transition hover:bg-[#F3F6F4] hover:text-[#164536] disabled:cursor-not-allowed disabled:opacity-50"
             >
               Cancel
             </button>
@@ -381,7 +401,7 @@ export default function ShippingZoneEditDialog({
             <button
               type="submit"
               disabled={isSaving}
-              className="rounded-lg bg-[#1F5C45] px-4 py-2.5 text-sm font-medium text-white transition hover:bg-[#164536] disabled:cursor-not-allowed disabled:opacity-50"
+              className="rounded-lg bg-[#1F5C45] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#164536] disabled:cursor-not-allowed disabled:opacity-50"
             >
               {isSaving
                 ? mode === 'create'

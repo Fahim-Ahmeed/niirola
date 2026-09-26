@@ -21,7 +21,7 @@ interface RecentOrderCardProps {
 
 const statusStyles: Record<RecentOrder["status"], string> = {
   pending: "bg-[#F5F1E8] text-[#8A7048]",
-  confirmed: "bg-[#E8F0EC] text-[#1F5C45]",
+  confirmed: "bg-[#E8F0EC] text-[var(--color-primary)]",
   processing: "bg-[#EDF1EE] text-[#52665B]",
   shipped: "bg-[#EAF0EE] text-[#315E4C]",
   delivered: "bg-[#E3EEE8] text-[#174936]",
@@ -47,7 +47,7 @@ export default function RecentOrderCard({ order, onViewOrder }: RecentOrderCardP
         "
       >
         <div className="flex items-center justify-between">
-          <h2 className="text-lg font-semibold text-[#1F2923]">Recent Order</h2>
+          <h2 className="text-lg font-semibold text-[var(--color-text)]">Recent Order</h2>
         </div>
 
         <div className="flex min-h-32 items-center justify-center">
@@ -103,7 +103,7 @@ export default function RecentOrderCard({ order, onViewOrder }: RecentOrderCardP
 
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h2 className="text-lg font-semibold text-[#1F2923]">Recent Order</h2>
+          <h2 className="text-lg font-semibold text-[var(--color-text)]">Recent Order</h2>
 
           <p className="mt-1 text-sm text-[#64766A]">#{order._id}</p>
         </div>
@@ -143,7 +143,7 @@ export default function RecentOrderCard({ order, onViewOrder }: RecentOrderCardP
         "
       >
         <div className="min-w-0">
-          <h3 className="truncate font-medium text-[#1F2923]">{firstItem?.name}</h3>
+          <h3 className="truncate font-medium text-[var(--color-text)]">{firstItem?.name}</h3>
 
           <p className="mt-1 text-sm text-[#64766A]">SKU: {firstItem?.sku}</p>
 
@@ -158,7 +158,7 @@ export default function RecentOrderCard({ order, onViewOrder }: RecentOrderCardP
 
         {/* Total */}
 
-        <p className="shrink-0 font-semibold text-[#1F5C45]">
+        <p className="shrink-0 font-semibold text-[var(--color-primary)]">
           ৳{order.totalAmount.toLocaleString("en-BD")}
         </p>
       </div>
@@ -248,10 +248,10 @@ export default function RecentOrderCard({ order, onViewOrder }: RecentOrderCardP
             py-2
             text-sm
             font-medium
-            text-[#1F5C45]
+            text-[var(--color-primary)]
             transition-all
             duration-200
-            hover:border-[#1F5C45]
+            hover:border-[var(--color-primary)]
             hover:bg-[#F1F6F3]
           "
         >

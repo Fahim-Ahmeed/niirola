@@ -22,7 +22,7 @@ export default function ProductDiscountBadge({ variant }: ProductDiscountBadgePr
         top-2
         z-10
         rounded-md
-        bg-[#2F6B4F]
+        bg-[var(--color-primary)]
         px-2
         py-1
         text-[10px]

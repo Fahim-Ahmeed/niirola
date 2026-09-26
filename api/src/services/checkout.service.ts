@@ -1,5 +1,5 @@
 import mongoose, { ClientSession, Types } from 'mongoose';
-
+import { Bundle } from '../models/bundle.model';
 import { Address, Cart, Order, Product, ProductVariant } from '../models';
 
 import type { CheckoutInput } from '../validators/checkout.validators';
@@ -24,27 +24,51 @@ import {
  */
 
 interface CheckoutCalculationItem {
-  type: 'PRODUCT';
+  type: 'PRODUCT' | 'BUNDLE';
 
-  product: Types.ObjectId;
+  product?: Types.ObjectId;
+  variant?: Types.ObjectId;
 
-  variant: Types.ObjectId;
+  bundle?: Types.ObjectId;
 
   name: string;
-
   sku: string;
-
   price: number;
-
   quantity: number;
-
   total: number;
+
+  /*
+   * Unit weight of the checkout item.
+   *
+   * PRODUCT:
+   *   ProductVariant.weight
+   *
+   * BUNDLE:
+   *   Sum of component weights × component quantities
+   */
+  weight: number;
+
+  components?: Array<{
+    product: Types.ObjectId;
+    productName: string;
+    variant: Types.ObjectId;
+    variantSku: string;
+    unitPrice: number;
+    quantity: number;
+    weight: number;
+  }>;
 }
 
 interface CheckoutCalculationResult {
   items: CheckoutCalculationItem[];
 
   subtotal: number;
+
+  /*
+   * Immutable shipment weight calculated from
+   * authoritative ProductVariant weight data.
+   */
+  totalWeight: number;
 
   discountAmount: number;
 
@@ -94,7 +118,7 @@ interface CheckoutCalculationResult {
  * 1. Buy Now
  * 2. Current user's cart
  *
- * Bundle checkout remains unsupported for now.
+ * Bundle checkout remains cart-based.
  * ============================================================
  */
 
@@ -107,11 +131,17 @@ const resolveCheckoutItems = async (
    * ----------------------------------------------------------
    * BUY NOW
    * ----------------------------------------------------------
+   *
+   * Buy Now currently supports PRODUCT checkout only.
+   * Bundle checkout is currently cart-based.
+   * ----------------------------------------------------------
    */
 
   if (data.buyNow) {
     return [
       {
+        type: 'PRODUCT' as const,
+
         product: data.buyNow.productId,
 
         variant: data.buyNow.variantId,
@@ -139,20 +169,48 @@ const resolveCheckoutItems = async (
 
   return cart.items.map((cartItem) => {
     /*
-     * Current checkout flow supports PRODUCT items only.
+     * --------------------------------------------------------
+     * PRODUCT
+     * --------------------------------------------------------
      */
 
-    if (cartItem.type !== 'PRODUCT' || !cartItem.product || !cartItem.variant) {
-      throw new Error('UNSUPPORTED_CHECKOUT_ITEM');
+    if (cartItem.type === 'PRODUCT') {
+      if (!cartItem.product || !cartItem.variant) {
+        throw new Error('UNSUPPORTED_CHECKOUT_ITEM');
+      }
+
+      return {
+        type: 'PRODUCT' as const,
+
+        product: cartItem.product,
+
+        variant: cartItem.variant,
+
+        quantity: cartItem.quantity,
+      };
     }
 
-    return {
-      product: cartItem.product,
+    /*
+     * --------------------------------------------------------
+     * BUNDLE
+     * --------------------------------------------------------
+     */
 
-      variant: cartItem.variant,
+    if (cartItem.type === 'BUNDLE') {
+      if (!cartItem.bundle) {
+        throw new Error('UNSUPPORTED_CHECKOUT_ITEM');
+      }
 
-      quantity: cartItem.quantity,
-    };
+      return {
+        type: 'BUNDLE' as const,
+
+        bundle: cartItem.bundle,
+
+        quantity: cartItem.quantity,
+      };
+    }
+
+    throw new Error('UNSUPPORTED_CHECKOUT_ITEM');
   });
 };
 
@@ -162,7 +220,11 @@ const resolveCheckoutItems = async (
  * ============================================================
  */
 
-const getCheckoutAddress = async (userId: string, addressId: string, session?: ClientSession) => {
+const getCheckoutAddress = async (
+  userId: string,
+  addressId: string,
+  session?: ClientSession,
+) => {
   if (!Types.ObjectId.isValid(addressId)) {
     throw new Error('INVALID_ADDRESS_ID');
   }
@@ -184,23 +246,34 @@ const getCheckoutAddress = async (userId: string, addressId: string, session?: C
 
 /*
  * ============================================================
- * BUILD CHECKOUT ITEMS + SUBTOTAL
+ * BUILD CHECKOUT ITEMS + SUBTOTAL + WEIGHT
  * ============================================================
  *
  * All product/variant information comes from the database.
  *
- * Frontend pricing is never trusted.
+ * Frontend pricing and weight are never trusted.
  * ============================================================
  */
 
 const buildCheckoutItems = async (
-  checkoutItems: Array<{
-    product: string | Types.ObjectId;
+  checkoutItems: Array<
+    | {
+        type: 'PRODUCT';
 
-    variant: string | Types.ObjectId;
+        product: string | Types.ObjectId;
 
-    quantity: number;
-  }>,
+        variant: string | Types.ObjectId;
+
+        quantity: number;
+      }
+    | {
+        type: 'BUNDLE';
+
+        bundle: string | Types.ObjectId;
+
+        quantity: number;
+      }
+  >,
   session?: ClientSession,
 ) => {
   const items: CheckoutCalculationItem[] = [];
@@ -219,103 +292,332 @@ const buildCheckoutItems = async (
     }
 
     /*
-     * --------------------------------------------------------
-     * Product validation
-     * --------------------------------------------------------
+     * ========================================================
+     * PRODUCT CHECKOUT ITEM
+     * ========================================================
      */
 
-    const product = await Product.findOne({
-      _id: checkoutItem.product,
+    if (checkoutItem.type === 'PRODUCT') {
+      /*
+       * ------------------------------------------------------
+       * Product validation
+       * ------------------------------------------------------
+       */
+
+      const product = await Product.findOne({
+        _id: checkoutItem.product,
+
+        status: 'active',
+      })
+        .session(session ?? null)
+        .lean();
+
+      if (!product) {
+        throw new Error('PRODUCT_NOT_FOUND');
+      }
+
+      /*
+       * ------------------------------------------------------
+       * Variant validation
+       * ------------------------------------------------------
+       */
+
+      const variant = await ProductVariant.findOne({
+        _id: checkoutItem.variant,
+
+        product: product._id,
+
+        isActive: true,
+      })
+        .session(session ?? null)
+        .lean();
+
+      if (!variant) {
+        throw new Error('PRODUCT_VARIANT_NOT_FOUND');
+      }
+
+      /*
+       * ------------------------------------------------------
+       * Stock validation
+       * ------------------------------------------------------
+       */
+
+      if (variant.stockQuantity < checkoutItem.quantity) {
+        throw new Error('INSUFFICIENT_STOCK');
+      }
+
+      /*
+       * ------------------------------------------------------
+       * Server-authoritative selling price
+       * ------------------------------------------------------
+       */
+
+      const sellingPrice =
+        variant.discountPrice != null ? variant.discountPrice : variant.price;
+
+      const itemTotal = sellingPrice * checkoutItem.quantity;
+
+      subtotal += itemTotal;
+
+      /*
+       * ------------------------------------------------------
+       * Product name validation
+       * ------------------------------------------------------
+       */
+
+      if (!product.name) {
+        throw new Error('PRODUCT_NAME_NOT_FOUND');
+      }
+
+      /*
+       * ------------------------------------------------------
+       * Product weight validation
+       * ------------------------------------------------------
+       *
+       * Weight must come from the ProductVariant stored
+       * in the database.
+       *
+       * Frontend cannot control shipment weight.
+       * ------------------------------------------------------
+       */
+
+      if (!Number.isFinite(variant.weight) || variant.weight < 0) {
+        throw new Error('INVALID_PRODUCT_WEIGHT');
+      }
+
+      /*
+       * ------------------------------------------------------
+       * Checkout calculation item
+       * ------------------------------------------------------
+       */
+
+      items.push({
+        type: 'PRODUCT',
+
+        product: product._id,
+
+        variant: variant._id,
+
+        name: product.name,
+
+        sku: variant.sku,
+
+        price: sellingPrice,
+
+        quantity: checkoutItem.quantity,
+
+        total: itemTotal,
+
+        /*
+         * Unit weight of one Product item.
+         */
+        weight: variant.weight,
+      });
+
+      continue;
+    }
+
+    /*
+     * ========================================================
+     * BUNDLE CHECKOUT ITEM
+     * ========================================================
+     */
+
+    const bundle = await Bundle.findOne({
+      _id: checkoutItem.bundle,
 
       status: 'active',
     })
+      .populate({
+        path: 'items.productVariant',
+        select: 'product sku price discountPrice stockQuantity isActive weight',
+        populate: {
+          path: 'product',
+          select: 'name',
+        },
+      })
       .session(session ?? null)
       .lean();
 
-    if (!product) {
-      throw new Error('PRODUCT_NOT_FOUND');
+    if (!bundle) {
+      throw new Error('BUNDLE_NOT_FOUND');
     }
 
     /*
      * --------------------------------------------------------
-     * Variant validation
+     * Bundle schedule validation
      * --------------------------------------------------------
      */
 
-    const variant = await ProductVariant.findOne({
-      _id: checkoutItem.variant,
+    const now = new Date();
 
-      product: product._id,
+    if (bundle.startAt && bundle.startAt > now) {
+      throw new Error('BUNDLE_NOT_AVAILABLE');
+    }
 
-      isActive: true,
-    })
-      .session(session ?? null)
-      .lean();
-
-    if (!variant) {
-      throw new Error('PRODUCT_VARIANT_NOT_FOUND');
+    if (bundle.endAt && bundle.endAt <= now) {
+      throw new Error('BUNDLE_EXPIRED');
     }
 
     /*
      * --------------------------------------------------------
-     * Stock validation
+     * Bundle component stock validation
      * --------------------------------------------------------
      *
-     * Preview:
-     *   validates current availability.
+     * A bundle has no independent stock.
      *
-     * Actual checkout:
-     *   final stock mutation happens during confirmation.
+     * Required component stock =
+     *
+     * component.quantity × bundle quantity
+     * --------------------------------------------------------
      */
 
-    if (variant.stockQuantity < checkoutItem.quantity) {
-      throw new Error('INSUFFICIENT_STOCK');
+    const components: Array<{
+      product: Types.ObjectId;
+      productName: string;
+      variant: Types.ObjectId;
+      variantSku: string;
+      unitPrice: number;
+      quantity: number;
+      weight: number;
+    }> = [];
+
+    /*
+     * Weight of ONE complete bundle.
+     *
+     * Example:
+     *
+     * 100g + 100g + 50g = 250g
+     */
+    let bundleWeight = 0;
+
+    for (const bundleItem of bundle.items) {
+      const variant = bundleItem.productVariant as unknown as {
+        _id: Types.ObjectId;
+
+        product: {
+          _id: Types.ObjectId;
+          name: string;
+        };
+
+        sku: string;
+
+        price: number;
+
+        discountPrice?: number | null;
+
+        stockQuantity: number;
+
+        isActive: boolean;
+
+        weight: number;
+      } | null;
+
+      if (!variant || !variant.isActive) {
+        throw new Error('BUNDLE_NOT_AVAILABLE');
+      }
+
+      /*
+       * ------------------------------------------------------
+       * Component weight validation
+       * ------------------------------------------------------
+       */
+
+      if (!Number.isFinite(variant.weight) || variant.weight < 0) {
+        throw new Error('INVALID_BUNDLE_COMPONENT_WEIGHT');
+      }
+
+      const requiredQuantity =
+        bundleItem.quantity * checkoutItem.quantity;
+
+      if (variant.stockQuantity < requiredQuantity) {
+        throw new Error('INSUFFICIENT_BUNDLE_STOCK');
+      }
+
+      /*
+       * ------------------------------------------------------
+       * Immutable component snapshot.
+       *
+       * This is what order confirmation will later use
+       * for stock deduction.
+       * ------------------------------------------------------
+       */
+
+      components.push({
+        product: variant.product._id,
+
+        productName: variant.product.name,
+
+        variant: variant._id,
+
+        variantSku: variant.sku,
+
+        unitPrice: variant.discountPrice ?? variant.price,
+
+        quantity: bundleItem.quantity,
+
+        weight: variant.weight,
+      });
+
+      /*
+       * ------------------------------------------------------
+       * Calculate weight of ONE bundle.
+       * ------------------------------------------------------
+       */
+
+      bundleWeight += variant.weight * bundleItem.quantity;
     }
 
     /*
      * --------------------------------------------------------
-     * Server-authoritative selling price
+     * Bundle weight validation
      * --------------------------------------------------------
      */
 
-    const sellingPrice = variant.discountPrice != null ? variant.discountPrice : variant.price;
+    if (!Number.isFinite(bundleWeight) || bundleWeight < 0) {
+      throw new Error('INVALID_BUNDLE_WEIGHT');
+    }
 
-    const itemTotal = sellingPrice * checkoutItem.quantity;
+    /*
+     * --------------------------------------------------------
+     * Bundle selling price
+     * --------------------------------------------------------
+     *
+     * Bundle.sellingPrice is server-controlled.
+     * --------------------------------------------------------
+     */
+
+    const itemTotal = bundle.sellingPrice * checkoutItem.quantity;
 
     subtotal += itemTotal;
 
     /*
      * --------------------------------------------------------
-     * Product name validation
-     * --------------------------------------------------------
-     */
-
-    if (!product.name) {
-      throw new Error('PRODUCT_NAME_NOT_FOUND');
-    }
-
-    /*
-     * --------------------------------------------------------
-     * Checkout calculation item
+     * Bundle checkout calculation item
      * --------------------------------------------------------
      */
 
     items.push({
-      type: 'PRODUCT',
+      type: 'BUNDLE',
 
-      product: product._id,
+      bundle: bundle._id,
 
-      variant: variant._id,
+      name: bundle.name,
 
-      name: product.name,
+      sku: bundle.sku,
 
-      sku: variant.sku,
-
-      price: sellingPrice,
+      price: bundle.sellingPrice,
 
       quantity: checkoutItem.quantity,
 
       total: itemTotal,
+
+      /*
+       * Weight of ONE complete bundle.
+       */
+      weight: bundleWeight,
+
+      components,
     });
   }
 
@@ -353,7 +655,9 @@ const resolveCheckoutShippingZone = async (
     {
       districtId: address.district.toString(),
 
-      parentLocationId: address.parentLocation ? address.parentLocation.toString() : null,
+      parentLocationId: address.parentLocation
+        ? address.parentLocation.toString()
+        : null,
 
       parentLocationType: address.parentLocationType ?? null,
     },
@@ -379,7 +683,7 @@ const resolveCheckoutShippingZone = async (
  * CALCULATE CHECKOUT
  * ============================================================
  *
- * SINGLE SOURCE OF TRUTH FOR CHECKOUT MONEY.
+ * SINGLE SOURCE OF TRUTH FOR CHECKOUT MONEY + WEIGHT.
  *
  * Used by:
  *
@@ -420,7 +724,11 @@ const calculateCheckout = async (
    * ============================================================
    */
 
-  const checkoutItems = await resolveCheckoutItems(userId, data, session);
+  const checkoutItems = await resolveCheckoutItems(
+    userId,
+    data,
+    session,
+  );
 
   /*
    * ============================================================
@@ -428,7 +736,11 @@ const calculateCheckout = async (
    * ============================================================
    */
 
-  const address = await getCheckoutAddress(userId, data.addressId, session);
+  const address = await getCheckoutAddress(
+    userId,
+    data.addressId,
+    session,
+  );
 
   /*
    * ============================================================
@@ -436,19 +748,49 @@ const calculateCheckout = async (
    * ============================================================
    */
 
-  const { shippingZone } = await resolveCheckoutShippingZone(address, session);
+  const { shippingZone } = await resolveCheckoutShippingZone(
+    address,
+    session,
+  );
 
   /*
    * ============================================================
-   * 4. PRODUCT + VARIANT + SUBTOTAL
+   * 4. PRODUCT + VARIANT + SUBTOTAL + ITEM WEIGHT
    * ============================================================
    */
 
-  const { items, subtotal } = await buildCheckoutItems(checkoutItems, session);
+  const { items, subtotal } = await buildCheckoutItems(
+    checkoutItems,
+    session,
+  );
 
   /*
    * ============================================================
-   * 5. DISCOUNT
+   * 5. TOTAL ORDER WEIGHT
+   * ============================================================
+   *
+   * PRODUCT:
+   *   variant weight × product quantity
+   *
+   * BUNDLE:
+   *   complete bundle weight × bundle quantity
+   *
+   * This becomes the immutable shipment weight snapshot.
+   * ============================================================
+   */
+
+  const totalWeight = items.reduce(
+    (sum, item) => sum + item.weight * item.quantity,
+    0,
+  );
+
+  if (!Number.isFinite(totalWeight) || totalWeight < 0) {
+    throw new Error('INVALID_ORDER_WEIGHT');
+  }
+
+  /*
+   * ============================================================
+   * 6. DISCOUNT
    * ============================================================
    *
    * Promotion/coupon engine is not implemented yet.
@@ -458,7 +800,7 @@ const calculateCheckout = async (
 
   /*
    * ============================================================
-   * 6. SHIPPING POLICY
+   * 7. SHIPPING POLICY
    * ============================================================
    */
 
@@ -473,27 +815,32 @@ const calculateCheckout = async (
 
   const standardShippingCharge = shippingZone.deliveryCharge;
 
-  const freeDeliveryEligibility = await calculateFreeDeliveryEligibility({
-    subtotal,
+  const freeDeliveryEligibility =
+    await calculateFreeDeliveryEligibility({
+      subtotal,
 
-    discountAmount,
+      discountAmount,
 
-    policy: shippingPolicy,
-  });
+      policy: shippingPolicy,
+    });
 
-  const customerShippingCharge = freeDeliveryEligibility.eligible ? 0 : standardShippingCharge;
+  const customerShippingCharge =
+    freeDeliveryEligibility.eligible
+      ? 0
+      : standardShippingCharge;
 
   /*
    * ============================================================
-   * 7. ORDER TOTAL
+   * 8. ORDER TOTAL
    * ============================================================
    */
 
-  const totalAmount = subtotal - discountAmount + customerShippingCharge;
+  const totalAmount =
+    subtotal - discountAmount + customerShippingCharge;
 
   /*
    * ============================================================
-   * 8. COD ADVANCE
+   * 9. COD ADVANCE
    * ============================================================
    */
 
@@ -511,7 +858,7 @@ const calculateCheckout = async (
 
   /*
    * ============================================================
-   * 9. RETURN AUTHORITATIVE CALCULATION
+   * 10. RETURN AUTHORITATIVE CALCULATION
    * ============================================================
    */
 
@@ -519,6 +866,8 @@ const calculateCheckout = async (
     items,
 
     subtotal,
+
+    totalWeight,
 
     discountAmount,
 
@@ -533,6 +882,7 @@ const calculateCheckout = async (
 
       estimatedDelivery: {
         minDays: shippingZone.estimatedDelivery.minDays,
+
         maxDays: shippingZone.estimatedDelivery.maxDays,
       },
     },
@@ -568,7 +918,10 @@ const calculateCheckout = async (
  * ============================================================
  */
 
-export const previewCheckout = async (userId: string, data: CheckoutInput) => {
+export const previewCheckout = async (
+  userId: string,
+  data: CheckoutInput,
+) => {
   return calculateCheckout(userId, data);
 };
 
@@ -593,7 +946,10 @@ export const previewCheckout = async (userId: string, data: CheckoutInput) => {
  * ============================================================
  */
 
-export const checkout = async (userId: string, data: CheckoutInput) => {
+export const checkout = async (
+  userId: string,
+  data: CheckoutInput,
+) => {
   if (!Types.ObjectId.isValid(userId)) {
     throw new Error('INVALID_USER_ID');
   }
@@ -613,7 +969,11 @@ export const checkout = async (userId: string, data: CheckoutInput) => {
      * ========================================================
      */
 
-    const calculation = await calculateCheckout(userId, data, session);
+    const calculation = await calculateCheckout(
+      userId,
+      data,
+      session,
+    );
 
     /*
      * ========================================================
@@ -629,17 +989,19 @@ export const checkout = async (userId: string, data: CheckoutInput) => {
      * ========================================================
      */
 
-    const shippingPolicySnapshot = await createShippingPolicySnapshot({
-      subtotal: calculation.subtotal,
+    const shippingPolicySnapshot =
+      await createShippingPolicySnapshot({
+        subtotal: calculation.subtotal,
 
-      discountAmount: calculation.discountAmount,
+        discountAmount: calculation.discountAmount,
 
-      customerShippingCharge: calculation.customerShippingCharge,
+        customerShippingCharge:
+          calculation.customerShippingCharge,
 
-      shippingZone: calculation.shippingZone.type,
+        shippingZone: calculation.shippingZone.type,
 
-      policy: shippingPolicy,
-    });
+        policy: shippingPolicy,
+      });
 
     /*
      * ========================================================
@@ -647,7 +1009,11 @@ export const checkout = async (userId: string, data: CheckoutInput) => {
      * ========================================================
      */
 
-    const address = await getCheckoutAddress(userId, data.addressId, session);
+    const address = await getCheckoutAddress(
+      userId,
+      data.addressId,
+      session,
+    );
 
     /*
      * ========================================================
@@ -655,23 +1021,84 @@ export const checkout = async (userId: string, data: CheckoutInput) => {
      * ========================================================
      */
 
-    const orderItems = calculation.items.map((item) => ({
-      type: 'PRODUCT' as const,
+    const orderItems = calculation.items.map((item) => {
+      /*
+       * ======================================================
+       * PRODUCT ORDER ITEM
+       * ======================================================
+       */
 
-      product: item.product,
+      if (item.type === 'PRODUCT') {
+        if (!item.product || !item.variant) {
+          throw new Error('INVALID_PRODUCT_ORDER_ITEM');
+        }
 
-      variant: item.variant,
+        return {
+          type: 'PRODUCT' as const,
 
-      name: item.name,
+          product: item.product,
 
-      sku: item.sku,
+          variant: item.variant,
 
-      price: item.price,
+          name: item.name,
 
-      quantity: item.quantity,
+          sku: item.sku,
 
-      components: [] as [],
-    }));
+          price: item.price,
+
+          quantity: item.quantity,
+
+          /*
+           * Immutable Product unit weight snapshot.
+           */
+          weight: item.weight,
+
+          components: [],
+        };
+      }
+
+      /*
+       * ======================================================
+       * BUNDLE ORDER ITEM
+       * ======================================================
+       *
+       * The component list is copied from the authoritative
+       * checkout calculation.
+       *
+       * This creates an immutable order-time snapshot of the
+       * bundle composition.
+       * ======================================================
+       */
+
+      if (
+        !item.bundle ||
+        !item.components ||
+        item.components.length === 0
+      ) {
+        throw new Error('INVALID_BUNDLE_ORDER_ITEM');
+      }
+
+      return {
+        type: 'BUNDLE' as const,
+
+        bundle: item.bundle,
+
+        name: item.name,
+
+        sku: item.sku,
+
+        price: item.price,
+
+        quantity: item.quantity,
+
+        /*
+         * Immutable complete Bundle unit weight snapshot.
+         */
+        weight: item.weight,
+
+        components: item.components,
+      };
+    });
 
     /*
      * ========================================================
@@ -688,7 +1115,10 @@ export const checkout = async (userId: string, data: CheckoutInput) => {
      * for COD orders.
      */
 
-    const codAmount = calculation.paymentMethod === 'COD' ? calculation.codAdvance.codAmount : 0;
+    const codAmount =
+      calculation.paymentMethod === 'COD'
+        ? calculation.codAdvance.codAmount
+        : 0;
 
     /*
      * ========================================================
@@ -700,6 +1130,13 @@ export const checkout = async (userId: string, data: CheckoutInput) => {
       user: new Types.ObjectId(userId),
 
       items: orderItems,
+
+      /*
+       * Immutable total shipment weight snapshot.
+       *
+       * Shipment later uses this value directly.
+       */
+      totalWeight: calculation.totalWeight,
 
       shippingAddress: {
         /*
@@ -779,11 +1216,28 @@ export const checkout = async (userId: string, data: CheckoutInput) => {
        */
 
       shippingZone: calculation.shippingZone.id,
-      /* * -------------------------------------------------------- * Immutable estimated delivery snapshot. * -------------------------------------------------------- * * Stores the delivery window that was applicable * when this order was created. * * Future ShippingZone changes must not affect * this order's historical delivery estimate. * -------------------------------------------------------- */
+
+      /*
+       * --------------------------------------------------------
+       * Immutable estimated delivery snapshot.
+       * --------------------------------------------------------
+       *
+       * Stores the delivery window that was applicable
+       * when this order was created.
+       *
+       * Future ShippingZone changes must not affect
+       * this order's historical delivery estimate.
+       * --------------------------------------------------------
+       */
+
       estimatedDelivery: {
-        minDays: calculation.shippingZone.estimatedDelivery.minDays,
-        maxDays: calculation.shippingZone.estimatedDelivery.maxDays,
+        minDays:
+          calculation.shippingZone.estimatedDelivery.minDays,
+
+        maxDays:
+          calculation.shippingZone.estimatedDelivery.maxDays,
       },
+
       /*
        * --------------------------------------------------------
        * Immutable shipping policy snapshot.
@@ -792,7 +1246,8 @@ export const checkout = async (userId: string, data: CheckoutInput) => {
 
       shippingPolicy: shippingPolicySnapshot,
 
-      customerShippingCharge: calculation.customerShippingCharge,
+      customerShippingCharge:
+        calculation.customerShippingCharge,
 
       subtotal: calculation.subtotal,
 
@@ -864,8 +1319,14 @@ export const checkout = async (userId: string, data: CheckoutInput) => {
 
     let finalOrder = order;
 
-    if (calculation.paymentMethod === 'COD' && !calculation.codAdvance.required) {
-      finalOrder = await confirmOrderWithSession(order._id.toString(), session);
+    if (
+      calculation.paymentMethod === 'COD' &&
+      !calculation.codAdvance.required
+    ) {
+      finalOrder = await confirmOrderWithSession(
+        order._id.toString(),
+        session,
+      );
     }
 
     /*

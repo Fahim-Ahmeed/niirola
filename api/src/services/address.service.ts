@@ -183,9 +183,11 @@ const resolveLocationHierarchy = async (
    * Therefore Area must not be supplied for
    * a THANA address.
    */
-  if (areaId !== undefined) {
-    throw new Error('AREA_NOT_ALLOWED_FOR_THANA');
-  }
+
+
+ if (areaId !== undefined && areaId !== null) {
+  throw new Error('AREA_NOT_ALLOWED_FOR_THANA');
+}
 
   return {
     division: {
@@ -381,22 +383,34 @@ export const updateAddress = async (
   if (locationChanged) {
     const districtId = data.district ?? address.district.toString();
 
-    const parentLocationId = data.parentLocation ?? address.parentLocation.toString();
+  const parentLocationId =
+    data.parentLocation ?? address.parentLocation.toString();
 
-    let areaId: string | undefined;
+  let areaId: string | undefined;
 
-    if (data.area !== undefined) {
-      /*
-       * Explicitly supplied Area.
-       */
-      areaId = data.area;
-    } else if (address.area && address.parentLocationType === 'UPAZILA') {
-      /*
-       * Preserve the existing Area when the
-       * update does not explicitly change it.
-       */
-      areaId = address.area.toString();
-    }
+  const parentLocationChanged =
+    data.parentLocation !== undefined &&
+    data.parentLocation !== address.parentLocation.toString();
+
+  if (data.area !== undefined) {
+    /*
+     * Explicitly supplied Area.
+     */
+    areaId = data.area;
+  } else if (
+    !parentLocationChanged &&
+    address.area &&
+    address.parentLocationType === 'UPAZILA'
+  ) {
+    /*
+     * Preserve the existing Area only when the
+     * parent location itself has not changed.
+     *
+     * If parentLocation changes, do not carry the
+     * old Area into the new hierarchy.
+     */
+    areaId = address.area.toString();
+  }
 
     const location = await resolveLocationHierarchy(districtId, parentLocationId, areaId);
 

@@ -14,12 +14,14 @@ export default async function OrderSuccessPage({ params }: OrderSuccessPageProps
     <main className="flex min-h-[70vh] items-center justify-center px-4 py-12">
       <div className="w-full max-w-md text-center">
         {/* SUCCESS ICON */}
-        <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-[#E8F1EC] text-[#2F6B4F]">
+        <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-[#E8F1EC] text-[var(--color-primary)]">
           <CheckCircle2 size={34} strokeWidth={1.8} />
         </div>
 
         {/* TITLE */}
-        <h1 className="mt-5 text-2xl font-semibold text-[#1F2923]">Order Placed Successfully</h1>
+        <h1 className="mt-5 text-2xl font-semibold text-[var(--color-text)]">
+          Order Placed Successfully
+        </h1>
 
         {/* DESCRIPTION */}
         <p className="mt-2 text-sm leading-6 text-[#6F8075]">
@@ -44,13 +46,13 @@ export default async function OrderSuccessPage({ params }: OrderSuccessPageProps
               gap-2
               rounded-xl
               border
-              border-[#2F6B4F]
+              border-[var(--color-primary)]
               bg-white
               px-5
               py-3
               text-sm
               font-medium
-              text-[#2F6B4F]
+              text-[var(--color-primary)]
               transition-colors
               hover:bg-[#E8F1EC]
             "
@@ -66,7 +68,7 @@ export default async function OrderSuccessPage({ params }: OrderSuccessPageProps
               justify-center
               gap-2
               rounded-xl
-              bg-[#2F6B4F]
+              bg-[var(--color-primary)]
               px-5
               py-3
               text-sm

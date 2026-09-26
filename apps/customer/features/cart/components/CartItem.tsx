@@ -153,9 +153,9 @@ export default function CartItem({
                 line-clamp-2
                 text-sm
                 font-semibold
-                text-[#1F2923]
+                text-[var(--color-text)]
                 transition-colors
-                hover:text-[#2F6B4F]
+                hover:text-[var(--color-primary)]
                 sm:text-base
               "
             >
@@ -239,7 +239,7 @@ export default function CartItem({
 
           <div>
             <div className="flex items-center gap-2">
-              <span className="text-sm font-semibold text-[#2F6B4F]">
+              <span className="text-sm font-semibold text-[var(--color-primary)]">
                 ৳{salePrice.toLocaleString("en-BD")}
               </span>
 

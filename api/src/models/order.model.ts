@@ -119,6 +119,11 @@ const orderItemSchema = new Schema(
       required: true,
       min: 1,
     },
+ weight: {
+      type: Number,
+      required: true,
+      min: 0,
+    },
 
     components: {
       type: [orderItemComponentSchema],
@@ -538,7 +543,15 @@ const orderSchema = new Schema(
       required: true,
       min: 0,
     },
+    /* -----------------------------------------------------
+     * ORDER WEIGHT SNAPSHOT
+     * ----------------------------------------------------- */
 
+    totalWeight: {
+      type: Number,
+      required: true,
+      min: 0,
+    },
     /* -----------------------------------------------------
      * ORDER PRICING
      * ----------------------------------------------------- */

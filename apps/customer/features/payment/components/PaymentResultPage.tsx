@@ -33,7 +33,7 @@ function PaymentResultContent({ expectedStatus }: PaymentResultPageProps) {
             <AlertCircle size={25} />
           </div>
 
-          <h1 className="mt-4 text-lg font-semibold text-[#1F2923]">
+          <h1 className="mt-4 text-lg font-semibold text-[var(--color-text)]">
             Payment Information Not Found
           </h1>
 
@@ -43,7 +43,7 @@ function PaymentResultContent({ expectedStatus }: PaymentResultPageProps) {
 
           <Link
             href="/order"
-            className="mt-5 inline-flex rounded-xl bg-[#1F5C45] px-5 py-3 text-sm font-medium text-white transition-colors hover:bg-[#164536]"
+            className="mt-5 inline-flex rounded-xl text-[var(--color-primary)] px-5 py-3 text-sm font-medium text-white transition-colors hover:bg-[var(--color-secondary)]"
           >
             View My Orders
           </Link>
@@ -62,7 +62,7 @@ function PaymentResultContent({ expectedStatus }: PaymentResultPageProps) {
     return (
       <main className="flex min-h-[70vh] items-center justify-center px-4">
         <div className="text-center">
-          <Loader2 size={34} className="mx-auto animate-spin text-[#1F5C45]" />
+          <Loader2 size={34} className="mx-auto animate-spin text-[var(--color-primary)]" />
 
           <p className="mt-4 text-sm text-[#7A8A80]">Loading payment details...</p>
         </div>
@@ -84,7 +84,9 @@ function PaymentResultContent({ expectedStatus }: PaymentResultPageProps) {
             <AlertCircle size={25} />
           </div>
 
-          <h1 className="mt-4 text-lg font-semibold text-[#1F2923]">Unable to Load Payment</h1>
+          <h1 className="mt-4 text-lg font-semibold text-[var(--color-text)]">
+            Unable to Load Payment
+          </h1>
 
           <p className="mt-2 max-w-md text-sm leading-6 text-[#7A8A80]">
             Your payment may have been processed, but we could not load the payment details.
@@ -94,7 +96,7 @@ function PaymentResultContent({ expectedStatus }: PaymentResultPageProps) {
             <button
               type="button"
               onClick={() => refetch()}
-              className="rounded-xl bg-[#1F5C45] px-5 py-3 text-sm font-medium text-white transition-colors hover:bg-[#164536]"
+              className="rounded-xl text-[var(--color-primary)] px-5 py-3 text-sm font-medium text-white transition-colors hover:bg-[var(--color-secondary)]"
             >
               Try Again
             </button>
@@ -128,7 +130,9 @@ function PaymentResultContent({ expectedStatus }: PaymentResultPageProps) {
             <AlertCircle size={25} />
           </div>
 
-          <h1 className="mt-4 text-lg font-semibold text-[#1F2923]">Payment Status Updated</h1>
+          <h1 className="mt-4 text-lg font-semibold text-[var(--color-text)]">
+            Payment Status Updated
+          </h1>
 
           <p className="mt-2 max-w-md text-sm leading-6 text-[#7A8A80]">
             The payment status has changed. Please check your order for the latest information.
@@ -136,7 +140,7 @@ function PaymentResultContent({ expectedStatus }: PaymentResultPageProps) {
 
           <Link
             href="/order"
-            className="mt-5 inline-flex rounded-xl bg-[#1F5C45] px-5 py-3 text-sm font-medium text-white transition-colors hover:bg-[#164536]"
+            className="mt-5 inline-flex rounded-xl text-[var(--color-primary)] px-5 py-3 text-sm font-medium text-white transition-colors hover:bg-[var(--color-secondary)]"
           >
             View My Orders
           </Link>
@@ -164,7 +168,7 @@ export default function PaymentResultPage({ expectedStatus }: PaymentResultPageP
       fallback={
         <main className="flex min-h-[70vh] items-center justify-center px-4">
           <div className="text-center">
-            <Loader2 size={34} className="mx-auto animate-spin text-[#1F5C45]" />
+            <Loader2 size={34} className="mx-auto animate-spin text-[var(--color-primary)]" />
 
             <p className="mt-4 text-sm text-[#7A8A80]">Loading payment details...</p>
           </div>

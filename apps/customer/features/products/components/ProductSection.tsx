@@ -49,7 +49,7 @@ export default function ProductSection({
               font-['Plus_Jakarta_Sans']
               text-2xl
               font-semibold
-              text-[#1F2923]
+              text-[var(--color-text)]
               sm:text-3xl
             "
           >

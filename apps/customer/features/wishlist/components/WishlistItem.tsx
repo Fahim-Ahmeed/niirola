@@ -129,9 +129,9 @@ export default function WishlistItem({ item, onRemove, isRemoving = false }: Wis
                 block
                 text-sm
                 font-semibold
-                text-[#1F2923]
+                text-[var(--color-text)]
                 transition-colors
-                hover:text-[#2F6B4F]
+                hover:text-[var(--color-primary)]
                 sm:text-base
               "
             >
@@ -166,7 +166,7 @@ export default function WishlistItem({ item, onRemove, isRemoving = false }: Wis
 
             {/* Price */}
             <div className="mt-2 flex items-center gap-2">
-              <span className="text-sm font-semibold text-[#2F6B4F]">
+              <span className="text-sm font-semibold text-[var(--color-primary)]">
                 ৳{displayPrice.toLocaleString("en-BD")}
               </span>
 
@@ -237,7 +237,7 @@ export default function WishlistItem({ item, onRemove, isRemoving = false }: Wis
           py-2
           text-xs
           font-medium
-          text-[#2F6B4F]
+          text-[var(--color-primary)]
           transition-colors
           hover:bg-[#DCEBE2]
         "
@@ -255,14 +255,14 @@ export default function WishlistItem({ item, onRemove, isRemoving = false }: Wis
           items-center
           gap-1.5
           rounded-lg
-          bg-[#1F5C45]
+          text-[var(--color-primary)]
           px-3
           py-2
           text-xs
           font-medium
           text-white
           transition-colors
-          hover:bg-[#164536]
+          hover:bg-[var(--color-secondary)]
           disabled:cursor-not-allowed
           disabled:opacity-70
         "

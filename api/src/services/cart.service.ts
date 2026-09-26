@@ -268,6 +268,37 @@ const validateBundleCartItem = async (bundleId: string, quantity: number) => {
     throw new Error(INACTIVE_BUNDLE);
   }
 
+  /*
+   * ----------------------------------------------------------
+   * BUNDLE SCHEDULE VALIDATION
+   * ----------------------------------------------------------
+   *
+   * startAt:
+   *   now < startAt → not purchasable
+   *
+   * endAt:
+   *   now >= endAt → expired
+   *
+   * Missing startAt/endAt means no restriction.
+   * ----------------------------------------------------------
+   */
+
+  const now = new Date();
+
+  if (bundle.startAt && bundle.startAt > now) {
+    throw new Error(INACTIVE_BUNDLE);
+  }
+
+  if (bundle.endAt && bundle.endAt <= now) {
+    throw new Error(INACTIVE_BUNDLE);
+  }
+
+  /*
+   * ----------------------------------------------------------
+   * COMPONENT STOCK VALIDATION
+   * ----------------------------------------------------------
+   */
+
   const availability = await getBundleAvailability(bundleId);
 
   if (availability.availableQuantity < quantity) {

@@ -134,7 +134,7 @@ export const updateBundleValidator = z
       .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'Invalid slug format')
       .optional(),
 
-    sku: z.string().trim().min(1, 'SKU is required').max(100).optional(),
+    sku: z.string().trim().min(1).max(100).optional(),
 
     description: z.string().trim().max(2000).optional(),
 
@@ -143,8 +143,6 @@ export const updateBundleValidator = z
     items: z.array(bundleItemSchema).min(1, 'Bundle must contain at least one item').optional(),
 
     sellingPrice: z.number().min(0, 'Selling price cannot be negative').optional(),
-
-    status: bundleStatusSchema.optional(),
 
     startAt: z.string().datetime().optional(),
 
@@ -186,7 +184,7 @@ export const updateBundleValidator = z
  */
 
 export const bundleIdValidator = z.object({
-  bundleId: objectIdSchema,
+  id: objectIdSchema,
 });
 
 /*

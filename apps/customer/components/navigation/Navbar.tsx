@@ -1,5 +1,5 @@
 "use client";
-
+import Image from "next/image";
 import { useState } from "react";
 import Link from "next/link";
 import { useAppDispatch } from "@/store/hooks";
@@ -84,20 +84,15 @@ export default function Navbar() {
             LOGO
         ================================================== */}
 
-        <Link
-          href="/"
-          onClick={closeMobileMenu}
-          className="
-            shrink-0
-            text-2xl
-            font-semibold
-            tracking-tight
-            text-[#1F5C45]
-            transition
-            hover:text-[#164536]
-          "
-        >
-          Niirola
+        <Link href="/" onClick={closeMobileMenu} className="shrink-0" aria-label="Niirola home">
+          <Image
+            src="/niroola.jpeg"
+            alt="Niirola"
+            width={140}
+            height={40}
+            priority
+            className="h-10 w-auto object-contain"
+          />
         </Link>
 
         {/* =================================================
@@ -112,7 +107,7 @@ export default function Navbar() {
               font-medium
               text-stone-700
               transition
-              hover:text-[#1F5C45]
+              hover:text-[var(--color-primary)]
             "
           >
             Home
@@ -125,7 +120,7 @@ export default function Navbar() {
               font-medium
               text-stone-700
               transition
-              hover:text-[#1F5C45]
+              hover:text-[var(--color-primary)]
             "
           >
             Shop
@@ -138,7 +133,7 @@ export default function Navbar() {
               font-medium
               text-stone-700
               transition
-              hover:text-[#1F5C45]
+              hover:text-[var(--color-primary)]
             "
           >
             Categories
@@ -151,7 +146,7 @@ export default function Navbar() {
               font-medium
               text-stone-700
               transition
-              hover:text-[#1F5C45]
+              hover:text-[var(--color-primary)]
             "
           >
             Brands
@@ -180,7 +175,7 @@ export default function Navbar() {
               text-stone-600
               transition
               hover:bg-[#E8F1EC]
-              hover:text-[#1F5C45]
+              hover:text-[var(--color-primary)]
             "
           >
             <svg
@@ -214,7 +209,7 @@ export default function Navbar() {
               text-stone-600
               transition
               hover:bg-[#E8F1EC]
-              hover:text-[#1F5C45]
+              hover:text-[var(--color-primary)]
             "
           >
             <svg
@@ -241,7 +236,7 @@ export default function Navbar() {
                   items-center
                   justify-center
                   rounded-full
-                  bg-[#1F5C45]
+                  bg-[var(--color-primary)]
                   px-1
                   text-[9px]
                   font-semibold
@@ -274,7 +269,7 @@ export default function Navbar() {
               text-stone-600
               transition
               hover:bg-[#E8F1EC]
-              hover:text-[#1F5C45]
+              hover:text-[var(--color-primary)]
             "
           >
             <svg
@@ -301,7 +296,7 @@ export default function Navbar() {
                 items-center
                 justify-center
                 rounded-full
-                bg-[#1F5C45]
+                bg-[var(--color-primary)]
                 px-1
                 text-[9px]
                 font-semibold
@@ -346,9 +341,9 @@ export default function Navbar() {
                   font-medium
                   text-stone-700
                   transition
-                  hover:border-[#1F5C45]/40
+                  hover:border-[var(--color-primary)]/40
                   hover:bg-[#E8F1EC]
-                  hover:text-[#1F5C45]
+                  hover:text-[var(--color-primary)]
                 "
               >
                 {/* Avatar */}
@@ -361,7 +356,7 @@ export default function Navbar() {
                     items-center
                     justify-center
                     rounded-full
-                    bg-[#1F5C45]
+                    bg-[var(--color-primary)]
                     text-xs
                     font-semibold
                     text-white
@@ -382,7 +377,7 @@ export default function Navbar() {
                   stroke="currentColor"
                   strokeWidth="1.8"
                   className={`h-4 w-4 transition-transform ${
-                    isAccountMenuOpen ? "rotate-180 text-[#1F5C45]" : ""
+                    isAccountMenuOpen ? "rotate-180 text-[var(--color-primary)]" : ""
                   }`}
                   aria-hidden="true"
                 >
@@ -413,7 +408,9 @@ export default function Navbar() {
                   {/* User Information */}
 
                   <div className="border-b border-stone-100 px-4 py-3">
-                    <p className="truncate text-sm font-semibold text-[#1F5C45]">{user.name}</p>
+                    <p className="truncate text-sm font-semibold text-[var(--color-primary)]">
+                      {user.name}
+                    </p>
 
                     <p className="truncate text-xs text-stone-500">{user.email}</p>
                   </div>
@@ -434,7 +431,7 @@ export default function Navbar() {
                       text-stone-700
                       transition
                       hover:bg-[#E8F1EC]
-                      hover:text-[#1F5C45]
+                      hover:text-[var(--color-primary)]
                     "
                   >
                     My Profile
@@ -455,7 +452,7 @@ export default function Navbar() {
                       text-stone-700
                       transition
                       hover:bg-[#E8F1EC]
-                      hover:text-[#1F5C45]
+                      hover:text-[var(--color-primary)]
                     "
                   >
                     My Orders
@@ -476,7 +473,7 @@ export default function Navbar() {
                       text-stone-700
                       transition
                       hover:bg-[#E8F1EC]
-                      hover:text-[#1F5C45]
+                      hover:text-[var(--color-primary)]
                     "
                   >
                     My Addresses
@@ -497,7 +494,7 @@ export default function Navbar() {
                       text-stone-700
                       transition
                       hover:bg-[#E8F1EC]
-                      hover:text-[#1F5C45]
+                      hover:text-[var(--color-primary)]
                     "
                   >
                     Wishlist
@@ -549,7 +546,7 @@ export default function Navbar() {
                   text-stone-700
                   transition
                   hover:bg-[#E8F1EC]
-                  hover:text-[#1F5C45]
+                  hover:text-[var(--color-primary)]
                 "
               >
                 Sign In
@@ -559,14 +556,14 @@ export default function Navbar() {
                 href="/register"
                 className="
                   rounded-full
-                  bg-[#1F5C45]
+                  bg-[var(--color-primary)]
                   px-4
                   py-2
                   text-sm
                   font-medium
                   text-white
                   transition
-                  hover:bg-[#164536]
+                  hover:bg-[var(--color-secondary)]
                 "
               >
                 Create Account
@@ -598,7 +595,7 @@ export default function Navbar() {
               text-stone-700
               transition
               hover:bg-[#E8F1EC]
-              hover:text-[#1F5C45]
+              hover:text-[var(--color-primary)]
             "
           >
             <svg
@@ -625,7 +622,7 @@ export default function Navbar() {
                 items-center
                 justify-center
                 rounded-full
-                bg-[#1F5C45]
+                bg-[var(--color-primary)]
                 px-1
                 text-[9px]
                 font-semibold
@@ -655,7 +652,7 @@ export default function Navbar() {
               text-stone-600
               transition
               hover:bg-[#E8F1EC]
-              hover:text-[#1F5C45]
+              hover:text-[var(--color-primary)]
             "
           >
             <svg
@@ -682,7 +679,7 @@ export default function Navbar() {
                   items-center
                   justify-center
                   rounded-full
-                  bg-[#1F5C45]
+                  bg-[var(--color-primary)]
                   px-1
                   text-[9px]
                   font-semibold
@@ -716,7 +713,7 @@ export default function Navbar() {
               text-stone-700
               transition
               hover:bg-[#E8F1EC]
-              hover:text-[#1F5C45]
+              hover:text-[var(--color-primary)]
             "
           >
             {isMobileMenuOpen ? (
@@ -773,8 +770,8 @@ export default function Navbar() {
                 text-sm
                 text-stone-500
                 transition
-                hover:border-[#1F5C45]/40
-                hover:text-[#1F5C45]
+                hover:border-[var(--color-primary)]/40
+                hover:text-[var(--color-primary)]
               "
             >
               <svg
@@ -809,7 +806,7 @@ export default function Navbar() {
                   text-stone-800
                   transition
                   hover:bg-[#E8F1EC]
-                  hover:text-[#1F5C45]
+                  hover:text-[var(--color-primary)]
                 "
               >
                 Home
@@ -828,7 +825,7 @@ export default function Navbar() {
                   text-stone-800
                   transition
                   hover:bg-[#E8F1EC]
-                  hover:text-[#1F5C45]
+                  hover:text-[var(--color-primary)]
                 "
               >
                 Shop
@@ -847,7 +844,7 @@ export default function Navbar() {
                   text-stone-800
                   transition
                   hover:bg-[#E8F1EC]
-                  hover:text-[#1F5C45]
+                  hover:text-[var(--color-primary)]
                 "
               >
                 Categories
@@ -866,7 +863,7 @@ export default function Navbar() {
                   text-stone-800
                   transition
                   hover:bg-[#E8F1EC]
-                  hover:text-[#1F5C45]
+                  hover:text-[var(--color-primary)]
                 "
               >
                 Brands
@@ -885,7 +882,7 @@ export default function Navbar() {
                   {/* User Information */}
 
                   <div className="mb-3 rounded-xl bg-[#E8F1EC] px-4 py-3">
-                    <p className="text-sm font-semibold text-[#1F5C45]">{user.name}</p>
+                    <p className="text-sm font-semibold text-[var(--color-primary)]">{user.name}</p>
 
                     <p className="truncate text-xs text-stone-500">{user.email}</p>
                   </div>
@@ -907,7 +904,7 @@ export default function Navbar() {
                       text-stone-800
                       transition
                       hover:bg-[#E8F1EC]
-                      hover:text-[#1F5C45]
+                      hover:text-[var(--color-primary)]
                     "
                   >
                     My Profile
@@ -930,7 +927,7 @@ export default function Navbar() {
                       text-stone-800
                       transition
                       hover:bg-[#E8F1EC]
-                      hover:text-[#1F5C45]
+                      hover:text-[var(--color-primary)]
                     "
                   >
                     My Orders
@@ -953,7 +950,7 @@ export default function Navbar() {
                       text-stone-800
                       transition
                       hover:bg-[#E8F1EC]
-                      hover:text-[#1F5C45]
+                      hover:text-[var(--color-primary)]
                     "
                   >
                     My Addresses
@@ -976,7 +973,7 @@ export default function Navbar() {
                       text-stone-800
                       transition
                       hover:bg-[#E8F1EC]
-                      hover:text-[#1F5C45]
+                      hover:text-[var(--color-primary)]
                     "
                   >
                     Wishlist
@@ -1029,9 +1026,9 @@ export default function Navbar() {
                       font-medium
                       text-stone-800
                       transition
-                      hover:border-[#1F5C45]/40
+                      hover:border-[var(--color-primary)]/40
                       hover:bg-[#E8F1EC]
-                      hover:text-[#1F5C45]
+                      hover:text-[var(--color-primary)]
                     "
                   >
                     Sign In
@@ -1042,7 +1039,7 @@ export default function Navbar() {
                     onClick={closeMobileMenu}
                     className="
                       rounded-xl
-                      bg-[#1F5C45]
+                      bg-[var(--color-primary)]
                       px-4
                       py-3
                       text-center
@@ -1050,7 +1047,7 @@ export default function Navbar() {
                       font-medium
                       text-white
                       transition
-                      hover:bg-[#164536]
+                      hover:bg-[var(--color-secondary)]
                     "
                   >
                     Create Account

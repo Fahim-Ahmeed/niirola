@@ -42,7 +42,7 @@ export default function DefaultAddressCard({ address }: DefaultAddressCardProps)
     return (
       <section className="rounded-2xl border border-[#E5EAE6] bg-white p-5">
         <div className="flex items-center justify-between gap-3">
-          <h2 className="text-lg font-semibold text-[#1F2923]">Default Address</h2>
+          <h2 className="text-lg font-semibold text-[var(--color-text)]">Default Address</h2>
 
           <button
             type="button"
@@ -51,7 +51,7 @@ export default function DefaultAddressCard({ address }: DefaultAddressCardProps)
               cursor-pointer
               text-sm
               font-medium
-              text-[#1F5C45]
+              text-[var(--color-primary)]
               transition-colors
               hover:text-[#174936]
               hover:underline
@@ -80,7 +80,7 @@ export default function DefaultAddressCard({ address }: DefaultAddressCardProps)
 
       <div className="flex items-center justify-between gap-3">
         <div>
-          <h2 className="text-lg font-semibold text-[#1F2923]">Default Address</h2>
+          <h2 className="text-lg font-semibold text-[var(--color-text)]">Default Address</h2>
 
           <p className="mt-1 text-xs text-[#64766A]">{address.label}</p>
         </div>
@@ -95,7 +95,7 @@ export default function DefaultAddressCard({ address }: DefaultAddressCardProps)
             py-1
             text-xs
             font-medium
-            text-[#1F5C45]
+            text-[var(--color-primary)]
           "
         >
           Default
@@ -105,7 +105,7 @@ export default function DefaultAddressCard({ address }: DefaultAddressCardProps)
       {/* ADDRESS INFORMATION */}
 
       <div className="mt-5 space-y-2 border-t border-[#E5EAE6] pt-5">
-        <p className="font-medium text-[#1F2923]">
+        <p className="font-medium text-[var(--color-text)]">
           {address.firstName} {address.lastName}
         </p>
 
@@ -142,10 +142,10 @@ export default function DefaultAddressCard({ address }: DefaultAddressCardProps)
             py-2
             text-sm
             font-medium
-            text-[#1F5C45]
+            text-[var(--color-primary)]
             transition-all
             duration-200
-            hover:border-[#1F5C45]
+            hover:border-[var(--color-primary)]
             hover:bg-[#F1F6F3]
           "
         >
@@ -166,10 +166,10 @@ export default function DefaultAddressCard({ address }: DefaultAddressCardProps)
             py-2
             text-sm
             font-medium
-            text-[#1F5C45]
+            text-[var(--color-primary)]
             transition-all
             duration-200
-            hover:border-[#1F5C45]
+            hover:border-[var(--color-primary)]
             hover:bg-[#F1F6F3]
           "
         >

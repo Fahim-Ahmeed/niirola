@@ -54,7 +54,7 @@ export default function AddressSelector({
 
       <div className="flex items-center justify-between gap-4">
         <div>
-          <h2 className="text-lg font-semibold text-[#1F2923]">Delivery Address</h2>
+          <h2 className="text-lg font-semibold text-[var(--color-text)]">Delivery Address</h2>
 
           <p className="mt-1 text-sm text-[#7A8A80]">Select where you want your order delivered.</p>
         </div>
@@ -85,7 +85,7 @@ export default function AddressSelector({
                   duration-200
                   ${
                     isSelected
-                      ? "border-[#2F6B4F] bg-[#F4F8F5] shadow-[0_4px_12px_rgba(47,107,79,0.08)]"
+                      ? "border-[var(--color-primary)] bg-[#F4F8F5] shadow-[0_4px_12px_rgba(47,107,79,0.08)]"
                       : "border-[#E8ECE8] bg-white hover:border-[#BFCBC3] hover:shadow-[0_4px_12px_rgba(15,23,42,0.06)]"
                   }
                 `}
@@ -106,7 +106,7 @@ export default function AddressSelector({
                     border
                     ${
                       isSelected
-                        ? "border-[#2F6B4F] bg-[#2F6B4F] text-white"
+                        ? "border-[var(--color-primary)] bg-[var(--color-button)] text-white"
                         : "border-[#C8D2CB] bg-white"
                     }
                   `}
@@ -120,13 +120,13 @@ export default function AddressSelector({
                   <MapPin
                     size={17}
                     strokeWidth={1.8}
-                    className={isSelected ? "text-[#2F6B4F]" : "text-[#7A8A80]"}
+                    className={isSelected ? "text-[var(--color-primary)]" : "text-[#7A8A80]"}
                   />
 
                   <span className="text-sm font-semibold text-[#334139]">{address.label}</span>
 
                   {address.isDefault && (
-                    <span className="rounded-md bg-[#E8F1EC] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-[#2F6B4F]">
+                    <span className="rounded-md bg-[#E8F1EC] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-[var(--color-primary)]">
                       Default
                     </span>
                   )}
@@ -134,7 +134,7 @@ export default function AddressSelector({
 
                 {/* NAME */}
 
-                <p className="mt-3 text-sm font-medium text-[#1F2923]">
+                <p className="mt-3 text-sm font-medium text-[var(--color-text)]">
                   {address.firstName} {address.lastName}
                 </p>
 
@@ -183,10 +183,10 @@ export default function AddressSelector({
           py-4
           text-sm
           font-medium
-          text-[#2F6B4F]
+          text-[var(--color-primary)]
           transition-all
           duration-200
-          hover:border-[#2F6B4F]
+          hover:border-[var(--color-primary)]
           hover:bg-[#F4F8F5]
         "
       >

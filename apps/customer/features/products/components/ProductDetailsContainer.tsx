@@ -16,7 +16,7 @@ export default function ProductDetailsContainer({ slug }: ProductDetailsContaine
       <main className="mx-auto w-full max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
         <div className="grid gap-8 lg:grid-cols-2 lg:gap-12">
           {/* Product Gallery Skeleton */}
-          <div className="aspect-square animate-pulse rounded-2xl bg-[#F1F3EF]" />
+          <div className="aspect-square animate-pulse rounded-2xl bg-[var(--color-background)]" />
 
           {/* Product Information Skeleton */}
           <div className="flex flex-col space-y-4">
@@ -40,7 +40,7 @@ export default function ProductDetailsContainer({ slug }: ProductDetailsContaine
             <div className="h-7 w-32 animate-pulse rounded bg-[#E6EBE7]" />
 
             {/* Variant Selector */}
-            <div className="h-12 w-full animate-pulse rounded-xl bg-[#F1F3EF]" />
+            <div className="h-12 w-full animate-pulse rounded-xl bg-[var(--color-background)]" />
 
             {/* Add to Cart */}
             <div className="h-12 w-full animate-pulse rounded-xl bg-[#E6EBE7] sm:w-40" />

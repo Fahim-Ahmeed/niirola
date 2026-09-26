@@ -1,5 +1,6 @@
 import {
   BarChart3,
+  Boxes,
   CreditCard,
   FolderTree,
   Image,
@@ -44,6 +45,11 @@ export const ADMIN_NAVIGATION: AdminNavigationGroup[] = [
         icon: Package,
       },
       {
+        label: 'Bundles',
+        href: '/bundles',
+        icon: Boxes,
+      },
+      {
         label: 'Categories',
         href: '/categories',
         icon: FolderTree,
@@ -60,7 +66,6 @@ export const ADMIN_NAVIGATION: AdminNavigationGroup[] = [
       },
     ],
   },
-
   {
     label: 'Sales',
     items: [
@@ -71,7 +76,6 @@ export const ADMIN_NAVIGATION: AdminNavigationGroup[] = [
       },
     ],
   },
-
   {
     label: 'Customers',
     items: [
@@ -87,7 +91,6 @@ export const ADMIN_NAVIGATION: AdminNavigationGroup[] = [
       },
     ],
   },
-
   {
     label: 'Management',
     items: [
@@ -98,7 +101,6 @@ export const ADMIN_NAVIGATION: AdminNavigationGroup[] = [
       },
     ],
   },
-
   {
     label: 'Content',
     items: [
@@ -114,7 +116,6 @@ export const ADMIN_NAVIGATION: AdminNavigationGroup[] = [
       },
     ],
   },
-
   {
     label: 'Operations',
     items: [
@@ -130,7 +131,6 @@ export const ADMIN_NAVIGATION: AdminNavigationGroup[] = [
       },
     ],
   },
-
   {
     label: 'System',
     items: [
