@@ -55,7 +55,7 @@ export default function ProductCard({ product }: ProductCardProps) {
           PRODUCT IMAGE
       ================================================= */}
 
-      <div className="relative aspect-square overflow-hidden rounded-2xl bg-[var(--color-background)]">
+      <div className="relative aspect-square overflow-hidden rounded-2xl bg-white">
         <Link href={`/product/${product.slug}`} className="relative block h-full w-full">
           <Image
             src={primaryImage}

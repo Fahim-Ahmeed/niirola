@@ -48,7 +48,11 @@ export default function WishlistButton({
       {isToggling ? (
         <Loader2 size={18} strokeWidth={1.7} className="animate-spin" />
       ) : (
-        <Heart size={18} strokeWidth={1.7} className={wishlisted ? "fill-current" : ""} />
+        <Heart
+          size={18}
+          strokeWidth={1.7}
+          className={wishlisted ? "fill-current text-[var(--color-primary)]" : ""}
+        />
       )}
     </button>
   );

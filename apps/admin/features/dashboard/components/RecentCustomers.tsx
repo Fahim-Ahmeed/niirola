@@ -82,6 +82,8 @@ export default function RecentCustomers({ customers }: RecentCustomersProps) {
 
                   {customer.profileImage?.url ? (
                     <Image
+                      width={40}
+                      height={40}
                       src={customer.profileImage.url}
                       alt={`${customer.name} profile`}
                       className="h-10 w-10 shrink-0 rounded-full object-cover"
@@ -172,6 +174,8 @@ export default function RecentCustomers({ customers }: RecentCustomersProps) {
 
                   {customer.profileImage?.url ? (
                     <Image
+                      width={40}
+                      height={40}
                       src={customer.profileImage.url}
                       alt={`${customer.name} profile`}
                       className="h-10 w-10 shrink-0 rounded-full object-cover"

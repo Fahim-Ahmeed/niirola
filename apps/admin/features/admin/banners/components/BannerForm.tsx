@@ -209,6 +209,7 @@ export default function BannerForm(props: BannerFormProps) {
     search: productSearch,
     selectedId: productId || undefined,
   });
+
   const {
     options: categoryOptions,
     isLoading: isCategoryLoading,
@@ -433,7 +434,7 @@ export default function BannerForm(props: BannerFormProps) {
                 maxLength={150}
                 required
                 placeholder="Enter banner title"
-                className="h-11 w-full rounded-lg border border-gray-200 px-3.5 text-sm outline-none transition focus:border-[#1F5C45] focus:ring-1 focus:ring-[#1F5C45]"
+                className="h-11 w-full rounded-lg border border-gray-200 bg-white px-3.5 text-sm text-gray-900 outline-none transition placeholder:text-gray-400 focus:border-[#1F5C45] focus:ring-1 focus:ring-[#1F5C45]"
               />
             </div>
 
@@ -452,7 +453,7 @@ export default function BannerForm(props: BannerFormProps) {
                 onChange={(event) => updateField('subtitle', event.target.value)}
                 maxLength={250}
                 placeholder="Enter banner subtitle"
-                className="h-11 w-full rounded-lg border border-gray-200 px-3.5 text-sm outline-none transition focus:border-[#1F5C45] focus:ring-1 focus:ring-[#1F5C45]"
+                className="h-11 w-full rounded-lg border border-gray-200 bg-white px-3.5 text-sm text-gray-900 outline-none transition placeholder:text-gray-400 focus:border-[#1F5C45] focus:ring-1 focus:ring-[#1F5C45]"
               />
             </div>
 
@@ -471,7 +472,7 @@ export default function BannerForm(props: BannerFormProps) {
                 maxLength={500}
                 rows={4}
                 placeholder="Enter banner description"
-                className="w-full resize-none rounded-lg border border-gray-200 px-3.5 py-3 text-sm outline-none transition focus:border-[#1F5C45] focus:ring-1 focus:ring-[#1F5C45]"
+                className="w-full resize-none rounded-lg border border-gray-200 bg-white px-3.5 py-3 text-sm text-gray-900 outline-none transition placeholder:text-gray-400 focus:border-[#1F5C45] focus:ring-1 focus:ring-[#1F5C45]"
               />
             </div>
 
@@ -490,7 +491,7 @@ export default function BannerForm(props: BannerFormProps) {
                 onChange={(event) => updateField('buttonText', event.target.value)}
                 maxLength={50}
                 placeholder="e.g. Shop Now"
-                className="h-11 w-full rounded-lg border border-gray-200 px-3.5 text-sm outline-none transition focus:border-[#1F5C45] focus:ring-1 focus:ring-[#1F5C45]"
+                className="h-11 w-full rounded-lg border border-gray-200 bg-white px-3.5 text-sm text-gray-900 outline-none transition placeholder:text-gray-400 focus:border-[#1F5C45] focus:ring-1 focus:ring-[#1F5C45]"
               />
             </div>
           </div>
@@ -637,7 +638,7 @@ export default function BannerForm(props: BannerFormProps) {
                   handleLinkTypeChange(value || null);
                 }}
                 disabled={isSubmitting}
-                className="h-11 w-full rounded-lg border border-gray-200 bg-white px-3.5 text-sm outline-none transition focus:border-[#1F5C45] focus:ring-1 focus:ring-[#1F5C45] disabled:cursor-not-allowed disabled:bg-gray-50"
+                className="h-11 w-full rounded-lg border border-gray-200 bg-white px-3.5 text-sm text-gray-900 outline-none transition focus:border-[#1F5C45] focus:ring-1 focus:ring-[#1F5C45] disabled:cursor-not-allowed disabled:bg-gray-50 disabled:text-gray-500"
               >
                 <option value="">No Link</option>
 
@@ -748,7 +749,7 @@ export default function BannerForm(props: BannerFormProps) {
                   maxLength={500}
                   placeholder="https://example.com/..."
                   disabled={isSubmitting}
-                  className="h-11 w-full rounded-lg border border-gray-200 px-3.5 text-sm outline-none transition focus:border-[#1F5C45] focus:ring-1 focus:ring-[#1F5C45] disabled:cursor-not-allowed disabled:bg-gray-50"
+                  className="h-11 w-full rounded-lg border border-gray-200 bg-white px-3.5 text-sm text-gray-900 outline-none transition placeholder:text-gray-400 focus:border-[#1F5C45] focus:ring-1 focus:ring-[#1F5C45] disabled:cursor-not-allowed disabled:bg-gray-50 disabled:text-gray-500"
                 />
               </div>
             )}
@@ -777,7 +778,7 @@ export default function BannerForm(props: BannerFormProps) {
                 value={form.placement}
                 onChange={(event) => handlePlacementChange(event.target.value as BannerPlacement)}
                 disabled={isSubmitting}
-                className="h-11 w-full rounded-lg border border-gray-200 bg-white px-3.5 text-sm outline-none transition focus:border-[#1F5C45] focus:ring-1 focus:ring-[#1F5C45] disabled:cursor-not-allowed disabled:bg-gray-50"
+                className="h-11 w-full rounded-lg border border-gray-200 bg-white px-3.5 text-sm text-gray-900 outline-none transition focus:border-[#1F5C45] focus:ring-1 focus:ring-[#1F5C45] disabled:cursor-not-allowed disabled:bg-gray-50 disabled:text-gray-500"
               >
                 {BANNER_PLACEMENTS.map((placement) => (
                   <option key={placement} value={placement}>
@@ -802,7 +803,7 @@ export default function BannerForm(props: BannerFormProps) {
                 value={form.sortOrder}
                 onChange={(event) => updateField('sortOrder', event.target.value)}
                 disabled={isSubmitting}
-                className="h-11 w-full rounded-lg border border-gray-200 px-3.5 text-sm outline-none transition focus:border-[#1F5C45] focus:ring-1 focus:ring-[#1F5C45] disabled:cursor-not-allowed disabled:bg-gray-50"
+                className="h-11 w-full rounded-lg border border-gray-200 bg-white px-3.5 text-sm text-gray-900 outline-none transition placeholder:text-gray-400 focus:border-[#1F5C45] focus:ring-1 focus:ring-[#1F5C45] disabled:cursor-not-allowed disabled:bg-gray-50 disabled:text-gray-500"
               />
             </div>
           </div>
@@ -851,7 +852,7 @@ export default function BannerForm(props: BannerFormProps) {
                 value={form.startAt}
                 onChange={(event) => updateField('startAt', event.target.value)}
                 disabled={isSubmitting}
-                className="h-11 w-full rounded-lg border border-gray-200 px-3.5 text-sm outline-none transition focus:border-[#1F5C45] focus:ring-1 focus:ring-[#1F5C45] disabled:cursor-not-allowed disabled:bg-gray-50"
+                className="h-11 w-full rounded-lg border border-gray-200 bg-white px-3.5 text-sm text-gray-900 outline-none transition placeholder:text-gray-400 focus:border-[#1F5C45] focus:ring-1 focus:ring-[#1F5C45] disabled:cursor-not-allowed disabled:bg-gray-50 disabled:text-gray-500"
               />
             </div>
 
@@ -869,7 +870,7 @@ export default function BannerForm(props: BannerFormProps) {
                 value={form.endAt}
                 onChange={(event) => updateField('endAt', event.target.value)}
                 disabled={isSubmitting}
-                className="h-11 w-full rounded-lg border border-gray-200 px-3.5 text-sm outline-none transition focus:border-[#1F5C45] focus:ring-1 focus:ring-[#1F5C45] disabled:cursor-not-allowed disabled:bg-gray-50"
+                className="h-11 w-full rounded-lg border border-gray-200 bg-white px-3.5 text-sm text-gray-900 outline-none transition placeholder:text-gray-400 focus:border-[#1F5C45] focus:ring-1 focus:ring-[#1F5C45] disabled:cursor-not-allowed disabled:bg-gray-50 disabled:text-gray-500"
               />
             </div>
           </div>

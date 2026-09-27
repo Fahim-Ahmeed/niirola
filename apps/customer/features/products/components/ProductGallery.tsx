@@ -60,7 +60,7 @@ export default function ProductGallery({
           items-center
           justify-center
           rounded-2xl
-          bg-[var(--color-background)]
+          bg-white
           text-sm
           text-[#6F8075]
         "
@@ -91,7 +91,7 @@ export default function ProductGallery({
           w-full
           overflow-hidden
           rounded-2xl
-          bg-[var(--color-background)]
+          bg-white
         "
       >
         <Image
