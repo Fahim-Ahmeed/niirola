@@ -143,6 +143,12 @@ function getPlacementLabel(placement: BannerPlacement): string {
 
     case 'category':
       return 'Category';
+
+    case 'brand':
+      return 'Brand';
+
+    default:
+      return placement;
   }
 }
 
@@ -159,6 +165,9 @@ function getLinkTypeLabel(linkType: BannerLinkType): string {
 
     case 'custom':
       return 'Custom URL';
+
+    default:
+      return linkType;
   }
 }
 
@@ -240,8 +249,22 @@ export default function BannerForm(props: BannerFormProps) {
   const handlePlacementChange = (placement: BannerPlacement) => {
     updateField('placement', placement);
 
+    /*
+     * Category is retained when:
+     * - placement is category
+     * - OR category is the CTA target
+     */
     if (placement !== 'category' && linkType !== 'category') {
       setCategoryId('');
+    }
+
+    /*
+     * Brand is retained when:
+     * - placement is brand
+     * - OR brand is the CTA target
+     */
+    if (placement !== 'brand' && linkType !== 'brand') {
+      setBrandId('');
     }
   };
 
@@ -253,11 +276,19 @@ export default function BannerForm(props: BannerFormProps) {
       setProductId('');
     }
 
+    /*
+     * Category can still be required as a placement
+     * reference even when CTA is not category.
+     */
     if (nextLinkType !== 'category' && form.placement !== 'category') {
       setCategoryId('');
     }
 
-    if (nextLinkType !== 'brand') {
+    /*
+     * Brand can still be required as a placement
+     * reference even when CTA is not brand.
+     */
+    if (nextLinkType !== 'brand' && form.placement !== 'brand') {
       setBrandId('');
     }
 
@@ -302,11 +333,25 @@ export default function BannerForm(props: BannerFormProps) {
       return false;
     }
 
+    /*
+     * Category placement reference
+     */
     if (form.placement === 'category' && !categoryId) {
       setValidationError('Please select a category for category placement.');
       return false;
     }
 
+    /*
+     * Brand placement reference
+     */
+    if (form.placement === 'brand' && !brandId) {
+      setValidationError('Please select a brand for brand placement.');
+      return false;
+    }
+
+    /*
+     * CTA target validation
+     */
     if (linkType === 'product' && !productId) {
       setValidationError('Please select a product.');
       return false;
@@ -357,23 +402,40 @@ export default function BannerForm(props: BannerFormProps) {
 
       desktopImage: {
         mediaId: form.desktopImage.mediaId,
+        url: form.desktopImage.url,
+        publicId: form.desktopImage.publicId,
         alt: form.desktopImage.alt?.trim() || undefined,
       },
 
       mobileImage: form.mobileImage
         ? {
             mediaId: form.mobileImage.mediaId,
+            url: form.mobileImage.url,
+            publicId: form.mobileImage.publicId,
             alt: form.mobileImage.alt?.trim() || undefined,
           }
         : null,
 
       linkType: linkType ?? undefined,
 
+      /*
+       * CTA target
+       */
       product: linkType === 'product' ? productId : undefined,
 
-      category: categoryId || undefined,
+      /*
+       * Category can be either:
+       * 1. category placement reference
+       * 2. category CTA target
+       */
+      category: form.placement === 'category' || linkType === 'category' ? categoryId : undefined,
 
-      brand: linkType === 'brand' ? brandId : undefined,
+      /*
+       * Brand can be either:
+       * 1. brand placement reference
+       * 2. brand CTA target
+       */
+      brand: form.placement === 'brand' || linkType === 'brand' ? brandId : undefined,
 
       customUrl: linkType === 'custom' ? customUrl.trim() : undefined,
 
@@ -650,7 +712,7 @@ export default function BannerForm(props: BannerFormProps) {
               </select>
             </div>
 
-            {/* Product */}
+            {/* Product CTA */}
             {linkType === 'product' && (
               <div>
                 <label className="mb-1.5 block text-sm font-medium text-gray-700">
@@ -674,7 +736,7 @@ export default function BannerForm(props: BannerFormProps) {
               </div>
             )}
 
-            {/* Category */}
+            {/* Category reference / CTA */}
             {(form.placement === 'category' || linkType === 'category') && (
               <div>
                 <label className="mb-1.5 block text-sm font-medium text-gray-700">
@@ -704,8 +766,8 @@ export default function BannerForm(props: BannerFormProps) {
               </div>
             )}
 
-            {/* Brand */}
-            {linkType === 'brand' && (
+            {/* Brand reference / CTA */}
+            {(form.placement === 'brand' || linkType === 'brand') && (
               <div>
                 <label className="mb-1.5 block text-sm font-medium text-gray-700">
                   Brand <span className="text-red-500">*</span>
@@ -725,6 +787,12 @@ export default function BannerForm(props: BannerFormProps) {
                   loading={isBrandSelectorLoading}
                   disabled={isSubmitting}
                 />
+
+                {form.placement === 'brand' && (
+                  <p className="mt-1.5 text-xs text-gray-500">
+                    This brand determines where the banner will appear.
+                  </p>
+                )}
               </div>
             )}
 
@@ -870,7 +938,7 @@ export default function BannerForm(props: BannerFormProps) {
                 value={form.endAt}
                 onChange={(event) => updateField('endAt', event.target.value)}
                 disabled={isSubmitting}
-                className="h-11 w-full rounded-lg border border-gray-200 bg-white px-3.5 text-sm text-gray-900 outline-none transition placeholder:text-gray-400 focus:border-[#1F5C45] focus:ring-1 focus:ring-[#1F5C45] disabled:cursor-not-allowed disabled:bg-gray-50 disabled:text-gray-500"
+                className="h-11 w-full rounded-lg border border-gray-200 bg-white px-3.5 py-2 text-sm text-gray-900 outline-none transition placeholder:text-gray-400 focus:border-[#1F5C45] focus:ring-1 focus:ring-[#1F5C45] disabled:cursor-not-allowed disabled:bg-gray-50 disabled:text-gray-500"
               />
             </div>
           </div>

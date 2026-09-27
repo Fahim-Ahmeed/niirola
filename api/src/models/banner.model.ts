@@ -78,6 +78,7 @@ export const BANNER_PLACEMENTS = [
   'homepage_secondary',
   'shop',
   'category',
+  'brand',
 ] as const;
 
 export type BannerPlacement = (typeof BANNER_PLACEMENTS)[number];
@@ -330,7 +331,16 @@ bannerSchema.index({
   isActive: 1,
   sortOrder: 1,
 });
+/*
+ * Brand-specific banner lookup.
+ */
 
+bannerSchema.index({
+  placement: 1,
+  brand: 1,
+  isActive: 1,
+  sortOrder: 1,
+});
 /*
  * ============================================================
  * MODEL

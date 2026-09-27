@@ -24,17 +24,17 @@ export const bannerApi = baseApi.injectEndpoints({
         result
           ? [
               ...result.data.items.map(({ _id }) => ({
-                type: 'Banner' as const,
+                type: 'Banners' as const,
                 id: _id,
               })),
               {
-                type: 'Banner' as const,
+                type: 'Banners' as const,
                 id: 'LIST',
               },
             ]
           : [
               {
-                type: 'Banner' as const,
+                type: 'Banners' as const,
                 id: 'LIST',
               },
             ],
@@ -48,7 +48,7 @@ export const bannerApi = baseApi.injectEndpoints({
 
       providesTags: (_result, _error, id) => [
         {
-          type: 'Banner',
+          type: 'Banners',
           id,
         },
       ],
@@ -66,7 +66,7 @@ export const bannerApi = baseApi.injectEndpoints({
 
       invalidatesTags: [
         {
-          type: 'Banner',
+          type: 'Banners',
           id: 'LIST',
         },
       ],
@@ -87,11 +87,11 @@ export const bannerApi = baseApi.injectEndpoints({
 
       invalidatesTags: (_result, _error, { id }) => [
         {
-          type: 'Banner',
+          type: 'Banners',
           id,
         },
         {
-          type: 'Banner',
+          type: 'Banners',
           id: 'LIST',
         },
       ],
@@ -108,11 +108,11 @@ export const bannerApi = baseApi.injectEndpoints({
 
       invalidatesTags: (_result, _error, id) => [
         {
-          type: 'Banner',
+          type: 'Banners',
           id,
         },
         {
-          type: 'Banner',
+          type: 'Banners',
           id: 'LIST',
         },
       ],
@@ -129,11 +129,11 @@ export const bannerApi = baseApi.injectEndpoints({
 
       invalidatesTags: (_result, _error, id) => [
         {
-          type: 'Banner',
+          type: 'Banners',
           id,
         },
         {
-          type: 'Banner',
+          type: 'Banners',
           id: 'LIST',
         },
       ],
@@ -153,11 +153,11 @@ export const bannerApi = baseApi.injectEndpoints({
 
       invalidatesTags: (_result, _error, id) => [
         {
-          type: 'Banner',
+          type: 'Banners',
           id,
         },
         {
-          type: 'Banner',
+          type: 'Banners',
           id: 'LIST',
         },
       ],

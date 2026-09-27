@@ -9,9 +9,11 @@ interface ProductDetailsContainerProps {
 }
 
 export default function ProductDetailsContainer({ slug }: ProductDetailsContainerProps) {
-  const { data, isLoading, isError } = useGetProductBySlugQuery(slug);
+  const { data, isLoading, isFetching, isError } = useGetProductBySlugQuery(slug, {
+    refetchOnMountOrArgChange: true,
+  });
 
-  if (isLoading) {
+  if (isLoading || isFetching) {
     return (
       <main className="mx-auto w-full max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
         <div className="grid gap-8 lg:grid-cols-2 lg:gap-12">

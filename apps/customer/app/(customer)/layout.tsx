@@ -1,17 +1,9 @@
-import type { ReactNode } from "react";
+import StorefrontShell from "@/components/layout/StorefrontShell";
 
-import Navbar from "@/components/navigation/Navbar";
-
-interface CustomerLayoutProps {
-  children: ReactNode;
-}
-
-export default function CustomerLayout({ children }: CustomerLayoutProps) {
-  return (
-    <>
-      <Navbar />
-
-      <main className="min-h-screen">{children}</main>
-    </>
-  );
+export default function CustomerLayout({
+  children,
+}: Readonly<{
+  children: React.ReactNode;
+}>) {
+  return <StorefrontShell>{children}</StorefrontShell>;
 }

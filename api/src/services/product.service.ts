@@ -1,8 +1,17 @@
+
 import { Types, startSession, type PipelineStage } from 'mongoose';
-import type { GetAdminProductsQuery } from '../validators/product.validators';
+
+import type {
+  GetAdminProductsQuery,
+  GetProductsQuery,
+} from '../validators/product.validators';
+
 import { Brand, Category, Product, ProductVariant } from '../models';
+
 import { Media } from '../models/media.model';
+
 import { getSystemMediaFolderBySlug } from './media-folder.service';
+
 import {
   publishProductValidator,
   type CreateProductDraftInput,
@@ -10,7 +19,9 @@ import {
   type UpdateProductDraftInput,
   type UpdateProductInput,
 } from '../validators/product.validators';
+
 import mongoose from 'mongoose';
+
 /*
  * ============================================================
  * PRODUCT IMAGE TYPES
@@ -27,20 +38,6 @@ type ProductImageInput =
  * ============================================================
  * PRODUCT MEDIA
  * ============================================================
- *
- * Admin selects Media Library items using mediaId.
- *
- * Backend resolves:
- *
- * mediaId
- *   ↓
- * Media collection
- *   ↓
- * validate folder + resourceType
- *   ↓
- * secureUrl + publicId
- *   ↓
- * Product.images snapshot
  */
 
 const resolveProductImages = async (images: ProductImageInput) => {
@@ -54,11 +51,14 @@ const resolveProductImages = async (images: ProductImageInput) => {
 
   const mediaIds = images.map((image) => image.mediaId);
 
-  const uniqueMediaIds = [...new Set(mediaIds.map((id) => id.toString()))];
+  const uniqueMediaIds = [
+    ...new Set(mediaIds.map((id) => id.toString())),
+  ];
 
   /*
    * Prevent duplicate media IDs.
    */
+
   if (uniqueMediaIds.length !== mediaIds.length) {
     throw new Error('MEDIA_NOT_ALLOWED_FOR_PRODUCT');
   }
@@ -66,25 +66,27 @@ const resolveProductImages = async (images: ProductImageInput) => {
   /*
    * Validate ObjectIds before querying MongoDB.
    */
-  const invalidMediaId = uniqueMediaIds.find((id) => !Types.ObjectId.isValid(id));
+
+  const invalidMediaId = uniqueMediaIds.find(
+    (id) => !Types.ObjectId.isValid(id),
+  );
 
   if (invalidMediaId) {
     throw new Error('MEDIA_NOT_ALLOWED_FOR_PRODUCT');
   }
 
   /*
-   * Resolve the protected Products system folder.
-   *
-   * IMPORTANT:
-   * Product media can only come from the Products system folder.
-   * Custom Media Library folders are intentionally not accepted.
+   * Resolve protected Products system folder.
    */
-  const productMediaFolder = await getSystemMediaFolderBySlug('products');
+
+  const productMediaFolder =
+    await getSystemMediaFolderBySlug('products');
 
   /*
    * Resolve only product images from the correct
    * Media Library system folder.
    */
+
   const mediaItems = await Media.find({
     _id: {
       $in: uniqueMediaIds,
@@ -92,18 +94,26 @@ const resolveProductImages = async (images: ProductImageInput) => {
     folder: productMediaFolder._id,
     resourceType: 'image',
   })
-    .select('_id publicId secureUrl resourceType format width height bytes folder altText')
+    .select(
+      '_id publicId secureUrl resourceType format width height bytes folder altText',
+    )
     .lean();
 
   /*
    * Every requested mediaId must exist and belong
    * to the Products system folder.
    */
+
   if (mediaItems.length !== uniqueMediaIds.length) {
     throw new Error('MEDIA_NOT_ALLOWED_FOR_PRODUCT');
   }
 
-  const mediaMap = new Map(mediaItems.map((media) => [media._id.toString(), media]));
+  const mediaMap = new Map(
+    mediaItems.map((media) => [
+      media._id.toString(),
+      media,
+    ]),
+  );
 
   return images.map((image) => {
     const media = mediaMap.get(image.mediaId.toString());
@@ -129,52 +139,73 @@ const resolveProductImages = async (images: ProductImageInput) => {
  * ============================================================
  */
 
-type VariantImageInput = CreateProductInput['variants'][number]['images'];
+type VariantImageInput =
+  CreateProductInput['variants'][number]['images'];
 
-const resolveVariantImages = async (images: VariantImageInput) => {
+const resolveVariantImages = async (
+  images: VariantImageInput,
+) => {
   if (!images || images.length === 0) {
     return [];
   }
 
   const mediaIds = images.map((image) => image.mediaId);
 
-  const uniqueMediaIds = [...new Set(mediaIds.map((id) => id.toString()))];
+  const uniqueMediaIds = [
+    ...new Set(mediaIds.map((id) => id.toString())),
+  ];
 
   /*
    * Prevent duplicate media IDs.
    */
+
   if (uniqueMediaIds.length !== mediaIds.length) {
-    throw new Error('MEDIA_NOT_ALLOWED_FOR_PRODUCT_VARIANT');
+    throw new Error(
+      'MEDIA_NOT_ALLOWED_FOR_PRODUCT_VARIANT',
+    );
   }
 
   /*
    * Validate ObjectIds before querying MongoDB.
    */
-  const invalidMediaId = uniqueMediaIds.find((id) => !Types.ObjectId.isValid(id));
+
+  const invalidMediaId = uniqueMediaIds.find(
+    (id) => !Types.ObjectId.isValid(id),
+  );
 
   if (invalidMediaId) {
-    throw new Error('MEDIA_NOT_ALLOWED_FOR_PRODUCT_VARIANT');
+    throw new Error(
+      'MEDIA_NOT_ALLOWED_FOR_PRODUCT_VARIANT',
+    );
   }
 
   /*
    * If variant images exist,
    * exactly one must be primary.
    */
-  const primaryImageCount = images.filter((image) => image.isPrimary === true).length;
+
+  const primaryImageCount = images.filter(
+    (image) => image.isPrimary === true,
+  ).length;
 
   if (primaryImageCount !== 1) {
-    throw new Error('PRODUCT_VARIANT_PRIMARY_IMAGE_REQUIRED');
+    throw new Error(
+      'PRODUCT_VARIANT_PRIMARY_IMAGE_REQUIRED',
+    );
   }
 
   /*
-   * Resolve the protected Product Variants system folder.
+   * Resolve protected Product Variants system folder.
    */
-  const variantMediaFolder = await getSystemMediaFolderBySlug('product-variants');
+
+  const variantMediaFolder =
+    await getSystemMediaFolderBySlug('product-variants');
 
   /*
    * Resolve only variant images from the correct
    * Media Library system folder.
    */
+
   const mediaItems = await Media.find({
     _id: {
       $in: uniqueMediaIds,
@@ -182,20 +213,31 @@ const resolveVariantImages = async (images: VariantImageInput) => {
     folder: variantMediaFolder._id,
     resourceType: 'image',
   })
-    .select('_id publicId secureUrl resourceType format width height bytes folder altText')
+    .select(
+      '_id publicId secureUrl resourceType format width height bytes folder altText',
+    )
     .lean();
 
   if (mediaItems.length !== uniqueMediaIds.length) {
-    throw new Error('MEDIA_NOT_ALLOWED_FOR_PRODUCT_VARIANT');
+    throw new Error(
+      'MEDIA_NOT_ALLOWED_FOR_PRODUCT_VARIANT',
+    );
   }
 
-  const mediaMap = new Map(mediaItems.map((media) => [media._id.toString(), media]));
+  const mediaMap = new Map(
+    mediaItems.map((media) => [
+      media._id.toString(),
+      media,
+    ]),
+  );
 
   return images.map((image) => {
     const media = mediaMap.get(image.mediaId.toString());
 
     if (!media) {
-      throw new Error('MEDIA_NOT_ALLOWED_FOR_PRODUCT_VARIANT');
+      throw new Error(
+        'MEDIA_NOT_ALLOWED_FOR_PRODUCT_VARIANT',
+      );
     }
 
     return {
@@ -208,23 +250,23 @@ const resolveVariantImages = async (images: VariantImageInput) => {
     };
   });
 };
+
 /*
  * ============================================================
  * PRODUCT IMAGE VALIDATION
  * ============================================================
- *
- * Used by COMPLETE product creation.
- *
- * Drafts intentionally do NOT use this validation because
- * incomplete drafts are allowed to have zero images.
  */
 
-const validateProductImages = (images: CreateProductInput['images']) => {
+const validateProductImages = (
+  images: CreateProductInput['images'],
+) => {
   if (images.length === 0) {
     throw new Error('PRODUCT_IMAGE_REQUIRED');
   }
 
-  const primaryImageCount = images.filter((image) => image.isPrimary === true).length;
+  const primaryImageCount = images.filter(
+    (image) => image.isPrimary === true,
+  ).length;
 
   if (primaryImageCount !== 1) {
     throw new Error('PRODUCT_PRIMARY_IMAGE_REQUIRED');
@@ -235,16 +277,11 @@ const validateProductImages = (images: CreateProductInput['images']) => {
  * ============================================================
  * CREATE COMPLETE PRODUCT
  * ============================================================
- *
- * Existing complete-product flow.
- *
- * Product + initial ProductVariants are created
- * atomically.
- *
- * DO NOT use Promise.all() inside the transaction.
  */
 
-export const createProduct = async (data: CreateProductInput) => {
+export const createProduct = async (
+  data: CreateProductInput,
+) => {
   /*
    * ----------------------------------------------------------
    * VALIDATION BEFORE TRANSACTION
@@ -257,7 +294,9 @@ export const createProduct = async (data: CreateProductInput) => {
     throw new Error('PRODUCT_VARIANT_REQUIRED');
   }
 
-  const hasActiveVariant = data.variants.some((variant) => variant.isActive !== false);
+  const hasActiveVariant = data.variants.some(
+    (variant) => variant.isActive !== false,
+  );
 
   if (!hasActiveVariant) {
     throw new Error('PRODUCT_VARIANT_REQUIRED');
@@ -269,7 +308,9 @@ export const createProduct = async (data: CreateProductInput) => {
    * ----------------------------------------------------------
    */
 
-  const resolvedImages = await resolveProductImages(data.images);
+  const resolvedImages = await resolveProductImages(
+    data.images,
+  );
 
   /*
    * ----------------------------------------------------------
@@ -277,12 +318,16 @@ export const createProduct = async (data: CreateProductInput) => {
    * ----------------------------------------------------------
    */
 
-  const variantSkus = data.variants.map((variant) => variant.sku.trim().toUpperCase());
+  const variantSkus = data.variants.map((variant) =>
+    variant.sku.trim().toUpperCase(),
+  );
 
   const uniqueSkus = [...new Set(variantSkus)];
 
   if (uniqueSkus.length !== variantSkus.length) {
-    throw new Error('PRODUCT_VARIANT_SKU_ALREADY_EXISTS');
+    throw new Error(
+      'PRODUCT_VARIANT_SKU_ALREADY_EXISTS',
+    );
   }
 
   /*
@@ -291,26 +336,40 @@ export const createProduct = async (data: CreateProductInput) => {
    * ----------------------------------------------------------
    */
 
-  const resolvedVariantImagesList: Awaited<ReturnType<typeof resolveVariantImages>>[] = [];
+  const resolvedVariantImagesList: Awaited<
+    ReturnType<typeof resolveVariantImages>
+  >[] = [];
 
   for (const variant of data.variants) {
     /*
      * Discount price validation.
      */
-    if (variant.discountPrice !== undefined && variant.discountPrice > variant.price) {
-      throw new Error('DISCOUNT_PRICE_CANNOT_BE_GREATER_THAN_PRICE');
+
+    if (
+      variant.discountPrice !== undefined &&
+      variant.discountPrice > variant.price
+    ) {
+      throw new Error(
+        'DISCOUNT_PRICE_CANNOT_BE_GREATER_THAN_PRICE',
+      );
     }
 
     /*
      * Buying price validation.
      */
+
     if (variant.buyingPrice > variant.price) {
-      throw new Error('BUYING_PRICE_CANNOT_BE_GREATER_THAN_PRICE');
+      throw new Error(
+        'BUYING_PRICE_CANNOT_BE_GREATER_THAN_PRICE',
+      );
     }
 
-    const resolvedVariantImages = await resolveVariantImages(variant.images);
+    const resolvedVariantImages =
+      await resolveVariantImages(variant.images);
 
-    resolvedVariantImagesList.push(resolvedVariantImages);
+    resolvedVariantImagesList.push(
+      resolvedVariantImages,
+    );
   }
 
   /*
@@ -365,7 +424,9 @@ export const createProduct = async (data: CreateProductInput) => {
     }).session(session);
 
     if (existingSlug) {
-      throw new Error('PRODUCT_SLUG_ALREADY_EXISTS');
+      throw new Error(
+        'PRODUCT_SLUG_ALREADY_EXISTS',
+      );
     }
 
     /*
@@ -374,14 +435,17 @@ export const createProduct = async (data: CreateProductInput) => {
      * --------------------------------------------------------
      */
 
-    const existingVariant = await ProductVariant.exists({
-      sku: {
-        $in: variantSkus,
-      },
-    }).session(session);
+    const existingVariant =
+      await ProductVariant.exists({
+        sku: {
+          $in: variantSkus,
+        },
+      }).session(session);
 
     if (existingVariant) {
-      throw new Error('PRODUCT_VARIANT_SKU_ALREADY_EXISTS');
+      throw new Error(
+        'PRODUCT_VARIANT_SKU_ALREADY_EXISTS',
+      );
     }
 
     /*
@@ -397,20 +461,11 @@ export const createProduct = async (data: CreateProductInput) => {
       description: data.description,
       brand: data.brand,
       category: data.category,
-
-      /*
-       * Complete product creation remains active.
-       */
       status: 'active',
-
       condition: data.condition ?? 'new',
-
       videoUrl: data.videoUrl,
-
       images: resolvedImages ?? [],
-
       attributes: data.attributes ?? {},
-
       initialSoldCount: data.initialSoldCount ?? 0,
     });
 
@@ -424,33 +479,31 @@ export const createProduct = async (data: CreateProductInput) => {
      * --------------------------------------------------------
      */
 
-    const variantDocuments = data.variants.map((variant, index) => ({
-      product: product._id,
+    const variantDocuments = data.variants.map(
+      (variant, index) => ({
+        product: product._id,
+        sku: variant.sku.trim().toUpperCase(),
+        price: variant.price,
+        discountPrice: variant.discountPrice,
+        buyingPrice: variant.buyingPrice,
+        stockQuantity: variant.stockQuantity,
+        lowStockThreshold:
+          variant.lowStockThreshold ?? 5,
+        unitName: variant.unitName,
+        weight: variant.weight,
+        attributes: variant.attributes ?? {},
+        images:
+          resolvedVariantImagesList[index] ?? [],
+        isActive: variant.isActive ?? true,
+      }),
+    );
 
-      sku: variant.sku.trim().toUpperCase(),
-
-      price: variant.price,
-
-      discountPrice: variant.discountPrice,
-
-      buyingPrice: variant.buyingPrice,
-
-      stockQuantity: variant.stockQuantity,
-
-      lowStockThreshold: variant.lowStockThreshold ?? 5,
-
-      unitName: variant.unitName,
-      weight: variant.weight,
-      attributes: variant.attributes ?? {},
-
-      images: resolvedVariantImagesList[index] ?? [],
-
-      isActive: variant.isActive ?? true,
-    }));
-
-    await ProductVariant.insertMany(variantDocuments, {
-      session,
-    });
+    await ProductVariant.insertMany(
+      variantDocuments,
+      {
+        session,
+      },
+    );
 
     /*
      * --------------------------------------------------------
@@ -476,29 +529,20 @@ export const createProduct = async (data: CreateProductInput) => {
  * ============================================================
  * CREATE PRODUCT DRAFT
  * ============================================================
- *
- * Creates Product only.
- *
- * NO ProductVariant is created here.
- *
- * Draft may be incomplete.
  */
 
-export const createProductDraft = async (data: CreateProductDraftInput) => {
+export const createProductDraft = async (
+  data: CreateProductDraftInput,
+) => {
   /*
-   * ----------------------------------------------------------
-   * RESOLVE PRODUCT MEDIA
-   * ----------------------------------------------------------
-   *
    * Empty images are valid for drafts.
    */
 
-  const resolvedImages = await resolveProductImages(data.images);
+  const resolvedImages =
+    await resolveProductImages(data.images);
 
   /*
-   * ----------------------------------------------------------
    * VALIDATE BRAND IF PROVIDED
-   * ----------------------------------------------------------
    */
 
   if (data.brand) {
@@ -513,9 +557,7 @@ export const createProductDraft = async (data: CreateProductDraftInput) => {
   }
 
   /*
-   * ----------------------------------------------------------
    * VALIDATE CATEGORY IF PROVIDED
-   * ----------------------------------------------------------
    */
 
   if (data.category) {
@@ -530,9 +572,7 @@ export const createProductDraft = async (data: CreateProductDraftInput) => {
   }
 
   /*
-   * ----------------------------------------------------------
    * VALIDATE SLUG IF PROVIDED
-   * ----------------------------------------------------------
    */
 
   if (data.slug) {
@@ -541,14 +581,14 @@ export const createProductDraft = async (data: CreateProductDraftInput) => {
     });
 
     if (existingSlug) {
-      throw new Error('PRODUCT_SLUG_ALREADY_EXISTS');
+      throw new Error(
+        'PRODUCT_SLUG_ALREADY_EXISTS',
+      );
     }
   }
 
   /*
-   * ----------------------------------------------------------
    * CREATE DRAFT
-   * ----------------------------------------------------------
    */
 
   const product = new Product({
@@ -558,20 +598,11 @@ export const createProductDraft = async (data: CreateProductDraftInput) => {
     description: data.description,
     brand: data.brand,
     category: data.category,
-
-    /*
-     * Server controls lifecycle state.
-     */
     status: 'draft',
-
     condition: data.condition ?? 'new',
-
     videoUrl: data.videoUrl,
-
     images: resolvedImages ?? [],
-
     attributes: data.attributes ?? {},
-
     initialSoldCount: data.initialSoldCount ?? 0,
   });
 
@@ -584,25 +615,84 @@ export const createProductDraft = async (data: CreateProductDraftInput) => {
  * ============================================================
  */
 
-export const getProducts = async (categorySlug?: string) => {
+export const getProducts = async (
+  query: GetProductsQuery,
+) => {
+  const {
+    search,
+    category,
+    brand,
+    minPrice,
+    maxPrice,
+    minRating,
+    inStock,
+    discount,
+    condition,
+    sort = 'featured',
+    page = 1,
+    limit = 12,
+    attribute,
+  } = query;
+
   const filter: {
     status: 'active';
     category?: Types.ObjectId;
+    brand?: Types.ObjectId;
+    condition?: 'new' | 'box_packed';
+    'rating.average'?: {
+      $gte: number;
+    };
+    $or?: Array<Record<string, unknown>>;
   } = {
     status: 'active',
   };
 
-  if (categorySlug) {
-    const category = await Category.findOne({
-      slug: categorySlug.toLowerCase(),
+  if (category) {
+    const categoryDoc = await Category.findOne({
+      slug: category.toLowerCase().trim(),
       isActive: true,
     }).select('_id');
 
-    if (!category) {
+    if (!categoryDoc) {
       throw new Error('CATEGORY_NOT_FOUND');
     }
 
-    filter.category = category._id;
+    filter.category = categoryDoc._id;
+  }
+
+  if (brand) {
+    const brandDoc = await Brand.findOne({
+      slug: brand.toLowerCase().trim(),
+      isActive: true,
+    }).select('_id');
+
+    if (!brandDoc) {
+      throw new Error('BRAND_NOT_FOUND');
+    }
+
+    filter.brand = brandDoc._id;
+  }
+
+  if (condition) {
+    filter.condition = condition;
+  }
+
+  if (minRating !== undefined) {
+    filter['rating.average'] = {
+      $gte: minRating,
+    };
+  }
+
+  if (search?.trim()) {
+    const escapedSearch = escapeRegExp(search.trim());
+    const searchRegex = new RegExp(escapedSearch, 'i');
+
+    filter.$or = [
+      { name: searchRegex },
+      { slug: searchRegex },
+      { shortDescription: searchRegex },
+      { description: searchRegex },
+    ];
   }
 
   const products = await Product.find(filter)
@@ -612,67 +702,365 @@ export const getProducts = async (categorySlug?: string) => {
       createdAt: -1,
     });
 
-  const productIds = products.map((product) => product._id);
-
-  if (productIds.length === 0) {
-    return [];
+  if (products.length === 0) {
+    return {
+      products: [],
+      pagination: {
+        page,
+        limit,
+        total: 0,
+        totalPages: 0,
+        hasNextPage: false,
+        hasPrevPage: false,
+      },
+    };
   }
 
-  /*
-   * Only active + in-stock variants
-   * participate in public listing.
-   */
-  const activeVariants = await ProductVariant.find({
+  const productIds = products.map(
+    (product) => product._id,
+  );
+
+  const attributeEntries = Object.entries(
+    attribute ?? {},
+  );
+
+  const variantFilter: Record<string, unknown> = {
     product: {
       $in: productIds,
     },
     isActive: true,
-    stockQuantity: {
-      $gt: 0,
-    },
-  })
-    .select('-buyingPrice')
-    .sort({
-      createdAt: -1,
-    });
+  };
 
-  const variantsByProduct = new Map<string, typeof activeVariants>();
+  if (inStock === true) {
+    variantFilter.stockQuantity = {
+      $gt: 0,
+    };
+  }
+
+  const variantExpressions: Record<string, unknown>[] = [];
+
+  if (
+    minPrice !== undefined ||
+    maxPrice !== undefined
+  ) {
+    const effectivePriceExpression = {
+      $cond: [
+        {
+          $and: [
+            {
+              $ne: [
+                '$discountPrice',
+                null,
+              ],
+            },
+            {
+              $lt: [
+                '$discountPrice',
+                '$price',
+              ],
+            },
+          ],
+        },
+        '$discountPrice',
+        '$price',
+      ],
+    };
+
+    if (minPrice !== undefined) {
+      variantExpressions.push({
+        $gte: [
+          effectivePriceExpression,
+          minPrice,
+        ],
+      });
+    }
+
+    if (maxPrice !== undefined) {
+      variantExpressions.push({
+        $lte: [
+          effectivePriceExpression,
+          maxPrice,
+        ],
+      });
+    }
+  }
+
+  if (discount === true) {
+    variantExpressions.push({
+      $and: [
+        {
+          $ne: [
+            '$discountPrice',
+            null,
+          ],
+        },
+        {
+          $lt: [
+            '$discountPrice',
+            '$price',
+          ],
+        },
+      ],
+    });
+  }
+
+  if (variantExpressions.length > 0) {
+    variantFilter.$expr = {
+      $and: variantExpressions,
+    };
+  }
+
+  const activeVariants =
+    await ProductVariant.find(
+      variantFilter,
+    )
+      .select('-buyingPrice')
+      .sort({
+        createdAt: -1,
+      });
+
+  if (activeVariants.length === 0) {
+    return {
+      products: [],
+      pagination: {
+        page,
+        limit,
+        total: 0,
+        totalPages: 0,
+        hasNextPage: false,
+        hasPrevPage: page > 1,
+      },
+    };
+  }
+
+  const variantsByProduct = new Map<
+    string,
+    typeof activeVariants
+  >();
 
   for (const variant of activeVariants) {
-    const productId = variant.product.toString();
+    const productId =
+      variant.product.toString();
 
-    const existing = variantsByProduct.get(productId);
+    const existing =
+      variantsByProduct.get(productId);
 
     if (existing) {
       existing.push(variant);
     } else {
-      variantsByProduct.set(productId, [variant]);
+      variantsByProduct.set(
+        productId,
+        [variant],
+      );
     }
   }
 
-  return products
+  const productResults = products
     .map((product) => {
-      const variants = variantsByProduct.get(product._id.toString()) ?? [];
+      let variants =
+        variantsByProduct.get(
+          product._id.toString(),
+        ) ?? [];
 
       if (variants.length === 0) {
         return null;
       }
 
-      const representativeVariant = variants.reduce((lowest, current) => {
-        const lowestPrice = lowest.discountPrice ?? lowest.price;
+      if (attributeEntries.length > 0) {
+        const productAttributes =
+          product.attributes
+            ? Object.fromEntries(
+                product.attributes,
+              )
+            : {};
 
-        const currentPrice = current.discountPrice ?? current.price;
+        const matchesProductAttributes =
+          attributeEntries.every(
+            ([key, value]) => {
+              const productValue =
+                productAttributes[key];
 
-        return currentPrice < lowestPrice ? current : lowest;
-      });
+              return (
+                typeof productValue ===
+                  'string' &&
+                productValue.toLowerCase() ===
+                  value.toLowerCase()
+              );
+            },
+          );
+
+        if (!matchesProductAttributes) {
+          variants = variants.filter(
+            (variant) => {
+              const variantAttributes =
+                variant.attributes
+                  ? Object.fromEntries(
+                      variant.attributes,
+                    )
+                  : {};
+
+              return attributeEntries.every(
+                ([key, value]) => {
+                  const variantValue =
+                    variantAttributes[key];
+
+                  return (
+                    typeof variantValue ===
+                      'string' &&
+                    variantValue.toLowerCase() ===
+                      value.toLowerCase()
+                  );
+                },
+              );
+            },
+          );
+
+          if (variants.length === 0) {
+            return null;
+          }
+        }
+      }
+
+      const representativeVariant =
+        variants.reduce(
+          (lowest, current) => {
+            const lowestPrice =
+              getEffectiveVariantPrice(
+                lowest,
+              );
+
+            const currentPrice =
+              getEffectiveVariantPrice(
+                current,
+              );
+
+            return currentPrice < lowestPrice
+              ? current
+              : lowest;
+          },
+        );
 
       return {
         ...product.toObject(),
         representativeVariant,
       };
     })
-    .filter((product): product is NonNullable<typeof product> => product !== null);
+    .filter(
+      (
+        product,
+      ): product is NonNullable<
+        typeof product
+      > => product !== null,
+    );
+
+  productResults.sort((a, b) => {
+    switch (sort) {
+      case 'price_asc':
+        return (
+          getEffectiveVariantPrice(
+            a.representativeVariant,
+          ) -
+          getEffectiveVariantPrice(
+            b.representativeVariant,
+          )
+        );
+
+      case 'price_desc':
+        return (
+          getEffectiveVariantPrice(
+            b.representativeVariant,
+          ) -
+          getEffectiveVariantPrice(
+            a.representativeVariant,
+          )
+        );
+
+      case 'rating':
+        return (
+          (b.rating?.average ?? 0) -
+          (a.rating?.average ?? 0)
+        );
+
+      case 'best_selling':
+        return (
+          (b.initialSoldCount ?? 0) -
+          (a.initialSoldCount ?? 0)
+        );
+
+      case 'newest':
+      case 'featured':
+      default:
+        return (
+          new Date(b.createdAt).getTime() -
+          new Date(a.createdAt).getTime()
+        );
+    }
+  });
+
+  const total = productResults.length;
+
+  const totalPages = Math.ceil(
+    total / limit,
+  );
+
+  const startIndex =
+    (page - 1) * limit;
+
+  const endIndex =
+    startIndex + limit;
+
+  const paginatedProducts =
+    productResults.slice(
+      startIndex,
+      endIndex,
+    );
+
+  return {
+    products: paginatedProducts,
+    pagination: {
+      page,
+      limit,
+      total,
+      totalPages,
+      hasNextPage:
+        page < totalPages,
+      hasPrevPage:
+        page > 1,
+    },
+  };
 };
+
+/*
+ * ============================================================
+ * HELPERS
+ * ============================================================
+ */
+
+function getEffectiveVariantPrice(
+  variant: {
+    price: number;
+    discountPrice?: number | null;
+  },
+) {
+  if (
+    variant.discountPrice !== undefined &&
+    variant.discountPrice !== null &&
+    variant.discountPrice < variant.price
+  ) {
+    return variant.discountPrice;
+  }
+
+  return variant.price;
+}
+
+function escapeRegExp(
+  value: string,
+) {
+  return value.replace(
+    /[.*+?^${}()|[\]\\]/g,
+    '\\$&',
+  );
+}
 
 /*
  * ============================================================
@@ -684,20 +1072,35 @@ export const getProducts = async (categorySlug?: string) => {
  * Only active products are exposed.
  */
 
-export const getProductById = async (productId: string) => {
-  if (!Types.ObjectId.isValid(productId)) {
-    throw new Error('INVALID_PRODUCT_ID');
+export const getProductById = async (
+  productId: string,
+) => {
+  if (
+    !Types.ObjectId.isValid(productId)
+  ) {
+    throw new Error(
+      'INVALID_PRODUCT_ID',
+    );
   }
 
-  const product = await Product.findOne({
-    _id: productId,
-    status: 'active',
-  })
-    .populate('brand', 'name slug logo')
-    .populate('category', 'name slug');
+  const product =
+    await Product.findOne({
+      _id: productId,
+      status: 'active',
+    })
+      .populate(
+        'brand',
+        'name slug logo',
+      )
+      .populate(
+        'category',
+        'name slug',
+      );
 
   if (!product) {
-    throw new Error('PRODUCT_NOT_FOUND');
+    throw new Error(
+      'PRODUCT_NOT_FOUND',
+    );
   }
 
   /*
@@ -705,14 +1108,16 @@ export const getProductById = async (productId: string) => {
    *
    * buyingPrice is never exposed.
    */
-  const variants = await ProductVariant.find({
-    product: productId,
-    isActive: true,
-  })
-    .select('-buyingPrice')
-    .sort({
-      createdAt: -1,
-    });
+
+  const variants =
+    await ProductVariant.find({
+      product: productId,
+      isActive: true,
+    })
+      .select('-buyingPrice')
+      .sort({
+        createdAt: -1,
+      });
 
   return {
     ...product.toObject(),
@@ -726,26 +1131,38 @@ export const getProductById = async (productId: string) => {
  * ============================================================
  */
 
-export const getProductBySlug = async (slug: string) => {
-  const product = await Product.findOne({
-    slug,
-    status: 'active',
-  })
-    .populate('brand', 'name slug logo')
-    .populate('category', 'name slug');
+export const getProductBySlug = async (
+  slug: string,
+) => {
+  const product =
+    await Product.findOne({
+      slug,
+      status: 'active',
+    })
+      .populate(
+        'brand',
+        'name slug logo',
+      )
+      .populate(
+        'category',
+        'name slug',
+      );
 
   if (!product) {
-    throw new Error('PRODUCT_NOT_FOUND');
+    throw new Error(
+      'PRODUCT_NOT_FOUND',
+    );
   }
 
-  const variants = await ProductVariant.find({
-    product: product._id,
-    isActive: true,
-  })
-    .select('-buyingPrice')
-    .sort({
-      createdAt: -1,
-    });
+  const variants =
+    await ProductVariant.find({
+      product: product._id,
+      isActive: true,
+    })
+      .select('-buyingPrice')
+      .sort({
+        createdAt: -1,
+      });
 
   return {
     ...product.toObject(),
@@ -759,15 +1176,31 @@ export const getProductBySlug = async (slug: string) => {
  * ============================================================
  */
 
-export const getAdminProducts = async (query: GetAdminProductsQuery) => {
-  const { status, search, sortBy, sortOrder } = query;
-  const page = Number(query.page ?? 1);
-  const limit = Number(query.limit ?? 12);
+export const getAdminProducts = async (
+  query: GetAdminProductsQuery,
+) => {
+  const {
+    status,
+    search,
+    sortBy,
+    sortOrder,
+  } = query;
+
+  const page = Number(
+    query.page ?? 1,
+  );
+
+  const limit = Number(
+    query.limit ?? 12,
+  );
+
   const pipeline: PipelineStage[] = [];
 
-  /* ---------------------------------------------------------------------- */
-  /* Status filter                                                          */
-  /* ---------------------------------------------------------------------- */
+  /*
+   * ----------------------------------------------------------
+   * STATUS FILTER
+   * ----------------------------------------------------------
+   */
 
   if (status !== 'all') {
     pipeline.push({
@@ -777,19 +1210,26 @@ export const getAdminProducts = async (query: GetAdminProductsQuery) => {
     });
   }
 
-  /* ---------------------------------------------------------------------- */
-  /* Variant lookup                                                         */
-  /* ---------------------------------------------------------------------- */
+  /*
+   * ----------------------------------------------------------
+   * VARIANT LOOKUP
+   * ----------------------------------------------------------
+   */
 
   pipeline.push({
     $lookup: {
       from: 'productvariants',
-      let: { productId: '$_id' },
+      let: {
+        productId: '$_id',
+      },
       pipeline: [
         {
           $match: {
             $expr: {
-              $eq: ['$product', '$$productId'],
+              $eq: [
+                '$product',
+                '$$productId',
+              ],
             },
           },
         },
@@ -808,21 +1248,30 @@ export const getAdminProducts = async (query: GetAdminProductsQuery) => {
     },
   });
 
-  /* ---------------------------------------------------------------------- */
-  /* Variant summary                                                        */
-  /* ---------------------------------------------------------------------- */
+  /*
+   * ----------------------------------------------------------
+   * VARIANT SUMMARY
+   * ----------------------------------------------------------
+   */
 
   pipeline.push({
     $set: {
       variantSummary: {
-        total: { $size: '$variants' },
+        total: {
+          $size: '$variants',
+        },
 
         active: {
           $size: {
             $filter: {
               input: '$variants',
               as: 'variant',
-              cond: { $eq: ['$$variant.isActive', true] },
+              cond: {
+                $eq: [
+                  '$$variant.isActive',
+                  true,
+                ],
+              },
             },
           },
         },
@@ -832,7 +1281,12 @@ export const getAdminProducts = async (query: GetAdminProductsQuery) => {
             $filter: {
               input: '$variants',
               as: 'variant',
-              cond: { $eq: ['$$variant.isActive', false] },
+              cond: {
+                $eq: [
+                  '$$variant.isActive',
+                  false,
+                ],
+              },
             },
           },
         },
@@ -842,7 +1296,10 @@ export const getAdminProducts = async (query: GetAdminProductsQuery) => {
             input: '$variants',
             initialValue: 0,
             in: {
-              $add: ['$$value', '$$this.stockQuantity'],
+              $add: [
+                '$$value',
+                '$$this.stockQuantity',
+              ],
             },
           },
         },
@@ -855,13 +1312,31 @@ export const getAdminProducts = async (query: GetAdminProductsQuery) => {
                   input: '$variants',
                   as: 'variant',
                   in: {
-                    $ifNull: ['$$variant.discountPrice', '$$variant.price'],
+                    $ifNull: [
+                      '$$variant.discountPrice',
+                      '$$variant.price',
+                    ],
                   },
                 },
               },
             },
             in: {
-              $cond: [{ $gt: [{ $size: '$$prices' }, 0] }, { $min: '$$prices' }, null],
+              $cond: [
+                {
+                  $gt: [
+                    {
+                      $size:
+                        '$$prices',
+                    },
+                    0,
+                  ],
+                },
+                {
+                  $min:
+                    '$$prices',
+                },
+                null,
+              ],
             },
           },
         },
@@ -874,13 +1349,31 @@ export const getAdminProducts = async (query: GetAdminProductsQuery) => {
                   input: '$variants',
                   as: 'variant',
                   in: {
-                    $ifNull: ['$$variant.discountPrice', '$$variant.price'],
+                    $ifNull: [
+                      '$$variant.discountPrice',
+                      '$$variant.price',
+                    ],
                   },
                 },
               },
             },
             in: {
-              $cond: [{ $gt: [{ $size: '$$prices' }, 0] }, { $max: '$$prices' }, null],
+              $cond: [
+                {
+                  $gt: [
+                    {
+                      $size:
+                        '$$prices',
+                    },
+                    0,
+                  ],
+                },
+                {
+                  $max:
+                    '$$prices',
+                },
+                null,
+              ],
             },
           },
         },
@@ -888,30 +1381,39 @@ export const getAdminProducts = async (query: GetAdminProductsQuery) => {
     },
   });
 
-  /* ---------------------------------------------------------------------- */
-  /* Search                                                                 */
-  /* ---------------------------------------------------------------------- */
+  /*
+   * ----------------------------------------------------------
+   * SEARCH
+   * ----------------------------------------------------------
+   */
 
   if (search?.trim()) {
-    const escapedSearch = search.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const escapedSearch =
+      escapeRegExp(
+        search.trim(),
+      );
+
     pipeline.push({
       $match: {
         $or: [
           {
             name: {
-              $regex: escapedSearch,
+              $regex:
+                escapedSearch,
               $options: 'i',
             },
           },
           {
             slug: {
-              $regex: escapedSearch,
+              $regex:
+                escapedSearch,
               $options: 'i',
             },
           },
           {
             'variants.sku': {
-              $regex: escapedSearch,
+              $regex:
+                escapedSearch,
               $options: 'i',
             },
           },
@@ -920,13 +1422,21 @@ export const getAdminProducts = async (query: GetAdminProductsQuery) => {
     });
   }
 
-  /* ---------------------------------------------------------------------- */
-  /* Sort                                                                   */
-  /* ---------------------------------------------------------------------- */
+  /*
+   * ----------------------------------------------------------
+   * SORT
+   * ----------------------------------------------------------
+   */
 
-  const direction = sortOrder === 'asc' ? 1 : -1;
+  const direction =
+    sortOrder === 'asc'
+      ? 1
+      : -1;
 
-  let sortStage: Record<string, 1 | -1>;
+  let sortStage: Record<
+    string,
+    1 | -1
+  >;
 
   switch (sortBy) {
     case 'name':
@@ -938,14 +1448,16 @@ export const getAdminProducts = async (query: GetAdminProductsQuery) => {
 
     case 'price':
       sortStage = {
-        'variantSummary.lowestPrice': direction,
+        'variantSummary.lowestPrice':
+          direction,
         _id: 1,
       };
       break;
 
     case 'stock':
       sortStage = {
-        'variantSummary.totalStock': direction,
+        'variantSummary.totalStock':
+          direction,
         _id: 1,
       };
       break;
@@ -959,11 +1471,14 @@ export const getAdminProducts = async (query: GetAdminProductsQuery) => {
       break;
   }
 
-  /* ---------------------------------------------------------------------- */
-  /* Pagination                                                             */
-  /* ---------------------------------------------------------------------- */
+  /*
+   * ----------------------------------------------------------
+   * PAGINATION
+   * ----------------------------------------------------------
+   */
 
-  const skip = (page - 1) * limit;
+  const skip =
+    (page - 1) * limit;
 
   pipeline.push({
     $facet: {
@@ -986,9 +1501,11 @@ export const getAdminProducts = async (query: GetAdminProductsQuery) => {
           $limit: limit,
         },
 
-        /* -------------------------------------------------------------- */
-        /* Brand lookup                                                    */
-        /* -------------------------------------------------------------- */
+        /*
+         * ------------------------------------------------------
+         * BRAND LOOKUP
+         * ------------------------------------------------------
+         */
 
         {
           $lookup: {
@@ -1012,13 +1529,16 @@ export const getAdminProducts = async (query: GetAdminProductsQuery) => {
         {
           $unwind: {
             path: '$brand',
-            preserveNullAndEmptyArrays: true,
+            preserveNullAndEmptyArrays:
+              true,
           },
         },
 
-        /* -------------------------------------------------------------- */
-        /* Category lookup                                                 */
-        /* -------------------------------------------------------------- */
+        /*
+         * ------------------------------------------------------
+         * CATEGORY LOOKUP
+         * ------------------------------------------------------
+         */
 
         {
           $lookup: {
@@ -1041,13 +1561,16 @@ export const getAdminProducts = async (query: GetAdminProductsQuery) => {
         {
           $unwind: {
             path: '$category',
-            preserveNullAndEmptyArrays: true,
+            preserveNullAndEmptyArrays:
+              true,
           },
         },
 
-        /* -------------------------------------------------------------- */
-        /* Remove internal aggregation variants                           */
-        /* -------------------------------------------------------------- */
+        /*
+         * ------------------------------------------------------
+         * REMOVE INTERNAL VARIANTS
+         * ------------------------------------------------------
+         */
 
         {
           $project: {
@@ -1058,12 +1581,20 @@ export const getAdminProducts = async (query: GetAdminProductsQuery) => {
     },
   });
 
-  const [result] = await Product.aggregate(pipeline);
+  const [result] =
+    await Product.aggregate(
+      pipeline,
+    );
 
-  const total = result?.metadata?.[0]?.total ?? 0;
-  const products = result?.products ?? [];
+  const total =
+    result?.metadata?.[0]
+      ?.total ?? 0;
 
-  const totalPages = Math.ceil(total / limit);
+  const products =
+    result?.products ?? [];
+
+  const totalPages =
+    Math.ceil(total / limit);
 
   return {
     products,
@@ -1072,8 +1603,10 @@ export const getAdminProducts = async (query: GetAdminProductsQuery) => {
       limit,
       total,
       totalPages,
-      hasNextPage: page < totalPages,
-      hasPrevPage: page > 1,
+      hasNextPage:
+        page < totalPages,
+      hasPrevPage:
+        page > 1,
     },
   };
 };
@@ -1082,110 +1615,138 @@ export const getAdminProducts = async (query: GetAdminProductsQuery) => {
  * ============================================================
  * UPDATE PRODUCT
  * ============================================================
- *
- * Normal content update.
- *
- * IMPORTANT:
- *
- * This function does NOT change lifecycle status.
- *
- * Lifecycle operations:
- *
- * draft     → publishProduct()
- * inactive  → reactivateProduct()
- * active    → deleteProduct()
  */
 
-export const updateProduct = async (productId: string, data: UpdateProductInput) => {
-  if (!Types.ObjectId.isValid(productId)) {
-    throw new Error('INVALID_PRODUCT_ID');
+export const updateProduct = async (
+  productId: string,
+  data: UpdateProductInput,
+) => {
+  if (
+    !Types.ObjectId.isValid(
+      productId,
+    )
+  ) {
+    throw new Error(
+      'INVALID_PRODUCT_ID',
+    );
   }
 
-  const product = await Product.findOne({
-    _id: productId,
-    status: 'active',
-  });
+  const product =
+    await Product.findOne({
+      _id: productId,
+      status: 'active',
+    });
 
   if (!product) {
-    throw new Error('PRODUCT_NOT_FOUND');
+    throw new Error(
+      'PRODUCT_NOT_FOUND',
+    );
   }
 
   /*
    * Resolve images only when supplied.
    */
-  const resolvedImages = await resolveProductImages(data.images);
+
+  const resolvedImages =
+    await resolveProductImages(
+      data.images,
+    );
 
   /*
    * Validate brand if changed.
    */
+
   if (data.brand) {
-    const brandExists = await Brand.exists({
-      _id: data.brand,
-      isActive: true,
-    });
+    const brandExists =
+      await Brand.exists({
+        _id: data.brand,
+        isActive: true,
+      });
 
     if (!brandExists) {
-      throw new Error('BRAND_NOT_FOUND');
+      throw new Error(
+        'BRAND_NOT_FOUND',
+      );
     }
   }
 
   /*
    * Validate category if changed.
    */
+
   if (data.category) {
-    const categoryExists = await Category.exists({
-      _id: data.category,
-      isActive: true,
-    });
+    const categoryExists =
+      await Category.exists({
+        _id: data.category,
+        isActive: true,
+      });
 
     if (!categoryExists) {
-      throw new Error('CATEGORY_NOT_FOUND');
+      throw new Error(
+        'CATEGORY_NOT_FOUND',
+      );
     }
   }
 
   /*
    * Validate slug uniqueness.
    */
-  if (data.slug && data.slug !== product.slug) {
-    const existingSlug = await Product.exists({
-      slug: data.slug,
-      _id: {
-        $ne: productId,
-      },
-    });
+
+  if (
+    data.slug &&
+    data.slug !== product.slug
+  ) {
+    const existingSlug =
+      await Product.exists({
+        slug: data.slug,
+        _id: {
+          $ne: productId,
+        },
+      });
 
     if (existingSlug) {
-      throw new Error('PRODUCT_SLUG_ALREADY_EXISTS');
+      throw new Error(
+        'PRODUCT_SLUG_ALREADY_EXISTS',
+      );
     }
   }
 
   /*
    * Images are handled separately.
    */
-  const { images: _images, ...productData } = data;
+
+  const {
+    images: _images,
+    ...productData
+  } = data;
 
   /*
    * Status is intentionally not updated here.
    */
+
   delete (
     productData as {
       status?: unknown;
     }
   ).status;
 
-  Object.assign(product, productData);
+  Object.assign(
+    product,
+    productData,
+  );
 
   /*
    * Resolve and assign images.
    */
-  if (resolvedImages !== undefined) {
-    product.set('images', resolvedImages);
-  }
 
-  /*
-   * Variant CRUD remains completely
-   * independent.
-   */
+  if (
+    resolvedImages !== undefined
+  ) {
+    product.set(
+      'images',
+      resolvedImages,
+    );
+  }
 
   return product.save();
 };
@@ -1194,230 +1755,298 @@ export const updateProduct = async (productId: string, data: UpdateProductInput)
  * ============================================================
  * UPDATE PRODUCT DRAFT
  * ============================================================
- *
- * Only draft products can use this function.
- *
- * Draft may remain incomplete.
- *
- * No ProductVariant operation happens here.
  */
 
-export const updateProductDraft = async (productId: string, data: UpdateProductDraftInput) => {
-  if (!Types.ObjectId.isValid(productId)) {
-    throw new Error('INVALID_PRODUCT_ID');
-  }
-
-  const product = await Product.findOne({
-    _id: productId,
-    status: 'draft',
-  });
-
-  if (!product) {
-    throw new Error('PRODUCT_DRAFT_NOT_FOUND');
-  }
-
-  /*
-   * Resolve images only when supplied.
-   */
-  const resolvedImages = await resolveProductImages(data.images);
-
-  /*
-   * Validate brand if supplied.
-   */
-  if (data.brand) {
-    const brandExists = await Brand.exists({
-      _id: data.brand,
-      isActive: true,
-    });
-
-    if (!brandExists) {
-      throw new Error('BRAND_NOT_FOUND');
+export const updateProductDraft =
+  async (
+    productId: string,
+    data: UpdateProductDraftInput,
+  ) => {
+    if (
+      !Types.ObjectId.isValid(
+        productId,
+      )
+    ) {
+      throw new Error(
+        'INVALID_PRODUCT_ID',
+      );
     }
-  }
 
-  /*
-   * Validate category if supplied.
-   */
-  if (data.category) {
-    const categoryExists = await Category.exists({
-      _id: data.category,
-      isActive: true,
-    });
+    const product =
+      await Product.findOne({
+        _id: productId,
+        status: 'draft',
+      });
 
-    if (!categoryExists) {
-      throw new Error('CATEGORY_NOT_FOUND');
+    if (!product) {
+      throw new Error(
+        'PRODUCT_DRAFT_NOT_FOUND',
+      );
     }
-  }
 
-  /*
-   * Validate slug uniqueness.
-   */
-  if (data.slug && data.slug !== product.slug) {
-    const existingSlug = await Product.exists({
-      slug: data.slug,
-      _id: {
-        $ne: productId,
-      },
-    });
+    /*
+     * Resolve images only when supplied.
+     */
 
-    if (existingSlug) {
-      throw new Error('PRODUCT_SLUG_ALREADY_EXISTS');
+    const resolvedImages =
+      await resolveProductImages(
+        data.images,
+      );
+
+    /*
+     * Validate brand if supplied.
+     */
+
+    if (data.brand) {
+      const brandExists =
+        await Brand.exists({
+          _id: data.brand,
+          isActive: true,
+        });
+
+      if (!brandExists) {
+        throw new Error(
+          'BRAND_NOT_FOUND',
+        );
+      }
     }
-  }
 
-  /*
-   * Images handled separately.
-   */
-  const { images: _images, ...productData } = data;
+    /*
+     * Validate category if supplied.
+     */
 
-  /*
-   * Never allow lifecycle transition
-   * through draft update.
-   */
-  delete (
-    productData as {
-      status?: unknown;
+    if (data.category) {
+      const categoryExists =
+        await Category.exists({
+          _id: data.category,
+          isActive: true,
+        });
+
+      if (!categoryExists) {
+        throw new Error(
+          'CATEGORY_NOT_FOUND',
+        );
+      }
     }
-  ).status;
 
-  Object.assign(product, productData);
+    /*
+     * Validate slug uniqueness.
+     */
 
-  /*
-   * Explicitly preserve draft state.
-   */
-  product.status = 'draft';
+    if (
+      data.slug &&
+      data.slug !== product.slug
+    ) {
+      const existingSlug =
+        await Product.exists({
+          slug: data.slug,
+          _id: {
+            $ne: productId,
+          },
+        });
 
-  /*
-   * Update images when supplied.
-   */
-  if (resolvedImages !== undefined) {
-    product.set('images', resolvedImages);
-  }
+      if (existingSlug) {
+        throw new Error(
+          'PRODUCT_SLUG_ALREADY_EXISTS',
+        );
+      }
+    }
 
-  /*
-   * No Variant operation.
-   */
+    /*
+     * Images handled separately.
+     */
 
-  return product.save();
-};
+    const {
+      images: _images,
+      ...productData
+    } = data;
+
+    /*
+     * Never allow lifecycle transition
+     * through draft update.
+     */
+
+    delete (
+      productData as {
+        status?: unknown;
+      }
+    ).status;
+
+    Object.assign(
+      product,
+      productData,
+    );
+
+    /*
+     * Explicitly preserve draft state.
+     */
+
+    product.status = 'draft';
+
+    /*
+     * Update images when supplied.
+     */
+
+    if (
+      resolvedImages !== undefined
+    ) {
+      product.set(
+        'images',
+        resolvedImages,
+      );
+    }
+
+    return product.save();
+  };
 
 /*
  * ============================================================
  * PUBLISH PRODUCT
  * ============================================================
- *
- * DRAFT → ACTIVE
- *
- * Product fields are strictly validated.
- *
- * At least one active ProductVariant
- * must exist.
- *
- * This function does NOT create/update variants.
  */
 
-export const publishProduct = async (productId: string) => {
-  if (!Types.ObjectId.isValid(productId)) {
-    throw new Error('INVALID_PRODUCT_ID');
+export const publishProduct = async (
+  productId: string,
+) => {
+  if (
+    !Types.ObjectId.isValid(
+      productId,
+    )
+  ) {
+    throw new Error(
+      'INVALID_PRODUCT_ID',
+    );
   }
 
-  const session = await startSession();
+  const session =
+    await startSession();
 
   try {
     session.startTransaction();
 
     /*
-     * ----------------------------------------------------------
      * ONLY DRAFTS CAN BE PUBLISHED
-     * ----------------------------------------------------------
      */
-    const product = await Product.findOne({
-      _id: productId,
-      status: 'draft',
-    }).session(session);
+
+    const product =
+      await Product.findOne({
+        _id: productId,
+        status: 'draft',
+      }).session(session);
 
     if (!product) {
-      throw new Error('PRODUCT_DRAFT_NOT_FOUND');
+      throw new Error(
+        'PRODUCT_DRAFT_NOT_FOUND',
+      );
     }
 
     /*
-     * ----------------------------------------------------------
      * STRICT PRODUCT VALIDATION
-     * ----------------------------------------------------------
      */
-    const validation = publishProductValidator.safeParse({
-      name: product.name,
-      slug: product.slug,
-      shortDescription: product.shortDescription,
-      description: product.description,
-      brand: product.brand?.toString(),
-      category: product.category?.toString(),
-      condition: product.condition,
-      videoUrl: product.videoUrl,
-      images: product.images.map((image) => ({
-        mediaId: image.mediaId.toString(),
-        alt: image.alt,
-        isPrimary: image.isPrimary,
-        sortOrder: image.sortOrder,
-      })),
-      attributes: product.attributes ? Object.fromEntries(product.attributes) : {},
-      initialSoldCount: product.initialSoldCount,
-    });
+
+    const validation =
+      publishProductValidator.safeParse(
+        {
+          name: product.name,
+          slug: product.slug,
+          shortDescription:
+            product.shortDescription,
+          description:
+            product.description,
+          brand:
+            product.brand?.toString(),
+          category:
+            product.category?.toString(),
+          condition:
+            product.condition,
+          videoUrl:
+            product.videoUrl,
+          images:
+            product.images.map(
+              (image) => ({
+                mediaId:
+                  image.mediaId.toString(),
+                alt: image.alt,
+                isPrimary:
+                  image.isPrimary,
+                sortOrder:
+                  image.sortOrder,
+              }),
+            ),
+          attributes:
+            product.attributes
+              ? Object.fromEntries(
+                  product.attributes,
+                )
+              : {},
+          initialSoldCount:
+            product.initialSoldCount,
+        },
+      );
 
     if (!validation.success) {
-      throw new Error('PRODUCT_DRAFT_INCOMPLETE');
+      throw new Error(
+        'PRODUCT_DRAFT_INCOMPLETE',
+      );
     }
 
     /*
-     * ----------------------------------------------------------
      * VALIDATE BRAND
-     * ----------------------------------------------------------
      */
-    const brandExists = await Brand.exists({
-      _id: product.brand,
-      isActive: true,
-    }).session(session);
+
+    const brandExists =
+      await Brand.exists({
+        _id: product.brand,
+        isActive: true,
+      }).session(session);
 
     if (!brandExists) {
-      throw new Error('BRAND_NOT_FOUND');
+      throw new Error(
+        'BRAND_NOT_FOUND',
+      );
     }
 
     /*
-     * ----------------------------------------------------------
      * VALIDATE CATEGORY
-     * ----------------------------------------------------------
      */
-    const categoryExists = await Category.exists({
-      _id: product.category,
-      isActive: true,
-    }).session(session);
+
+    const categoryExists =
+      await Category.exists({
+        _id: product.category,
+        isActive: true,
+      }).session(session);
 
     if (!categoryExists) {
-      throw new Error('CATEGORY_NOT_FOUND');
+      throw new Error(
+        'CATEGORY_NOT_FOUND',
+      );
     }
 
     /*
-     * ----------------------------------------------------------
      * VALIDATE ACTIVE VARIANT
-     * ----------------------------------------------------------
      */
-    const activeVariant = await ProductVariant.exists({
-      product: product._id,
-      isActive: true,
-    }).session(session);
+
+    const activeVariant =
+      await ProductVariant.exists({
+        product: product._id,
+        isActive: true,
+      }).session(session);
 
     if (!activeVariant) {
-      throw new Error('PRODUCT_VARIANT_REQUIRED');
+      throw new Error(
+        'PRODUCT_VARIANT_REQUIRED',
+      );
     }
 
     /*
-     * ----------------------------------------------------------
      * PUBLISH
-     * ----------------------------------------------------------
      */
+
     product.status = 'active';
 
-    await product.save({ session });
+    await product.save({
+      session,
+    });
 
     await session.commitTransaction();
 
@@ -1437,61 +2066,56 @@ export const publishProduct = async (productId: string) => {
  * ============================================================
  * DELETE / DEACTIVATE PRODUCT
  * ============================================================
- *
- * ACTIVE → INACTIVE
- *
- * IMPORTANT:
- *
- * A product cannot be deactivated while it has
- * at least one active ProductVariant.
- *
- * ProductVariant lifecycle is managed independently.
- *
- * Therefore:
- *
- * ACTIVE PRODUCT
- *   |
- *   |-- active variant exists → BLOCK
- *   |
- *   `-- no active variant → deactivate product
  */
 
-export const deleteProduct = async (productId: string) => {
-  const session = await mongoose.startSession();
+export const deleteProduct = async (
+  productId: string,
+) => {
+  const session =
+    await mongoose.startSession();
 
   try {
     session.startTransaction();
 
-    const product = await Product.findById(productId).session(session);
+    const product =
+      await Product.findById(
+        productId,
+      ).session(session);
 
     if (!product) {
-      throw new Error('PRODUCT_NOT_FOUND');
+      throw new Error(
+        'PRODUCT_NOT_FOUND',
+      );
     }
 
-    if (product.status !== 'active') {
-      throw new Error('PRODUCT_NOT_ACTIVE');
+    if (
+      product.status !== 'active'
+    ) {
+      throw new Error(
+        'PRODUCT_NOT_ACTIVE',
+      );
     }
 
-    /**
-     * ACTIVE → INACTIVE
-     *
-     * When a product is deactivated:
-     * 1. Remember all currently active variants.
-     * 2. Deactivate ALL variants of the product.
-     * 3. Deactivate the product.
-     *
-     * Variants that were already inactive remain inactive
-     * after the product is reactivated.
+    /*
+     * Remember currently active variants.
      */
 
-    const activeVariants = await ProductVariant.find({
-      product: product._id,
-      isActive: true,
-    })
-      .select('_id')
-      .session(session);
+    const activeVariants =
+      await ProductVariant.find({
+        product: product._id,
+        isActive: true,
+      })
+        .select('_id')
+        .session(session);
 
-    product.deactivatedActiveVariantIds = activeVariants.map((variant) => variant._id);
+    product.deactivatedActiveVariantIds =
+      activeVariants.map(
+        (variant) => variant._id,
+      );
+
+    /*
+     * Deactivate all variants.
+     */
 
     await ProductVariant.updateMany(
       {
@@ -1502,18 +2126,29 @@ export const deleteProduct = async (productId: string) => {
           isActive: false,
         },
       },
-      { session },
+      {
+        session,
+      },
     );
+
+    /*
+     * Deactivate product.
+     */
 
     product.status = 'inactive';
 
-    await product.save({ session });
+    await product.save({
+      session,
+    });
 
     await session.commitTransaction();
 
     return product;
   } catch (error) {
-    await session.abortTransaction();
+    if (session.inTransaction()) {
+      await session.abortTransaction();
+    }
+
     throw error;
   } finally {
     await session.endSession();
@@ -1524,108 +2159,139 @@ export const deleteProduct = async (productId: string) => {
  * ============================================================
  * DELETE PRODUCT DRAFT
  * ============================================================
- *
- * DRAFT → PERMANENT DELETE
- *
- * Drafts have never been published,
- * so they can be permanently removed.
  */
 
-export const deleteProductDraft = async (productId: string) => {
-  if (!Types.ObjectId.isValid(productId)) {
-    throw new Error('INVALID_PRODUCT_ID');
-  }
+export const deleteProductDraft =
+  async (
+    productId: string,
+  ) => {
+    if (
+      !Types.ObjectId.isValid(
+        productId,
+      )
+    ) {
+      throw new Error(
+        'INVALID_PRODUCT_ID',
+      );
+    }
 
-  const product = await Product.findOne({
-    _id: productId,
-    status: 'draft',
-  });
+    const product =
+      await Product.findOne({
+        _id: productId,
+        status: 'draft',
+      });
 
-  if (!product) {
-    throw new Error('PRODUCT_DRAFT_NOT_FOUND');
-  }
+    if (!product) {
+      throw new Error(
+        'PRODUCT_DRAFT_NOT_FOUND',
+      );
+    }
 
-  await Product.deleteOne({
-    _id: productId,
-    status: 'draft',
-  });
+    await Product.deleteOne({
+      _id: productId,
+      status: 'draft',
+    });
 
-  /*
-   * Normally a draft has no variants.
-   *
-   * We intentionally do not touch ProductVariant here.
-   * Variant lifecycle remains its own responsibility.
-   */
+    /*
+     * Drafts normally have no variants.
+     *
+     * Variant lifecycle remains independent.
+     */
 
-  return product;
-};
+    return product;
+  };
 
 /*
  * ============================================================
  * REACTIVATE PRODUCT
  * ============================================================
- *
- * INACTIVE → ACTIVE
- *
- * Draft cannot be reactivated.
- * Draft must be published.
  */
-export const reactivateProduct = async (productId: string) => {
-  const session = await mongoose.startSession();
 
-  try {
-    session.startTransaction();
+export const reactivateProduct =
+  async (
+    productId: string,
+  ) => {
+    const session =
+      await mongoose.startSession();
 
-    const product = await Product.findById(productId).session(session);
+    try {
+      session.startTransaction();
 
-    if (!product) {
-      throw new Error('PRODUCT_NOT_FOUND');
-    }
+      const product =
+        await Product.findById(
+          productId,
+        ).session(session);
 
-    if (product.status !== 'inactive') {
-      throw new Error('PRODUCT_NOT_INACTIVE');
-    }
+      if (!product) {
+        throw new Error(
+          'PRODUCT_NOT_FOUND',
+        );
+      }
 
-    /**
-     * INACTIVE → ACTIVE
-     *
-     * Restore only the variants that were active
-     * immediately before product deactivation.
-     *
-     * Variants that were already inactive remain inactive.
-     */
+      if (
+        product.status !== 'inactive'
+      ) {
+        throw new Error(
+          'PRODUCT_NOT_INACTIVE',
+        );
+      }
 
-    const variantIds = product.deactivatedActiveVariantIds ?? [];
+      /*
+       * Restore only variants that were active
+       * before product deactivation.
+       */
 
-    if (variantIds.length > 0) {
-      await ProductVariant.updateMany(
-        {
-          _id: { $in: variantIds },
-          product: product._id,
-        },
-        {
-          $set: {
-            isActive: true,
+      const variantIds =
+        product.deactivatedActiveVariantIds ??
+        [];
+
+      if (variantIds.length > 0) {
+        await ProductVariant.updateMany(
+          {
+            _id: {
+              $in: variantIds,
+            },
+            product: product._id,
           },
-        },
-        { session },
-      );
+          {
+            $set: {
+              isActive: true,
+            },
+          },
+          {
+            session,
+          },
+        );
+      }
+
+      /*
+       * Reactivate product.
+       */
+
+      product.status = 'active';
+
+      /*
+       * Snapshot has served its purpose.
+       */
+
+      product.deactivatedActiveVariantIds =
+        [];
+
+      await product.save({
+        session,
+      });
+
+      await session.commitTransaction();
+
+      return product;
+    } catch (error) {
+      if (session.inTransaction()) {
+        await session.abortTransaction();
+      }
+
+      throw error;
+    } finally {
+      await session.endSession();
     }
+  };
 
-    product.status = 'active';
-
-    // Snapshot has served its purpose.
-    product.deactivatedActiveVariantIds = [];
-
-    await product.save({ session });
-
-    await session.commitTransaction();
-
-    return product;
-  } catch (error) {
-    await session.abortTransaction();
-    throw error;
-  } finally {
-    await session.endSession();
-  }
-};

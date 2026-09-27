@@ -284,28 +284,63 @@ const validateBannerTarget = async ({
 const validateBannerPlacement = async ({
   placement,
   category,
+  brand,
 }: {
   placement: BannerPlacement;
   category?: string;
+  brand?: string;
 }) => {
   if (!isValidPlacement(placement)) {
     throw new Error('INVALID_BANNER_PLACEMENT');
   }
 
-  if (placement !== 'category') {
+  /*
+   * ----------------------------------------------------------
+   * CATEGORY PLACEMENT
+   * ----------------------------------------------------------
+   *
+   * A category banner must always have a valid category
+   * reference.
+   */
+
+  if (placement === 'category') {
+    if (!isValidObjectId(category)) {
+      throw new Error('BANNER_PLACEMENT_CATEGORY_REQUIRED');
+    }
+
+    const exists = await Category.exists({
+      _id: category,
+    });
+
+    if (!exists) {
+      throw new Error('CATEGORY_NOT_FOUND');
+    }
+
     return;
   }
 
-  if (!isValidObjectId(category)) {
-    throw new Error('BANNER_PLACEMENT_CATEGORY_REQUIRED');
-  }
+  /*
+   * ----------------------------------------------------------
+   * BRAND PLACEMENT
+   * ----------------------------------------------------------
+   *
+   * A brand banner must always have a valid brand reference.
+   */
 
-  const exists = await Category.exists({
-    _id: category,
-  });
+  if (placement === 'brand') {
+    if (!isValidObjectId(brand)) {
+      throw new Error('BANNER_PLACEMENT_BRAND_REQUIRED');
+    }
 
-  if (!exists) {
-    throw new Error('CATEGORY_NOT_FOUND');
+    const exists = await Brand.exists({
+      _id: brand,
+    });
+
+    if (!exists) {
+      throw new Error('BRAND_NOT_FOUND');
+    }
+
+    return;
   }
 };
 
@@ -351,10 +386,11 @@ export const createBanner = async (data: CreateBannerInput) => {
   /*
    * Validate display placement first.
    */
-  await validateBannerPlacement({
-    placement,
-    category: data.category,
-  });
+ await validateBannerPlacement({
+  placement,
+  category: data.category,
+  brand: data.brand,
+});
 
   /*
    * Validate CTA target.
@@ -829,13 +865,21 @@ const finalLinkType =
    * ----------------------------------------------------------
    */
 
-  if (
-    data.placement !== undefined &&
-    data.placement !== 'category' &&
-    finalLinkType !== 'category'
-  ) {
-    finalCategory = undefined;
-  }
+ if (
+  data.placement !== undefined &&
+  data.placement !== 'category' &&
+  finalLinkType !== 'category'
+) {
+  finalCategory = undefined;
+}
+
+if (
+  data.placement !== undefined &&
+  data.placement !== 'brand' &&
+  finalLinkType !== 'brand'
+) {
+  finalBrand = undefined;
+}
 
   /*
    * ----------------------------------------------------------
@@ -858,10 +902,11 @@ const finalLinkType =
    * ----------------------------------------------------------
    */
 
-  await validateBannerPlacement({
-    placement: finalPlacement,
-    category: finalCategory,
-  });
+ await validateBannerPlacement({
+  placement: finalPlacement,
+  category: finalCategory,
+  brand: finalBrand,
+});
 
   /*
    * ----------------------------------------------------------
@@ -1168,10 +1213,11 @@ export const activateBanner = async (
   /*
    * Validate current placement configuration.
    */
-  await validateBannerPlacement({
-    placement: banner.placement,
-    category: banner.category?.toString(),
-  });
+ await validateBannerPlacement({
+  placement: banner.placement,
+  category: banner.category?.toString(),
+  brand: banner.brand?.toString(),
+});
 
   /*
    * Validate current CTA configuration.

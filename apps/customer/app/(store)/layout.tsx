@@ -1,18 +1,9 @@
-import Navbar from "@/components/navigation/Navbar";
-import MiniCart from "@/features/cart/components/MiniCart";
+import StorefrontShell from "@/components/layout/StorefrontShell";
 
 export default function StoreLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  return (
-    <>
-      <Navbar />
-
-      <main>{children}</main>
-
-      <MiniCart />
-    </>
-  );
+  return <StorefrontShell showMiniCart>{children}</StorefrontShell>;
 }

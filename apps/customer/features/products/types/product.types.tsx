@@ -61,10 +61,20 @@ export type ProductDetails = Omit<Product, "representativeVariant"> & {
   variants: ProductVariant[];
 };
 
+export type ProductPagination = {
+  page: number;
+  limit: number;
+  total: number;
+  totalPages: number;
+  hasNextPage: boolean;
+  hasPrevPage: boolean;
+};
+
 export type GetProductsResponse = {
   success: boolean;
   message?: string;
   data: Product[];
+  pagination?: ProductPagination;
 };
 
 export type GetProductResponse = {

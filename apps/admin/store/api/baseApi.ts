@@ -104,7 +104,7 @@ export const baseApi = createApi({
     'Inventory',
     'Review',
     'User',
-    'Banner',
+    'Banners',
     'Media',
     'Shipping',
     'Payment',

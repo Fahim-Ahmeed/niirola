@@ -24,6 +24,7 @@ import {
   createProductDraftValidator,
   updateProductDraftValidator,
   getAdminProductsQueryValidator,
+  getProductsQueryValidator,
 } from '../validators/product.validators';
 
 const router = Router();
@@ -34,7 +35,11 @@ const router = Router();
  * ============================================================
  */
 
-router.get('/', getProductsController);
+router.get(
+  '/',
+  validate(getProductsQueryValidator, 'query'),
+  getProductsController,
+);
 
 router.get('/slug/:slug', getProductBySlugController);
 

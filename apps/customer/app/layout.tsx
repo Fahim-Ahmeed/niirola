@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-
+import StorefrontSettingsProvider from "@/providers/StorefrontSettingsProvider";
 import GoogleAuthProvider from "@/features/auth/components/GoogleAuthProvider";
 import AuthProviderWrapper from "@/features/auth/context/AuthProviderWrapper";
 import ToastProvider from "@/components/ui/toast/ToastProvider";
@@ -14,7 +14,56 @@ export const metadata: Metadata = {
 
 interface StorefrontSettingsResponse {
   success: boolean;
+
   data?: {
+    general?: {
+      storeName?: string;
+      tagline?: string;
+      isStorefrontEnabled?: boolean;
+      announcementBar?: {
+        isEnabled?: boolean;
+        message?: string;
+        href?: string;
+      };
+    };
+
+    navbar?: {
+      isEnabled?: boolean;
+      items?: Array<{
+        label?: string;
+        href?: string;
+        isVisible?: boolean;
+        sortOrder?: number;
+        openInNewTab?: boolean;
+      }>;
+    };
+
+    homepage?: {
+      isEnabled?: boolean;
+      sections?: Array<{
+        key?: string;
+        isVisible?: boolean;
+        sortOrder?: number;
+      }>;
+    };
+
+    footer?: {
+      isEnabled?: boolean;
+      columns?: Array<{
+        title?: string;
+        isVisible?: boolean;
+        sortOrder?: number;
+        links?: Array<{
+          label?: string;
+          href?: string;
+          isVisible?: boolean;
+          sortOrder?: number;
+          openInNewTab?: boolean;
+        }>;
+      }>;
+      copyrightText?: string;
+    };
+
     theme?: {
       primaryColor?: string;
       secondaryColor?: string;
@@ -26,21 +75,50 @@ interface StorefrontSettingsResponse {
   };
 }
 
-const defaultTheme = {
-  primaryColor: "#E86A17",
-  secondaryColor: "#121212",
-  accentColor: "#F4E2D8",
-  backgroundColor: "#FAFAFA",
-  textColor: "#222222",
-  buttonColor: "#E86A17",
+const defaultStorefrontSettings = {
+  general: {
+    storeName: "Niroola",
+    tagline: "Professional Cosmetics E-commerce Platform",
+    isStorefrontEnabled: true,
+    announcementBar: {
+      isEnabled: false,
+      message: "",
+      href: "",
+    },
+  },
+
+  navbar: {
+    isEnabled: true,
+    items: [],
+  },
+
+  homepage: {
+    isEnabled: true,
+    sections: [],
+  },
+
+  footer: {
+    isEnabled: true,
+    columns: [],
+    copyrightText: "© Niroola. All rights reserved.",
+  },
+
+  theme: {
+    primaryColor: "#E86A17",
+    secondaryColor: "#121212",
+    accentColor: "#F4E2D8",
+    backgroundColor: "#FAFAFA",
+    textColor: "#222222",
+    buttonColor: "#E86A17",
+  },
 };
 
-async function getStorefrontTheme() {
+async function getStorefrontSettings() {
   try {
     const apiUrl = process.env.NEXT_PUBLIC_API_URL;
 
     if (!apiUrl) {
-      return defaultTheme;
+      return defaultStorefrontSettings;
     }
 
     const response = await fetch(`${apiUrl}/storefront-settings`, {
@@ -48,26 +126,79 @@ async function getStorefrontTheme() {
     });
 
     if (!response.ok) {
-      return defaultTheme;
+      return defaultStorefrontSettings;
     }
 
     const result = (await response.json()) as StorefrontSettingsResponse;
 
+    const navbarItems =
+      result.data?.navbar?.items?.map((item) => ({
+        label: item.label ?? "",
+        href: item.href ?? "#",
+        isVisible: item.isVisible ?? true,
+        sortOrder: item.sortOrder ?? 0,
+        openInNewTab: item.openInNewTab ?? false,
+      })) ?? [];
+
+    const homepageSections =
+      result.data?.homepage?.sections?.map((section) => ({
+        key: section.key ?? "",
+        isVisible: section.isVisible ?? true,
+        sortOrder: section.sortOrder ?? 0,
+      })) ?? [];
+
+    const footerColumns =
+      result.data?.footer?.columns?.map((column) => ({
+        title: column.title ?? "",
+        isVisible: column.isVisible ?? true,
+        sortOrder: column.sortOrder ?? 0,
+
+        links:
+          column.links?.map((link) => ({
+            label: link.label ?? "",
+            href: link.href ?? "#",
+            isVisible: link.isVisible ?? true,
+            sortOrder: link.sortOrder ?? 0,
+            openInNewTab: link.openInNewTab ?? false,
+          })) ?? [],
+      })) ?? [];
+
     return {
-      primaryColor: result.data?.theme?.primaryColor ?? defaultTheme.primaryColor,
+      general: {
+        ...defaultStorefrontSettings.general,
+        ...result.data?.general,
 
-      secondaryColor: result.data?.theme?.secondaryColor ?? defaultTheme.secondaryColor,
+        announcementBar: {
+          ...defaultStorefrontSettings.general.announcementBar,
+          ...result.data?.general?.announcementBar,
+        },
+      },
 
-      accentColor: result.data?.theme?.accentColor ?? defaultTheme.accentColor,
+      navbar: {
+        ...defaultStorefrontSettings.navbar,
+        ...result.data?.navbar,
+        items: navbarItems,
+      },
 
-      backgroundColor: result.data?.theme?.backgroundColor ?? defaultTheme.backgroundColor,
+      homepage: {
+        ...defaultStorefrontSettings.homepage,
+        ...result.data?.homepage,
+        sections: homepageSections,
+      },
 
-      textColor: result.data?.theme?.textColor ?? defaultTheme.textColor,
+      footer: {
+        ...defaultStorefrontSettings.footer,
+        ...result.data?.footer,
+        columns: footerColumns,
+      },
 
-      buttonColor: result.data?.theme?.buttonColor ?? defaultTheme.buttonColor,
+      theme: {
+        ...defaultStorefrontSettings.theme,
+        ...result.data?.theme,
+      },
     };
   } catch {
-    return defaultTheme;
+    return defaultStorefrontSettings;
   }
 }
 
@@ -76,7 +207,9 @@ export default async function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const theme = await getStorefrontTheme();
+  const settings = await getStorefrontSettings();
+
+  const theme = settings.theme;
 
   return (
     <html lang="en" data-scroll-behavior="smooth">
@@ -93,15 +226,17 @@ export default async function RootLayout({
           } as React.CSSProperties
         }
       >
-        <ToastProvider />
+        <StorefrontSettingsProvider settings={settings}>
+          <ToastProvider />
 
-        <ModalProvider>
-          <ReduxProvider>
-            <GoogleAuthProvider>
-              <AuthProviderWrapper>{children}</AuthProviderWrapper>
-            </GoogleAuthProvider>
-          </ReduxProvider>
-        </ModalProvider>
+          <ModalProvider>
+            <ReduxProvider>
+              <GoogleAuthProvider>
+                <AuthProviderWrapper>{children}</AuthProviderWrapper>
+              </GoogleAuthProvider>
+            </ReduxProvider>
+          </ModalProvider>
+        </StorefrontSettingsProvider>
       </body>
     </html>
   );

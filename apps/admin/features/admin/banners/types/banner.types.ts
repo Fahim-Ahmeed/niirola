@@ -1,59 +1,36 @@
+
 export const BANNER_PLACEMENTS = [
-  'homepage_hero',
-  'homepage_secondary',
-  'shop',
-  'category',
+  "homepage_hero",
+  "homepage_secondary",
+  "shop",
+  "category",
+  "brand",
 ] as const;
 
 export type BannerPlacement =
   (typeof BANNER_PLACEMENTS)[number];
 
 export const BANNER_LINK_TYPES = [
-  'product',
-  'category',
-  'brand',
-  'custom',
+  "product",
+  "category",
+  "brand",
+  "custom",
 ] as const;
 
 export type BannerLinkType =
   (typeof BANNER_LINK_TYPES)[number];
+
+/*
+ * ============================================================
+ * IMAGE
+ * ============================================================
+ */
 
 export interface BannerImage {
   mediaId: string;
   url: string;
   publicId: string;
   alt?: string;
-}
-
-export interface Banner {
-  _id: string;
-
-  title: string;
-  subtitle?: string;
-  description?: string;
-
-  desktopImage: BannerImage;
-  mobileImage?: BannerImage | null;
-
-  buttonText?: string;
-
-  linkType?: BannerLinkType | null;
-
-  product?: string | null;
-  category?: string | null;
-  brand?: string | null;
-  customUrl?: string | null;
-
-  placement: BannerPlacement;
-
-  sortOrder: number;
-  isActive: boolean;
-
-  startAt?: string | null;
-  endAt?: string | null;
-
-  createdAt: string;
-  updatedAt: string;
 }
 
 export interface BannerImageInput {
@@ -63,82 +40,216 @@ export interface BannerImageInput {
   alt?: string;
 }
 
+/*
+ * ============================================================
+ * POPULATED REFERENCES
+ * ============================================================
+ */
+
+export interface BannerProductReference {
+  _id: string;
+  name: string;
+  slug: string;
+}
+
+export interface BannerCategoryReference {
+  _id: string;
+  name: string;
+  slug: string;
+}
+
+export interface BannerBrandReference {
+  _id: string;
+  name: string;
+  slug: string;
+}
+
+/*
+ * ============================================================
+ * BANNER
+ * ============================================================
+ */
+
+export interface Banner {
+  _id: string;
+
+  title: string;
+
+  subtitle?: string;
+
+  description?: string;
+
+  desktopImage: BannerImage;
+
+  mobileImage?: BannerImage | null;
+
+  buttonText?: string;
+
+  linkType?: BannerLinkType | null;
+
+  product?: BannerProductReference | null;
+
+  category?: BannerCategoryReference | null;
+
+  brand?: BannerBrandReference | null;
+
+  customUrl?: string | null;
+
+  placement: BannerPlacement;
+
+  sortOrder: number;
+
+  isActive: boolean;
+
+  startAt?: string | null;
+
+  endAt?: string | null;
+
+  createdAt: string;
+
+  updatedAt: string;
+}
+
+/*
+ * ============================================================
+ * CREATE BANNER
+ * ============================================================
+ */
+
 export interface CreateBannerInput {
   title: string;
+
   subtitle?: string;
+
   description?: string;
 
   desktopImage: BannerImageInput;
+
   mobileImage?: BannerImageInput | null;
 
   buttonText?: string;
 
   linkType?: BannerLinkType;
+
   product?: string;
+
   category?: string;
+
   brand?: string;
+
   customUrl?: string;
 
-  placement?: BannerPlacement;
+  placement: BannerPlacement;
 
   sortOrder?: number;
+
   isActive?: boolean;
 
   startAt?: string;
+
   endAt?: string;
 }
 
+/*
+ * ============================================================
+ * UPDATE BANNER
+ * ============================================================
+ */
+
 export interface UpdateBannerInput {
   title?: string;
+
   subtitle?: string;
+
   description?: string;
 
   desktopImage?: BannerImageInput;
+
   mobileImage?: BannerImageInput | null;
 
   buttonText?: string;
 
   linkType?: BannerLinkType | null;
+
   product?: string;
+
   category?: string;
+
   brand?: string;
+
   customUrl?: string;
 
   placement?: BannerPlacement;
 
   sortOrder?: number;
+
   isActive?: boolean;
 
   startAt?: string | null;
+
   endAt?: string | null;
 }
 
+/*
+ * ============================================================
+ * ADMIN BANNER FILTERS
+ * ============================================================
+ */
+
 export interface GetAdminBannersParams {
   page?: number;
+
   limit?: number;
+
   search?: string;
-  placement?: BannerPlacement | 'all';
-  status?: 'active' | 'inactive' | 'all';
+
+  placement?: BannerPlacement | "all";
+
+  status?: "active" | "inactive" | "all";
 }
+
+/*
+ * ============================================================
+ * PAGINATION
+ * ============================================================
+ */
 
 export interface BannerPagination {
   page: number;
+
   limit: number;
+
   total: number;
+
   totalPages: number;
 }
 
+/*
+ * ============================================================
+ * LIST RESPONSE
+ * ============================================================
+ */
+
 export interface BannerListData {
   items: Banner[];
+
   pagination: BannerPagination;
 }
 
 export interface BannerListResponse {
   success: boolean;
+
   data: BannerListData;
 }
 
+/*
+ * ============================================================
+ * SINGLE BANNER RESPONSE
+ * ============================================================
+ */
+
 export interface BannerResponse {
   success: boolean;
+
   data: Banner;
 }

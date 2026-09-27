@@ -379,7 +379,75 @@ export const getAdminProductsQueryValidator = z.object({
 
   limit: z.coerce.number().int().min(1).max(50).default(12),
 });
+/* -------------------------------------------------------------------------- */
+/* Public Product Query                                                       */
+/* -------------------------------------------------------------------------- */
 
+export const getProductsQueryValidator = z.object({
+  search: z.string().trim().max(100).optional(),
+
+  category: z.string().trim().max(180).optional(),
+
+  brand: z.string().trim().max(180).optional(),
+
+  minPrice: z.coerce.number().min(0).optional(),
+
+  maxPrice: z.coerce.number().min(0).optional(),
+
+  minRating: z.coerce.number().min(0).max(5).optional(),
+
+  inStock: z
+    .enum(['true', 'false'])
+    .transform((value) => value === 'true')
+    .optional(),
+
+  discount: z
+    .enum(['true', 'false'])
+    .transform((value) => value === 'true')
+    .optional(),
+
+  condition: z.enum(['new', 'box_packed']).optional(),
+
+  sort: z
+    .enum([
+      'featured',
+      'newest',
+      'price_asc',
+      'price_desc',
+      'rating',
+      'best_selling',
+    ])
+    .default('featured'),
+
+  page: z.coerce.number().int().min(1).default(1),
+
+  limit: z.coerce.number().int().min(1).max(50).default(12),
+
+  /*
+   * Dynamic cosmetics/product attributes.
+   *
+   * Examples:
+   * attribute.skinType=oily
+   * attribute.finish=matte
+   * attribute.coverage=full
+   */
+  attribute: z
+    .preprocess((value) => {
+    if (typeof value === 'string') {
+      try {
+        return JSON.parse(value);
+      } catch {
+        return value;
+      }
+    }
+
+    return value;
+  }, z.record(
+    z.string().trim().max(50),
+    z.string().trim().max(200),
+  ))
+    .optional(),
+});
 /* -------------------------------------------------------------------------- */
 /* Types                                                                      */
 /* -------------------------------------------------------------------------- */
@@ -393,6 +461,6 @@ export type UpdateProductInput = z.infer<typeof updateProductValidator>;
 export type CreateProductDraftInput = z.infer<typeof createProductDraftValidator>;
 
 export type UpdateProductDraftInput = z.infer<typeof updateProductDraftValidator>;
-
+export type GetProductsQuery = z.infer<typeof getProductsQueryValidator>;
 export type PublishProductInput = z.infer<typeof publishProductValidator>;
 export type GetAdminProductsQuery = z.infer<typeof getAdminProductsQueryValidator>;

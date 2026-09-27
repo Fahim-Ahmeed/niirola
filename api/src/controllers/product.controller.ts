@@ -1,5 +1,8 @@
-import { Request, Response } from 'express';
-import type { GetAdminProductsQuery } from '../validators/product.validators';
+import { Request, Response, NextFunction} from 'express';
+import type {
+  GetAdminProductsQuery,
+  GetProductsQuery,
+} from '../validators/product.validators';
 import {
   createProduct,
   createProductDraft,
@@ -76,16 +79,99 @@ export const createProductDraftController = async (req: Request, res: Response) 
  * ?category=category-slug
  */
 
-export const getProductsController = async (req: Request, res: Response) => {
-  const category = typeof req.query.category === 'string' ? req.query.category : undefined;
+/*
+ * ============================================================
+ * GET ACTIVE PRODUCTS
+ * ============================================================
+ *
+ * Public/customer product listing.
+ *
+ * Supported query:
+ * - search
+ * - category
+ * - brand
+ * - minPrice
+ * - maxPrice
+ * - minRating
+ * - inStock
+ * - discount
+ * - condition
+ * - sort
+ * - page
+ * - limit
+ * - attribute
+ *
+ * Query validation is handled by the route middleware.
+ */
 
-  const products = await getProducts(category);
 
-  res.status(200).json({
-    success: true,
-    data: products,
-  });
+export const getProductsController = async (
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) => {
+  try {
+    const query = {
+      ...req.query,
+
+      minPrice:
+        req.query.minPrice !== undefined
+          ? Number(req.query.minPrice)
+          : undefined,
+
+      maxPrice:
+        req.query.maxPrice !== undefined
+          ? Number(req.query.maxPrice)
+          : undefined,
+
+      minRating:
+        req.query.minRating !== undefined
+          ? Number(req.query.minRating)
+          : undefined,
+
+      inStock:
+        req.query.inStock === "true"
+          ? true
+          : req.query.inStock === "false"
+            ? false
+            : undefined,
+
+      discount:
+        req.query.discount === "true"
+          ? true
+          : req.query.discount === "false"
+            ? false
+            : undefined,
+
+      page:
+        req.query.page !== undefined
+          ? Number(req.query.page)
+          : undefined,
+
+      limit:
+        req.query.limit !== undefined
+          ? Number(req.query.limit)
+          : undefined,
+
+      attribute:
+        typeof req.query.attribute === "string"
+          ? JSON.parse(req.query.attribute)
+          : undefined,
+    } as GetProductsQuery;
+
+    const result = await getProducts(query);
+
+    res.status(200).json({
+      success: true,
+      data: result.products,
+      pagination: result.pagination,
+    });
+  } catch (error) {
+    next(error);
+  }
 };
+
+
 
 /*
  * ============================================================

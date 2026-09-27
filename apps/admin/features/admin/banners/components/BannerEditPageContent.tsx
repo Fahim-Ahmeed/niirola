@@ -7,6 +7,7 @@ import { toast } from 'sonner';
 import useMediaFolders from '@/features/admin/media/hooks/useMediaFolders';
 
 import { useGetAdminBannerByIdQuery, useUpdateBannerMutation } from '../api/bannerApi';
+
 import type { UpdateBannerInput } from '../types/banner.types';
 
 import BannerForm from './BannerForm';
@@ -123,13 +124,52 @@ export default function BannerEditPageContent({ bannerId }: BannerEditPageConten
   }
 
   // ============================================================
+  // NORMALIZE BANNER DATA FOR FORM
+  // ============================================================
+
+  const banner = bannerResponse.data;
+
+  const initialData = {
+    title: banner.title,
+    subtitle: banner.subtitle ?? '',
+    description: banner.description ?? '',
+
+    desktopImage: banner.desktopImage,
+
+    mobileImage: banner.mobileImage ?? null,
+
+    buttonText: banner.buttonText ?? '',
+
+    linkType: banner.linkType ?? null,
+
+    product: typeof banner.product === 'string' ? banner.product : (banner.product?._id ?? null),
+
+    category:
+      typeof banner.category === 'string' ? banner.category : (banner.category?._id ?? null),
+
+    brand: typeof banner.brand === 'string' ? banner.brand : (banner.brand?._id ?? null),
+
+    customUrl: banner.customUrl ?? null,
+
+    placement: banner.placement,
+
+    sortOrder: banner.sortOrder ?? 0,
+
+    isActive: banner.isActive,
+
+    startAt: banner.startAt ?? null,
+
+    endAt: banner.endAt ?? null,
+  };
+
+  // ============================================================
   // RENDER
   // ============================================================
 
   return (
     <BannerForm
       mode="edit"
-      initialData={bannerResponse.data}
+      initialData={initialData}
       bannerMediaFolder={bannerMediaFolder}
       isMediaFoldersLoading={isMediaFoldersLoading}
       isSubmitting={updateState.isLoading}
