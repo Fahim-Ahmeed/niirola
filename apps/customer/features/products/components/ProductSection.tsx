@@ -12,6 +12,7 @@ interface ProductSectionProps {
   loadingCount?: number;
   emptyMessage?: string;
   children?: ReactNode;
+  showHeader?: boolean;
 }
 
 export default function ProductSection({
@@ -23,41 +24,44 @@ export default function ProductSection({
   loadingCount = 8,
   emptyMessage = "No products found.",
   children,
+  showHeader = true,
 }: ProductSectionProps) {
   return (
     <section className="px-4 py-10">
       <div className="mx-auto w-full max-w-7xl">
         {/* Header */}
-        <div className="mb-6 text-center">
-          {eyebrow && (
-            <p
+        {showHeader && (
+          <div className="mb-6 text-center">
+            {eyebrow && (
+              <p
+                className="
+          text-xs
+          font-medium
+          uppercase
+          tracking-[0.2em]
+          text-[#6F8075]
+        "
+              >
+                {eyebrow}
+              </p>
+            )}
+
+            <h2
               className="
-                text-xs
-                font-medium
-                uppercase
-                tracking-[0.2em]
-                text-[#6F8075]
-              "
+        mt-2
+        font-['Plus_Jakarta_Sans']
+        text-2xl
+        font-semibold
+        text-[var(--color-text)]
+        sm:text-3xl
+      "
             >
-              {eyebrow}
-            </p>
-          )}
+              {title}
+            </h2>
 
-          <h2
-            className="
-              mt-2
-              font-['Plus_Jakarta_Sans']
-              text-2xl
-              font-semibold
-              text-[var(--color-text)]
-              sm:text-3xl
-            "
-          >
-            {title}
-          </h2>
-
-          {children}
-        </div>
+            {children}
+          </div>
+        )}
 
         {/* Loading */}
         {isLoading && <ProductGridSkeleton count={loadingCount} />}

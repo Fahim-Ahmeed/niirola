@@ -1,7 +1,9 @@
 "use client";
 
-import Link from "next/link";
 import Image from "next/image";
+import Link from "next/link";
+
+import HomepageSectionHeader from "@/components/home/HomepageSectionHeader";
 
 interface Category {
   _id: string;
@@ -23,14 +25,14 @@ export default function FeaturedCategories({
     return (
       <section className="px-4 py-10">
         <div className="mx-auto max-w-7xl">
-          {/* Header Skeleton */}
           <div className="mb-6 text-center">
             <div className="mx-auto h-3 w-20 animate-pulse rounded bg-[#E6EBE7]" />
 
             <div className="mx-auto mt-3 h-7 w-40 animate-pulse rounded bg-[#E6EBE7]" />
+
+            <div className="mx-auto mt-3 h-3 w-64 animate-pulse rounded bg-[#E6EBE7]" />
           </div>
 
-          {/* Category Skeleton */}
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
             {Array.from({ length: 6 }).map((_, index) => (
               <div
@@ -51,14 +53,14 @@ export default function FeaturedCategories({
   return (
     <section className="px-4 py-10">
       <div className="mx-auto max-w-7xl">
-        {/* Header */}
-        <div className="mb-6 text-center">
-          <p className="text-xs font-medium uppercase tracking-[0.2em] text-[#6F8075]">Explore</p>
+        <HomepageSectionHeader
+          eyebrow="Explore"
+          title="Shop by Category"
+          description="Explore our beauty collections by category."
+          href="/categories"
+          linkLabel="View All"
+        />
 
-          <h2 className="mt-2 text-2xl font-semibold text-[var(--color-text)]">Shop by Category</h2>
-        </div>
-
-        {/* Categories */}
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
           {categories.map((category) => (
             <Link
@@ -74,7 +76,6 @@ export default function FeaturedCategories({
                 hover:shadow-md
               "
             >
-              {/* Category Image */}
               <div className="relative aspect-square overflow-hidden">
                 {category.image ? (
                   <Image
@@ -102,7 +103,6 @@ export default function FeaturedCategories({
                 )}
               </div>
 
-              {/* Category Name */}
               <div className="px-3 py-3 text-center">
                 <p
                   className="

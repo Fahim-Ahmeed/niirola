@@ -15,7 +15,9 @@ import type {
 
 import { normalizeCatalog } from "@/features/catalog/utils/catalog.utils";
 
-export function useCatalog(type: CatalogFilterType = "all") {
+export function useCatalog(
+  type: CatalogFilterType = "all",
+) {
   const {
     data: productsData,
     isLoading: isProductsLoading,
@@ -33,30 +35,41 @@ export function useCatalog(type: CatalogFilterType = "all") {
   const catalogItems = useMemo(() => {
     const items = normalizeCatalog(
       productsData?.data ?? [],
-      bundlesData?.data ?? []
+      bundlesData?.data?.bundles ?? [],
     );
 
     if (type === "product") {
-      return items.filter((item) => item.type === "product");
+      return items.filter(
+        (item) => item.type === "product",
+      );
     }
 
     if (type === "bundle") {
-      return items.filter((item) => item.type === "bundle");
+      return items.filter(
+        (item) => item.type === "bundle",
+      );
     }
 
     return items;
-  }, [productsData?.data, bundlesData?.data, type]);
+  }, [
+    productsData?.data,
+    bundlesData?.data?.bundles,
+    type,
+  ]);
 
-  const isLoading = isProductsLoading || isBundlesLoading;
+  const isLoading =
+    isProductsLoading || isBundlesLoading;
 
-  const isFetching = isProductsFetching || isBundlesFetching;
+  const isFetching =
+    isProductsFetching || isBundlesFetching;
 
-  const isError = isProductsError || isBundlesError;
+  const isError =
+    isProductsError || isBundlesError;
 
   return {
     items: catalogItems as CatalogItem[],
     products: productsData?.data ?? [],
-    bundles: bundlesData?.data ?? [],
+    bundles: bundlesData?.data?.bundles ?? [],
     isLoading,
     isFetching,
     isError,

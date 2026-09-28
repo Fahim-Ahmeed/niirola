@@ -57,7 +57,15 @@ export type Bundle = {
 export type GetBundlesResponse = {
   success: boolean;
   message?: string;
-  data: Bundle[];
+  data: {
+    bundles: Bundle[];
+    pagination: {
+      page: number;
+      limit: number;
+      total: number;
+      totalPages: number;
+    };
+  };
 };
 
 export type GetBundleResponse = {
