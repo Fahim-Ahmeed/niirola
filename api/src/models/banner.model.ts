@@ -104,9 +104,18 @@ export type BannerPlacement = (typeof BANNER_PLACEMENTS)[number];
  * ============================================================
  */
 
-export const BANNER_LINK_TYPES = ['product', 'category', 'brand', 'custom'] as const;
+export const BANNER_LINK_TYPES = [
+  'product',
+  'products',
+  'category',
+  'categories',
+  'brand',
+  'brands',
+  'custom',
+] as const;
 
-export type BannerLinkType = (typeof BANNER_LINK_TYPES)[number];
+export type BannerLinkType =
+  (typeof BANNER_LINK_TYPES)[number];
 
 /*
  * ============================================================
@@ -196,16 +205,34 @@ const bannerSchema = new Schema(
       type: Types.ObjectId,
       ref: 'Product',
     },
+    products: [
+  {
+    type: Types.ObjectId,
+    ref: 'Product',
+  },
+],
 
     category: {
       type: Types.ObjectId,
       ref: 'Category',
     },
+    categories: [
+  {
+    type: Types.ObjectId,
+    ref: 'Category',
+  },
+],
 
     brand: {
       type: Types.ObjectId,
       ref: 'Brand',
     },
+    brands: [
+  {
+    type: Types.ObjectId,
+    ref: 'Brand',
+  },
+],
 
     customUrl: {
       type: String,

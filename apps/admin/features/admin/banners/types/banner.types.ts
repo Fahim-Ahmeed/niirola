@@ -12,8 +12,11 @@ export type BannerPlacement =
 
 export const BANNER_LINK_TYPES = [
   "product",
+  "products",
   "category",
+  "categories",
   "brand",
+  "brands",
   "custom",
 ] as const;
 
@@ -89,9 +92,15 @@ export interface Banner {
 
   product?: BannerProductReference | null;
 
+  products?: BannerProductReference[];
+
   category?: BannerCategoryReference | null;
 
+  categories?: BannerCategoryReference[];
+
   brand?: BannerBrandReference | null;
+
+  brands?: BannerBrandReference[];
 
   customUrl?: string | null;
 
@@ -133,9 +142,15 @@ export interface CreateBannerInput {
 
   product?: string;
 
+  products?: string[];
+
   category?: string;
 
+  categories?: string[];
+
   brand?: string;
+
+  brands?: string[];
 
   customUrl?: string;
 
@@ -173,9 +188,15 @@ export interface UpdateBannerInput {
 
   product?: string;
 
+  products?: string[];
+
   category?: string;
 
+  categories?: string[];
+
   brand?: string;
+
+  brands?: string[];
 
   customUrl?: string;
 
@@ -231,14 +252,12 @@ export interface BannerPagination {
  */
 
 export interface BannerListData {
-  items: Banner[];
-
+  banners: Banner[];
   pagination: BannerPagination;
 }
 
 export interface BannerListResponse {
   success: boolean;
-
   data: BannerListData;
 }
 

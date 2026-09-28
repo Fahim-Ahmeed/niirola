@@ -15,11 +15,13 @@ import type { SearchableSelectOption } from '../../../../components/SearchableSe
 interface UseBannerCategoryOptionsParams {
   search: string;
   selectedId?: string;
+  selectedIds?: string[];
 }
 
 export default function useBannerCategoryOptions({
   search,
   selectedId,
+  selectedIds = [],
 }: UseBannerCategoryOptionsParams) {
   const queryParams: GetAdminCategoriesParams = {
     status: 'active',
@@ -65,14 +67,15 @@ export default function useBannerCategoryOptions({
     return list;
   }, [data?.data, selectedCategory]);
 
-  return {
-    options,
-    isLoading: isLoading || isSelectedCategoryLoading,
-    isFetching: isFetching || isSelectedCategoryFetching,
-    isError,
-    refetch,
-    hasMore:
-      (data?.pagination?.page ?? 0) <
-      (data?.pagination?.totalPages ?? 0),
-  };
+ return {
+  options,
+  isLoading: isLoading || isSelectedCategoryLoading,
+  isFetching: isFetching || isSelectedCategoryFetching,
+  isError,
+  refetch,
+  hasMore:
+    (data?.pagination?.page ?? 0) <
+    (data?.pagination?.totalPages ?? 0),
+  selectedIds,
+};
 }

@@ -1,7 +1,7 @@
+
 import { Types } from 'mongoose';
 
 import Banner, {
-  BANNER_LINK_TYPES,
   BANNER_PLACEMENTS,
   BannerLinkType,
   BannerPlacement,
@@ -30,10 +30,19 @@ interface BannerImageInput {
 
 interface BannerTargetInput {
   linkType?: BannerLinkType | null;
+
   product?: string | null;
+  products?: string[] | null;
+
   category?: string | null;
+  categories?: string[] | null;
+
   brand?: string | null;
+  brands?: string[] | null;
+
   customUrl?: string | null;
+
+  placement?: BannerPlacement;
 }
 
 interface CreateBannerInput {
@@ -47,9 +56,16 @@ interface CreateBannerInput {
   buttonText?: string;
 
   linkType?: BannerLinkType;
+
   product?: string;
+  products?: string[];
+
   category?: string;
+  categories?: string[];
+
   brand?: string;
+  brands?: string[];
+
   customUrl?: string;
 
   placement: BannerPlacement;
@@ -60,21 +76,35 @@ interface CreateBannerInput {
   startAt?: Date | string;
   endAt?: Date | string;
 }
+
 interface UpdateBannerInput {
   title?: string;
   subtitle?: string;
   description?: string;
+
   desktopImage?: BannerImageInput;
   mobileImage?: BannerImageInput | null;
+
   buttonText?: string;
+
   linkType?: BannerLinkType;
+
   product?: string;
+  products?: string[];
+
   category?: string;
+  categories?: string[];
+
   brand?: string;
+  brands?: string[];
+
   customUrl?: string;
+
   placement?: BannerPlacement;
+
   sortOrder?: number;
   isActive?: boolean;
+
   startAt?: Date | string | null;
   endAt?: Date | string | null;
 }
@@ -89,34 +119,43 @@ interface GetAdminBannersQuery {
 
 /*
  * ============================================================
- * COMMON HELPERS
+ * HELPERS
  * ============================================================
  */
 
-const isValidObjectId = (id?: string | null): boolean => {
-  return !!id && Types.ObjectId.isValid(id);
+const isValidObjectId = (value?: string | null): boolean => {
+  return Boolean(
+    value &&
+      Types.ObjectId.isValid(value) &&
+      new Types.ObjectId(value).toString() === value,
+  );
 };
 
 const escapeRegex = (value: string): string => {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 };
 
-const isValidPlacement = (value: string): value is BannerPlacement => {
-  return (BANNER_PLACEMENTS as readonly string[]).includes(value);
+const isValidPlacement = (
+  placement: string,
+): placement is BannerPlacement => {
+  return BANNER_PLACEMENTS.includes(
+    placement as BannerPlacement,
+  );
 };
 
-const isValidLinkType = (value: string): value is BannerLinkType => {
-  return (BANNER_LINK_TYPES as readonly string[]).includes(value);
-};
+
 
 const normalizeDate = (
   value?: Date | string | null,
 ): Date | undefined => {
-  if (value === undefined || value === null || value === '') {
+  if (!value) {
     return undefined;
   }
 
-  const date = value instanceof Date ? value : new Date(value);
+  const date =
+    value instanceof Date
+      ? value
+      : new Date(value);
 
   if (Number.isNaN(date.getTime())) {
     throw new Error('INVALID_DATE');
@@ -125,37 +164,52 @@ const normalizeDate = (
   return date;
 };
 
+const normalizeObjectIds = (
+  ids?: string[] | null,
+): Types.ObjectId[] => {
+  if (!ids?.length) {
+    return [];
+  }
+
+  return ids.map(
+    (id) => new Types.ObjectId(id),
+  );
+};
+
+const hasArrayValues = (
+  values?: string[] | null,
+): boolean => {
+  return Boolean(
+    values &&
+      values.length > 0,
+  );
+};
+
 /*
  * ============================================================
- * MEDIA RESOLUTION
- * ============================================================
- *
- * Banner media must belong to the protected system media
- * folder:
- *
- *   banners
- *
- * Client-provided URL/publicId are never trusted.
- * The values are resolved from the Media Library.
+ * MEDIA
  * ============================================================
  */
 
-const resolveBannerImage = async (image: BannerImageInput) => {
+const resolveBannerImage = async (
+  image: BannerImageInput,
+) => {
   if (!isValidObjectId(image.mediaId)) {
     throw new Error('INVALID_MEDIA_ID');
   }
 
-  const bannerMediaFolder = await getSystemMediaFolderBySlug('banners');
+  const bannerFolder =
+    await getSystemMediaFolderBySlug('banners');
+
+  if (!bannerFolder) {
+    throw new Error('INVALID_BANNER_MEDIA');
+  }
 
   const media = await Media.findOne({
     _id: image.mediaId,
-    folder: bannerMediaFolder._id,
+    folder: bannerFolder._id,
     resourceType: 'image',
-  })
-    .select(
-      '_id publicId secureUrl resourceType format width height bytes folder altText',
-    )
-    .lean();
+  });
 
   if (!media) {
     throw new Error('INVALID_BANNER_MEDIA');
@@ -165,318 +219,821 @@ const resolveBannerImage = async (image: BannerImageInput) => {
     mediaId: media._id,
     url: media.secureUrl,
     publicId: media.publicId,
-    alt: image.alt?.trim() || media.altText || undefined,
+    alt:
+      image.alt?.trim() ||
+      media.altText,
   };
 };
 
 /*
  * ============================================================
- * BANNER CTA TARGET VALIDATION
- * ============================================================
- *
- * category can have two meanings:
- *
- * 1. placement === 'category'
- *    → category is the display/placement reference.
- *
- * 2. linkType === 'category'
- *    → category is the CTA target.
- *
- * Placement validation and CTA validation are therefore kept
- * separate.
+ * TARGET EXISTENCE VALIDATION
  * ============================================================
  */
 
-const validateBannerTarget = async ({
-  linkType,
-  product,
-  category,
-  brand,
-  customUrl,
-}: BannerTargetInput) => {
-  /*
-   * No linkType means the banner has no CTA.
-   */
-  if (!linkType) {
-    return;
+const validateSingleProduct = async (
+  product?: string | null,
+): Promise<void> => {
+  if (!product) {
+    throw new Error('BANNER_PRODUCT_REQUIRED');
   }
 
-  if (!isValidLinkType(linkType)) {
-    throw new Error('INVALID_BANNER_LINK_TYPE');
+  if (!isValidObjectId(product)) {
+    throw new Error('PRODUCT_NOT_FOUND');
   }
 
-  switch (linkType) {
-    case 'product': {
-      if (!isValidObjectId(product)) {
-        throw new Error('BANNER_PRODUCT_REQUIRED');
-      }
+  const exists = await Product.exists({
+    _id: product,
+  });
 
-      const exists = await Product.exists({
-        _id: product,
-      });
-
-      if (!exists) {
-        throw new Error('PRODUCT_NOT_FOUND');
-      }
-
-      break;
-    }
-
-    case 'category': {
-      if (!isValidObjectId(category)) {
-        throw new Error('BANNER_CATEGORY_REQUIRED');
-      }
-
-      const exists = await Category.exists({
-        _id: category,
-      });
-
-      if (!exists) {
-        throw new Error('CATEGORY_NOT_FOUND');
-      }
-
-      break;
-    }
-
-    case 'brand': {
-      if (!isValidObjectId(brand)) {
-        throw new Error('BANNER_BRAND_REQUIRED');
-      }
-
-      const exists = await Brand.exists({
-        _id: brand,
-      });
-
-      if (!exists) {
-        throw new Error('BRAND_NOT_FOUND');
-      }
-
-      break;
-    }
-
-    case 'custom': {
-      if (!customUrl?.trim()) {
-        throw new Error('BANNER_CUSTOM_URL_REQUIRED');
-      }
-
-      break;
-    }
+  if (!exists) {
+    throw new Error('PRODUCT_NOT_FOUND');
   }
 };
 
-/*
- * ============================================================
- * BANNER PLACEMENT VALIDATION
- * ============================================================
- *
- * A category-placement banner must always have a valid
- * category reference.
- *
- * This remains true even when its CTA points to:
- *
- * - product
- * - category
- * - brand
- * - custom URL
- * ============================================================
- */
-
-const validateBannerPlacement = async ({
-  placement,
-  category,
-  brand,
-}: {
-  placement: BannerPlacement;
-  category?: string;
-  brand?: string;
-}) => {
-  if (!isValidPlacement(placement)) {
-    throw new Error('INVALID_BANNER_PLACEMENT');
+const validateMultipleProducts = async (
+  products?: string[] | null,
+): Promise<void> => {
+  if (!hasArrayValues(products)) {
+    throw new Error('BANNER_PRODUCTS_REQUIRED');
   }
 
-  /*
-   * ----------------------------------------------------------
-   * CATEGORY PLACEMENT
-   * ----------------------------------------------------------
-   *
-   * A category banner must always have a valid category
-   * reference.
-   */
-
-  if (placement === 'category') {
-    if (!isValidObjectId(category)) {
-      throw new Error('BANNER_PLACEMENT_CATEGORY_REQUIRED');
-    }
-
-    const exists = await Category.exists({
-      _id: category,
-    });
-
-    if (!exists) {
-      throw new Error('CATEGORY_NOT_FOUND');
-    }
-
-    return;
-  }
-
-  /*
-   * ----------------------------------------------------------
-   * BRAND PLACEMENT
-   * ----------------------------------------------------------
-   *
-   * A brand banner must always have a valid brand reference.
-   */
-
-  if (placement === 'brand') {
-    if (!isValidObjectId(brand)) {
-      throw new Error('BANNER_PLACEMENT_BRAND_REQUIRED');
-    }
-
-    const exists = await Brand.exists({
-      _id: brand,
-    });
-
-    if (!exists) {
-      throw new Error('BRAND_NOT_FOUND');
-    }
-
-    return;
-  }
-};
-
-/*
- * ============================================================
- * SCHEDULE VALIDATION
- * ============================================================
- */
-
-const validateBannerSchedule = ({
-  startAt,
-  endAt,
-}: {
-  startAt?: Date | string | null;
-  endAt?: Date | string | null;
-}) => {
-  const normalizedStartAt = normalizeDate(startAt);
-  const normalizedEndAt = normalizeDate(endAt);
+  const ids = products!;
 
   if (
-    normalizedStartAt &&
-    normalizedEndAt &&
-    normalizedEndAt <= normalizedStartAt
+    ids.some(
+      (id) => !isValidObjectId(id),
+    )
   ) {
-    throw new Error('BANNER_END_DATE_MUST_BE_AFTER_START_DATE');
+    throw new Error('PRODUCT_NOT_FOUND');
   }
 
-  return {
-    startAt: normalizedStartAt,
-    endAt: normalizedEndAt,
-  };
+  const uniqueIds = new Set(
+    ids.map((id) => id.toLowerCase()),
+  );
+
+  if (uniqueIds.size !== ids.length) {
+    throw new Error(
+      'DUPLICATE_PRODUCT_TARGET',
+    );
+  }
+
+  const count =
+    await Product.countDocuments({
+      _id: {
+        $in: normalizeObjectIds(ids),
+      },
+    });
+
+  if (count !== ids.length) {
+    throw new Error('PRODUCT_NOT_FOUND');
+  }
+};
+
+const validateSingleCategory = async (
+  category?: string | null,
+): Promise<void> => {
+  if (!category) {
+    throw new Error('BANNER_CATEGORY_REQUIRED');
+  }
+
+  if (!isValidObjectId(category)) {
+    throw new Error('CATEGORY_NOT_FOUND');
+  }
+
+  const exists = await Category.exists({
+    _id: category,
+  });
+
+  if (!exists) {
+    throw new Error('CATEGORY_NOT_FOUND');
+  }
+};
+
+const validateMultipleCategories = async (
+  categories?: string[] | null,
+): Promise<void> => {
+  if (!hasArrayValues(categories)) {
+    throw new Error(
+      'BANNER_CATEGORIES_REQUIRED',
+    );
+  }
+
+  const ids = categories!;
+
+  if (
+    ids.some(
+      (id) => !isValidObjectId(id),
+    )
+  ) {
+    throw new Error('CATEGORY_NOT_FOUND');
+  }
+
+  const uniqueIds = new Set(
+    ids.map((id) => id.toLowerCase()),
+  );
+
+  if (uniqueIds.size !== ids.length) {
+    throw new Error(
+      'DUPLICATE_CATEGORY_TARGET',
+    );
+  }
+
+  const count =
+    await Category.countDocuments({
+      _id: {
+        $in: normalizeObjectIds(ids),
+      },
+    });
+
+  if (count !== ids.length) {
+    throw new Error('CATEGORY_NOT_FOUND');
+  }
+};
+
+const validateSingleBrand = async (
+  brand?: string | null,
+): Promise<void> => {
+  if (!brand) {
+    throw new Error('BANNER_BRAND_REQUIRED');
+  }
+
+  if (!isValidObjectId(brand)) {
+    throw new Error('BRAND_NOT_FOUND');
+  }
+
+  const exists = await Brand.exists({
+    _id: brand,
+  });
+
+  if (!exists) {
+    throw new Error('BRAND_NOT_FOUND');
+  }
+};
+
+const validateMultipleBrands = async (
+  brands?: string[] | null,
+): Promise<void> => {
+  if (!hasArrayValues(brands)) {
+    throw new Error(
+      'BANNER_BRANDS_REQUIRED',
+    );
+  }
+
+  const ids = brands!;
+
+  if (
+    ids.some(
+      (id) => !isValidObjectId(id),
+    )
+  ) {
+    throw new Error('BRAND_NOT_FOUND');
+  }
+
+  const uniqueIds = new Set(
+    ids.map((id) => id.toLowerCase()),
+  );
+
+  if (uniqueIds.size !== ids.length) {
+    throw new Error(
+      'DUPLICATE_BRAND_TARGET',
+    );
+  }
+
+  const count =
+    await Brand.countDocuments({
+      _id: {
+        $in: normalizeObjectIds(ids),
+      },
+    });
+
+  if (count !== ids.length) {
+    throw new Error('BRAND_NOT_FOUND');
+  }
 };
 
 /*
  * ============================================================
- * CREATE BANNER
+ * LINK TARGET VALIDATION
  * ============================================================
  */
 
-export const createBanner = async (data: CreateBannerInput) => {
-  const placement = data.placement;
+const validateBannerTarget = async (
+  target: BannerTargetInput,
+): Promise<void> => {
+  const {
+    linkType,
+    product,
+    products,
+    category,
+    categories,
+    brand,
+    brands,
+    customUrl,
+  } = target;
 
   /*
-   * Validate display placement first.
+   * ----------------------------------------------------------
+   * NO LINK TYPE
+   * ----------------------------------------------------------
+   *
+   * Category placement may have a category reference.
+   * Brand placement may have a brand reference.
    */
- await validateBannerPlacement({
-  placement,
-  category: data.category,
-  brand: data.brand,
-});
 
-  /*
-   * Validate CTA target.
-   */
-  await validateBannerTarget({
-    linkType: data.linkType,
-    product: data.product,
-    category: data.category,
-    brand: data.brand,
-    customUrl: data.customUrl,
-  });
+  if (!linkType) {
+    if (
+      product ||
+      hasArrayValues(products) ||
+      customUrl
+    ) {
+      throw new Error(
+        'INVALID_BANNER_LINK_TYPE',
+      );
+    }
 
-  /*
-   * Validate schedule.
-   */
-  const { startAt, endAt } = validateBannerSchedule({
-    startAt: data.startAt,
-    endAt: data.endAt,
-  });
+    if (
+      category &&
+      target.placement !== 'category'
+    ) {
+      throw new Error(
+        'INVALID_BANNER_LINK_TYPE',
+      );
+    }
 
-  /*
-   * Resolve desktop media from the protected banners folder.
-   */
-  const desktopImage = await resolveBannerImage(data.desktopImage);
+    if (
+      hasArrayValues(categories) &&
+      target.placement !== 'category'
+    ) {
+      throw new Error(
+        'INVALID_BANNER_LINK_TYPE',
+      );
+    }
 
-  /*
-   * Resolve optional mobile media.
-   */
-  let mobileImage = null;
+    if (
+      brand &&
+      target.placement !== 'brand'
+    ) {
+      throw new Error(
+        'INVALID_BANNER_LINK_TYPE',
+      );
+    }
 
-  if (data.mobileImage) {
-    mobileImage = await resolveBannerImage(data.mobileImage);
+    if (
+      hasArrayValues(brands) &&
+      target.placement !== 'brand'
+    ) {
+      throw new Error(
+        'INVALID_BANNER_LINK_TYPE',
+      );
+    }
+
+    if (
+      target.placement === 'category' &&
+      category
+    ) {
+      await validateSingleCategory(
+        category,
+      );
+    }
+
+    if (
+      target.placement === 'brand' &&
+      brand
+    ) {
+      await validateSingleBrand(brand);
+    }
+
+    return;
   }
 
-  const banner = await Banner.create({
-    title: data.title.trim(),
+  /*
+   * ----------------------------------------------------------
+   * PRODUCT
+   * ----------------------------------------------------------
+   */
 
-    subtitle: data.subtitle?.trim(),
+  if (linkType === 'product') {
+    if (hasArrayValues(products)) {
+      throw new Error(
+        'INVALID_BANNER_LINK_TYPE',
+      );
+    }
 
-    description: data.description?.trim(),
+    await validateSingleProduct(product);
 
-    desktopImage,
+    if (
+      category &&
+      target.placement !== 'category'
+    ) {
+      throw new Error(
+        'INVALID_BANNER_LINK_TYPE',
+      );
+    }
 
-    mobileImage,
+    if (
+      hasArrayValues(categories) &&
+      target.placement !== 'category'
+    ) {
+      throw new Error(
+        'INVALID_BANNER_LINK_TYPE',
+      );
+    }
 
-    buttonText: data.buttonText?.trim(),
+    if (
+      brand &&
+      target.placement !== 'brand'
+    ) {
+      throw new Error(
+        'INVALID_BANNER_LINK_TYPE',
+      );
+    }
 
-    linkType: data.linkType,
+    if (
+      hasArrayValues(brands) &&
+      target.placement !== 'brand'
+    ) {
+      throw new Error(
+        'INVALID_BANNER_LINK_TYPE',
+      );
+    }
 
-    product: data.product
-      ? new Types.ObjectId(data.product)
-      : undefined,
+    if (customUrl) {
+      throw new Error(
+        'INVALID_BANNER_LINK_TYPE',
+      );
+    }
 
-    category: data.category
-      ? new Types.ObjectId(data.category)
-      : undefined,
+    return;
+  }
 
-    brand: data.brand
-      ? new Types.ObjectId(data.brand)
-      : undefined,
+  /*
+   * ----------------------------------------------------------
+   * PRODUCTS
+   * ----------------------------------------------------------
+   */
 
-    customUrl: data.customUrl?.trim(),
+  if (linkType === 'products') {
+    if (product) {
+      throw new Error(
+        'INVALID_BANNER_LINK_TYPE',
+      );
+    }
 
-    placement,
+    await validateMultipleProducts(
+      products,
+    );
 
-    sortOrder: data.sortOrder ?? 0,
+    if (
+      category &&
+      target.placement !== 'category'
+    ) {
+      throw new Error(
+        'INVALID_BANNER_LINK_TYPE',
+      );
+    }
 
-    isActive: data.isActive ?? true,
+    if (
+      hasArrayValues(categories) &&
+      target.placement !== 'category'
+    ) {
+      throw new Error(
+        'INVALID_BANNER_LINK_TYPE',
+      );
+    }
 
-    startAt,
+    if (
+      brand &&
+      target.placement !== 'brand'
+    ) {
+      throw new Error(
+        'INVALID_BANNER_LINK_TYPE',
+      );
+    }
 
-    endAt,
-  });
+    if (
+      hasArrayValues(brands) &&
+      target.placement !== 'brand'
+    ) {
+      throw new Error(
+        'INVALID_BANNER_LINK_TYPE',
+      );
+    }
 
-  return banner;
+    if (customUrl) {
+      throw new Error(
+        'INVALID_BANNER_LINK_TYPE',
+      );
+    }
+
+    return;
+  }
+
+  /*
+   * ----------------------------------------------------------
+   * CATEGORY
+   * ----------------------------------------------------------
+   */
+
+  if (linkType === 'category') {
+    if (hasArrayValues(categories)) {
+      throw new Error(
+        'INVALID_BANNER_LINK_TYPE',
+      );
+    }
+
+    await validateSingleCategory(
+      category,
+    );
+
+    if (
+      product ||
+      hasArrayValues(products) ||
+      brand ||
+      hasArrayValues(brands) ||
+      customUrl
+    ) {
+      throw new Error(
+        'INVALID_BANNER_LINK_TYPE',
+      );
+    }
+
+    return;
+  }
+
+  /*
+   * ----------------------------------------------------------
+   * CATEGORIES
+   * ----------------------------------------------------------
+   */
+
+  if (linkType === 'categories') {
+    if (category) {
+      throw new Error(
+        'INVALID_BANNER_LINK_TYPE',
+      );
+    }
+
+    await validateMultipleCategories(
+      categories,
+    );
+
+    if (
+      product ||
+      hasArrayValues(products) ||
+      brand ||
+      hasArrayValues(brands) ||
+      customUrl
+    ) {
+      throw new Error(
+        'INVALID_BANNER_LINK_TYPE',
+      );
+    }
+
+    return;
+  }
+
+  /*
+   * ----------------------------------------------------------
+   * BRAND
+   * ----------------------------------------------------------
+   */
+
+  if (linkType === 'brand') {
+    if (hasArrayValues(brands)) {
+      throw new Error(
+        'INVALID_BANNER_LINK_TYPE',
+      );
+    }
+
+    await validateSingleBrand(brand);
+
+    if (
+      product ||
+      hasArrayValues(products) ||
+      (category &&
+        target.placement !== 'category') ||
+      (hasArrayValues(categories) &&
+        target.placement !== 'category') ||
+      customUrl
+    ) {
+      throw new Error(
+        'INVALID_BANNER_LINK_TYPE',
+      );
+    }
+
+    return;
+  }
+
+  /*
+   * ----------------------------------------------------------
+   * BRANDS
+   * ----------------------------------------------------------
+   */
+
+  if (linkType === 'brands') {
+    if (brand) {
+      throw new Error(
+        'INVALID_BANNER_LINK_TYPE',
+      );
+    }
+
+    await validateMultipleBrands(
+      brands,
+    );
+
+    if (
+      product ||
+      hasArrayValues(products) ||
+      (category &&
+        target.placement !== 'category') ||
+      (hasArrayValues(categories) &&
+        target.placement !== 'category') ||
+      customUrl
+    ) {
+      throw new Error(
+        'INVALID_BANNER_LINK_TYPE',
+      );
+    }
+
+    return;
+  }
+
+  /*
+   * ----------------------------------------------------------
+   * CUSTOM
+   * ----------------------------------------------------------
+   */
+
+  if (linkType === 'custom') {
+    if (!customUrl?.trim()) {
+      throw new Error(
+        'BANNER_CUSTOM_URL_REQUIRED',
+      );
+    }
+
+    if (
+      product ||
+      hasArrayValues(products) ||
+      (category &&
+        target.placement !== 'category') ||
+      (hasArrayValues(categories) &&
+        target.placement !== 'category') ||
+      brand ||
+      hasArrayValues(brands)
+    ) {
+      throw new Error(
+        'INVALID_BANNER_LINK_TYPE',
+      );
+    }
+
+    return;
+  }
+
+  throw new Error(
+    'INVALID_BANNER_LINK_TYPE',
+  );
 };
 
 /*
  * ============================================================
- * PUBLIC BANNER LIST
+ * PLACEMENT VALIDATION
  * ============================================================
- *
- * Returns only:
- *
- * - active banners
- * - currently scheduled banners
+ */
+
+const validateBannerPlacement = async (
+  placement: string,
+  target: BannerTargetInput,
+): Promise<void> => {
+  if (!isValidPlacement(placement)) {
+    throw new Error(
+      'INVALID_BANNER_PLACEMENT',
+    );
+  }
+
+  if (placement === 'category') {
+    await validateSingleCategory(
+      target.category,
+    );
+
+    if (
+      hasArrayValues(target.categories) &&
+      target.linkType !== 'categories'
+    ) {
+      throw new Error(
+        'INVALID_BANNER_LINK_TYPE',
+      );
+    }
+  }
+
+  if (placement === 'brand') {
+    await validateSingleBrand(
+      target.brand,
+    );
+
+    if (
+      hasArrayValues(target.brands) &&
+      target.linkType !== 'brands'
+    ) {
+      throw new Error(
+        'INVALID_BANNER_LINK_TYPE',
+      );
+    }
+  }
+};
+
+/*
+ * ============================================================
+ * SCHEDULE
+ * ============================================================
+ */
+
+const validateSchedule = (
+  startAt?: Date | string | null,
+  endAt?: Date | string | null,
+): void => {
+  const start = normalizeDate(startAt);
+  const end = normalizeDate(endAt);
+
+  if (!start || !end) {
+    return;
+  }
+
+  if (end <= start) {
+    throw new Error(
+      'BANNER_END_DATE_MUST_BE_AFTER_START_DATE',
+    );
+  }
+};
+
+/*
+ * ============================================================
+ * CREATE
+ * ============================================================
+ */
+
+export const createBanner = async (
+  data: CreateBannerInput,
+) => {
+  const {
+    title,
+    subtitle,
+    description,
+    desktopImage,
+    mobileImage,
+    buttonText,
+    linkType,
+    product,
+    products,
+    category,
+    categories,
+    brand,
+    brands,
+    customUrl,
+    placement,
+    sortOrder = 0,
+    isActive = true,
+    startAt,
+    endAt,
+  } = data;
+
+  await validateBannerPlacement(
+    placement,
+    {
+      linkType,
+      product,
+      products,
+      category,
+      categories,
+      brand,
+      brands,
+      customUrl,
+      placement,
+    },
+  );
+
+  await validateBannerTarget({
+    linkType,
+    product,
+    products,
+    category,
+    categories,
+    brand,
+    brands,
+    customUrl,
+    placement,
+  });
+
+  validateSchedule(
+    startAt,
+    endAt,
+  );
+
+  const resolvedDesktopImage =
+    await resolveBannerImage(
+      desktopImage,
+    );
+
+  const resolvedMobileImage =
+    mobileImage
+      ? await resolveBannerImage(
+          mobileImage,
+        )
+      : undefined;
+
+  try {
+    const banner = await Banner.create({
+      title: title.trim(),
+
+      subtitle:
+        subtitle?.trim() || undefined,
+
+      description:
+        description?.trim() || undefined,
+
+      desktopImage:
+        resolvedDesktopImage,
+
+      mobileImage:
+        resolvedMobileImage,
+
+      buttonText:
+        buttonText?.trim() || undefined,
+
+      linkType,
+
+      product:
+        linkType === 'product'
+          ? new Types.ObjectId(product)
+          : undefined,
+
+      products:
+        linkType === 'products'
+          ? normalizeObjectIds(products)
+          : undefined,
+
+      category:
+        category
+          ? new Types.ObjectId(category)
+          : undefined,
+
+      categories:
+        linkType === 'categories'
+          ? normalizeObjectIds(categories)
+          : undefined,
+
+      brand:
+        brand
+          ? new Types.ObjectId(brand)
+          : undefined,
+
+      brands:
+        linkType === 'brands'
+          ? normalizeObjectIds(brands)
+          : undefined,
+
+      customUrl:
+        linkType === 'custom'
+          ? customUrl?.trim()
+          : undefined,
+
+      placement,
+
+      sortOrder,
+
+      isActive,
+
+      startAt:
+        normalizeDate(startAt),
+
+      endAt:
+        normalizeDate(endAt),
+    });
+
+    return banner;
+  } catch (error) {
+    /*
+     * If database creation fails after media resolution,
+     * remove newly resolved media to avoid orphaned files.
+     */
+
+    await deleteMedia(
+      resolvedDesktopImage.mediaId.toString(),
+    ).catch(() => undefined);
+
+    if (resolvedMobileImage) {
+      await deleteMedia(
+        resolvedMobileImage.mediaId.toString(),
+      ).catch(() => undefined);
+    }
+
+    throw error;
+  }
+};
+
+/*
+ * ============================================================
+ * PUBLIC BANNERS
  * ============================================================
  */
 
@@ -491,81 +1048,95 @@ export const getBanners = async (
     $and: [
       {
         $or: [
-          { startAt: { $exists: false } },
           { startAt: null },
           { startAt: { $lte: now } },
         ],
       },
-
       {
         $or: [
-          { endAt: { $exists: false } },
           { endAt: null },
-          { endAt: { $gt: now } },
+          { endAt: { $gte: now } },
         ],
       },
     ],
   };
 
   if (placement) {
-    if (!isValidPlacement(placement)) {
-      throw new Error('INVALID_BANNER_PLACEMENT');
-    }
-
     filter.placement = placement;
   }
 
   return Banner.find(filter)
-    .populate('product', 'name slug')
-    .populate('category', 'name slug')
-    .populate('brand', 'name slug')
+    .populate(
+      'product',
+      'name slug images',
+    )
+    .populate(
+      'products',
+      'name slug images',
+    )
+    .populate(
+      'category',
+      'name slug',
+    )
+    .populate(
+      'categories',
+      'name slug',
+    )
+    .populate(
+      'brand',
+      'name slug logo',
+    )
+    .populate(
+      'brands',
+      'name slug logo',
+    )
     .sort({
       sortOrder: 1,
       createdAt: -1,
-    })
-    .lean();
+    });
 };
 
 /*
  * ============================================================
- * PUBLIC BANNER DETAILS
+ * PUBLIC BANNER BY ID
  * ============================================================
  */
 
-export const getBannerById = async (bannerId: string) => {
+export const getBannerById = async (
+  bannerId: string,
+) => {
   if (!isValidObjectId(bannerId)) {
-    throw new Error('INVALID_BANNER_ID');
+    throw new Error('BANNER_NOT_FOUND');
   }
-
-  const now = new Date();
 
   const banner = await Banner.findOne({
     _id: bannerId,
-
     isActive: true,
-
-    $and: [
-      {
-        $or: [
-          { startAt: { $exists: false } },
-          { startAt: null },
-          { startAt: { $lte: now } },
-        ],
-      },
-
-      {
-        $or: [
-          { endAt: { $exists: false } },
-          { endAt: null },
-          { endAt: { $gt: now } },
-        ],
-      },
-    ],
   })
-    .populate('product', 'name slug')
-    .populate('category', 'name slug')
-    .populate('brand', 'name slug')
-    .lean();
+    .populate(
+      'product',
+      'name slug images',
+    )
+    .populate(
+      'products',
+      'name slug images',
+    )
+    .populate(
+      'category',
+      'name slug',
+    )
+    .populate(
+      'categories',
+      'name slug',
+    )
+    .populate(
+      'brand',
+      'name slug logo',
+    )
+    .populate(
+      'brands',
+      'name slug logo',
+    );
 
   if (!banner) {
     throw new Error('BANNER_NOT_FOUND');
@@ -576,30 +1147,50 @@ export const getBannerById = async (bannerId: string) => {
 
 /*
  * ============================================================
- * ADMIN BANNER LIST
+ * ADMIN BANNERS
  * ============================================================
  */
 
 export const getAdminBanners = async (
-  query: GetAdminBannersQuery = {},
+  query: GetAdminBannersQuery,
 ) => {
-  const page = Math.max(Number(query.page) || 1, 1);
-
-  const limit = Math.min(
-    Math.max(Number(query.limit) || 10, 1),
-    100,
-  );
-
-  const skip = (page - 1) * limit;
+  const {
+    page = 1,
+    limit = 20,
+    search,
+    placement = 'all',
+    status = 'all',
+  } = query;
 
   const filter: Record<string, unknown> = {};
 
   /*
+   * Placement
+   */
+
+  if (placement !== 'all') {
+    filter.placement = placement;
+  }
+
+  /*
+   * Status
+   */
+
+  if (status === 'active') {
+    filter.isActive = true;
+  }
+
+  if (status === 'inactive') {
+    filter.isActive = false;
+  }
+
+  /*
    * Search
    */
-  if (query.search?.trim()) {
+
+  if (search?.trim()) {
     const searchRegex = new RegExp(
-      escapeRegex(query.search.trim()),
+      escapeRegex(search.trim()),
       'i',
     );
 
@@ -607,99 +1198,120 @@ export const getAdminBanners = async (
       { title: searchRegex },
       { subtitle: searchRegex },
       { description: searchRegex },
+      { buttonText: searchRegex },
     ];
   }
 
-  /*
-   * Placement filter
-   */
-  if (query.placement && query.placement !== 'all') {
-    if (!isValidPlacement(query.placement)) {
-      throw new Error('INVALID_BANNER_PLACEMENT');
-    }
+  const skip = (page - 1) * limit;
 
-    filter.placement = query.placement;
-  }
+  const [banners, total] =
+    await Promise.all([
+      Banner.find(filter)
+        .populate(
+          'product',
+          'name slug',
+        )
+        .populate(
+          'products',
+          'name slug',
+        )
+        .populate(
+          'category',
+          'name slug',
+        )
+        .populate(
+          'categories',
+          'name slug',
+        )
+        .populate(
+          'brand',
+          'name slug logo',
+        )
+        .populate(
+          'brands',
+          'name slug logo',
+        )
+        .sort({
+          sortOrder: 1,
+          createdAt: -1,
+        })
+        .skip(skip)
+        .limit(limit),
 
-  /*
-   * Active / inactive filter
-   */
-  if (query.status && query.status !== 'all') {
-    filter.isActive = query.status === 'active';
-  }
+      Banner.countDocuments(filter),
+    ]);
 
-  const [items, total] = await Promise.all([
-    Banner.find(filter)
-      .populate('product', 'name slug')
-      .populate('category', 'name slug')
-      .populate('brand', 'name slug')
-      .sort({
-        sortOrder: 1,
-        createdAt: -1,
-      })
-      .skip(skip)
-      .limit(limit)
-      .lean(),
-
-    Banner.countDocuments(filter),
-  ]);
+  const totalPages =
+    Math.ceil(total / limit);
 
   return {
-    items,
-
+    banners,
     pagination: {
       page,
       limit,
       total,
-      totalPages: Math.ceil(total / limit),
+      totalPages,
+      hasNextPage:
+        page < totalPages,
+      hasPrevPage:
+        page > 1,
     },
   };
 };
 
 /*
  * ============================================================
- * ADMIN BANNER DETAILS
+ * ADMIN BANNER BY ID
  * ============================================================
  */
 
-export const getAdminBannerById = async (
-  bannerId: string,
-) => {
-  if (!isValidObjectId(bannerId)) {
-    throw new Error('INVALID_BANNER_ID');
-  }
+export const getAdminBannerById =
+  async (bannerId: string) => {
+    if (!isValidObjectId(bannerId)) {
+      throw new Error(
+        'BANNER_NOT_FOUND',
+      );
+    }
 
-  const banner = await Banner.findById(bannerId)
-    .populate('product', 'name slug')
-    .populate('category', 'name slug')
-    .populate('brand', 'name slug')
-    .lean();
+    const banner =
+      await Banner.findById(bannerId)
+        .populate(
+          'product',
+          'name slug',
+        )
+        .populate(
+          'products',
+          'name slug',
+        )
+        .populate(
+          'category',
+          'name slug',
+        )
+        .populate(
+          'categories',
+          'name slug',
+        )
+        .populate(
+          'brand',
+          'name slug logo',
+        )
+        .populate(
+          'brands',
+          'name slug logo',
+        );
 
-  if (!banner) {
-    throw new Error('BANNER_NOT_FOUND');
-  }
+    if (!banner) {
+      throw new Error(
+        'BANNER_NOT_FOUND',
+      );
+    }
 
-  return banner;
-};
+    return banner;
+  };
 
 /*
  * ============================================================
- * UPDATE BANNER
- * ============================================================
- *
- * PATCH is handled as:
- *
- * existing Banner
- *      +
- * update payload
- *      ↓
- * final state
- *      ↓
- * business validation
- *      ↓
- * save
- *
- * This prevents partial-update validation problems.
+ * UPDATE
  * ============================================================
  */
 
@@ -708,629 +1320,656 @@ export const updateBanner = async (
   data: UpdateBannerInput,
 ) => {
   if (!isValidObjectId(bannerId)) {
-    throw new Error('INVALID_BANNER_ID');
+    throw new Error('BANNER_NOT_FOUND');
   }
 
-  const banner = await Banner.findById(bannerId);
+  const banner =
+    await Banner.findById(bannerId);
 
   if (!banner) {
-    throw new Error('BANNER_NOT_FOUND');
+    throw new Error(
+      'BANNER_NOT_FOUND',
+    );
   }
 
   /*
    * ----------------------------------------------------------
-   * BUILD FINAL STATE
+   * FINAL VALUES
    * ----------------------------------------------------------
    */
 
   const finalPlacement =
-    data.placement ?? banner.placement;
+    data.placement ??
+    banner.placement;
 
-const finalLinkType =
+  const finalLinkType =
     data.linkType !== undefined
       ? data.linkType
       : banner.linkType;
 
-  let finalProduct =
+  const finalProduct =
     data.product !== undefined
       ? data.product
       : banner.product?.toString();
 
-  let finalCategory =
+  const finalProducts =
+    data.products !== undefined
+      ? data.products
+      : banner.products?.map(
+          (id) => id.toString(),
+        );
+
+  const finalCategory =
     data.category !== undefined
       ? data.category
       : banner.category?.toString();
 
-  let finalBrand =
+  const finalCategories =
+    data.categories !== undefined
+      ? data.categories
+      : banner.categories?.map(
+          (id) => id.toString(),
+        );
+
+  const finalBrand =
     data.brand !== undefined
       ? data.brand
       : banner.brand?.toString();
 
-  let finalCustomUrl =
+  const finalBrands =
+    data.brands !== undefined
+      ? data.brands
+      : banner.brands?.map(
+          (id) => id.toString(),
+        );
+
+  const finalCustomUrl =
     data.customUrl !== undefined
       ? data.customUrl
       : banner.customUrl;
 
   /*
    * ----------------------------------------------------------
-   * HANDLE EXPLICIT LINK TYPE CHANGE
+   * TARGET CLEANUP BASED ON LINK TYPE
    * ----------------------------------------------------------
    */
 
-  if (data.linkType !== undefined) {
-    switch (data.linkType) {
-      /*
-       * ------------------------------------------------------
-       * PRODUCT CTA
-       * ------------------------------------------------------
-       */
+  let targetProduct:
+    string | undefined;
 
-      case 'product':
-        finalProduct =
-          data.product ?? undefined;
+  let targetProducts:
+    string[] | undefined;
 
-        finalBrand = undefined;
+  let targetCategory:
+    string | undefined;
 
-        finalCustomUrl = undefined;
+  let targetCategories:
+    string[] | undefined;
 
-        /*
-         * Category may remain only when it is the placement
-         * reference for a category banner.
-         */
-        if (finalPlacement !== 'category') {
-          finalCategory = undefined;
-        }
+  let targetBrand:
+    string | undefined;
 
-        break;
+  let targetBrands:
+    string[] | undefined;
 
-      /*
-       * ------------------------------------------------------
-       * CATEGORY CTA
-       * ------------------------------------------------------
-       */
+  let targetCustomUrl:
+    string | undefined;
 
-      case 'category':
-        finalProduct = undefined;
+  if (finalLinkType === 'product') {
+    targetProduct =
+      finalProduct;
 
-        finalBrand = undefined;
+    /*
+     * Keep category for category placement.
+     */
 
-        finalCustomUrl = undefined;
+    targetCategory =
+      finalPlacement === 'category'
+        ? finalCategory
+        : undefined;
 
-        /*
-         * Existing category can be preserved if no new
-         * category was supplied.
-         */
-        finalCategory =
-          data.category ?? finalCategory;
+    targetBrand =
+      finalPlacement === 'brand'
+        ? finalBrand
+        : undefined;
+  }
 
-        break;
+  if (finalLinkType === 'products') {
+    targetProducts =
+      finalProducts;
 
-      /*
-       * ------------------------------------------------------
-       * BRAND CTA
-       * ------------------------------------------------------
-       */
+    targetCategory =
+      finalPlacement === 'category'
+        ? finalCategory
+        : undefined;
 
-      case 'brand':
-        finalProduct = undefined;
+    targetBrand =
+      finalPlacement === 'brand'
+        ? finalBrand
+        : undefined;
+  }
 
-        finalBrand =
-          data.brand ?? undefined;
+  if (finalLinkType === 'category') {
+    targetCategory =
+      finalCategory;
 
-        finalCustomUrl = undefined;
+    targetBrand =
+      finalPlacement === 'brand'
+        ? finalBrand
+        : undefined;
+  }
 
-        /*
-         * Category may remain only as category-placement
-         * reference.
-         */
-        if (finalPlacement !== 'category') {
-          finalCategory = undefined;
-        }
+  if (finalLinkType === 'categories') {
+    targetCategories =
+      finalCategories;
 
-        break;
+    targetBrand =
+      finalPlacement === 'brand'
+        ? finalBrand
+        : undefined;
 
-      /*
-       * ------------------------------------------------------
-       * CUSTOM CTA
-       * ------------------------------------------------------
-       */
+    /*
+     * Category placement still requires
+     * singular category reference.
+     */
 
-      case 'custom':
-        finalProduct = undefined;
-
-        finalBrand = undefined;
-
-        finalCustomUrl =
-          data.customUrl ?? undefined;
-
-        /*
-         * Category may remain only as category-placement
-         * reference.
-         */
-        if (finalPlacement !== 'category') {
-          finalCategory = undefined;
-        }
-
-        break;
+    if (finalPlacement === 'category') {
+      targetCategory =
+        finalCategory;
     }
   }
 
+  if (finalLinkType === 'brand') {
+    targetBrand =
+      finalBrand;
+
+    targetCategory =
+      finalPlacement === 'category'
+        ? finalCategory
+        : undefined;
+  }
+
+  if (finalLinkType === 'brands') {
+    targetBrands =
+      finalBrands;
+
+    targetCategory =
+      finalPlacement === 'category'
+        ? finalCategory
+        : undefined;
+
+    /*
+     * Brand placement still requires
+     * singular brand reference.
+     */
+
+    if (finalPlacement === 'brand') {
+      targetBrand =
+        finalBrand;
+    }
+  }
+
+  if (finalLinkType === 'custom') {
+   targetCustomUrl =
+  finalCustomUrl ?? undefined;
+
+    targetCategory =
+      finalPlacement === 'category'
+        ? finalCategory
+        : undefined;
+
+    targetBrand =
+      finalPlacement === 'brand'
+        ? finalBrand
+        : undefined;
+  }
+
   /*
-   * ----------------------------------------------------------
-   * PLACEMENT CHANGED AWAY FROM CATEGORY
-   * ----------------------------------------------------------
-   *
-   * If category is not being used as a category CTA,
-   * it is no longer needed.
-   * ----------------------------------------------------------
+   * No CTA link type.
    */
 
- if (
-  data.placement !== undefined &&
-  data.placement !== 'category' &&
-  finalLinkType !== 'category'
-) {
-  finalCategory = undefined;
-}
+  if (!finalLinkType) {
+    targetCategory =
+      finalPlacement === 'category'
+        ? finalCategory
+        : undefined;
 
-if (
-  data.placement !== undefined &&
-  data.placement !== 'brand' &&
-  finalLinkType !== 'brand'
-) {
-  finalBrand = undefined;
-}
-
-  /*
-   * ----------------------------------------------------------
-   * CATEGORY PLACEMENT REQUIRES CATEGORY
-   * ----------------------------------------------------------
-   */
-
-  if (
-    finalPlacement === 'category' &&
-    !finalCategory
-  ) {
-    throw new Error(
-      'BANNER_PLACEMENT_CATEGORY_REQUIRED',
-    );
+    targetBrand =
+      finalPlacement === 'brand'
+        ? finalBrand
+        : undefined;
   }
 
   /*
    * ----------------------------------------------------------
-   * VALIDATE FINAL PLACEMENT
+   * VALIDATION
    * ----------------------------------------------------------
    */
 
- await validateBannerPlacement({
-  placement: finalPlacement,
-  category: finalCategory,
-  brand: finalBrand,
-});
-
-  /*
-   * ----------------------------------------------------------
-   * VALIDATE FINAL CTA
-   * ----------------------------------------------------------
-   */
+  await validateBannerPlacement(
+    finalPlacement,
+    {
+      linkType: finalLinkType,
+      product: targetProduct,
+      products: targetProducts,
+      category: targetCategory,
+      categories: targetCategories,
+      brand: targetBrand,
+      brands: targetBrands,
+      customUrl: targetCustomUrl,
+      placement: finalPlacement,
+    },
+  );
 
   await validateBannerTarget({
     linkType: finalLinkType,
-    product: finalProduct,
-    category: finalCategory,
-    brand: finalBrand,
-    customUrl: finalCustomUrl,
+    product: targetProduct,
+    products: targetProducts,
+    category: targetCategory,
+    categories: targetCategories,
+    brand: targetBrand,
+    brands: targetBrands,
+    customUrl: targetCustomUrl,
+    placement: finalPlacement,
   });
 
-  /*
-   * ----------------------------------------------------------
-   * VALIDATE FINAL SCHEDULE
-   * ----------------------------------------------------------
-   */
-
-  const finalStartAt =
+  validateSchedule(
     data.startAt !== undefined
       ? data.startAt
-      : banner.startAt;
+      : banner.startAt,
 
-  const finalEndAt =
     data.endAt !== undefined
       ? data.endAt
-      : banner.endAt;
-
-  const { startAt, endAt } =
-    validateBannerSchedule({
-      startAt: finalStartAt,
-      endAt: finalEndAt,
-    });
+      : banner.endAt,
+  );
 
   /*
    * ----------------------------------------------------------
-   * MEDIA REPLACEMENT
-   * ----------------------------------------------------------
-   *
-   * Old media is deleted only after Banner successfully
-   * points to the new media.
+   * MEDIA
    * ----------------------------------------------------------
    */
 
   const oldDesktopMediaId =
-    banner.desktopImage?.mediaId;
+    banner.desktopImage?.mediaId?.toString();
 
   const oldMobileMediaId =
-    banner.mobileImage?.mediaId;
+    banner.mobileImage?.mediaId?.toString();
 
-  let newDesktopImage;
+  let newDesktopImage =
+    banner.desktopImage;
 
-  let newMobileImage;
+  let newMobileImage =
+    banner.mobileImage;
 
-  /*
-   * New desktop image
-   */
+  let desktopChanged = false;
+  let mobileChanged = false;
+
   if (data.desktopImage) {
     newDesktopImage =
       await resolveBannerImage(
         data.desktopImage,
       );
+
+    desktopChanged = true;
   }
 
-  /*
-   * New / removed mobile image
-   */
-  if (data.mobileImage !== undefined) {
+  if (
+    data.mobileImage !== undefined
+  ) {
     if (data.mobileImage) {
       newMobileImage =
         await resolveBannerImage(
           data.mobileImage,
         );
     } else {
-      newMobileImage = null;
+      newMobileImage =
+        undefined;
     }
+
+    mobileChanged = true;
   }
 
   /*
    * ----------------------------------------------------------
-   * APPLY BASIC FIELDS
+   * UPDATE DATA
    * ----------------------------------------------------------
    */
 
   if (data.title !== undefined) {
-    banner.title = data.title.trim();
+    banner.title =
+      data.title.trim();
   }
 
   if (data.subtitle !== undefined) {
     banner.subtitle =
-      data.subtitle.trim() || undefined;
+      data.subtitle.trim() ||
+      undefined;
   }
 
   if (data.description !== undefined) {
     banner.description =
-      data.description.trim() || undefined;
+      data.description.trim() ||
+      undefined;
   }
 
-  /*
-   * Desktop image
-   */
-  if (newDesktopImage) {
-    banner.desktopImage = newDesktopImage;
-  }
-
-  /*
-   * Mobile image
-   */
-  if (data.mobileImage !== undefined) {
-    banner.mobileImage = newMobileImage;
-  }
-
-  /*
-   * CTA button text
-   */
   if (data.buttonText !== undefined) {
     banner.buttonText =
-      data.buttonText.trim() || undefined;
+      data.buttonText.trim() ||
+      undefined;
   }
 
-  /*
-   * Final CTA state
-   */
-  banner.linkType = finalLinkType;
+  banner.linkType =
+    finalLinkType;
 
-  banner.product = finalProduct
-    ? new Types.ObjectId(finalProduct)
-    : undefined;
+  banner.product =
+    targetProduct
+      ? new Types.ObjectId(
+          targetProduct,
+        )
+      : undefined;
 
-  banner.category = finalCategory
-    ? new Types.ObjectId(finalCategory)
-    : undefined;
+  banner.products =
+    targetProducts?.length
+      ? normalizeObjectIds(
+          targetProducts,
+        )
+      : [];
 
-  banner.brand = finalBrand
-    ? new Types.ObjectId(finalBrand)
-    : undefined;
+  banner.category =
+    targetCategory
+      ? new Types.ObjectId(
+          targetCategory,
+        )
+      : undefined;
+
+  banner.categories =
+    targetCategories?.length
+      ? normalizeObjectIds(
+          targetCategories,
+        )
+      : [];
+
+  banner.brand =
+    targetBrand
+      ? new Types.ObjectId(
+          targetBrand,
+        )
+      : undefined;
+
+  banner.brands =
+    targetBrands?.length
+      ? normalizeObjectIds(
+          targetBrands,
+        )
+      : [];
 
   banner.customUrl =
-    finalCustomUrl?.trim() || undefined;
+    targetCustomUrl?.trim() ||
+    undefined;
 
-  /*
-   * Final placement
-   */
-  banner.placement = finalPlacement;
+  banner.placement =
+    finalPlacement;
 
-  /*
-   * Display
-   */
   if (data.sortOrder !== undefined) {
-    banner.sortOrder = data.sortOrder;
+    banner.sortOrder =
+      data.sortOrder;
   }
 
   if (data.isActive !== undefined) {
-    banner.isActive = data.isActive;
+    banner.isActive =
+      data.isActive;
   }
 
-  /*
-   * Schedule
-   */
-  banner.startAt = startAt;
+  if (data.startAt !== undefined) {
+    banner.startAt =
+      normalizeDate(data.startAt);
+  }
 
-  banner.endAt = endAt;
+  if (data.endAt !== undefined) {
+    banner.endAt =
+      normalizeDate(data.endAt);
+  }
 
-  /*
-   * ----------------------------------------------------------
-   * SAVE FIRST
-   * ----------------------------------------------------------
-   */
+  banner.desktopImage =
+    newDesktopImage;
 
-  await banner.save();
+  banner.mobileImage =
+    newMobileImage;
 
-  /*
-   * ----------------------------------------------------------
-   * DELETE OLD DESKTOP MEDIA
-   * ----------------------------------------------------------
-   */
+  try {
+    await banner.save();
+  } catch (error) {
+    /*
+     * If newly uploaded media was not saved,
+     * remove it to prevent orphaned media.
+     */
 
-  if (
-    data.desktopImage &&
-    oldDesktopMediaId &&
-    oldDesktopMediaId.toString() !==
-      banner.desktopImage.mediaId.toString()
-  ) {
-    try {
+    if (desktopChanged) {
       await deleteMedia(
-        oldDesktopMediaId.toString(),
-      );
-    } catch (error) {
-      console.error(
-        'Failed to delete old Banner desktop media:',
-        {
-          mediaId:
-            oldDesktopMediaId.toString(),
-          error,
-        },
-      );
+        newDesktopImage.mediaId.toString(),
+      ).catch(() => undefined);
     }
-  }
-
-  /*
-   * ----------------------------------------------------------
-   * DELETE OLD MOBILE MEDIA
-   * ----------------------------------------------------------
-   */
-
-  if (
-    data.mobileImage !== undefined &&
-    oldMobileMediaId
-  ) {
-    const newMobileMediaId =
-      banner.mobileImage?.mediaId?.toString();
 
     if (
-      !newMobileMediaId ||
-      newMobileMediaId !==
-        oldMobileMediaId.toString()
+      mobileChanged &&
+      newMobileImage
     ) {
-      try {
-        await deleteMedia(
-          oldMobileMediaId.toString(),
-        );
-      } catch (error) {
-        console.error(
-          'Failed to delete old Banner mobile media:',
-          {
-            mediaId:
-              oldMobileMediaId.toString(),
-            error,
-          },
-        );
-      }
+      await deleteMedia(
+        newMobileImage.mediaId.toString(),
+      ).catch(() => undefined);
     }
+
+    throw error;
   }
 
   /*
    * ----------------------------------------------------------
-   * RETURN UPDATED BANNER
-   * ----------------------------------------------------------
-   */
-
-  return Banner.findById(banner._id)
-    .populate('product', 'name slug')
-    .populate('category', 'name slug')
-    .populate('brand', 'name slug')
-    .lean();
-};
-
-/*
- * ============================================================
- * DEACTIVATE BANNER
- * ============================================================
- */
-
-export const deactivateBanner = async (
-  bannerId: string,
-) => {
-  if (!isValidObjectId(bannerId)) {
-    throw new Error('INVALID_BANNER_ID');
-  }
-
-  const banner = await Banner.findById(bannerId);
-
-  if (!banner) {
-    throw new Error('BANNER_NOT_FOUND');
-  }
-
-  if (!banner.isActive) {
-    throw new Error('BANNER_ALREADY_INACTIVE');
-  }
-
-  banner.isActive = false;
-
-  await banner.save();
-
-  return banner;
-};
-
-/*
- * ============================================================
- * ACTIVATE BANNER
- * ============================================================
- */
-
-export const activateBanner = async (
-  bannerId: string,
-) => {
-  if (!isValidObjectId(bannerId)) {
-    throw new Error('INVALID_BANNER_ID');
-  }
-
-  const banner = await Banner.findById(bannerId);
-
-  if (!banner) {
-    throw new Error('BANNER_NOT_FOUND');
-  }
-
-  if (banner.isActive) {
-    throw new Error('BANNER_ALREADY_ACTIVE');
-  }
-
-  /*
-   * Validate current placement configuration.
-   */
- await validateBannerPlacement({
-  placement: banner.placement,
-  category: banner.category?.toString(),
-  brand: banner.brand?.toString(),
-});
-
-  /*
-   * Validate current CTA configuration.
-   */
-  await validateBannerTarget({
-    linkType: banner.linkType,
-    product: banner.product?.toString(),
-    category: banner.category?.toString(),
-    brand: banner.brand?.toString(),
-    customUrl: banner.customUrl,
-  });
-
-  /*
-   * Validate current schedule.
-   */
-  validateBannerSchedule({
-    startAt: banner.startAt,
-    endAt: banner.endAt,
-  });
-
-  banner.isActive = true;
-
-  await banner.save();
-
-  return banner;
-};
-
-/*
- * ============================================================
- * DELETE BANNER
- * ============================================================
- *
- * Banner owns its desktop/mobile media references.
- *
- * Therefore:
- *
- * 1. Delete Banner document first.
- * 2. Delete its Media references afterwards.
- * ============================================================
- */
-
-export const deleteBanner = async (
-  bannerId: string,
-) => {
-  if (!isValidObjectId(bannerId)) {
-    throw new Error('INVALID_BANNER_ID');
-  }
-
-  const banner = await Banner.findById(bannerId);
-
-  if (!banner) {
-    throw new Error('BANNER_NOT_FOUND');
-  }
-
-  const desktopMediaId =
-    banner.desktopImage?.mediaId?.toString();
-
-  const mobileMediaId =
-    banner.mobileImage?.mediaId?.toString();
-
-  /*
-   * Delete Banner first.
-   */
-  await Banner.deleteOne({
-    _id: banner._id,
-  });
-
-  /*
-   * ----------------------------------------------------------
-   * DELETE DESKTOP MEDIA
-   * ----------------------------------------------------------
-   */
-
-  if (desktopMediaId) {
-    try {
-      await deleteMedia(desktopMediaId);
-    } catch (error) {
-      console.error(
-        'Failed to delete Banner desktop media:',
-        {
-          bannerId,
-          mediaId: desktopMediaId,
-          error,
-        },
-      );
-    }
-  }
-
-  /*
-   * ----------------------------------------------------------
-   * DELETE MOBILE MEDIA
+   * OLD MEDIA CLEANUP
    * ----------------------------------------------------------
    */
 
   if (
-    mobileMediaId &&
-    mobileMediaId !== desktopMediaId
+    desktopChanged &&
+    oldDesktopMediaId &&
+    oldDesktopMediaId !==
+      newDesktopImage.mediaId.toString()
   ) {
-    try {
-      await deleteMedia(mobileMediaId);
-    } catch (error) {
-      console.error(
-        'Failed to delete Banner mobile media:',
-        {
-          bannerId,
-          mediaId: mobileMediaId,
-          error,
-        },
-      );
-    }
+    await deleteMedia(
+      oldDesktopMediaId,
+    ).catch(() => undefined);
   }
 
-  return {
-    id: banner._id.toString(),
-  };
+  if (
+    mobileChanged &&
+    oldMobileMediaId &&
+    oldMobileMediaId !==
+      newMobileImage?.mediaId?.toString()
+  ) {
+    await deleteMedia(
+      oldMobileMediaId,
+    ).catch(() => undefined);
+  }
+
+  return banner;
 };
+
+/*
+ * ============================================================
+ * DEACTIVATE
+ * ============================================================
+ */
+
+export const deactivateBanner =
+  async (bannerId: string) => {
+    if (!isValidObjectId(bannerId)) {
+      throw new Error(
+        'BANNER_NOT_FOUND',
+      );
+    }
+
+    const banner =
+      await Banner.findById(
+        bannerId,
+      );
+
+    if (!banner) {
+      throw new Error(
+        'BANNER_NOT_FOUND',
+      );
+    }
+
+    banner.isActive = false;
+
+    await banner.save();
+
+    return banner;
+  };
+
+/*
+ * ============================================================
+ * ACTIVATE
+ * ============================================================
+ */
+
+export const activateBanner =
+  async (bannerId: string) => {
+    if (!isValidObjectId(bannerId)) {
+      throw new Error(
+        'BANNER_NOT_FOUND',
+      );
+    }
+
+    const banner =
+      await Banner.findById(
+        bannerId,
+      );
+
+    if (!banner) {
+      throw new Error(
+        'BANNER_NOT_FOUND',
+      );
+    }
+
+    await validateBannerPlacement(
+      banner.placement,
+      {
+        linkType:
+          banner.linkType,
+        product:
+          banner.product?.toString(),
+        products:
+          banner.products?.map(
+            (id) => id.toString(),
+          ),
+        category:
+          banner.category?.toString(),
+        categories:
+          banner.categories?.map(
+            (id) => id.toString(),
+          ),
+        brand:
+          banner.brand?.toString(),
+        brands:
+          banner.brands?.map(
+            (id) => id.toString(),
+          ),
+        customUrl:
+          banner.customUrl,
+        placement:
+          banner.placement,
+      },
+    );
+
+    await validateBannerTarget({
+      linkType:
+        banner.linkType,
+      product:
+        banner.product?.toString(),
+      products:
+        banner.products?.map(
+          (id) => id.toString(),
+        ),
+      category:
+        banner.category?.toString(),
+      categories:
+        banner.categories?.map(
+          (id) => id.toString(),
+        ),
+      brand:
+        banner.brand?.toString(),
+      brands:
+        banner.brands?.map(
+          (id) => id.toString(),
+        ),
+      customUrl:
+        banner.customUrl,
+      placement:
+        banner.placement,
+    });
+
+    validateSchedule(
+      banner.startAt,
+      banner.endAt,
+    );
+
+    banner.isActive = true;
+
+    await banner.save();
+
+    return banner;
+  };
+
+/*
+ * ============================================================
+ * DELETE
+ * ============================================================
+ */
+
+export const deleteBanner =
+  async (bannerId: string) => {
+    if (!isValidObjectId(bannerId)) {
+      throw new Error(
+        'BANNER_NOT_FOUND',
+      );
+    }
+
+    const banner =
+      await Banner.findById(
+        bannerId,
+      );
+
+    if (!banner) {
+      throw new Error(
+        'BANNER_NOT_FOUND',
+      );
+    }
+
+    const desktopMediaId =
+      banner.desktopImage?.mediaId?.toString();
+
+    const mobileMediaId =
+      banner.mobileImage?.mediaId?.toString();
+
+    await Banner.deleteOne({
+      _id: bannerId,
+    });
+
+    if (desktopMediaId) {
+      await deleteMedia(
+        desktopMediaId,
+      ).catch(() => undefined);
+    }
+
+    if (
+      mobileMediaId &&
+      mobileMediaId !== desktopMediaId
+    ) {
+      await deleteMedia(
+        mobileMediaId,
+      ).catch(() => undefined);
+    }
+
+    return {
+      success: true,
+    };
+  };

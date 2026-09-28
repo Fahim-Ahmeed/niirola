@@ -1,3 +1,4 @@
+
 import { baseApi } from '@/store/api/baseApi';
 
 import type {
@@ -23,7 +24,7 @@ export const bannerApi = baseApi.injectEndpoints({
       providesTags: (result) =>
         result
           ? [
-              ...result.data.items.map(({ _id }) => ({
+              ...result.data.banners.map(({ _id }) => ({
                 type: 'Banners' as const,
                 id: _id,
               })),

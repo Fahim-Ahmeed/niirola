@@ -1,12 +1,10 @@
+
 'use client';
 
 import { useMemo } from 'react';
 
 import {
   useGetAdminProductsQuery,
-} from '../../products/api/product.api';
-
-import {
   useGetProductByIdQuery,
 } from '../../products/api/product.api';
 
@@ -20,6 +18,7 @@ import type { SearchableSelectOption } from '../../../../components/SearchableSe
 interface UseBannerProductOptionsParams {
   search: string;
   selectedId?: string;
+  selectedIds?: string[];
 }
 
 const PRODUCT_SORT_BY: AdminProductSortBy = 'name';
@@ -27,6 +26,7 @@ const PRODUCT_SORT_BY: AdminProductSortBy = 'name';
 export default function useBannerProductOptions({
   search,
   selectedId,
+  selectedIds = [],
 }: UseBannerProductOptionsParams) {
   const queryParams: AdminProductsQuery = {
     status: 'active',
@@ -45,6 +45,14 @@ export default function useBannerProductOptions({
     refetch,
   } = useGetAdminProductsQuery(queryParams);
 
+  /*
+   * ------------------------------------------------------------
+   * SINGLE SELECT
+   * ------------------------------------------------------------
+   *
+   * Existing behavior is preserved.
+   */
+
   const {
     data: selectedProduct,
     isLoading: isSelectedProductLoading,
@@ -53,6 +61,12 @@ export default function useBannerProductOptions({
     skip: !selectedId,
   });
 
+  /*
+   * ------------------------------------------------------------
+   * OPTIONS
+   * ------------------------------------------------------------
+   */
+
   const options = useMemo<SearchableSelectOption[]>(() => {
     const list = (data?.products ?? []).map((product) => ({
       value: product._id,
@@ -60,9 +74,16 @@ export default function useBannerProductOptions({
       description: product.slug,
     }));
 
+    /*
+     * Keep the currently selected single product visible
+     * even when it is outside the current search result.
+     */
+
     if (
       selectedProduct &&
-      !list.some((option) => option.value === selectedProduct._id)
+      !list.some(
+        (option) => option.value === selectedProduct._id,
+      )
     ) {
       list.unshift({
         value: selectedProduct._id,
@@ -76,11 +97,14 @@ export default function useBannerProductOptions({
 
   return {
     options,
-    isLoading: isLoading || isSelectedProductLoading,
-    isFetching: isFetching || isSelectedProductFetching,
+    isLoading:
+      isLoading || isSelectedProductLoading,
+    isFetching:
+      isFetching || isSelectedProductFetching,
     isError,
     refetch,
     hasMore:
       data?.pagination.hasNextPage ?? false,
+    selectedIds,
   };
 }

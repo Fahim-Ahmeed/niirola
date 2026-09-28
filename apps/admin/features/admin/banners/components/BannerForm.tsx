@@ -1,182 +1,507 @@
 'use client';
 
 import Image from 'next/image';
-import { useState } from 'react';
-import { ImageIcon, Loader2, Plus, Trash2, X } from 'lucide-react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { ArrowLeft, ImageIcon, Loader2, Plus, Trash2, X } from 'lucide-react';
 
 import SearchableSelect from '../../../../components/SearchableSelect';
-
 import MediaPickerModal from '../../media/components/MediaPickerModal';
+
 import type { AdminMedia, MediaFolder } from '../../media/types/media.types';
 
-import useBannerProductOptions from '../hooks/useBannerProductOptions';
-import useBannerCategoryOptions from '../hooks/useBannerCategoryOptions';
 import useBannerBrandOptions from '../hooks/useBannerBrandOptions';
+import useBannerCategoryOptions from '../hooks/useBannerCategoryOptions';
+import useBannerProductOptions from '../hooks/useBannerProductOptions';
 
-import { BANNER_LINK_TYPES, BANNER_PLACEMENTS } from '../types/banner.types';
-
-import type {
-  BannerImageInput,
-  BannerLinkType,
-  BannerPlacement,
-  CreateBannerInput,
-  UpdateBannerInput,
+import {
+  BANNER_LINK_TYPES,
+  BANNER_PLACEMENTS,
+  type BannerImageInput,
+  type BannerLinkType,
+  type BannerPlacement,
+  type CreateBannerInput,
 } from '../types/banner.types';
 
-interface BannerFormCreateProps {
-  mode: 'create';
-  bannerMediaFolder: MediaFolder | undefined;
-  isMediaFoldersLoading: boolean;
-  isSubmitting?: boolean;
-  onSubmit: (data: CreateBannerInput) => void;
-  onCancel: () => void;
+interface BannerEntityReference {
+  _id: string;
+  name: string;
+  slug: string;
 }
 
-interface BannerFormEditProps {
-  mode: 'edit';
-  bannerMediaFolder: MediaFolder | undefined;
-  isMediaFoldersLoading: boolean;
-  isSubmitting?: boolean;
-  initialData: {
-    title: string;
+type BannerEntityValue = string | BannerEntityReference | null;
+
+interface BannerFormProps {
+  mode?: 'create' | 'edit';
+
+  initialData?: {
+    _id?: string;
+
+    title?: string;
     subtitle?: string;
     description?: string;
-    desktopImage: BannerImageInput;
+
+    desktopImage?: BannerImageInput | null;
     mobileImage?: BannerImageInput | null;
+
     buttonText?: string;
+
     linkType?: BannerLinkType | null;
-    product?: string | null;
-    category?: string | null;
-    brand?: string | null;
+
+    product?: BannerEntityValue;
+
+    products?: BannerEntityReference[];
+
+    category?: BannerEntityValue;
+
+    categories?: BannerEntityReference[];
+
+    brand?: BannerEntityValue;
+
+    brands?: BannerEntityReference[];
+
     customUrl?: string | null;
-    placement: BannerPlacement;
-    sortOrder: number;
-    isActive: boolean;
+
+    placement?: BannerPlacement;
+
+    sortOrder?: number;
+
+    isActive?: boolean;
+
     startAt?: string | null;
     endAt?: string | null;
   };
-  onSubmit: (data: UpdateBannerInput) => void;
+
+  productOptions?: Array<{
+    value: string;
+    label: string;
+  }>;
+
+  categoryOptions?: Array<{
+    value: string;
+    label: string;
+  }>;
+
+  brandOptions?: Array<{
+    value: string;
+    label: string;
+  }>;
+
+  productLabels?: Record<string, string>;
+  categoryLabels?: Record<string, string>;
+  brandLabels?: Record<string, string>;
+
+  onSubmit: (data: CreateBannerInput) => void | Promise<void>;
+
   onCancel: () => void;
+
+  isSubmitting?: boolean;
+
+  bannerMediaFolder?: MediaFolder;
+
+  isMediaFoldersLoading?: boolean;
 }
 
-type BannerFormProps = BannerFormCreateProps | BannerFormEditProps;
-
-interface FormState {
-  title: string;
-  subtitle: string;
-  description: string;
-  buttonText: string;
-  desktopImage: BannerImageInput | null;
-  mobileImage: BannerImageInput | null;
-  placement: BannerPlacement;
-  sortOrder: string;
-  isActive: boolean;
-  startAt: string;
-  endAt: string;
+interface MultiSelectOption {
+  value: string;
+  label: string;
 }
 
-const createInitialState = (props: BannerFormProps): FormState => {
-  if (props.mode === 'edit') {
-    return {
-      title: props.initialData.title,
-      subtitle: props.initialData.subtitle ?? '',
-      description: props.initialData.description ?? '',
-      buttonText: props.initialData.buttonText ?? '',
-      desktopImage: props.initialData.desktopImage,
-      mobileImage: props.initialData.mobileImage ?? null,
-      placement: props.initialData.placement,
-      sortOrder: String(props.initialData.sortOrder ?? 0),
-      isActive: props.initialData.isActive,
-      startAt: props.initialData.startAt ? toDateTimeLocal(props.initialData.startAt) : '',
-      endAt: props.initialData.endAt ? toDateTimeLocal(props.initialData.endAt) : '',
-    };
+interface MultiSelectListProps {
+  options: MultiSelectOption[];
+  selectedIds: string[];
+  selectedLabels?: Record<string, string>;
+  onChange: (ids: string[]) => void;
+  search: string;
+  onSearchChange: (value: string) => void;
+  placeholder: string;
+  isLoading: boolean;
+  itemLabel: string;
+}
+
+/* ================================================================
+ * HELPERS
+ * ================================================================ */
+
+const toIsoDateTime = (value: string): string | undefined => {
+  if (!value) {
+    return undefined;
   }
 
-  return {
-    title: '',
-    subtitle: '',
-    description: '',
-    buttonText: '',
-    desktopImage: null,
-    mobileImage: null,
-    placement: 'homepage_hero',
-    sortOrder: '0',
-    isActive: true,
-    startAt: '',
-    endAt: '',
-  };
+  const date = new Date(value);
+
+  if (Number.isNaN(date.getTime())) {
+    return undefined;
+  }
+
+  return date.toISOString();
 };
 
-function toDateTimeLocal(value: string): string {
+const toDateTimeLocal = (value?: string | null): string => {
+  if (!value) {
+    return '';
+  }
+
   const date = new Date(value);
 
   if (Number.isNaN(date.getTime())) {
     return '';
   }
 
-  const offset = date.getTimezoneOffset();
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  const hours = String(date.getHours()).padStart(2, '0');
+  const minutes = String(date.getMinutes()).padStart(2, '0');
 
-  const localDate = new Date(date.getTime() - offset * 60 * 1000);
+  return `${year}-${month}-${day}T${hours}:${minutes}`;
+};
 
-  return localDate.toISOString().slice(0, 16);
-}
+const getEntityId = (value: BannerEntityValue | undefined): string => {
+  if (!value) {
+    return '';
+  }
 
-function toImageInput(media: AdminMedia): BannerImageInput {
+  return typeof value === 'string' ? value : value._id;
+};
+
+const getEntityIds = (values?: BannerEntityReference[]): string[] => {
+  if (!values?.length) {
+    return [];
+  }
+
+  return values.map((item) => item._id);
+};
+
+const entityToOption = (entity?: BannerEntityValue): MultiSelectOption | null => {
+  if (!entity || typeof entity === 'string') {
+    return null;
+  }
+
   return {
-    mediaId: media._id,
-    url: media.secureUrl,
-    publicId: media.publicId,
-    alt: media.altText ?? '',
+    value: entity._id,
+    label: entity.name,
   };
-}
+};
 
-function getPlacementLabel(placement: BannerPlacement): string {
-  switch (placement) {
-    case 'homepage_hero':
-      return 'Homepage Hero';
-
-    case 'homepage_secondary':
-      return 'Homepage Secondary';
-
-    case 'shop':
-      return 'Shop';
-
-    case 'category':
-      return 'Category';
-
-    case 'brand':
-      return 'Brand';
-
-    default:
-      return placement;
+const entitiesToOptions = (entities?: BannerEntityReference[]): MultiSelectOption[] => {
+  if (!entities?.length) {
+    return [];
   }
-}
 
-function getLinkTypeLabel(linkType: BannerLinkType): string {
-  switch (linkType) {
-    case 'product':
-      return 'Product';
+  return entities.map((entity) => ({
+    value: entity._id,
+    label: entity.name,
+  }));
+};
 
-    case 'category':
-      return 'Category';
+const mergeOptions = (
+  options: MultiSelectOption[],
+  additionalOptions: MultiSelectOption[],
+): MultiSelectOption[] => {
+  const optionMap = new Map<string, MultiSelectOption>();
 
-    case 'brand':
-      return 'Brand';
-
-    case 'custom':
-      return 'Custom URL';
-
-    default:
-      return linkType;
+  for (const option of additionalOptions) {
+    optionMap.set(option.value, option);
   }
+
+  for (const option of options) {
+    optionMap.set(option.value, option);
+  }
+
+  return Array.from(optionMap.values());
+};
+
+/*
+ * Placement-specific allowed link types.
+ *
+ * Category placement:
+ * Product / Products / Brand / Brands / Custom
+ *
+ * Brand placement:
+ * Product / Products / Category / Categories / Custom
+ *
+ * Generic placements:
+ * All link types.
+ */
+const getAvailableLinkTypes = (placement: BannerPlacement): BannerLinkType[] => {
+  if (placement === 'category') {
+    return BANNER_LINK_TYPES.filter((type) => type !== 'category' && type !== 'categories');
+  }
+
+  if (placement === 'brand') {
+    return BANNER_LINK_TYPES.filter((type) => type !== 'brand' && type !== 'brands');
+  }
+
+  return [...BANNER_LINK_TYPES];
+};
+
+const isLinkTypeAllowedForPlacement = (
+  placement: BannerPlacement,
+  linkType: BannerLinkType | '',
+): boolean => {
+  if (!linkType) {
+    return true;
+  }
+
+  return getAvailableLinkTypes(placement).includes(linkType);
+};
+
+/* ================================================================
+ * INITIAL FORM STATE
+ * ================================================================ */
+
+const getInitialPlacement = (initialData?: BannerFormProps['initialData']): BannerPlacement => {
+  return initialData?.placement ?? 'homepage_hero';
+};
+
+const getInitialLinkType = (initialData?: BannerFormProps['initialData']): BannerLinkType | '' => {
+  const placement = getInitialPlacement(initialData);
+
+  const linkType = initialData?.linkType;
+
+  if (!linkType) {
+    return '';
+  }
+
+  return isLinkTypeAllowedForPlacement(placement, linkType) ? linkType : '';
+};
+
+/* ================================================================
+ * MULTI SELECT
+ * ================================================================ */
+
+function MultiSelectList({
+  options,
+  selectedIds,
+  selectedLabels = {},
+  onChange,
+  search,
+  onSearchChange,
+  placeholder,
+  isLoading,
+  itemLabel,
+}: MultiSelectListProps) {
+  const [isOpen, setIsOpen] = useState(false);
+
+  const containerRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    const handleOutsideClick = (event: MouseEvent) => {
+      if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
+        setIsOpen(false);
+      }
+    };
+
+    document.addEventListener('mousedown', handleOutsideClick);
+
+    return () => {
+      document.removeEventListener('mousedown', handleOutsideClick);
+    };
+  }, []);
+
+  const selectedOptions = selectedIds.map((id) => {
+    const option = options.find((item) => item.value === id);
+
+    return {
+      value: id,
+      label: option?.label ?? selectedLabels[id] ?? id,
+    };
+  });
+
+  const filteredOptions = options.filter((option) =>
+    option.label.toLowerCase().includes(search.trim().toLowerCase()),
+  );
+
+  const toggleOption = (id: string) => {
+    if (selectedIds.includes(id)) {
+      onChange(selectedIds.filter((selectedId) => selectedId !== id));
+    } else {
+      onChange([...selectedIds, id]);
+    }
+
+    setIsOpen(false);
+    onSearchChange('');
+  };
+
+  const removeSelected = (id: string) => {
+    onChange(selectedIds.filter((selectedId) => selectedId !== id));
+  };
+
+  return (
+    <div ref={containerRef} className="space-y-3">
+      <div className="relative">
+        <button
+          type="button"
+          onClick={() => setIsOpen((previous) => !previous)}
+          className="flex w-full items-center justify-between rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-left text-sm text-gray-700 shadow-sm transition hover:border-gray-400 focus:border-[#1F5C45] focus:outline-none focus:ring-2 focus:ring-[#1F5C45]/10"
+        >
+          <span className={selectedIds.length > 0 ? 'text-gray-900' : 'text-gray-400'}>
+            {selectedIds.length === 0
+              ? placeholder
+              : `${selectedIds.length} ${itemLabel}${selectedIds.length > 1 ? 's' : ''} selected`}
+          </span>
+
+          <svg
+            className={`h-4 w-4 text-gray-400 transition-transform ${isOpen ? 'rotate-180' : ''}`}
+            viewBox="0 0 20 20"
+            fill="currentColor"
+            aria-hidden="true"
+          >
+            <path
+              fillRule="evenodd"
+              d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.51a.75.75 0 01-1.08 1.04l-4.25-4.51a.75.75 0 01-1.08-1.06l.02-.02z"
+              clipRule="evenodd"
+            />
+          </svg>
+        </button>
+
+        {isOpen && (
+          <div className="absolute left-0 right-0 top-full z-50 mt-1 overflow-hidden rounded-lg border border-gray-200 bg-white shadow-xl">
+            <div className="border-b border-gray-100 p-2">
+              <input
+                type="text"
+                value={search}
+                onChange={(event) => onSearchChange(event.target.value)}
+                placeholder={`Search ${itemLabel.toLowerCase()}...`}
+                autoFocus
+                className="w-full rounded-md border border-gray-200 bg-white px-3 py-2 text-sm text-gray-900 outline-none placeholder:text-gray-400 focus:border-[#1F5C45] focus:ring-2 focus:ring-[#1F5C45]/10"
+              />
+            </div>
+
+            <div className="max-h-56 overflow-y-auto p-1">
+              {isLoading ? (
+                <div className="flex items-center justify-center gap-2 px-3 py-6 text-sm text-gray-500">
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  Loading...
+                </div>
+              ) : filteredOptions.length === 0 ? (
+                <div className="px-3 py-6 text-center text-sm text-gray-500">
+                  No {itemLabel.toLowerCase()} found.
+                </div>
+              ) : (
+                filteredOptions.map((option) => {
+                  const isSelected = selectedIds.includes(option.value);
+
+                  return (
+                    <button
+                      key={option.value}
+                      type="button"
+                      onClick={() => toggleOption(option.value)}
+                      className={`flex w-full items-center justify-between rounded-md px-3 py-2 text-left text-sm transition ${
+                        isSelected
+                          ? 'bg-[#E8F1EC] text-[#1F5C45]'
+                          : 'text-gray-700 hover:bg-gray-50'
+                      }`}
+                    >
+                      <span className="truncate">{option.label}</span>
+
+                      {isSelected && (
+                        <span className="ml-3 shrink-0 text-xs font-semibold text-[#1F5C45]">
+                          Selected
+                        </span>
+                      )}
+                    </button>
+                  );
+                })
+              )}
+            </div>
+          </div>
+        )}
+      </div>
+
+      {selectedOptions.length > 0 && (
+        <div className="flex flex-wrap gap-2">
+          {selectedOptions.map((option) => (
+            <span
+              key={option.value}
+              className="inline-flex items-center gap-1.5 rounded-full bg-[#E8F1EC] px-3 py-1.5 text-xs font-medium text-[#1F5C45]"
+            >
+              <span className="max-w-[220px] truncate">{option.label}</span>
+
+              <button
+                type="button"
+                onClick={() => removeSelected(option.value)}
+                className="rounded-full p-0.5 hover:bg-[#1F5C45]/10"
+                aria-label={`Remove ${option.label}`}
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </span>
+          ))}
+        </div>
+      )}
+    </div>
+  );
 }
 
-export default function BannerForm(props: BannerFormProps) {
-  const { bannerMediaFolder, isMediaFoldersLoading, isSubmitting = false, onCancel } = props;
+/* ================================================================
+ * BANNER FORM
+ * ================================================================ */
 
-  const [form, setForm] = useState<FormState>(() => createInitialState(props));
+export default function BannerForm({
+  mode = 'create',
+  initialData,
+  productOptions = [],
+  categoryOptions = [],
+  brandOptions = [],
+  productLabels = {},
+  categoryLabels = {},
+  brandLabels = {},
+  onSubmit,
+  onCancel,
+  isSubmitting = false,
+  bannerMediaFolder,
+  isMediaFoldersLoading = false,
+}: BannerFormProps) {
+  const isEditMode = mode === 'edit' || Boolean(initialData?._id);
 
-  const [mediaPicker, setMediaPicker] = useState<'desktop' | 'mobile' | null>(null);
+  /* ================================================================
+   * FORM STATE
+   * ================================================================ */
+
+  const [form, setForm] = useState(() => {
+    const placement = getInitialPlacement(initialData);
+
+    return {
+      title: initialData?.title ?? '',
+      subtitle: initialData?.subtitle ?? '',
+      description: initialData?.description ?? '',
+      buttonText: initialData?.buttonText ?? '',
+      placement,
+      sortOrder: initialData?.sortOrder ?? 0,
+      isActive: initialData?.isActive ?? true,
+      startAt: toDateTimeLocal(initialData?.startAt),
+      endAt: toDateTimeLocal(initialData?.endAt),
+    };
+  });
+
+  const [desktopImage, setDesktopImage] = useState<BannerImageInput | null>(
+    () => initialData?.desktopImage ?? null,
+  );
+
+  const [mobileImage, setMobileImage] = useState<BannerImageInput | null>(
+    () => initialData?.mobileImage ?? null,
+  );
+
+  const [linkType, setLinkType] = useState<BannerLinkType | ''>(() =>
+    getInitialLinkType(initialData),
+  );
+
+  const [productId, setProductId] = useState(() => getEntityId(initialData?.product));
+
+  const [productIds, setProductIds] = useState<string[]>(() => getEntityIds(initialData?.products));
+
+  const [categoryId, setCategoryId] = useState(() => getEntityId(initialData?.category));
+
+  const [categoryIds, setCategoryIds] = useState<string[]>(() =>
+    getEntityIds(initialData?.categories),
+  );
+
+  const [brandId, setBrandId] = useState(() => getEntityId(initialData?.brand));
+
+  const [brandIds, setBrandIds] = useState<string[]>(() => getEntityIds(initialData?.brands));
+
+  const [customUrl, setCustomUrl] = useState(() => initialData?.customUrl ?? '');
 
   const [productSearch, setProductSearch] = useState('');
 
@@ -184,260 +509,464 @@ export default function BannerForm(props: BannerFormProps) {
 
   const [brandSearch, setBrandSearch] = useState('');
 
-  const [linkType, setLinkType] = useState<BannerLinkType | null>(() => {
-    if (props.mode === 'edit') {
-      return props.initialData.linkType ?? null;
+  const [mediaPicker, setMediaPicker] = useState<'desktop' | 'mobile' | null>(null);
+
+  const [error, setError] = useState('');
+
+  /*
+   * Prevent edit-mode hydration from running again
+   * after the user starts modifying the form.
+   */
+  const hydratedBannerIdRef = useRef<string | null>(null);
+
+  /* ================================================================
+   * EDIT MODE HYDRATION
+   * ================================================================ */
+
+  useEffect(() => {
+    if (!initialData?._id) {
+      return;
     }
 
-    return null;
-  });
+    if (hydratedBannerIdRef.current === initialData._id) {
+      return;
+    }
 
-  const [productId, setProductId] = useState(
-    props.mode === 'edit' ? (props.initialData.product ?? '') : '',
+    hydratedBannerIdRef.current = initialData._id;
+
+    const placement = getInitialPlacement(initialData);
+
+    setForm({
+      title: initialData.title ?? '',
+      subtitle: initialData.subtitle ?? '',
+      description: initialData.description ?? '',
+      buttonText: initialData.buttonText ?? '',
+      placement,
+      sortOrder: initialData.sortOrder ?? 0,
+      isActive: initialData.isActive ?? true,
+      startAt: toDateTimeLocal(initialData.startAt),
+      endAt: toDateTimeLocal(initialData.endAt),
+    });
+
+    setDesktopImage(initialData.desktopImage ?? null);
+
+    setMobileImage(initialData.mobileImage ?? null);
+
+    setLinkType(getInitialLinkType(initialData));
+
+    setProductId(getEntityId(initialData.product));
+
+    setProductIds(getEntityIds(initialData.products));
+
+    setCategoryId(getEntityId(initialData.category));
+
+    setCategoryIds(getEntityIds(initialData.categories));
+
+    setBrandId(getEntityId(initialData.brand));
+
+    setBrandIds(getEntityIds(initialData.brands));
+
+    setCustomUrl(initialData.customUrl ?? '');
+
+    setProductSearch('');
+    setCategorySearch('');
+    setBrandSearch('');
+
+    setError('');
+  }, [initialData]);
+
+  /* ================================================================
+   * DYNAMIC OPTIONS
+   * ================================================================ */
+
+  const { options: hookProductOptions = [], isLoading: isProductLoading } = useBannerProductOptions(
+    {
+      search: productSearch,
+      selectedId: productId || undefined,
+      selectedIds: productIds,
+    },
   );
 
-  const [categoryId, setCategoryId] = useState(
-    props.mode === 'edit' ? (props.initialData.category ?? '') : '',
-  );
+  const { options: hookCategoryOptions = [], isLoading: isCategoryLoading } =
+    useBannerCategoryOptions({
+      search: categorySearch,
+      selectedId: categoryId || undefined,
+      selectedIds: categoryIds,
+    });
 
-  const [brandId, setBrandId] = useState(
-    props.mode === 'edit' ? (props.initialData.brand ?? '') : '',
-  );
-
-  const [customUrl, setCustomUrl] = useState(
-    props.mode === 'edit' ? (props.initialData.customUrl ?? '') : '',
-  );
-
-  const [validationError, setValidationError] = useState('');
-
-  const {
-    options: productOptions,
-    isLoading: isProductLoading,
-    isFetching: isProductFetching,
-  } = useBannerProductOptions({
-    search: productSearch,
-    selectedId: productId || undefined,
-  });
-
-  const {
-    options: categoryOptions,
-    isLoading: isCategoryLoading,
-    isFetching: isCategoryFetching,
-  } = useBannerCategoryOptions({
-    search: categorySearch,
-    selectedId: categoryId || undefined,
-  });
-
-  const {
-    options: brandOptions,
-    isLoading: isBrandLoading,
-    isFetching: isBrandFetching,
-  } = useBannerBrandOptions({
+  const { options: hookBrandOptions = [], isLoading: isBrandLoading } = useBannerBrandOptions({
     search: brandSearch,
     selectedId: brandId || undefined,
+    selectedIds: brandIds,
   });
 
-  const updateField = <K extends keyof FormState>(field: K, value: FormState[K]) => {
-    setForm((current) => ({
-      ...current,
-      [field]: value,
-    }));
+  const baseProductOptions = productOptions.length > 0 ? productOptions : hookProductOptions;
 
-    setValidationError('');
-  };
+  const baseCategoryOptions = categoryOptions.length > 0 ? categoryOptions : hookCategoryOptions;
 
-  const handlePlacementChange = (placement: BannerPlacement) => {
-    updateField('placement', placement);
+  const baseBrandOptions = brandOptions.length > 0 ? brandOptions : hookBrandOptions;
 
-    /*
-     * Category is retained when:
-     * - placement is category
-     * - OR category is the CTA target
-     */
-    if (placement !== 'category' && linkType !== 'category') {
-      setCategoryId('');
+  /*
+   * Always include existing edit selections in the options.
+   *
+   * This is important because the dynamic option hook may only
+   * return search results. The already-selected product/category/
+   * brand must still be available to SearchableSelect and
+   * MultiSelectList.
+   */
+  const resolvedProductOptions = mergeOptions(
+    baseProductOptions,
+    [entityToOption(initialData?.product), ...entitiesToOptions(initialData?.products)].filter(
+      Boolean,
+    ) as MultiSelectOption[],
+  );
+
+  const resolvedCategoryOptions = mergeOptions(
+    baseCategoryOptions,
+    [entityToOption(initialData?.category), ...entitiesToOptions(initialData?.categories)].filter(
+      Boolean,
+    ) as MultiSelectOption[],
+  );
+
+  const resolvedBrandOptions = mergeOptions(
+    baseBrandOptions,
+    [entityToOption(initialData?.brand), ...entitiesToOptions(initialData?.brands)].filter(
+      Boolean,
+    ) as MultiSelectOption[],
+  );
+
+  /* ================================================================
+   * PLACEMENT / LINK LOGIC
+   * ================================================================ */
+
+  const availableLinkTypes = getAvailableLinkTypes(form.placement);
+
+  const shouldShowCategoryPlacementSelector = form.placement === 'category';
+
+  const shouldShowBrandPlacementSelector = form.placement === 'brand';
+
+  const shouldShowSingleProductSelector = linkType === 'product';
+
+  const shouldShowMultiProductSelector = linkType === 'products';
+
+  const shouldShowSingleCategorySelector = linkType === 'category';
+
+  const shouldShowMultiCategorySelector = linkType === 'categories';
+
+  const shouldShowSingleBrandSelector = linkType === 'brand';
+
+  const shouldShowMultiBrandSelector = linkType === 'brands';
+
+  const isFormDisabled = isSubmitting || isMediaFoldersLoading || !bannerMediaFolder;
+
+  /* ================================================================
+   * IMAGE PAYLOAD
+   * ================================================================ */
+
+  const getImagePayload = (image: BannerImageInput | null): BannerImageInput | undefined => {
+    if (!image?.mediaId) {
+      return undefined;
     }
 
-    /*
-     * Brand is retained when:
-     * - placement is brand
-     * - OR brand is the CTA target
-     */
-    if (placement !== 'brand' && linkType !== 'brand') {
-      setBrandId('');
-    }
+    return {
+      mediaId: image.mediaId,
+      url: image.url,
+      publicId: image.publicId,
+      alt: image.alt,
+    };
   };
 
-  const handleLinkTypeChange = (nextLinkType: BannerLinkType | null) => {
+  /* ================================================================
+   * LINK TYPE
+   * ================================================================ */
+
+  const handleLinkTypeChange = (nextLinkType: BannerLinkType | '') => {
+    if (nextLinkType && !availableLinkTypes.includes(nextLinkType)) {
+      setError('This link type is not available for the selected placement.');
+
+      return;
+    }
+
     setLinkType(nextLinkType);
-    setValidationError('');
 
-    if (nextLinkType !== 'product') {
+    /*
+     * Product target.
+     */
+    if (nextLinkType === 'product') {
+      setProductIds([]);
+    } else if (nextLinkType === 'products') {
       setProductId('');
+    } else {
+      setProductId('');
+      setProductIds([]);
     }
 
     /*
-     * Category can still be required as a placement
-     * reference even when CTA is not category.
+     * Category target.
+     *
+     * Never destroy placement category.
      */
-    if (nextLinkType !== 'category' && form.placement !== 'category') {
+    if (nextLinkType === 'category') {
+      setCategoryIds([]);
+    } else if (nextLinkType === 'categories') {
       setCategoryId('');
+    } else if (form.placement !== 'category') {
+      setCategoryId('');
+      setCategoryIds([]);
     }
 
     /*
-     * Brand can still be required as a placement
-     * reference even when CTA is not brand.
+     * Brand target.
+     *
+     * Never destroy placement brand.
      */
-    if (nextLinkType !== 'brand' && form.placement !== 'brand') {
+    if (nextLinkType === 'brand') {
+      setBrandIds([]);
+    } else if (nextLinkType === 'brands') {
       setBrandId('');
+    } else if (form.placement !== 'brand') {
+      setBrandId('');
+      setBrandIds([]);
     }
 
     if (nextLinkType !== 'custom') {
       setCustomUrl('');
     }
+
+    setProductSearch('');
+    setCategorySearch('');
+    setBrandSearch('');
+    setError('');
   };
 
-  const handleMediaConfirm = (mediaIds: string[], selectedMediaItems: AdminMedia[]) => {
-    const selectedMedia = selectedMediaItems.find((media) => media._id === mediaIds[0]);
+  /* ================================================================
+   * PLACEMENT
+   * ================================================================ */
 
-    if (!selectedMedia) {
-      setMediaPicker(null);
-      return;
+  const handlePlacementChange = (nextPlacement: BannerPlacement) => {
+    const nextAvailableLinkTypes = getAvailableLinkTypes(nextPlacement);
+
+    const currentLinkType = linkType;
+
+    const linkTypeStillAllowed =
+      !currentLinkType || nextAvailableLinkTypes.includes(currentLinkType);
+
+    if (!linkTypeStillAllowed) {
+      setLinkType('');
+
+      setProductId('');
+      setProductIds([]);
+
+      setCategoryId('');
+      setCategoryIds([]);
+
+      setBrandId('');
+      setBrandIds([]);
+
+      setCustomUrl('');
     }
 
-    const image = toImageInput(selectedMedia);
+    /*
+     * Category placement.
+     */
+    if (nextPlacement === 'category') {
+      setCategoryIds([]);
+    } else if (currentLinkType !== 'category' && currentLinkType !== 'categories') {
+      setCategoryId('');
+      setCategoryIds([]);
+    }
+
+    /*
+     * Brand placement.
+     */
+    if (nextPlacement === 'brand') {
+      setBrandIds([]);
+    } else if (currentLinkType !== 'brand' && currentLinkType !== 'brands') {
+      setBrandId('');
+      setBrandIds([]);
+    }
+
+    setProductSearch('');
+    setCategorySearch('');
+    setBrandSearch('');
+
+    setForm((previous) => ({
+      ...previous,
+      placement: nextPlacement,
+    }));
+
+    setError('');
+  };
+
+  /* ================================================================
+   * MEDIA
+   * ================================================================ */
+
+  const handleMediaSelect = (media: AdminMedia) => {
+    const image: BannerImageInput = {
+      mediaId: media._id,
+      url: media.secureUrl,
+      publicId: media.publicId,
+      alt: media.altText ?? '',
+    };
 
     if (mediaPicker === 'desktop') {
-      updateField('desktopImage', image);
+      setDesktopImage(image);
     }
 
     if (mediaPicker === 'mobile') {
-      updateField('mobileImage', image);
+      setMobileImage(image);
     }
 
     setMediaPicker(null);
   };
 
-  const removeMobileImage = () => {
-    updateField('mobileImage', null);
+  const openMediaPicker = (type: 'desktop' | 'mobile') => {
+    if (isFormDisabled) {
+      return;
+    }
+
+    if (!bannerMediaFolder?.id) {
+      setError('Banners media folder is not available. Please try again.');
+
+      return;
+    }
+
+    setError('');
+    setMediaPicker(type);
   };
 
-  const validateForm = (): boolean => {
+  /* ================================================================
+   * VALIDATION
+   * ================================================================ */
+
+  const validateForm = () => {
     if (!form.title.trim()) {
-      setValidationError('Banner title is required.');
-      return false;
+      return 'Banner title is required.';
     }
 
-    if (!form.desktopImage) {
-      setValidationError('Desktop image is required.');
-      return false;
+    if (!desktopImage?.mediaId) {
+      return 'Desktop image is required.';
     }
 
-    /*
-     * Category placement reference
-     */
     if (form.placement === 'category' && !categoryId) {
-      setValidationError('Please select a category for category placement.');
-      return false;
+      return 'Please select the category where this banner will be displayed.';
     }
 
-    /*
-     * Brand placement reference
-     */
     if (form.placement === 'brand' && !brandId) {
-      setValidationError('Please select a brand for brand placement.');
-      return false;
+      return 'Please select the brand where this banner will be displayed.';
     }
 
-    /*
-     * CTA target validation
-     */
+    if (linkType && !availableLinkTypes.includes(linkType)) {
+      return 'The selected link type is not valid for this placement.';
+    }
+
     if (linkType === 'product' && !productId) {
-      setValidationError('Please select a product.');
-      return false;
+      return 'Please select the product this banner should open.';
+    }
+
+    if (linkType === 'products' && productIds.length === 0) {
+      return 'Please select at least one product for this banner.';
     }
 
     if (linkType === 'category' && !categoryId) {
-      setValidationError('Please select a category.');
-      return false;
+      return 'Please select the category this banner should open.';
+    }
+
+    if (linkType === 'categories' && categoryIds.length === 0) {
+      return 'Please select at least one category for this banner.';
     }
 
     if (linkType === 'brand' && !brandId) {
-      setValidationError('Please select a brand.');
-      return false;
+      return 'Please select the brand this banner should open.';
+    }
+
+    if (linkType === 'brands' && brandIds.length === 0) {
+      return 'Please select at least one brand for this banner.';
     }
 
     if (linkType === 'custom' && !customUrl.trim()) {
-      setValidationError('Custom URL is required.');
-      return false;
+      return 'Please enter the custom URL where this banner should redirect customers.';
     }
 
-    if (form.startAt && form.endAt && new Date(form.endAt) <= new Date(form.startAt)) {
-      setValidationError('End date must be after start date.');
-      return false;
+    if (form.startAt && form.endAt) {
+      const startAt = new Date(form.startAt);
+      const endAt = new Date(form.endAt);
+
+      if (Number.isNaN(startAt.getTime()) || Number.isNaN(endAt.getTime())) {
+        return 'Please enter valid start and end dates.';
+      }
+
+      if (endAt <= startAt) {
+        return 'End date must be after start date.';
+      }
     }
 
-    return true;
+    return '';
   };
 
-  const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
+  /* ================================================================
+   * SUBMIT
+   * ================================================================ */
+
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
 
-    if (!validateForm()) {
+    if (isFormDisabled) {
       return;
     }
 
-    if (!form.desktopImage) {
+    setError('');
+
+    const validationError = validateForm();
+
+    if (validationError) {
+      setError(validationError);
       return;
     }
 
-    const commonData = {
+    const startAt = toIsoDateTime(form.startAt);
+
+    const endAt = toIsoDateTime(form.endAt);
+
+    const payload: CreateBannerInput = {
       title: form.title.trim(),
 
       subtitle: form.subtitle.trim() || undefined,
 
       description: form.description.trim() || undefined,
 
+      desktopImage: getImagePayload(desktopImage)!,
+
+      mobileImage: getImagePayload(mobileImage) ?? null,
+
       buttonText: form.buttonText.trim() || undefined,
 
-      desktopImage: {
-        mediaId: form.desktopImage.mediaId,
-        url: form.desktopImage.url,
-        publicId: form.desktopImage.publicId,
-        alt: form.desktopImage.alt?.trim() || undefined,
-      },
+      linkType: linkType || undefined,
 
-      mobileImage: form.mobileImage
-        ? {
-            mediaId: form.mobileImage.mediaId,
-            url: form.mobileImage.url,
-            publicId: form.mobileImage.publicId,
-            alt: form.mobileImage.alt?.trim() || undefined,
-          }
-        : null,
+      product: linkType === 'product' ? productId || undefined : undefined,
 
-      linkType: linkType ?? undefined,
+      products: linkType === 'products' ? productIds : undefined,
 
-      /*
-       * CTA target
-       */
-      product: linkType === 'product' ? productId : undefined,
+      category:
+        form.placement === 'category'
+          ? categoryId || undefined
+          : linkType === 'category'
+            ? categoryId || undefined
+            : undefined,
 
-      /*
-       * Category can be either:
-       * 1. category placement reference
-       * 2. category CTA target
-       */
-      category: form.placement === 'category' || linkType === 'category' ? categoryId : undefined,
+      categories: linkType === 'categories' ? categoryIds : undefined,
 
-      /*
-       * Brand can be either:
-       * 1. brand placement reference
-       * 2. brand CTA target
-       */
-      brand: form.placement === 'brand' || linkType === 'brand' ? brandId : undefined,
+      brand:
+        form.placement === 'brand'
+          ? brandId || undefined
+          : linkType === 'brand'
+            ? brandId || undefined
+            : undefined,
 
-      customUrl: linkType === 'custom' ? customUrl.trim() : undefined,
+      brands: linkType === 'brands' ? brandIds : undefined,
+
+      customUrl: linkType === 'custom' ? customUrl.trim() || undefined : undefined,
 
       placement: form.placement,
 
@@ -445,433 +974,601 @@ export default function BannerForm(props: BannerFormProps) {
 
       isActive: form.isActive,
 
-      startAt: form.startAt ? new Date(form.startAt).toISOString() : undefined,
+      startAt,
 
-      endAt: form.endAt ? new Date(form.endAt).toISOString() : undefined,
+      endAt,
     };
 
-    if (props.mode === 'create') {
-      props.onSubmit(commonData);
-      return;
-    }
-
-    props.onSubmit(commonData);
+    await onSubmit(payload);
   };
 
-  const isMediaReady = !isMediaFoldersLoading && !!bannerMediaFolder;
-
-  const isProductSelectorLoading = isProductLoading || isProductFetching;
-
-  const isCategorySelectorLoading = isCategoryLoading || isCategoryFetching;
-
-  const isBrandSelectorLoading = isBrandLoading || isBrandFetching;
+  /* ================================================================
+   * RENDER
+   * ================================================================ */
 
   return (
     <>
-      <form onSubmit={handleSubmit} className="space-y-6">
-        {/* Basic Information */}
-        <section className="rounded-xl border border-gray-200 bg-white p-5">
-          <div className="mb-5">
-            <h2 className="text-base font-semibold text-[#164536]">Basic Information</h2>
+      <form onSubmit={handleSubmit} className="space-y-8">
+        {/* HEADER */}
+
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+          <div>
+            <h1 className="text-2xl font-semibold text-gray-900">
+              {isEditMode ? 'Edit Banner' : 'Create Banner'}
+            </h1>
 
             <p className="mt-1 text-sm text-gray-500">
-              Add the main content displayed on the banner.
+              {isEditMode
+                ? 'Update your banner information and settings.'
+                : 'Create a new promotional banner for your storefront.'}
             </p>
           </div>
 
+          <button
+            type="button"
+            onClick={onCancel}
+            disabled={isSubmitting}
+            className="inline-flex w-fit items-center gap-2 rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm font-medium text-gray-700 shadow-sm transition hover:border-gray-400 hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-[#1F5C45]/10 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            <ArrowLeft className="h-4 w-4" />
+            Back to Banners
+          </button>
+        </div>
+
+        {/* ERROR */}
+
+        {error && (
+          <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+            {error}
+          </div>
+        )}
+
+        {/* BASIC INFORMATION */}
+
+        <section className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
+          <div className="mb-5">
+            <h2 className="text-base font-semibold text-gray-900">Basic Information</h2>
+
+            <p className="mt-1 text-sm text-gray-500">Configure the main banner content.</p>
+          </div>
+
           <div className="space-y-5">
+            {/* Title */}
+
             <div>
-              <label
-                htmlFor="banner-title"
-                className="mb-1.5 block text-sm font-medium text-gray-700"
-              >
-                Title <span className="text-red-500">*</span>
-              </label>
+              <label className="mb-2 block text-sm font-medium text-gray-700">Title</label>
 
               <input
-                id="banner-title"
                 type="text"
                 value={form.title}
-                onChange={(event) => updateField('title', event.target.value)}
-                maxLength={150}
-                required
+                onChange={(event) =>
+                  setForm((previous) => ({
+                    ...previous,
+                    title: event.target.value,
+                  }))
+                }
                 placeholder="Enter banner title"
-                className="h-11 w-full rounded-lg border border-gray-200 bg-white px-3.5 text-sm text-gray-900 outline-none transition placeholder:text-gray-400 focus:border-[#1F5C45] focus:ring-1 focus:ring-[#1F5C45]"
+                disabled={isFormDisabled}
+                className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-900 outline-none placeholder:text-gray-400 focus:border-[#1F5C45] focus:ring-2 focus:ring-[#1F5C45]/10 disabled:bg-gray-100"
               />
             </div>
 
+            {/* Subtitle */}
+
             <div>
-              <label
-                htmlFor="banner-subtitle"
-                className="mb-1.5 block text-sm font-medium text-gray-700"
-              >
-                Subtitle
-              </label>
+              <label className="mb-2 block text-sm font-medium text-gray-700">Subtitle</label>
 
               <input
-                id="banner-subtitle"
                 type="text"
                 value={form.subtitle}
-                onChange={(event) => updateField('subtitle', event.target.value)}
-                maxLength={250}
-                placeholder="Enter banner subtitle"
-                className="h-11 w-full rounded-lg border border-gray-200 bg-white px-3.5 text-sm text-gray-900 outline-none transition placeholder:text-gray-400 focus:border-[#1F5C45] focus:ring-1 focus:ring-[#1F5C45]"
+                onChange={(event) =>
+                  setForm((previous) => ({
+                    ...previous,
+                    subtitle: event.target.value,
+                  }))
+                }
+                placeholder="Enter subtitle"
+                disabled={isFormDisabled}
+                className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-900 outline-none placeholder:text-gray-400 focus:border-[#1F5C45] focus:ring-2 focus:ring-[#1F5C45]/10 disabled:bg-gray-100"
               />
             </div>
 
+            {/* Description */}
+
             <div>
-              <label
-                htmlFor="banner-description"
-                className="mb-1.5 block text-sm font-medium text-gray-700"
-              >
-                Description
-              </label>
+              <label className="mb-2 block text-sm font-medium text-gray-700">Description</label>
 
               <textarea
-                id="banner-description"
                 value={form.description}
-                onChange={(event) => updateField('description', event.target.value)}
-                maxLength={500}
-                rows={4}
+                onChange={(event) =>
+                  setForm((previous) => ({
+                    ...previous,
+                    description: event.target.value,
+                  }))
+                }
                 placeholder="Enter banner description"
-                className="w-full resize-none rounded-lg border border-gray-200 bg-white px-3.5 py-3 text-sm text-gray-900 outline-none transition placeholder:text-gray-400 focus:border-[#1F5C45] focus:ring-1 focus:ring-[#1F5C45]"
+                rows={4}
+                disabled={isFormDisabled}
+                className="w-full resize-none rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-900 outline-none placeholder:text-gray-400 focus:border-[#1F5C45] focus:ring-2 focus:ring-[#1F5C45]/10 disabled:bg-gray-100"
               />
             </div>
 
+            {/* Button */}
+
             <div>
-              <label
-                htmlFor="banner-button-text"
-                className="mb-1.5 block text-sm font-medium text-gray-700"
-              >
-                Button Text
-              </label>
+              <label className="mb-2 block text-sm font-medium text-gray-700">Button Text</label>
 
               <input
-                id="banner-button-text"
                 type="text"
                 value={form.buttonText}
-                onChange={(event) => updateField('buttonText', event.target.value)}
-                maxLength={50}
-                placeholder="e.g. Shop Now"
-                className="h-11 w-full rounded-lg border border-gray-200 bg-white px-3.5 text-sm text-gray-900 outline-none transition placeholder:text-gray-400 focus:border-[#1F5C45] focus:ring-1 focus:ring-[#1F5C45]"
+                onChange={(event) =>
+                  setForm((previous) => ({
+                    ...previous,
+                    buttonText: event.target.value,
+                  }))
+                }
+                placeholder="Shop Now"
+                disabled={isFormDisabled}
+                className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-900 outline-none placeholder:text-gray-400 focus:border-[#1F5C45] focus:ring-2 focus:ring-[#1F5C45]/10 disabled:bg-gray-100"
               />
             </div>
           </div>
         </section>
 
-        {/* Media */}
-        <section className="rounded-xl border border-gray-200 bg-white p-5">
+        {/* IMAGES */}
+
+        <section className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
           <div className="mb-5">
-            <h2 className="text-base font-semibold text-[#164536]">Banner Media</h2>
+            <h2 className="text-base font-semibold text-gray-900">Banner Images</h2>
 
             <p className="mt-1 text-sm text-gray-500">
-              Select images from the Banner media library.
+              Upload separate desktop and mobile images for responsive presentation.
             </p>
           </div>
 
-          <div className="grid gap-5 lg:grid-cols-2">
+          <div className="grid gap-6 md:grid-cols-[minmax(0,1.8fr)_minmax(220px,0.9fr)]">
             {/* Desktop */}
+
             <div>
-              <label className="mb-1.5 block text-sm font-medium text-gray-700">
-                Desktop Image <span className="text-red-500">*</span>
+              <label className="mb-2 block text-sm font-medium text-gray-700">
+                Desktop Image
+                <span className="ml-1 text-red-500">*</span>
               </label>
 
-              {form.desktopImage ? (
-                <div className="overflow-hidden rounded-xl border border-gray-200">
-                  <div className="relative aspect-[16/7] bg-gray-100">
+              <div className="relative aspect-[16/7] w-full overflow-hidden rounded-xl border border-dashed border-gray-300 bg-gray-50">
+                {desktopImage?.url ? (
+                  <>
                     <Image
-                      src={form.desktopImage.url ?? ''}
-                      alt={form.desktopImage.alt ?? ''}
+                      src={desktopImage.url}
+                      alt={desktopImage.alt || 'Desktop banner'}
                       fill
                       className="object-cover"
-                      sizes="(max-width: 1024px) 100vw, 50vw"
+                      sizes="(max-width: 768px) 100vw, 70vw"
                     />
-                  </div>
 
-                  <div className="flex items-center justify-between border-t border-gray-100 p-3">
-                    <span className="truncate text-xs text-gray-500">
-                      {form.desktopImage.publicId}
+                    <div className="absolute inset-x-0 bottom-0 flex items-center justify-between bg-black/55 p-3">
+                      <span className="truncate text-xs text-white">
+                        {desktopImage.publicId || desktopImage.mediaId}
+                      </span>
+
+                      <button
+                        type="button"
+                        onClick={() => setDesktopImage(null)}
+                        disabled={isFormDisabled}
+                        className="rounded-md bg-red-500 p-2 text-white transition hover:bg-red-600 disabled:opacity-50"
+                        aria-label="Remove desktop image"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </div>
+                  </>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => openMediaPicker('desktop')}
+                    disabled={isFormDisabled || !bannerMediaFolder}
+                    className="flex h-full w-full flex-col items-center justify-center gap-2 text-gray-500 transition hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    <ImageIcon className="h-8 w-8" />
+
+                    <span className="text-sm font-medium">
+                      {isMediaFoldersLoading
+                        ? 'Loading media...'
+                        : !bannerMediaFolder
+                          ? 'Banners folder unavailable'
+                          : 'Select Desktop Image'}
                     </span>
 
-                    <button
-                      type="button"
-                      onClick={() => updateField('desktopImage', null)}
-                      className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-red-600 transition hover:bg-red-50"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                      Remove
-                    </button>
-                  </div>
-                </div>
-              ) : (
+                    <span className="text-xs text-gray-400">Wide banner recommended</span>
+                  </button>
+                )}
+              </div>
+
+              {desktopImage?.url && (
                 <button
                   type="button"
-                  disabled={!isMediaReady}
-                  onClick={() => setMediaPicker('desktop')}
-                  className="flex aspect-[16/7] w-full flex-col items-center justify-center rounded-xl border border-dashed border-gray-300 bg-gray-50 text-gray-500 transition hover:border-[#1F5C45] hover:bg-[#E8F1EC] disabled:cursor-not-allowed disabled:opacity-60"
+                  onClick={() => openMediaPicker('desktop')}
+                  disabled={isFormDisabled || !bannerMediaFolder}
+                  className="mt-2 text-sm font-medium text-[#1F5C45] hover:underline disabled:opacity-50"
                 >
-                  {isMediaFoldersLoading ? (
-                    <Loader2 className="mb-2 h-6 w-6 animate-spin" />
-                  ) : (
-                    <ImageIcon className="mb-2 h-7 w-7" />
-                  )}
-
-                  <span className="text-sm font-medium">Select Desktop Image</span>
-
-                  <span className="mt-1 text-xs text-gray-400">Banner media only</span>
+                  Change desktop image
                 </button>
               )}
             </div>
 
             {/* Mobile */}
-            <div>
-              <label className="mb-1.5 block text-sm font-medium text-gray-700">Mobile Image</label>
 
-              {form.mobileImage ? (
-                <div className="overflow-hidden rounded-xl border border-gray-200">
-                  <div className="relative aspect-[4/5] bg-gray-100">
+            <div>
+              <label className="mb-2 block text-sm font-medium text-gray-700">Mobile Image</label>
+
+              <div className="relative aspect-[4/5] w-full overflow-hidden rounded-xl border border-dashed border-gray-300 bg-gray-50">
+                {mobileImage?.url ? (
+                  <>
                     <Image
-                      src={form.mobileImage.url ?? ''}
-                      alt={form.mobileImage.alt ?? ''}
+                      src={mobileImage.url}
+                      alt={mobileImage.alt || 'Mobile banner'}
                       fill
                       className="object-cover"
-                      sizes="(max-width: 1024px) 100vw, 50vw"
+                      sizes="(max-width: 768px) 100vw, 30vw"
                     />
-                  </div>
 
-                  <div className="flex items-center justify-between border-t border-gray-100 p-3">
-                    <span className="truncate text-xs text-gray-500">
-                      {form.mobileImage.publicId}
+                    <div className="absolute inset-x-0 bottom-0 flex items-center justify-between bg-black/55 p-3">
+                      <span className="truncate text-xs text-white">
+                        {mobileImage.publicId || mobileImage.mediaId}
+                      </span>
+
+                      <button
+                        type="button"
+                        onClick={() => setMobileImage(null)}
+                        disabled={isFormDisabled}
+                        className="rounded-md bg-red-500 p-2 text-white transition hover:bg-red-600 disabled:opacity-50"
+                        aria-label="Remove mobile image"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </div>
+                  </>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => openMediaPicker('mobile')}
+                    disabled={isFormDisabled || !bannerMediaFolder}
+                    className="flex h-full w-full flex-col items-center justify-center gap-2 text-gray-500 transition hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    <ImageIcon className="h-8 w-8" />
+
+                    <span className="text-sm font-medium">
+                      {isMediaFoldersLoading
+                        ? 'Loading media...'
+                        : !bannerMediaFolder
+                          ? 'Banners folder unavailable'
+                          : 'Select Mobile Image'}
                     </span>
 
-                    <button
-                      type="button"
-                      onClick={removeMobileImage}
-                      className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-red-600 transition hover:bg-red-50"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                      Remove
-                    </button>
-                  </div>
-                </div>
-              ) : (
+                    <span className="text-xs text-gray-400">Portrait image recommended</span>
+                  </button>
+                )}
+              </div>
+
+              {mobileImage?.url && (
                 <button
                   type="button"
-                  disabled={!isMediaReady}
-                  onClick={() => setMediaPicker('mobile')}
-                  className="flex aspect-[4/5] w-full flex-col items-center justify-center rounded-xl border border-dashed border-gray-300 bg-gray-50 text-gray-500 transition hover:border-[#1F5C45] hover:bg-[#E8F1EC] disabled:cursor-not-allowed disabled:opacity-60"
+                  onClick={() => openMediaPicker('mobile')}
+                  disabled={isFormDisabled || !bannerMediaFolder}
+                  className="mt-2 text-sm font-medium text-[#1F5C45] hover:underline disabled:opacity-50"
                 >
-                  <Plus className="mb-2 h-7 w-7" />
-
-                  <span className="text-sm font-medium">Select Mobile Image</span>
-
-                  <span className="mt-1 text-xs text-gray-400">Optional</span>
+                  Change mobile image
                 </button>
               )}
             </div>
           </div>
         </section>
 
-        {/* CTA / Navigation */}
-        <section className="rounded-xl border border-gray-200 bg-white p-5">
+        {/* PLACEMENT & LINK */}
+
+        <section className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
           <div className="mb-5">
-            <h2 className="text-base font-semibold text-[#164536]">CTA & Navigation</h2>
+            <h2 className="text-base font-semibold text-gray-900">Placement & Link</h2>
 
             <p className="mt-1 text-sm text-gray-500">
-              Choose where customers should go when they click the banner.
+              First choose the placement. Available link types will then be limited to valid
+              destinations for that placement.
             </p>
           </div>
 
           <div className="space-y-5">
+            {/* Placement */}
+
             <div>
-              <label
-                htmlFor="banner-link-type"
-                className="mb-1.5 block text-sm font-medium text-gray-700"
-              >
-                Link Type
-              </label>
+              <label className="mb-2 block text-sm font-medium text-gray-700">Placement</label>
 
               <select
-                id="banner-link-type"
-                value={linkType ?? ''}
-                onChange={(event) => {
-                  const value = event.target.value as BannerLinkType | '';
-
-                  handleLinkTypeChange(value || null);
-                }}
-                disabled={isSubmitting}
-                className="h-11 w-full rounded-lg border border-gray-200 bg-white px-3.5 text-sm text-gray-900 outline-none transition focus:border-[#1F5C45] focus:ring-1 focus:ring-[#1F5C45] disabled:cursor-not-allowed disabled:bg-gray-50 disabled:text-gray-500"
+                value={form.placement}
+                onChange={(event) => handlePlacementChange(event.target.value as BannerPlacement)}
+                disabled={isFormDisabled}
+                className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-900 outline-none focus:border-[#1F5C45] focus:ring-2 focus:ring-[#1F5C45]/10 disabled:bg-gray-100"
               >
-                <option value="">No Link</option>
-
-                {BANNER_LINK_TYPES.map((type) => (
-                  <option key={type} value={type}>
-                    {getLinkTypeLabel(type)}
+                {BANNER_PLACEMENTS.map((placement) => (
+                  <option key={placement} value={placement}>
+                    {placement.replaceAll('_', ' ').replace(/\b\w/g, (char) => char.toUpperCase())}
                   </option>
                 ))}
               </select>
             </div>
 
-            {/* Product CTA */}
-            {linkType === 'product' && (
-              <div>
-                <label className="mb-1.5 block text-sm font-medium text-gray-700">
-                  Product <span className="text-red-500">*</span>
-                </label>
+            {/* Placement Category */}
 
-                <SearchableSelect
-                  value={productId}
-                  options={productOptions}
-                  onChange={(value) => {
-                    setProductId(value);
-                    setValidationError('');
-                  }}
-                  onSearch={setProductSearch}
-                  placeholder="Select product"
-                  searchPlaceholder="Search products..."
-                  emptyText="No active products found"
-                  loading={isProductSelectorLoading}
-                  disabled={isSubmitting}
-                />
-              </div>
-            )}
-
-            {/* Category reference / CTA */}
-            {(form.placement === 'category' || linkType === 'category') && (
+            {shouldShowCategoryPlacementSelector && (
               <div>
-                <label className="mb-1.5 block text-sm font-medium text-gray-700">
-                  Category <span className="text-red-500">*</span>
+                <label className="mb-2 block text-sm font-medium text-gray-700">
+                  Placement Category
+                  <span className="ml-1 text-red-500">*</span>
                 </label>
 
                 <SearchableSelect
                   value={categoryId}
-                  options={categoryOptions}
-                  onChange={(value) => {
-                    setCategoryId(value);
-                    setValidationError('');
-                  }}
-                  onSearch={setCategorySearch}
-                  placeholder="Select category"
-                  searchPlaceholder="Search categories..."
-                  emptyText="No active categories found"
-                  loading={isCategorySelectorLoading}
-                  disabled={isSubmitting}
+                  onChange={setCategoryId}
+                  options={resolvedCategoryOptions}
+                  placeholder="Search category..."
+                  loading={isCategoryLoading}
                 />
 
-                {form.placement === 'category' && (
-                  <p className="mt-1.5 text-xs text-gray-500">
-                    This category determines where the banner will appear.
-                  </p>
-                )}
+                <p className="mt-1.5 text-xs text-gray-500">
+                  This determines which category page will display this banner.
+                </p>
               </div>
             )}
 
-            {/* Brand reference / CTA */}
-            {(form.placement === 'brand' || linkType === 'brand') && (
+            {/* Placement Brand */}
+
+            {shouldShowBrandPlacementSelector && (
               <div>
-                <label className="mb-1.5 block text-sm font-medium text-gray-700">
-                  Brand <span className="text-red-500">*</span>
+                <label className="mb-2 block text-sm font-medium text-gray-700">
+                  Placement Brand
+                  <span className="ml-1 text-red-500">*</span>
                 </label>
 
                 <SearchableSelect
                   value={brandId}
-                  options={brandOptions}
-                  onChange={(value) => {
-                    setBrandId(value);
-                    setValidationError('');
-                  }}
-                  onSearch={setBrandSearch}
-                  placeholder="Select brand"
-                  searchPlaceholder="Search brands..."
-                  emptyText="No active brands found"
-                  loading={isBrandSelectorLoading}
-                  disabled={isSubmitting}
+                  onChange={setBrandId}
+                  options={resolvedBrandOptions}
+                  placeholder="Search brand..."
+                  loading={isBrandLoading}
                 />
 
-                {form.placement === 'brand' && (
-                  <p className="mt-1.5 text-xs text-gray-500">
-                    This brand determines where the banner will appear.
-                  </p>
-                )}
+                <p className="mt-1.5 text-xs text-gray-500">
+                  This determines which brand page will display this banner.
+                </p>
+              </div>
+            )}
+
+            {/* Link Type */}
+
+            <div>
+              <label className="mb-2 block text-sm font-medium text-gray-700">Link Type</label>
+
+              <select
+                value={linkType}
+                onChange={(event) =>
+                  handleLinkTypeChange(event.target.value as BannerLinkType | '')
+                }
+                disabled={isFormDisabled}
+                className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-900 outline-none focus:border-[#1F5C45] focus:ring-2 focus:ring-[#1F5C45]/10 disabled:bg-gray-100"
+              >
+                <option value="">Select link type</option>
+
+                {availableLinkTypes.map((type) => (
+                  <option key={type} value={type}>
+                    {type.replaceAll('_', ' ').replace(/\b\w/g, (char) => char.toUpperCase())}
+                  </option>
+                ))}
+              </select>
+
+              {form.placement === 'category' || form.placement === 'brand' ? (
+                <p className="mt-1.5 text-xs text-gray-500">
+                  {form.placement === 'category'
+                    ? 'The placement category is already fixed above, so Category and Categories are not available as link types.'
+                    : 'The placement brand is already fixed above, so Brand and Brands are not available as link types.'}
+                </p>
+              ) : null}
+            </div>
+
+            {!linkType && (
+              <div className="rounded-lg border border-dashed border-gray-200 bg-gray-50 px-4 py-3 text-sm text-gray-500">
+                Select a link type to configure the banner destination.
+              </div>
+            )}
+
+            {/* Product */}
+
+            {shouldShowSingleProductSelector && (
+              <div>
+                <label className="mb-2 block text-sm font-medium text-gray-700">Product</label>
+
+                <SearchableSelect
+                  value={productId}
+                  onChange={setProductId}
+                  options={resolvedProductOptions}
+                  placeholder="Search product..."
+                  loading={isProductLoading}
+                />
+              </div>
+            )}
+
+            {/* Products */}
+
+            {shouldShowMultiProductSelector && (
+              <div>
+                <label className="mb-2 block text-sm font-medium text-gray-700">Products</label>
+
+                <MultiSelectList
+                  options={resolvedProductOptions}
+                  selectedIds={productIds}
+                  selectedLabels={productLabels}
+                  onChange={setProductIds}
+                  search={productSearch}
+                  onSearchChange={setProductSearch}
+                  placeholder="Select products..."
+                  isLoading={isProductLoading}
+                  itemLabel="product"
+                />
+              </div>
+            )}
+
+            {/* Category */}
+
+            {shouldShowSingleCategorySelector && (
+              <div>
+                <label className="mb-2 block text-sm font-medium text-gray-700">Category</label>
+
+                <SearchableSelect
+                  value={categoryId}
+                  onChange={setCategoryId}
+                  options={resolvedCategoryOptions}
+                  placeholder="Search category..."
+                  loading={isCategoryLoading}
+                />
+              </div>
+            )}
+
+            {/* Categories */}
+
+            {shouldShowMultiCategorySelector && (
+              <div>
+                <label className="mb-2 block text-sm font-medium text-gray-700">Categories</label>
+
+                <MultiSelectList
+                  options={resolvedCategoryOptions}
+                  selectedIds={categoryIds}
+                  selectedLabels={categoryLabels}
+                  onChange={setCategoryIds}
+                  search={categorySearch}
+                  onSearchChange={setCategorySearch}
+                  placeholder="Select categories..."
+                  isLoading={isCategoryLoading}
+                  itemLabel="category"
+                />
+              </div>
+            )}
+
+            {/* Brand */}
+
+            {shouldShowSingleBrandSelector && (
+              <div>
+                <label className="mb-2 block text-sm font-medium text-gray-700">Brand</label>
+
+                <SearchableSelect
+                  value={brandId}
+                  onChange={setBrandId}
+                  options={resolvedBrandOptions}
+                  placeholder="Search brand..."
+                  loading={isBrandLoading}
+                />
+              </div>
+            )}
+
+            {/* Brands */}
+
+            {shouldShowMultiBrandSelector && (
+              <div>
+                <label className="mb-2 block text-sm font-medium text-gray-700">Brands</label>
+
+                <MultiSelectList
+                  options={resolvedBrandOptions}
+                  selectedIds={brandIds}
+                  selectedLabels={brandLabels}
+                  onChange={setBrandIds}
+                  search={brandSearch}
+                  onSearchChange={setBrandSearch}
+                  placeholder="Select brands..."
+                  isLoading={isBrandLoading}
+                  itemLabel="brand"
+                />
               </div>
             )}
 
             {/* Custom URL */}
+
             {linkType === 'custom' && (
               <div>
-                <label
-                  htmlFor="banner-custom-url"
-                  className="mb-1.5 block text-sm font-medium text-gray-700"
-                >
-                  Custom URL <span className="text-red-500">*</span>
-                </label>
+                <label className="mb-2 block text-sm font-medium text-gray-700">Custom URL</label>
 
                 <input
-                  id="banner-custom-url"
                   type="url"
                   value={customUrl}
-                  onChange={(event) => {
-                    setCustomUrl(event.target.value);
-                    setValidationError('');
-                  }}
-                  maxLength={500}
-                  placeholder="https://example.com/..."
-                  disabled={isSubmitting}
-                  className="h-11 w-full rounded-lg border border-gray-200 bg-white px-3.5 text-sm text-gray-900 outline-none transition placeholder:text-gray-400 focus:border-[#1F5C45] focus:ring-1 focus:ring-[#1F5C45] disabled:cursor-not-allowed disabled:bg-gray-50 disabled:text-gray-500"
+                  onChange={(event) => setCustomUrl(event.target.value)}
+                  placeholder="https://example.com"
+                  disabled={isFormDisabled}
+                  className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-900 outline-none placeholder:text-gray-400 focus:border-[#1F5C45] focus:ring-2 focus:ring-[#1F5C45]/10 disabled:bg-gray-100"
                 />
               </div>
             )}
           </div>
         </section>
 
-        {/* Placement & Display */}
-        <section className="rounded-xl border border-gray-200 bg-white p-5">
-          <div className="mb-5">
-            <h2 className="text-base font-semibold text-[#164536]">Placement & Display</h2>
+        {/* SCHEDULE & SETTINGS */}
 
-            <p className="mt-1 text-sm text-gray-500">Choose where this banner should appear.</p>
+        <section className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
+          <div className="mb-5">
+            <h2 className="text-base font-semibold text-gray-900">Schedule & Settings</h2>
           </div>
 
-          <div className="grid gap-5 md:grid-cols-2">
-            <div>
-              <label
-                htmlFor="banner-placement"
-                className="mb-1.5 block text-sm font-medium text-gray-700"
-              >
-                Placement
-              </label>
-
-              <select
-                id="banner-placement"
-                value={form.placement}
-                onChange={(event) => handlePlacementChange(event.target.value as BannerPlacement)}
-                disabled={isSubmitting}
-                className="h-11 w-full rounded-lg border border-gray-200 bg-white px-3.5 text-sm text-gray-900 outline-none transition focus:border-[#1F5C45] focus:ring-1 focus:ring-[#1F5C45] disabled:cursor-not-allowed disabled:bg-gray-50 disabled:text-gray-500"
-              >
-                {BANNER_PLACEMENTS.map((placement) => (
-                  <option key={placement} value={placement}>
-                    {getPlacementLabel(placement)}
-                  </option>
-                ))}
-              </select>
-            </div>
+          <div className="grid gap-5 md:grid-cols-3">
+            {/* Sort Order */}
 
             <div>
-              <label
-                htmlFor="banner-sort-order"
-                className="mb-1.5 block text-sm font-medium text-gray-700"
-              >
-                Sort Order
-              </label>
+              <label className="mb-2 block text-sm font-medium text-gray-700">Sort Order</label>
 
               <input
-                id="banner-sort-order"
                 type="number"
                 min={0}
                 value={form.sortOrder}
-                onChange={(event) => updateField('sortOrder', event.target.value)}
-                disabled={isSubmitting}
-                className="h-11 w-full rounded-lg border border-gray-200 bg-white px-3.5 text-sm text-gray-900 outline-none transition placeholder:text-gray-400 focus:border-[#1F5C45] focus:ring-1 focus:ring-[#1F5C45] disabled:cursor-not-allowed disabled:bg-gray-50 disabled:text-gray-500"
+                onChange={(event) =>
+                  setForm((previous) => ({
+                    ...previous,
+                    sortOrder: Number(event.target.value),
+                  }))
+                }
+                disabled={isFormDisabled}
+                className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-900 outline-none focus:border-[#1F5C45] focus:ring-2 focus:ring-[#1F5C45]/10 disabled:bg-gray-100"
+              />
+            </div>
+
+            {/* Start */}
+
+            <div>
+              <label className="mb-2 block text-sm font-medium text-gray-700">Start At</label>
+
+              <input
+                type="datetime-local"
+                value={form.startAt}
+                onChange={(event) =>
+                  setForm((previous) => ({
+                    ...previous,
+                    startAt: event.target.value,
+                  }))
+                }
+                disabled={isFormDisabled}
+                className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-900 outline-none focus:border-[#1F5C45] focus:ring-2 focus:ring-[#1F5C45]/10 disabled:bg-gray-100"
+              />
+            </div>
+
+            {/* End */}
+
+            <div>
+              <label className="mb-2 block text-sm font-medium text-gray-700">End At</label>
+
+              <input
+                type="datetime-local"
+                value={form.endAt}
+                onChange={(event) =>
+                  setForm((previous) => ({
+                    ...previous,
+                    endAt: event.target.value,
+                  }))
+                }
+                disabled={isFormDisabled}
+                className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-900 outline-none focus:border-[#1F5C45] focus:ring-2 focus:ring-[#1F5C45]/10 disabled:bg-gray-100"
               />
             </div>
           </div>
@@ -880,124 +1577,86 @@ export default function BannerForm(props: BannerFormProps) {
             <input
               type="checkbox"
               checked={form.isActive}
-              onChange={(event) => updateField('isActive', event.target.checked)}
-              disabled={isSubmitting}
-              className="h-4 w-4 rounded border-gray-300 text-[#1F5C45] focus:ring-[#1F5C45]"
+              onChange={(event) =>
+                setForm((previous) => ({
+                  ...previous,
+                  isActive: event.target.checked,
+                }))
+              }
+              disabled={isFormDisabled}
+              className="h-4 w-4 rounded border-gray-300 accent-[#1F5C45]"
             />
 
-            <span>
-              <span className="block text-sm font-medium text-gray-700">Active</span>
-
-              <span className="block text-xs text-gray-500">
-                Make this banner available for display.
-              </span>
-            </span>
+            <span className="text-sm font-medium text-gray-700">Active banner</span>
           </label>
         </section>
 
-        {/* Schedule */}
-        <section className="rounded-xl border border-gray-200 bg-white p-5">
-          <div className="mb-5">
-            <h2 className="text-base font-semibold text-[#164536]">Schedule</h2>
+        {/* ACTIONS */}
 
-            <p className="mt-1 text-sm text-gray-500">
-              Optionally control when the banner is displayed.
-            </p>
-          </div>
-
-          <div className="grid gap-5 md:grid-cols-2">
-            <div>
-              <label
-                htmlFor="banner-start-at"
-                className="mb-1.5 block text-sm font-medium text-gray-700"
-              >
-                Start At
-              </label>
-
-              <input
-                id="banner-start-at"
-                type="datetime-local"
-                value={form.startAt}
-                onChange={(event) => updateField('startAt', event.target.value)}
-                disabled={isSubmitting}
-                className="h-11 w-full rounded-lg border border-gray-200 bg-white px-3.5 text-sm text-gray-900 outline-none transition placeholder:text-gray-400 focus:border-[#1F5C45] focus:ring-1 focus:ring-[#1F5C45] disabled:cursor-not-allowed disabled:bg-gray-50 disabled:text-gray-500"
-              />
-            </div>
-
-            <div>
-              <label
-                htmlFor="banner-end-at"
-                className="mb-1.5 block text-sm font-medium text-gray-700"
-              >
-                End At
-              </label>
-
-              <input
-                id="banner-end-at"
-                type="datetime-local"
-                value={form.endAt}
-                onChange={(event) => updateField('endAt', event.target.value)}
-                disabled={isSubmitting}
-                className="h-11 w-full rounded-lg border border-gray-200 bg-white px-3.5 py-2 text-sm text-gray-900 outline-none transition placeholder:text-gray-400 focus:border-[#1F5C45] focus:ring-1 focus:ring-[#1F5C45] disabled:cursor-not-allowed disabled:bg-gray-50 disabled:text-gray-500"
-              />
-            </div>
-          </div>
-        </section>
-
-        {/* Validation */}
-        {validationError && (
-          <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-600">
-            {validationError}
-          </div>
-        )}
-
-        {/* Actions */}
-        <div className="flex items-center justify-end gap-3">
+        <div className="flex flex-col-reverse gap-3 border-t border-gray-200 pt-6 sm:flex-row sm:justify-end">
           <button
             type="button"
             onClick={onCancel}
-            disabled={isSubmitting}
-            className="inline-flex h-11 items-center gap-2 rounded-lg border border-gray-200 px-4 text-sm font-medium text-gray-700 transition hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-60"
+            disabled={isFormDisabled}
+            className="inline-flex items-center justify-center rounded-lg border border-gray-300 bg-white px-5 py-2.5 text-sm font-medium text-gray-700 transition hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50"
           >
-            <X className="h-4 w-4" />
             Cancel
           </button>
 
           <button
             type="submit"
-            disabled={
-              isSubmitting || isMediaFoldersLoading || !bannerMediaFolder || !form.desktopImage
-            }
-            className="inline-flex h-11 items-center gap-2 rounded-lg bg-[#1F5C45] px-5 text-sm font-medium text-white transition hover:bg-[#164536] disabled:cursor-not-allowed disabled:opacity-60"
+            disabled={isFormDisabled || !desktopImage?.mediaId}
+            className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#1F5C45] px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#164536] disabled:cursor-not-allowed disabled:opacity-50"
           >
-            {isSubmitting && <Loader2 className="h-4 w-4 animate-spin" />}
+            {isSubmitting ? (
+              <>
+                <Loader2 className="h-4 w-4 animate-spin" />
 
-            {props.mode === 'create' ? 'Create Banner' : 'Save Changes'}
+                {isEditMode ? 'Updating...' : 'Creating...'}
+              </>
+            ) : isEditMode ? (
+              'Update Banner'
+            ) : (
+              <>
+                <Plus className="h-4 w-4" />
+                Create Banner
+              </>
+            )}
           </button>
         </div>
       </form>
 
-      {bannerMediaFolder && (
+      {/* MEDIA PICKER */}
+
+      {mediaPicker && bannerMediaFolder && (
         <MediaPickerModal
-          open={mediaPicker !== null}
+          open
           selectedMediaIds={
             mediaPicker === 'desktop'
-              ? form.desktopImage
-                ? [form.desktopImage.mediaId]
+              ? desktopImage?.mediaId
+                ? [desktopImage.mediaId]
                 : []
-              : form.mobileImage
-                ? [form.mobileImage.mediaId]
+              : mobileImage?.mediaId
+                ? [mobileImage.mediaId]
                 : []
           }
           mediaFolder={bannerMediaFolder}
           singleSelect
           title={
-            mediaPicker === 'desktop' ? 'Select Desktop Banner Image' : 'Select Mobile Banner Image'
+            mediaPicker === 'desktop' ? 'Select desktop banner image' : 'Select mobile banner image'
           }
-          description="Select an image from the Banner media folder."
-          confirmLabel="Use Image"
+          description="Select an image from the Banners media folder."
+          confirmLabel="Use image"
           onClose={() => setMediaPicker(null)}
-          onConfirm={handleMediaConfirm}
+          onConfirm={(mediaIds, selectedMediaItems) => {
+            const media = selectedMediaItems[0];
+
+            if (!media || !mediaIds[0]) {
+              return;
+            }
+
+            handleMediaSelect(media);
+          }}
         />
       )}
     </>

@@ -1,3 +1,4 @@
+
 import { z } from 'zod';
 
 /*
@@ -9,6 +10,20 @@ import { z } from 'zod';
 const objectIdSchema = z
   .string()
   .regex(/^[0-9a-fA-F]{24}$/, 'Invalid ID');
+
+const objectIdArraySchema = z
+  .array(objectIdSchema)
+  .min(1, 'At least one target is required')
+  .superRefine((ids, ctx) => {
+    const uniqueIds = new Set(ids.map((id) => id.toLowerCase()));
+
+    if (uniqueIds.size !== ids.length) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'Duplicate target IDs are not allowed',
+      });
+    }
+  });
 
 const bannerImageSchema = z.object({
   mediaId: objectIdSchema,
@@ -38,6 +53,7 @@ export const bannerPlacementSchema = z.enum([
   'homepage_secondary',
   'shop',
   'category',
+  'brand',
 ]);
 
 export type BannerPlacement = z.infer<
@@ -52,8 +68,11 @@ export type BannerPlacement = z.infer<
 
 export const bannerLinkTypeSchema = z.enum([
   'product',
+  'products',
   'category',
+  'categories',
   'brand',
+  'brands',
   'custom',
 ]);
 
@@ -66,28 +85,18 @@ export type BannerLinkType = z.infer<
  * LINK TARGET VALIDATION
  * ============================================================
  *
- * `category` has two valid meanings:
+ * Supported:
  *
- * 1. placement === "category"
- *    → category determines where the banner is displayed.
+ * product    → one product
+ * products   → multiple products
+ * category   → one category
+ * categories → multiple categories
+ * brand      → one brand
+ * brands     → multiple brands
+ * custom     → custom URL
  *
- * 2. linkType === "category"
- *    → category determines the CTA destination.
- *
- * Therefore category must NOT automatically be treated as a
- * CTA target when placement is "category".
- *
- * VALID:
- * placement = category
- * category = Lipstick
- * linkType = product
- * product = Product A
- *
- * INVALID:
- * placement = homepage_hero
- * category = Lipstick
- * linkType = product
- * product = Product A
+ * Category placement still uses `category` as its display
+ * reference independently from CTA target configuration.
  *
  * ============================================================
  */
@@ -95,9 +104,16 @@ export type BannerLinkType = z.infer<
 type LinkTargetValidationData = {
   linkType?: BannerLinkType;
   placement?: BannerPlacement;
+
   product?: string;
+  products?: string[];
+
   category?: string;
+  categories?: string[];
+
   brand?: string;
+  brands?: string[];
+
   customUrl?: string;
 };
 
@@ -114,9 +130,13 @@ const validateLinkTarget = (
   if (!data.linkType) {
     const hasTarget =
       data.product ||
+      data.products?.length ||
       data.brand ||
+      data.brands?.length ||
       data.customUrl ||
-      (data.category && data.placement !== 'category');
+      (data.category &&
+        data.placement !== 'category') ||
+      data.categories?.length;
 
     if (hasTarget) {
       ctx.addIssue({
@@ -146,8 +166,12 @@ const validateLinkTarget = (
     }
 
     if (
-      (data.category && data.placement !== 'category') ||
+      data.products?.length ||
+      (data.category &&
+        data.placement !== 'category') ||
+      data.categories?.length ||
       data.brand ||
+      data.brands?.length ||
       data.customUrl
     ) {
       ctx.addIssue({
@@ -155,6 +179,42 @@ const validateLinkTarget = (
         path: ['linkType'],
         message:
           'Only product target can be provided for product link',
+      });
+    }
+
+    return;
+  }
+
+  /*
+   * ----------------------------------------------------------
+   * MULTIPLE PRODUCTS LINK
+   * ----------------------------------------------------------
+   */
+
+  if (data.linkType === 'products') {
+    if (!data.products?.length) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['products'],
+        message:
+          'At least one product is required for products link',
+      });
+    }
+
+    if (
+      data.product ||
+      (data.category &&
+        data.placement !== 'category') ||
+      data.categories?.length ||
+      data.brand ||
+      data.brands?.length ||
+      data.customUrl
+    ) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['linkType'],
+        message:
+          'Only products target can be provided for products link',
       });
     }
 
@@ -176,12 +236,54 @@ const validateLinkTarget = (
       });
     }
 
-    if (data.product || data.brand || data.customUrl) {
+    if (
+      data.product ||
+      data.products?.length ||
+      data.categories?.length ||
+      data.brand ||
+      data.brands?.length ||
+      data.customUrl
+    ) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ['linkType'],
         message:
           'Only category target can be provided for category link',
+      });
+    }
+
+    return;
+  }
+
+  /*
+   * ----------------------------------------------------------
+   * MULTIPLE CATEGORIES LINK
+   * ----------------------------------------------------------
+   */
+
+  if (data.linkType === 'categories') {
+    if (!data.categories?.length) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['categories'],
+        message:
+          'At least one category is required for categories link',
+      });
+    }
+
+    if (
+      data.product ||
+      data.products?.length ||
+      data.category ||
+      data.brand ||
+      data.brands?.length ||
+      data.customUrl
+    ) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['linkType'],
+        message:
+          'Only categories target can be provided for categories link',
       });
     }
 
@@ -204,8 +306,12 @@ const validateLinkTarget = (
     }
 
     if (
-      (data.category && data.placement !== 'category') ||
       data.product ||
+      data.products?.length ||
+      (data.category &&
+        data.placement !== 'category') ||
+      data.categories?.length ||
+      data.brands?.length ||
       data.customUrl
     ) {
       ctx.addIssue({
@@ -213,6 +319,42 @@ const validateLinkTarget = (
         path: ['linkType'],
         message:
           'Only brand target can be provided for brand link',
+      });
+    }
+
+    return;
+  }
+
+  /*
+   * ----------------------------------------------------------
+   * MULTIPLE BRANDS LINK
+   * ----------------------------------------------------------
+   */
+
+  if (data.linkType === 'brands') {
+    if (!data.brands?.length) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['brands'],
+        message:
+          'At least one brand is required for brands link',
+      });
+    }
+
+    if (
+      data.product ||
+      data.products?.length ||
+      (data.category &&
+        data.placement !== 'category') ||
+      data.categories?.length ||
+      data.brand ||
+      data.customUrl
+    ) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['linkType'],
+        message:
+          'Only brands target can be provided for brands link',
       });
     }
 
@@ -235,9 +377,13 @@ const validateLinkTarget = (
     }
 
     if (
-      (data.category && data.placement !== 'category') ||
       data.product ||
-      data.brand
+      data.products?.length ||
+      (data.category &&
+        data.placement !== 'category') ||
+      data.categories?.length ||
+      data.brand ||
+      data.brands?.length
     ) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
@@ -341,9 +487,15 @@ export const createBannerValidator = z
 
     product: objectIdSchema.optional(),
 
+    products: objectIdArraySchema.optional(),
+
     category: objectIdSchema.optional(),
 
+    categories: objectIdArraySchema.optional(),
+
     brand: objectIdSchema.optional(),
+
+    brands: objectIdArraySchema.optional(),
 
     customUrl: z
       .string()
@@ -392,19 +544,6 @@ export type CreateBannerInput = z.infer<
 /*
  * ============================================================
  * UPDATE BANNER
- * ============================================================
- *
- * Update is intentionally partial.
- *
- * The service merges the update payload with the existing
- * Banner document and validates the final state.
- *
- * Therefore:
- *
- * - field format validation happens here
- * - final CTA/placement relationship is handled by service
- * - final schedule is handled by service
- *
  * ============================================================
  */
 
@@ -457,9 +596,15 @@ export const updateBannerValidator = z
 
     product: objectIdSchema.optional(),
 
+    products: objectIdArraySchema.optional(),
+
     category: objectIdSchema.optional(),
 
+    categories: objectIdArraySchema.optional(),
+
     brand: objectIdSchema.optional(),
+
+    brands: objectIdArraySchema.optional(),
 
     customUrl: z
       .string()
@@ -521,18 +666,6 @@ export type BannerIdInput = z.infer<
 /*
  * ============================================================
  * BANNER QUERY
- * ============================================================
- *
- * Used by admin banner listing.
- *
- * Supported:
- *
- * search
- * placement
- * status
- * page
- * limit
- *
  * ============================================================
  */
 

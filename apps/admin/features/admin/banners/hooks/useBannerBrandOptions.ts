@@ -16,11 +16,13 @@ import type { SearchableSelectOption } from '../../../../components/SearchableSe
 interface UseBannerBrandOptionsParams {
   search: string;
   selectedId?: string;
+  selectedIds?: string[];
 }
 
 export default function useBannerBrandOptions({
   search,
   selectedId,
+   selectedIds = [],
 }: UseBannerBrandOptionsParams) {
   const queryParams: GetAdminBrandsParams = {
     status: 'active',
@@ -74,6 +76,7 @@ export default function useBannerBrandOptions({
     isFetching: isFetching || isSelectedBrandFetching,
     isError,
     refetch,
+    selectedIds,
     hasMore:
       (data?.pagination?.page ?? 0) <
       (data?.pagination?.totalPages ?? 0),

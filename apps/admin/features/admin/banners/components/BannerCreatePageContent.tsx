@@ -20,6 +20,17 @@ export default function BannerCreatePageContent() {
 
   const { folders: mediaFolders, isLoading: isMediaFoldersLoading } = useMediaFolders();
 
+  /*
+   * Resolve the real Banners system folder from the
+   * media folder API.
+   *
+   * IMPORTANT:
+   * Do not create a fake folder object with:
+   * id: 'banners'
+   *
+   * MediaPickerModal/useMedia uses folder.id as folderId,
+   * so the actual MongoDB folder ID must be passed.
+   */
   const bannerMediaFolder = useMemo(
     () => mediaFolders.find((folder) => folder.slug === 'banners' && folder.isActive),
     [mediaFolders],
@@ -57,7 +68,6 @@ export default function BannerCreatePageContent() {
 
   return (
     <BannerForm
-      mode="create"
       bannerMediaFolder={bannerMediaFolder}
       isMediaFoldersLoading={isMediaFoldersLoading}
       isSubmitting={createState.isLoading}

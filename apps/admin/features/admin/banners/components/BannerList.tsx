@@ -32,7 +32,7 @@ export default function BannerList() {
   const { activate, deactivate, isActivating, isDeactivating, isDeleting, isActionLoading } =
     useBannerActions();
 
-  const banners = data?.data.items ?? [];
+  const banners = data?.data.banners ?? [];
 
   const pagination = data?.data.pagination ?? {
     page,
@@ -42,7 +42,9 @@ export default function BannerList() {
   };
 
   useEffect(() => {
-    if (!isError) return;
+    if (!isError) {
+      return;
+    }
 
     toast.error(getBannerErrorMessage(error));
   }, [isError, error]);
@@ -91,10 +93,16 @@ export default function BannerList() {
               className="h-10 rounded-lg border border-gray-200 bg-white px-3 text-sm text-gray-700 outline-none focus:border-[#1F5C45] focus:ring-1 focus:ring-[#1F5C45]"
             >
               <option value="all">All Placements</option>
+
               <option value="homepage_hero">Homepage Hero</option>
+
               <option value="homepage_secondary">Homepage Secondary</option>
+
               <option value="shop">Shop</option>
+
               <option value="category">Category</option>
+
+              <option value="brand">Brand</option>
             </select>
 
             <select
@@ -103,7 +111,9 @@ export default function BannerList() {
               className="h-10 rounded-lg border border-gray-200 bg-white px-3 text-sm text-gray-700 outline-none focus:border-[#1F5C45] focus:ring-1 focus:ring-[#1F5C45]"
             >
               <option value="all">All Banners</option>
+
               <option value="active">Active</option>
+
               <option value="inactive">Inactive</option>
             </select>
 
@@ -113,8 +123,11 @@ export default function BannerList() {
               className="h-10 rounded-lg border border-gray-200 bg-white px-3 text-sm text-gray-700 outline-none focus:border-[#1F5C45] focus:ring-1 focus:ring-[#1F5C45]"
             >
               <option value={10}>10</option>
+
               <option value={20}>20</option>
+
               <option value={50}>50</option>
+
               <option value={100}>100</option>
             </select>
           </div>

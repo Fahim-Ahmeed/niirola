@@ -42,7 +42,7 @@ export default function BannerCard({
   const actionLoading = isActive ? isDeactivating : isActivating;
 
   const placementLabel = getPlacementLabel(banner.placement);
-  const linkLabel = getLinkLabel(banner);
+  const destinationLabel = getDestinationLabel(banner);
 
   return (
     <div className="overflow-hidden rounded-xl border border-gray-200 bg-white transition hover:border-[#C5A46D]/60 hover:shadow-sm">
@@ -95,16 +95,18 @@ export default function BannerCard({
 
         {/* Banner Info */}
         <div className="grid grid-cols-2 gap-3">
+          {/* Destination */}
           <div className="rounded-lg bg-[#F7F9F7] p-3">
             <div className="flex items-center gap-2">
               <Link2 className="h-4 w-4 text-[#1F5C45]" />
 
-              <span className="text-xs text-gray-500">CTA</span>
+              <span className="text-xs text-gray-500">Destination</span>
             </div>
 
-            <p className="mt-1 truncate text-sm font-semibold text-[#164536]">{linkLabel}</p>
+            <p className="mt-1 truncate text-sm font-semibold text-[#164536]">{destinationLabel}</p>
           </div>
 
+          {/* Mobile Image */}
           <div className="rounded-lg bg-[#F7F9F7] p-3">
             <div className="flex items-center gap-2">
               <ImageIcon className="h-4 w-4 text-[#C5A46D]" />
@@ -194,22 +196,31 @@ function getPlacementLabel(placement: BannerPlacement): string {
   }
 }
 
-function getLinkLabel(banner: Banner): string {
+function getDestinationLabel(banner: Banner): string {
   switch (banner.linkType) {
     case 'product':
       return 'Product';
 
+    case 'products':
+      return 'Products';
+
     case 'category':
       return 'Category';
 
+    case 'categories':
+      return 'Categories';
+
     case 'brand':
       return 'Brand';
+
+    case 'brands':
+      return 'Brands';
 
     case 'custom':
       return 'Custom URL';
 
     default:
-      return 'No CTA';
+      return 'No destination';
   }
 }
 

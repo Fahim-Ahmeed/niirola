@@ -189,6 +189,14 @@ export const createBannerController = async (
       });
       return;
     }
+    if (message === 'BANNER_PRODUCTS_REQUIRED') {
+  res.status(400).json({
+    success: false,
+    message:
+      'At least one product is required for products link',
+  });
+  return;
+}
 
     if (message === 'BANNER_CATEGORY_REQUIRED') {
       res.status(400).json({
@@ -198,6 +206,14 @@ export const createBannerController = async (
       });
       return;
     }
+    if (message === 'BANNER_CATEGORIES_REQUIRED') {
+  res.status(400).json({
+    success: false,
+    message:
+      'At least one category is required for categories link',
+  });
+  return;
+}
 
     if (message === 'BANNER_BRAND_REQUIRED') {
       res.status(400).json({
@@ -207,6 +223,14 @@ export const createBannerController = async (
       });
       return;
     }
+    if (message === 'BANNER_BRANDS_REQUIRED') {
+  res.status(400).json({
+    success: false,
+    message:
+      'At least one brand is required for brands link',
+  });
+  return;
+}
 
     if (message === 'BANNER_CUSTOM_URL_REQUIRED') {
       res.status(400).json({
@@ -226,7 +250,13 @@ export const createBannerController = async (
         message: 'Product not found',
       });
       return;
-    }
+    }if (message === 'PRODUCTS_NOT_FOUND') {
+  res.status(404).json({
+    success: false,
+    message: 'One or more products were not found',
+  });
+  return;
+}
 
     if (message === 'CATEGORY_NOT_FOUND') {
       res.status(404).json({
@@ -235,7 +265,13 @@ export const createBannerController = async (
       });
       return;
     }
-
+if (message === 'CATEGORIES_NOT_FOUND') {
+  res.status(404).json({
+    success: false,
+    message: 'One or more categories were not found',
+  });
+  return;
+}
     if (message === 'BRAND_NOT_FOUND') {
       res.status(404).json({
         success: false,
@@ -243,6 +279,13 @@ export const createBannerController = async (
       });
       return;
     }
+    if (message === 'BRANDS_NOT_FOUND') {
+  res.status(404).json({
+    success: false,
+    message: 'One or more brands were not found',
+  });
+  return;
+}
 
     /*
      * Schedule validation
@@ -581,6 +624,14 @@ export const updateBannerController = async (
       return;
     }
 
+    if (message === 'BANNER_PRODUCTS_REQUIRED') {
+  res.status(400).json({
+    success: false,
+    message:
+      'At least one product is required for products link',
+  });
+  return;
+}
     if (message === 'BANNER_CATEGORY_REQUIRED') {
       res.status(400).json({
         success: false,
@@ -589,6 +640,14 @@ export const updateBannerController = async (
       });
       return;
     }
+    if (message === 'BANNER_CATEGORIES_REQUIRED') {
+  res.status(400).json({
+    success: false,
+    message:
+      'At least one category is required for categories link',
+  });
+  return;
+}
 
     if (message === 'BANNER_BRAND_REQUIRED') {
       res.status(400).json({
@@ -598,7 +657,14 @@ export const updateBannerController = async (
       });
       return;
     }
-
+if (message === 'BANNER_BRANDS_REQUIRED') {
+  res.status(400).json({
+    success: false,
+    message:
+      'At least one brand is required for brands link',
+  });
+  return;
+}
     if (message === 'BANNER_CUSTOM_URL_REQUIRED') {
       res.status(400).json({
         success: false,
@@ -618,6 +684,13 @@ export const updateBannerController = async (
       });
       return;
     }
+    if (message === 'PRODUCTS_NOT_FOUND') {
+  res.status(404).json({
+    success: false,
+    message: 'One or more products were not found',
+  });
+  return;
+}
 
     if (message === 'CATEGORY_NOT_FOUND') {
       res.status(404).json({
@@ -626,14 +699,26 @@ export const updateBannerController = async (
       });
       return;
     }
-
+if (message === 'CATEGORIES_NOT_FOUND') {
+  res.status(404).json({
+    success: false,
+    message: 'One or more categories were not found',
+  });
+  return;
+}
     if (message === 'BRAND_NOT_FOUND') {
       res.status(404).json({
         success: false,
         message: 'Brand not found',
       });
       return;
-    }
+    }if (message === 'BRANDS_NOT_FOUND') {
+  res.status(404).json({
+    success: false,
+    message: 'One or more brands were not found',
+  });
+  return;
+}
 
     /*
      * Schedule
@@ -802,7 +887,14 @@ export const activateBannerController = async (
       });
       return;
     }
-
+if (message === 'BANNER_PRODUCTS_REQUIRED') {
+  res.status(400).json({
+    success: false,
+    message:
+      'At least one product is required for products link',
+  });
+  return;
+}
     if (message === 'BANNER_CATEGORY_REQUIRED') {
       res.status(400).json({
         success: false,
@@ -811,7 +903,14 @@ export const activateBannerController = async (
       });
       return;
     }
-
+if (message === 'BANNER_CATEGORIES_REQUIRED') {
+  res.status(400).json({
+    success: false,
+    message:
+      'At least one category is required for categories link',
+  });
+  return;
+}
     if (message === 'BANNER_BRAND_REQUIRED') {
       res.status(400).json({
         success: false,
@@ -819,7 +918,14 @@ export const activateBannerController = async (
           'Brand is required for brand link',
       });
       return;
-    }
+    }if (message === 'BANNER_BRANDS_REQUIRED') {
+  res.status(400).json({
+    success: false,
+    message:
+      'At least one brand is required for brands link',
+  });
+  return;
+}
 
     if (message === 'BANNER_CUSTOM_URL_REQUIRED') {
       res.status(400).json({
@@ -836,7 +942,13 @@ export const activateBannerController = async (
         message: 'Product not found',
       });
       return;
-    }
+    }if (message === 'PRODUCTS_NOT_FOUND') {
+  res.status(404).json({
+    success: false,
+    message: 'One or more products were not found',
+  });
+  return;
+}
 
     if (message === 'CATEGORY_NOT_FOUND') {
       res.status(404).json({
@@ -844,7 +956,13 @@ export const activateBannerController = async (
         message: 'Category not found',
       });
       return;
-    }
+    }if (message === 'CATEGORIES_NOT_FOUND') {
+  res.status(404).json({
+    success: false,
+    message: 'One or more categories were not found',
+  });
+  return;
+}
 
     if (message === 'BRAND_NOT_FOUND') {
       res.status(404).json({
@@ -853,7 +971,13 @@ export const activateBannerController = async (
       });
       return;
     }
-
+if (message === 'BRANDS_NOT_FOUND') {
+  res.status(404).json({
+    success: false,
+    message: 'One or more brands were not found',
+  });
+  return;
+}
     if (message === 'INVALID_DATE') {
       res.status(400).json({
         success: false,
