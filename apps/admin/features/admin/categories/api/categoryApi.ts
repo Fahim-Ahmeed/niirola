@@ -270,6 +270,7 @@ export const {
   useGetCategoriesQuery,
   useGetCategoryByIdQuery,
   useGetAdminCategoriesQuery,
+  useLazyGetAdminCategoriesQuery,
   useGetAdminCategoryByIdQuery,
   useCreateCategoryMutation,
   useUpdateCategoryMutation,

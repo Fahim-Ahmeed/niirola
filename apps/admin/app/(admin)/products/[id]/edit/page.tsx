@@ -17,13 +17,16 @@ import {
   type UpdateProductPayload,
 } from '@/features/admin/products/api/product.api';
 
-import { useBrands } from '@/features/admin/brands/hooks/useBrands';
-import { useCategories } from '@/features/admin/categories/hooks/useCategories';
-
 import useMedia from '@/features/admin/media/hooks/useMedia';
 import useMediaFolders from '@/features/admin/media/hooks/useMediaFolders';
 
 import type { ProductImageSelection } from '@/features/admin/products/components/ProductImageSelector';
+
+/*
+ * ============================================================
+ * HELPERS
+ * ============================================================
+ */
 
 function getEntityId(value: unknown): string {
   if (!value) {
@@ -42,6 +45,12 @@ function getEntityId(value: unknown): string {
 
   return '';
 }
+
+/*
+ * ============================================================
+ * PAGE
+ * ============================================================
+ */
 
 export default function ProductEditPage() {
   const router = useRouter();
@@ -64,16 +73,6 @@ export default function ProductEditPage() {
 
   /*
    * ============================================================
-   * BRAND / CATEGORY
-   * ============================================================
-   */
-
-  const { brands, isLoading: isBrandsLoading } = useBrands();
-
-  const { categories, isLoading: isCategoriesLoading } = useCategories();
-
-  /*
-   * ============================================================
    * MEDIA FOLDERS
    * ============================================================
    */
@@ -91,7 +90,8 @@ export default function ProductEditPage() {
    * Variant images must come from the product-variants folder.
    *
    * IMPORTANT:
-   * We intentionally keep this separate from productMediaFolder.
+   * We intentionally keep this separate from
+   * productMediaFolder.
    */
   const variantMediaFolder = mediaFolders.find(
     (folder) => folder.slug === 'product-variants' && folder.isActive,
@@ -102,11 +102,15 @@ export default function ProductEditPage() {
    * MEDIA
    * ============================================================
    *
-   * Only fetch product-folder media for the ProductForm.
+   * Only fetch product-folder media for ProductForm.
    *
-   * Variant images are handled independently by
-   * ProductVariantSection -> VariantImageSelector ->
-   * MediaPickerModal using variantMediaFolder.
+   * Variant images are handled independently by:
+   *
+   * ProductVariantSection
+   * -> VariantImageSelector
+   * -> MediaPickerModal
+   *
+   * using variantMediaFolder.
    */
 
   const { mediaItems, isLoading: isMediaLoading } = useMedia({
@@ -127,18 +131,23 @@ export default function ProductEditPage() {
    * ============================================================
    * LOADING
    * ============================================================
+   *
+   * Brand/category loading is intentionally NOT included here.
+   *
+   * ProductForm now manages:
+   * - server-side brand search
+   * - server-side category search
+   * - pagination
+   * - infinite scroll
+   * - selected brand/category resolution
    */
 
   const isLoading =
-    isProductLoading ||
-    isBrandsLoading ||
-    isCategoriesLoading ||
-    isMediaFoldersLoading ||
-    (Boolean(productMediaFolder) && isMediaLoading);
+    isProductLoading || isMediaFoldersLoading || (Boolean(productMediaFolder) && isMediaLoading);
 
   /*
    * ============================================================
-   * PRODUCT LOADING ERROR
+   * PRODUCT LOADING ERROR / NOT FOUND
    * ============================================================
    */
 
@@ -227,8 +236,8 @@ export default function ProductEditPage() {
    * - isPrimary
    * - sortOrder
    *
-   * We intentionally preserve the image selection structure
-   * required by ProductImageSelector.
+   * Preserve the structure required by
+   * ProductImageSelector.
    */
 
   const initialImages: ProductImageSelection[] =
@@ -245,6 +254,12 @@ export default function ProductEditPage() {
    * ============================================================
    * FORM INITIAL DATA
    * ============================================================
+   *
+   * Only IDs are required for brand/category.
+   *
+   * ProductForm will resolve the selected entity itself,
+   * including edit-mode selections that are not present
+   * in the first pagination page.
    */
 
   const initialData = {
@@ -310,6 +325,12 @@ export default function ProductEditPage() {
     router.push(`/products/${productId}`);
   };
 
+  /*
+   * ============================================================
+   * SUBMITTING
+   * ============================================================
+   */
+
   const isSubmitting = isUpdating || isUpdatingDraft;
 
   /*
@@ -320,6 +341,8 @@ export default function ProductEditPage() {
 
   return (
     <main className="space-y-6">
+      {/* BACK BUTTON */}
+
       <div>
         <button
           type="button"
@@ -330,6 +353,8 @@ export default function ProductEditPage() {
           Back to Product
         </button>
       </div>
+
+      {/* PAGE HEADER */}
 
       <div>
         <h1 className="text-2xl font-bold text-[#164536]">
@@ -343,13 +368,13 @@ export default function ProductEditPage() {
         </p>
       </div>
 
+      {/* PRODUCT FORM */}
+
       <ProductForm
         key={productId}
         mode="edit"
         draftId={productId}
         initialData={initialData}
-        brands={brands}
-        categories={categories}
         mediaItems={mediaItems}
         productMediaFolder={productMediaFolder}
         variantMediaFolder={variantMediaFolder}
@@ -359,6 +384,8 @@ export default function ProductEditPage() {
         onSaveDraft={isDraft ? handleUpdateDraft : undefined}
         onCancel={() => router.push(`/products/${productId}`)}
       />
+
+      {/* EXISTING PRODUCT VARIANTS */}
 
       {!isDraft && (
         <ProductVariantSection productId={productId} variantMediaFolder={variantMediaFolder} />

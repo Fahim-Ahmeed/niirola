@@ -13,6 +13,8 @@ export type BannerPlacement =
 export const BANNER_LINK_TYPES = [
   "product",
   "products",
+  "bundle",
+  "bundles",
   "category",
   "categories",
   "brand",
@@ -50,6 +52,12 @@ export interface BannerImageInput {
  */
 
 export interface BannerProductReference {
+  _id: string;
+  name: string;
+  slug: string;
+}
+
+export interface BannerBundleReference {
   _id: string;
   name: string;
   slug: string;
@@ -93,6 +101,10 @@ export interface Banner {
   product?: BannerProductReference | null;
 
   products?: BannerProductReference[];
+
+  bundle?: BannerBundleReference | null;
+
+  bundles?: BannerBundleReference[];
 
   category?: BannerCategoryReference | null;
 
@@ -144,6 +156,10 @@ export interface CreateBannerInput {
 
   products?: string[];
 
+  bundle?: string;
+
+  bundles?: string[];
+
   category?: string;
 
   categories?: string[];
@@ -189,6 +205,10 @@ export interface UpdateBannerInput {
   product?: string;
 
   products?: string[];
+
+  bundle?: string;
+
+  bundles?: string[];
 
   category?: string;
 

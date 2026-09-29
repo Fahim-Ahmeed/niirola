@@ -6,6 +6,9 @@ import { Plus, Trash2 } from 'lucide-react';
 
 import type { AdminMedia, MediaFolder } from '@/features/admin/media/types/media.types';
 
+import { useBrandOptions } from '@/features/admin/brands/hooks/useBrands';
+import { useCategoryOptions } from '@/features/admin/categories/hooks/useCategories';
+
 import type {
   CreateProductDraftPayload,
   CreateProductPayload,
@@ -17,6 +20,9 @@ import ProductImageSelector from './ProductImageSelector';
 import type { ProductImageSelection } from './ProductImageSelector';
 
 import ProductVariantForm from '../variants/components/ProductVariantForm';
+
+import SearchableSelect from '@/components/SearchableSelect';
+
 import type {
   ProductCreationVariantPayload,
   ProductVariantFormValue,
@@ -24,10 +30,11 @@ import type {
 
 import { loadProductDraft, saveProductDraft } from '../utils/productDraftStorage';
 
-interface SelectOption {
-  _id: string;
-  name: string;
-}
+/*
+ * ----------------------------------------------------------
+ * TYPES
+ * ----------------------------------------------------------
+ */
 
 interface ProductFormInitialData {
   name: string;
@@ -45,49 +52,38 @@ interface ProductFormInitialData {
 }
 
 type ProductFormBaseProps = {
-  brands: SelectOption[];
-  categories: SelectOption[];
-
-  /**
-   * Currently loaded/paginated product-folder media items.
-   * Used by ProductImageSelector to resolve already selected
-   * product images.
-   */
   mediaItems?: AdminMedia[];
 
   isMediaLoading?: boolean;
 
-  /**
-   * Product media folder.
-   *
-   * Used only for product images.
-   */
   productMediaFolder?: MediaFolder;
 
-  /**
-   * Product variant media folder.
-   *
-   * Used only by ProductVariantForm -> VariantImageSelector
-   * -> MediaPickerModal.
-   */
   variantMediaFolder?: MediaFolder;
 
   isSubmitting?: boolean;
+
   onCancel?: () => void;
+
   draftId?: string;
 };
 
 type ProductFormCreateProps = ProductFormBaseProps & {
   mode: 'create';
+
   initialData?: Partial<ProductFormInitialData>;
+
   onSubmit: (payload: CreateProductPayload) => Promise<void> | void;
+
   onSaveDraft?: (payload: CreateProductDraftPayload) => Promise<void> | void;
 };
 
 type ProductFormEditProps = ProductFormBaseProps & {
   mode: 'edit';
+
   initialData: ProductFormInitialData;
+
   onSubmit: (payload: UpdateProductPayload) => Promise<void> | void;
+
   onSaveDraft?: (payload: UpdateProductDraftPayload) => Promise<void> | void;
 };
 
@@ -305,8 +301,6 @@ const getClientHydrationSnapshot = () => true;
 function ProductFormContent({
   mode,
   initialData,
-  brands,
-  categories,
   mediaItems = [],
   isMediaLoading = false,
   productMediaFolder,
@@ -338,6 +332,7 @@ function ProductFormContent({
    */
 
   const [name, setName] = useState(initialState.name);
+
   const [slug, setSlug] = useState(initialState.slug);
 
   const [shortDescription, setShortDescription] = useState(initialState.shortDescription);
@@ -345,7 +340,40 @@ function ProductFormContent({
   const [description, setDescription] = useState(initialState.description);
 
   const [brand, setBrand] = useState(initialState.brand);
+
   const [category, setCategory] = useState(initialState.category);
+
+  /*
+   * --------------------------------------------------------
+   * SERVER-SIDE BRAND OPTIONS
+   * --------------------------------------------------------
+   */
+
+  const {
+    options: brandOptions = [],
+    selectedOption: selectedBrandOption,
+    hasMore: hasMoreBrands = false,
+    setSearch: setBrandSearch,
+    loadMore: loadMoreBrands,
+    isLoading: isBrandsLoading = false,
+    isLoadingMore: isBrandsLoadingMore = false,
+  } = useBrandOptions(brand);
+
+  /*
+   * --------------------------------------------------------
+   * SERVER-SIDE CATEGORY OPTIONS
+   * --------------------------------------------------------
+   */
+
+  const {
+    options: categoryOptions = [],
+    selectedOption: selectedCategoryOption,
+    hasMore: hasMoreCategories = false,
+    setSearch: setCategorySearch,
+    loadMore: loadMoreCategories,
+    isLoading: isCategoriesLoading = false,
+    isLoadingMore: isCategoriesLoadingMore = false,
+  } = useCategoryOptions(category);
 
   /*
    * --------------------------------------------------------
@@ -806,7 +834,7 @@ function ProductFormContent({
 
   /*
    * --------------------------------------------------------
-   * SUBMIT COMPLETE PRODUCT / UPDATE PRODUCT
+   * SUBMIT
    * --------------------------------------------------------
    */
 
@@ -899,13 +927,33 @@ function ProductFormContent({
 
   /*
    * --------------------------------------------------------
+   * SELECT LOADING STATES
+   * --------------------------------------------------------
+   *
+   * Initial loading and pagination loading are separated.
+   * This prevents the selector from showing "Loading..."
+   * while loading the next page.
+   */
+
+  const isBrandSelectorLoading = isBrandsLoading;
+
+  const isBrandSelectorLoadingMore = isBrandsLoadingMore;
+
+  const isCategorySelectorLoading = isCategoriesLoading;
+
+  const isCategorySelectorLoadingMore = isCategoriesLoadingMore;
+
+  /*
+   * --------------------------------------------------------
    * RENDER
    * --------------------------------------------------------
    */
 
   return (
     <form onSubmit={handleSubmit} className="space-y-8">
-      {/* PRODUCT INFORMATION */}
+      {/* ======================================================
+          PRODUCT INFORMATION
+          ====================================================== */}
 
       <section className="rounded-2xl border border-[#E4EAE6] bg-white p-6 shadow-sm">
         <div className="mb-6">
@@ -917,6 +965,8 @@ function ProductFormContent({
         </div>
 
         <div className="grid gap-6 md:grid-cols-2">
+          {/* PRODUCT NAME */}
+
           <div className="md:col-span-2">
             <label htmlFor="product-name" className="mb-2 block text-sm font-medium text-[#164536]">
               Product Name
@@ -934,6 +984,8 @@ function ProductFormContent({
 
             {errors.name && <p className="mt-1.5 text-xs text-red-600">{errors.name}</p>}
           </div>
+
+          {/* SLUG */}
 
           <div>
             <label htmlFor="product-slug" className="mb-2 block text-sm font-medium text-[#164536]">
@@ -960,73 +1012,69 @@ function ProductFormContent({
             {errors.slug && <p className="mt-1.5 text-xs text-red-600">{errors.slug}</p>}
           </div>
 
-          <div>
-            <label
-              htmlFor="product-brand"
-              className="mb-2 block text-sm font-medium text-[#164536]"
-            >
-              Brand
-            </label>
+          {/* BRAND */}
 
-            <select
-              id="product-brand"
+          <div>
+            <label className="mb-2 block text-sm font-medium text-[#164536]">Brand</label>
+
+            <SearchableSelect
               value={brand}
-              onChange={(event) => {
-                setBrand(event.target.value);
+              options={brandOptions}
+              selectedOption={selectedBrandOption}
+              onChange={(value) => {
+                setBrand(value);
 
                 setErrors((current) => ({
                   ...current,
                   brand: '',
                 }));
               }}
+              onSearch={setBrandSearch}
+              hasMore={hasMoreBrands}
+              onLoadMore={loadMoreBrands}
+              placeholder="Select brand"
+              searchPlaceholder="Search brand..."
+              emptyText="No brands found."
               disabled={isSubmitting}
-              className="h-11 w-full rounded-xl border border-[#DCE5DF] bg-white px-4 text-sm text-[#164536] outline-none transition focus:border-[#1F5C45] focus:ring-2 focus:ring-[#1F5C45]/10 disabled:cursor-not-allowed disabled:bg-[#F6F8F7]"
-            >
-              <option value="">Select brand</option>
-
-              {brands.map((item) => (
-                <option key={item._id} value={item._id}>
-                  {item.name}
-                </option>
-              ))}
-            </select>
+              loading={isBrandSelectorLoading}
+              loadingMore={isBrandSelectorLoadingMore}
+            />
 
             {errors.brand && <p className="mt-1.5 text-xs text-red-600">{errors.brand}</p>}
           </div>
 
-          <div>
-            <label
-              htmlFor="product-category"
-              className="mb-2 block text-sm font-medium text-[#164536]"
-            >
-              Category
-            </label>
+          {/* CATEGORY */}
 
-            <select
-              id="product-category"
+          <div>
+            <label className="mb-2 block text-sm font-medium text-[#164536]">Category</label>
+
+            <SearchableSelect
               value={category}
-              onChange={(event) => {
-                setCategory(event.target.value);
+              options={categoryOptions}
+              selectedOption={selectedCategoryOption}
+              onChange={(value) => {
+                setCategory(value);
 
                 setErrors((current) => ({
                   ...current,
                   category: '',
                 }));
               }}
+              onSearch={setCategorySearch}
+              hasMore={hasMoreCategories}
+              onLoadMore={loadMoreCategories}
+              placeholder="Select category"
+              searchPlaceholder="Search category..."
+              emptyText="No categories found."
               disabled={isSubmitting}
-              className="h-11 w-full rounded-xl border border-[#DCE5DF] bg-white px-4 text-sm text-[#164536] outline-none transition focus:border-[#1F5C45] focus:ring-2 focus:ring-[#1F5C45]/10 disabled:cursor-not-allowed disabled:bg-[#F6F8F7]"
-            >
-              <option value="">Select category</option>
-
-              {categories.map((item) => (
-                <option key={item._id} value={item._id}>
-                  {item.name}
-                </option>
-              ))}
-            </select>
+              loading={isCategorySelectorLoading}
+              loadingMore={isCategorySelectorLoadingMore}
+            />
 
             {errors.category && <p className="mt-1.5 text-xs text-red-600">{errors.category}</p>}
           </div>
+
+          {/* SHORT DESCRIPTION */}
 
           <div className="md:col-span-2">
             <label
@@ -1051,6 +1099,8 @@ function ProductFormContent({
               {shortDescription.length}/500
             </div>
           </div>
+
+          {/* DESCRIPTION */}
 
           <div className="md:col-span-2">
             <label
@@ -1084,7 +1134,9 @@ function ProductFormContent({
         </div>
       </section>
 
-      {/* PRODUCT SETTINGS */}
+      {/* ======================================================
+          PRODUCT SETTINGS
+          ====================================================== */}
 
       <section className="rounded-2xl border border-[#E4EAE6] bg-white p-6 shadow-sm">
         <div className="mb-6">
@@ -1096,6 +1148,8 @@ function ProductFormContent({
         </div>
 
         <div className="grid gap-6 md:grid-cols-2">
+          {/* CONDITION */}
+
           <div>
             <label
               htmlFor="product-condition"
@@ -1115,6 +1169,8 @@ function ProductFormContent({
               <option value="box_packed">Box Packed</option>
             </select>
           </div>
+
+          {/* VIDEO */}
 
           <div className="md:col-span-2">
             <label
@@ -1137,7 +1193,9 @@ function ProductFormContent({
         </div>
       </section>
 
-      {/* PRODUCT ATTRIBUTES */}
+      {/* ======================================================
+          PRODUCT ATTRIBUTES
+          ====================================================== */}
 
       <section className="rounded-2xl border border-[#E4EAE6] bg-white p-6 shadow-sm">
         <div className="mb-6 flex items-start justify-between gap-4">
@@ -1201,7 +1259,9 @@ function ProductFormContent({
         )}
       </section>
 
-      {/* PRODUCT IMAGES */}
+      {/* ======================================================
+          PRODUCT IMAGES
+          ====================================================== */}
 
       <section className="rounded-2xl border border-[#E4EAE6] bg-white p-6 shadow-sm">
         <div className="mb-6">
@@ -1231,7 +1291,9 @@ function ProductFormContent({
         {errors.images && <p className="mt-2 text-xs text-red-600">{errors.images}</p>}
       </section>
 
-      {/* INITIAL VARIANTS */}
+      {/* ======================================================
+          INITIAL VARIANTS
+          ====================================================== */}
 
       {!isEditMode && (
         <section className="rounded-2xl border border-[#E4EAE6] bg-white p-6 shadow-sm">
@@ -1262,39 +1324,44 @@ function ProductFormContent({
           )}
 
           <div className="space-y-5">
-            {variants.map((variant, index) => (
-              <div key={`variant-${index}`}>
-                <ProductVariantForm
-                  value={variant}
-                  index={index}
-                  canRemove={variants.length > 1}
-                  disabled={isSubmitting}
-                  variantMediaFolder={variantMediaFolder}
-                  onChange={(value) => handleVariantChange(index, value)}
-                  onRemove={() => handleRemoveVariant(index)}
-                />
+            {variants.map((variant, index) => {
+              const variantErrors = Object.entries(errors).filter(([key]) =>
+                key.startsWith(`variant-${index}-`),
+              );
 
-                {Object.entries(errors).filter(([key]) => key.startsWith(`variant-${index}-`))
-                  .length > 0 && (
-                  <div className="mt-2 rounded-xl border border-[#F0D7D4] bg-[#FFF8F7] px-4 py-3">
-                    <ul className="space-y-1">
-                      {Object.entries(errors)
-                        .filter(([key]) => key.startsWith(`variant-${index}-`))
-                        .map(([key, message]) => (
+              return (
+                <div key={`variant-${index}`}>
+                  <ProductVariantForm
+                    value={variant}
+                    index={index}
+                    canRemove={variants.length > 1}
+                    disabled={isSubmitting}
+                    variantMediaFolder={variantMediaFolder}
+                    onChange={(value) => handleVariantChange(index, value)}
+                    onRemove={() => handleRemoveVariant(index)}
+                  />
+
+                  {variantErrors.length > 0 && (
+                    <div className="mt-2 rounded-xl border border-[#F0D7D4] bg-[#FFF8F7] px-4 py-3">
+                      <ul className="space-y-1">
+                        {variantErrors.map(([key, message]) => (
                           <li key={key} className="text-xs text-red-600">
                             {message}
                           </li>
                         ))}
-                    </ul>
-                  </div>
-                )}
-              </div>
-            ))}
+                      </ul>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
           </div>
         </section>
       )}
 
-      {/* FORM ACTIONS */}
+      {/* ======================================================
+          FORM ACTIONS
+          ====================================================== */}
 
       <div className="flex flex-col-reverse gap-3 border-t border-[#E4EAE6] pt-6 sm:flex-row sm:justify-end">
         {onCancel && (

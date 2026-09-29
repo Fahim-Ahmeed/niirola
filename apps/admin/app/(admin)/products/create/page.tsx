@@ -4,8 +4,6 @@ import { useRouter } from 'next/navigation';
 
 import ProductForm from '@/features/admin/products/components/ProductForm';
 import { useProducts } from '@/features/admin/products/hooks/useProducts';
-import { useBrands } from '@/features/admin/brands/hooks/useBrands';
-import { useCategories } from '@/features/admin/categories/hooks/useCategories';
 
 import useMedia from '@/features/admin/media/hooks/useMedia';
 import useMediaFolders from '@/features/admin/media/hooks/useMediaFolders';
@@ -25,16 +23,6 @@ export default function CreateProductPage() {
    */
 
   const { createProduct, isCreating, createProductDraft, isCreatingDraft } = useProducts();
-
-  /*
-   * ============================================================
-   * BRAND / CATEGORY
-   * ============================================================
-   */
-
-  const { brands, isLoading: isBrandsLoading } = useBrands();
-
-  const { categories, isLoading: isCategoriesLoading } = useCategories();
 
   /*
    * ============================================================
@@ -110,14 +98,21 @@ export default function CreateProductPage() {
    * ============================================================
    * SUBMITTING / LOADING
    * ============================================================
+   *
+   * Brand/category loading is intentionally NOT included here.
+   *
+   * ProductForm now owns:
+   * - Brand server-side search
+   * - Category server-side search
+   * - Pagination
+   * - Infinite scroll
+   * - Selected option resolution
+   *
+   * Their loading states are handled independently by
+   * SearchableSelect.
    */
 
-  const isSubmitting =
-    isCreating ||
-    isCreatingDraft ||
-    isBrandsLoading ||
-    isCategoriesLoading ||
-    isMediaFoldersLoading;
+  const isSubmitting = isCreating || isCreatingDraft || isMediaFoldersLoading;
 
   /*
    * ============================================================
@@ -137,8 +132,6 @@ export default function CreateProductPage() {
 
       <ProductForm
         mode="create"
-        brands={brands}
-        categories={categories}
         mediaItems={mediaItems}
         productMediaFolder={productMediaFolder}
         variantMediaFolder={variantMediaFolder}

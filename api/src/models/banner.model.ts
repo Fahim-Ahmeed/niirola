@@ -1,3 +1,4 @@
+
 import { Schema, model, Types } from 'mongoose';
 
 /*
@@ -56,21 +57,6 @@ const bannerImageSchema = new Schema(
  * ============================================================
  * BANNER PLACEMENTS
  * ============================================================
- *
- * Defines where a banner can appear on the storefront.
- *
- * homepage_hero
- *   Main promotional banner on the homepage.
- *
- * homepage_secondary
- *   Secondary promotional areas on the homepage.
- *
- * shop
- *   Banner displayed on the main shop/product listing page.
- *
- * category
- *   Category-specific promotional banner.
- * ============================================================
  */
 
 export const BANNER_PLACEMENTS = [
@@ -87,21 +73,6 @@ export type BannerPlacement = (typeof BANNER_PLACEMENTS)[number];
  * ============================================================
  * BANNER LINK TYPES
  * ============================================================
- *
- * Determines where the banner CTA should navigate.
- *
- * product
- *   → Product detail page
- *
- * category
- *   → Category page
- *
- * brand
- *   → Brand page
- *
- * custom
- *   → Custom internal/external URL
- * ============================================================
  */
 
 export const BANNER_LINK_TYPES = [
@@ -112,6 +83,8 @@ export const BANNER_LINK_TYPES = [
   'brand',
   'brands',
   'custom',
+  'bundle',
+  'bundles',
 ] as const;
 
 export type BannerLinkType =
@@ -138,6 +111,31 @@ const bannerSchema = new Schema(
       maxlength: 150,
     },
 
+    /*
+     * SEO / COLLECTION SLUG
+     * ========================================================
+     *
+     * Used as the stable URL identifier for banner-driven
+     * collection pages.
+     *
+     * Example:
+     *
+     * "Eid Sale"
+     *    ↓
+     * "eid-sale"
+     *
+     * Slug generation and validation will be handled separately.
+     */
+
+    slug: {
+      type: String,
+      trim: true,
+      lowercase: true,
+      maxlength: 180,
+      unique: true,
+      sparse: true,
+    },
+
     subtitle: {
       type: String,
       trim: true,
@@ -154,13 +152,6 @@ const bannerSchema = new Schema(
      * ========================================================
      * RESPONSIVE IMAGES
      * ========================================================
-     *
-     * Desktop image is required.
-     *
-     * Mobile image is optional.
-     *
-     * If mobileImage is not provided, the frontend falls back
-     * to desktopImage.
      */
 
     desktopImage: {
@@ -192,47 +183,55 @@ const bannerSchema = new Schema(
 
     /*
      * Target references.
-     *
-     * Only one of these should be used depending on linkType.
-     *
-     * product → product
-     * category → category
-     * brand → brand
-     * custom → customUrl
      */
 
     product: {
       type: Types.ObjectId,
       ref: 'Product',
     },
+
     products: [
-  {
-    type: Types.ObjectId,
-    ref: 'Product',
-  },
-],
+      {
+        type: Types.ObjectId,
+        ref: 'Product',
+      },
+    ],
 
     category: {
       type: Types.ObjectId,
       ref: 'Category',
     },
+
     categories: [
-  {
-    type: Types.ObjectId,
-    ref: 'Category',
-  },
-],
+      {
+        type: Types.ObjectId,
+        ref: 'Category',
+      },
+    ],
+
+    bundle: {
+      type: Types.ObjectId,
+      ref: 'Bundle',
+    },
+
+    bundles: [
+      {
+        type: Types.ObjectId,
+        ref: 'Bundle',
+      },
+    ],
 
     brand: {
       type: Types.ObjectId,
       ref: 'Brand',
     },
+
     brands: [
-  {
-    type: Types.ObjectId,
-    ref: 'Brand',
-  },
-],
+      {
+        type: Types.ObjectId,
+        ref: 'Brand',
+      },
+    ],
 
     customUrl: {
       type: String,
@@ -257,14 +256,6 @@ const bannerSchema = new Schema(
      * ========================================================
      * DISPLAY ORDER
      * ========================================================
-     *
-     * Lower number = higher priority.
-     *
-     * Example:
-     *
-     * 1 → First banner
-     * 2 → Second banner
-     * 3 → Third banner
      */
 
     sortOrder: {
@@ -288,11 +279,6 @@ const bannerSchema = new Schema(
      * ========================================================
      * SCHEDULING
      * ========================================================
-     *
-     * Optional campaign scheduling.
-     *
-     * If dates are not provided, banner availability depends
-     * only on isActive.
      */
 
     startAt: {
@@ -314,31 +300,16 @@ const bannerSchema = new Schema(
  * ============================================================
  */
 
-/*
- * Main storefront banner query.
- *
- * Example:
- * Find active homepage hero banners ordered by priority.
- */
-
 bannerSchema.index({
   placement: 1,
   isActive: 1,
   sortOrder: 1,
 });
 
-/*
- * Scheduling queries.
- */
-
 bannerSchema.index({
   startAt: 1,
   endAt: 1,
 });
-
-/*
- * Media deletion / reference lookup.
- */
 
 bannerSchema.index({
   'desktopImage.mediaId': 1,
@@ -348,19 +319,12 @@ bannerSchema.index({
   'mobileImage.mediaId': 1,
 });
 
-/*
- * Category-specific banner lookup.
- */
-
 bannerSchema.index({
   placement: 1,
   category: 1,
   isActive: 1,
   sortOrder: 1,
 });
-/*
- * Brand-specific banner lookup.
- */
 
 bannerSchema.index({
   placement: 1,
@@ -368,6 +332,17 @@ bannerSchema.index({
   isActive: 1,
   sortOrder: 1,
 });
+
+/*
+ * Slug lookup.
+ *
+ * Used by the customer collection route.
+ */
+
+bannerSchema.index({
+  slug: 1,
+});
+
 /*
  * ============================================================
  * MODEL

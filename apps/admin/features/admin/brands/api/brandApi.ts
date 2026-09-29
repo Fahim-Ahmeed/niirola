@@ -236,6 +236,7 @@ export const {
   useGetBrandByIdQuery,
   useGetBrandBySlugQuery,
   useGetAdminBrandsQuery,
+  useLazyGetAdminBrandsQuery,
   useGetAdminBrandByIdQuery,
   useCreateBrandMutation,
   useUpdateBrandMutation,

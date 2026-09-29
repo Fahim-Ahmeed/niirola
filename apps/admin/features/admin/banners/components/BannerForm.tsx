@@ -9,6 +9,8 @@ import MediaPickerModal from '../../media/components/MediaPickerModal';
 
 import type { AdminMedia, MediaFolder } from '../../media/types/media.types';
 
+import { useGetAdminBundlesQuery } from '../../bundles/api/bundle.api';
+
 import useBannerBrandOptions from '../hooks/useBannerBrandOptions';
 import useBannerCategoryOptions from '../hooks/useBannerCategoryOptions';
 import useBannerProductOptions from '../hooks/useBannerProductOptions';
@@ -51,6 +53,10 @@ interface BannerFormProps {
 
     products?: BannerEntityReference[];
 
+    bundle?: BannerEntityValue;
+
+    bundles?: BannerEntityReference[];
+
     category?: BannerEntityValue;
 
     categories?: BannerEntityReference[];
@@ -87,6 +93,7 @@ interface BannerFormProps {
   }>;
 
   productLabels?: Record<string, string>;
+  bundleLabels?: Record<string, string>;
   categoryLabels?: Record<string, string>;
   brandLabels?: Record<string, string>;
 
@@ -212,17 +219,11 @@ const mergeOptions = (
 };
 
 /*
- * Placement-specific allowed link types.
- *
- * Category placement:
- * Product / Products / Brand / Brands / Custom
- *
- * Brand placement:
- * Product / Products / Category / Categories / Custom
- *
- * Generic placements:
- * All link types.
+ * ================================================================
+ * PLACEMENT-SPECIFIC LINK TYPES
+ * ================================================================
  */
+
 const getAvailableLinkTypes = (placement: BannerPlacement): BannerLinkType[] => {
   if (placement === 'category') {
     return BANNER_LINK_TYPES.filter((type) => type !== 'category' && type !== 'categories');
@@ -445,6 +446,7 @@ export default function BannerForm({
   categoryOptions = [],
   brandOptions = [],
   productLabels = {},
+  bundleLabels = {},
   categoryLabels = {},
   brandLabels = {},
   onSubmit,
@@ -491,6 +493,10 @@ export default function BannerForm({
 
   const [productIds, setProductIds] = useState<string[]>(() => getEntityIds(initialData?.products));
 
+  const [bundleId, setBundleId] = useState(() => getEntityId(initialData?.bundle));
+
+  const [bundleIds, setBundleIds] = useState<string[]>(() => getEntityIds(initialData?.bundles));
+
   const [categoryId, setCategoryId] = useState(() => getEntityId(initialData?.category));
 
   const [categoryIds, setCategoryIds] = useState<string[]>(() =>
@@ -505,6 +511,8 @@ export default function BannerForm({
 
   const [productSearch, setProductSearch] = useState('');
 
+  const [bundleSearch, setBundleSearch] = useState('');
+
   const [categorySearch, setCategorySearch] = useState('');
 
   const [brandSearch, setBrandSearch] = useState('');
@@ -513,10 +521,6 @@ export default function BannerForm({
 
   const [error, setError] = useState('');
 
-  /*
-   * Prevent edit-mode hydration from running again
-   * after the user starts modifying the form.
-   */
   const hydratedBannerIdRef = useRef<string | null>(null);
 
   /* ================================================================
@@ -549,26 +553,26 @@ export default function BannerForm({
     });
 
     setDesktopImage(initialData.desktopImage ?? null);
-
     setMobileImage(initialData.mobileImage ?? null);
 
     setLinkType(getInitialLinkType(initialData));
 
     setProductId(getEntityId(initialData.product));
-
     setProductIds(getEntityIds(initialData.products));
 
-    setCategoryId(getEntityId(initialData.category));
+    setBundleId(getEntityId(initialData.bundle));
+    setBundleIds(getEntityIds(initialData.bundles));
 
+    setCategoryId(getEntityId(initialData.category));
     setCategoryIds(getEntityIds(initialData.categories));
 
     setBrandId(getEntityId(initialData.brand));
-
     setBrandIds(getEntityIds(initialData.brands));
 
     setCustomUrl(initialData.customUrl ?? '');
 
     setProductSearch('');
+    setBundleSearch('');
     setCategorySearch('');
     setBrandSearch('');
 
@@ -576,7 +580,7 @@ export default function BannerForm({
   }, [initialData]);
 
   /* ================================================================
-   * DYNAMIC OPTIONS
+   * DYNAMIC PRODUCT OPTIONS
    * ================================================================ */
 
   const { options: hookProductOptions = [], isLoading: isProductLoading } = useBannerProductOptions(
@@ -587,12 +591,41 @@ export default function BannerForm({
     },
   );
 
+  /* ================================================================
+   * DYNAMIC BUNDLE OPTIONS
+   * ================================================================ */
+
+  const {
+    data: bundleResponse,
+    isLoading: isBundleLoading,
+    isFetching: isBundleFetching,
+  } = useGetAdminBundlesQuery({
+    page: 1,
+    limit: 20,
+    status: 'active',
+    ...(bundleSearch.trim() ? { search: bundleSearch.trim() } : {}),
+  });
+
+  const hookBundleOptions: MultiSelectOption[] =
+    bundleResponse?.data.bundles.map((bundle) => ({
+      value: bundle._id,
+      label: bundle.name,
+    })) ?? [];
+
+  /* ================================================================
+   * DYNAMIC CATEGORY OPTIONS
+   * ================================================================ */
+
   const { options: hookCategoryOptions = [], isLoading: isCategoryLoading } =
     useBannerCategoryOptions({
       search: categorySearch,
       selectedId: categoryId || undefined,
       selectedIds: categoryIds,
     });
+
+  /* ================================================================
+   * DYNAMIC BRAND OPTIONS
+   * ================================================================ */
 
   const { options: hookBrandOptions = [], isLoading: isBrandLoading } = useBannerBrandOptions({
     search: brandSearch,
@@ -607,16 +640,19 @@ export default function BannerForm({
   const baseBrandOptions = brandOptions.length > 0 ? brandOptions : hookBrandOptions;
 
   /*
-   * Always include existing edit selections in the options.
-   *
-   * This is important because the dynamic option hook may only
-   * return search results. The already-selected product/category/
-   * brand must still be available to SearchableSelect and
-   * MultiSelectList.
+   * Existing edit selections must remain visible.
    */
+
   const resolvedProductOptions = mergeOptions(
     baseProductOptions,
     [entityToOption(initialData?.product), ...entitiesToOptions(initialData?.products)].filter(
+      Boolean,
+    ) as MultiSelectOption[],
+  );
+
+  const resolvedBundleOptions = mergeOptions(
+    hookBundleOptions,
+    [entityToOption(initialData?.bundle), ...entitiesToOptions(initialData?.bundles)].filter(
       Boolean,
     ) as MultiSelectOption[],
   );
@@ -649,6 +685,10 @@ export default function BannerForm({
 
   const shouldShowMultiProductSelector = linkType === 'products';
 
+  const shouldShowSingleBundleSelector = linkType === 'bundle';
+
+  const shouldShowMultiBundleSelector = linkType === 'bundles';
+
   const shouldShowSingleCategorySelector = linkType === 'category';
 
   const shouldShowMultiCategorySelector = linkType === 'categories';
@@ -657,7 +697,11 @@ export default function BannerForm({
 
   const shouldShowMultiBrandSelector = linkType === 'brands';
 
-  const isFormDisabled = isSubmitting || isMediaFoldersLoading || !bannerMediaFolder;
+  /*
+   * Media folder loading must not disable the entire form.
+   * The media picker itself checks whether the folder exists.
+   */
+  const isFormDisabled = isSubmitting;
 
   /* ================================================================
    * IMAGE PAYLOAD
@@ -702,6 +746,18 @@ export default function BannerForm({
     }
 
     /*
+     * Bundle target.
+     */
+    if (nextLinkType === 'bundle') {
+      setBundleIds([]);
+    } else if (nextLinkType === 'bundles') {
+      setBundleId('');
+    } else {
+      setBundleId('');
+      setBundleIds([]);
+    }
+
+    /*
      * Category target.
      *
      * Never destroy placement category.
@@ -734,6 +790,7 @@ export default function BannerForm({
     }
 
     setProductSearch('');
+    setBundleSearch('');
     setCategorySearch('');
     setBrandSearch('');
     setError('');
@@ -756,6 +813,9 @@ export default function BannerForm({
 
       setProductId('');
       setProductIds([]);
+
+      setBundleId('');
+      setBundleIds([]);
 
       setCategoryId('');
       setCategoryIds([]);
@@ -787,6 +847,7 @@ export default function BannerForm({
     }
 
     setProductSearch('');
+    setBundleSearch('');
     setCategorySearch('');
     setBrandSearch('');
 
@@ -869,6 +930,14 @@ export default function BannerForm({
       return 'Please select at least one product for this banner.';
     }
 
+    if (linkType === 'bundle' && !bundleId) {
+      return 'Please select the bundle this banner should open.';
+    }
+
+    if (linkType === 'bundles' && bundleIds.length === 0) {
+      return 'Please select at least one bundle for this banner.';
+    }
+
     if (linkType === 'category' && !categoryId) {
       return 'Please select the category this banner should open.';
     }
@@ -947,6 +1016,10 @@ export default function BannerForm({
       product: linkType === 'product' ? productId || undefined : undefined,
 
       products: linkType === 'products' ? productIds : undefined,
+
+      bundle: linkType === 'bundle' ? bundleId || undefined : undefined,
+
+      bundles: linkType === 'bundles' ? bundleIds : undefined,
 
       category:
         form.placement === 'category'
@@ -1411,6 +1484,42 @@ export default function BannerForm({
                   placeholder="Select products..."
                   isLoading={isProductLoading}
                   itemLabel="product"
+                />
+              </div>
+            )}
+
+            {/* Bundle */}
+
+            {shouldShowSingleBundleSelector && (
+              <div>
+                <label className="mb-2 block text-sm font-medium text-gray-700">Bundle</label>
+
+                <SearchableSelect
+                  value={bundleId}
+                  onChange={setBundleId}
+                  options={resolvedBundleOptions}
+                  placeholder="Search bundle..."
+                  loading={isBundleLoading || isBundleFetching}
+                />
+              </div>
+            )}
+
+            {/* Bundles */}
+
+            {shouldShowMultiBundleSelector && (
+              <div>
+                <label className="mb-2 block text-sm font-medium text-gray-700">Bundles</label>
+
+                <MultiSelectList
+                  options={resolvedBundleOptions}
+                  selectedIds={bundleIds}
+                  selectedLabels={bundleLabels}
+                  onChange={setBundleIds}
+                  search={bundleSearch}
+                  onSearchChange={setBundleSearch}
+                  placeholder="Select bundles..."
+                  isLoading={isBundleLoading || isBundleFetching}
+                  itemLabel="bundle"
                 />
               </div>
             )}

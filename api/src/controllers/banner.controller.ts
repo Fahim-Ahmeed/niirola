@@ -214,7 +214,22 @@ export const createBannerController = async (
   });
   return;
 }
+if (message === 'BANNER_BUNDLE_REQUIRED') {
+  res.status(400).json({
+    success: false,
+    message: 'Bundle is required for bundle link',
+  });
+  return;
+}
 
+if (message === 'BANNER_BUNDLES_REQUIRED') {
+  res.status(400).json({
+    success: false,
+    message:
+      'At least one bundle is required for bundles link',
+  });
+  return;
+}
     if (message === 'BANNER_BRAND_REQUIRED') {
       res.status(400).json({
         success: false,
@@ -269,6 +284,13 @@ if (message === 'CATEGORIES_NOT_FOUND') {
   res.status(404).json({
     success: false,
     message: 'One or more categories were not found',
+  });
+  return;
+}
+if (message === 'BUNDLE_NOT_FOUND') {
+  res.status(404).json({
+    success: false,
+    message: 'Bundle not found',
   });
   return;
 }
@@ -648,7 +670,22 @@ export const updateBannerController = async (
   });
   return;
 }
+if (message === 'BANNER_BUNDLE_REQUIRED') {
+  res.status(400).json({
+    success: false,
+    message: 'Bundle is required for bundle link',
+  });
+  return;
+}
 
+if (message === 'BANNER_BUNDLES_REQUIRED') {
+  res.status(400).json({
+    success: false,
+    message:
+      'At least one bundle is required for bundles link',
+  });
+  return;
+}
     if (message === 'BANNER_BRAND_REQUIRED') {
       res.status(400).json({
         success: false,
@@ -703,6 +740,13 @@ if (message === 'CATEGORIES_NOT_FOUND') {
   res.status(404).json({
     success: false,
     message: 'One or more categories were not found',
+  });
+  return;
+}
+if (message === 'BUNDLE_NOT_FOUND') {
+  res.status(404).json({
+    success: false,
+    message: 'Bundle not found',
   });
   return;
 }
@@ -911,6 +955,23 @@ if (message === 'BANNER_CATEGORIES_REQUIRED') {
   });
   return;
 }
+
+if (message === 'BANNER_BUNDLE_REQUIRED') {
+  res.status(400).json({
+    success: false,
+    message: 'Bundle is required for bundle link',
+  });
+  return;
+}
+
+if (message === 'BANNER_BUNDLES_REQUIRED') {
+  res.status(400).json({
+    success: false,
+    message:
+      'At least one bundle is required for bundles link',
+  });
+  return;
+}
     if (message === 'BANNER_BRAND_REQUIRED') {
       res.status(400).json({
         success: false,
@@ -963,7 +1024,13 @@ if (message === 'BANNER_CATEGORIES_REQUIRED') {
   });
   return;
 }
-
+if (message === 'BUNDLE_NOT_FOUND') {
+  res.status(404).json({
+    success: false,
+    message: 'Bundle not found',
+  });
+  return;
+}
     if (message === 'BRAND_NOT_FOUND') {
       res.status(404).json({
         success: false,

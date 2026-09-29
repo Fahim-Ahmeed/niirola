@@ -10,7 +10,11 @@ import type { BrandStatus } from '../types/brand.types';
 
 import BrandCard from './BrandCard';
 
-export default function BrandList() {
+interface BrandListProps {
+  onTotalChange?: (total: number) => void;
+}
+
+export default function BrandList({ onTotalChange }: BrandListProps) {
   const {
     brands,
     pagination,
@@ -31,6 +35,10 @@ export default function BrandList() {
     activateBrand,
     deactivateBrand,
   } = useBrands();
+
+  useEffect(() => {
+    onTotalChange?.(pagination.total ?? 0);
+  }, [pagination.total, onTotalChange]);
 
   useEffect(() => {
     if (!isError) return;

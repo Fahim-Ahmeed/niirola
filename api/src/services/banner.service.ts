@@ -11,6 +11,7 @@ import { Product } from '../models/product.model';
 import { Category } from '../models/category.model';
 import { Brand } from '../models/brand.model';
 import { Media } from '../models/media.model';
+import { Bundle } from '../models/bundle.model';
 
 import { deleteMedia } from './media.service';
 import { getSystemMediaFolderBySlug } from './media-folder.service';
@@ -37,6 +38,9 @@ interface BannerTargetInput {
   category?: string | null;
   categories?: string[] | null;
 
+  bundle?: string | null;
+  bundles?: string[] | null;
+
   brand?: string | null;
   brands?: string[] | null;
 
@@ -62,6 +66,9 @@ interface CreateBannerInput {
 
   category?: string;
   categories?: string[];
+
+  bundle?: string;
+  bundles?: string[];
 
   brand?: string;
   brands?: string[];
@@ -95,6 +102,9 @@ interface UpdateBannerInput {
   category?: string;
   categories?: string[];
 
+  bundle?: string;
+  bundles?: string[];
+
   brand?: string;
   brands?: string[];
 
@@ -123,7 +133,9 @@ interface GetAdminBannersQuery {
  * ============================================================
  */
 
-const isValidObjectId = (value?: string | null): boolean => {
+const isValidObjectId = (
+  value?: string | null,
+): boolean => {
   return Boolean(
     value &&
       Types.ObjectId.isValid(value) &&
@@ -132,7 +144,10 @@ const isValidObjectId = (value?: string | null): boolean => {
 };
 
 const escapeRegex = (value: string): string => {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return value.replace(
+    /[.*+?^${}()|[\]\\]/g,
+    '\\$&',
+  );
 };
 
 const isValidPlacement = (
@@ -142,8 +157,6 @@ const isValidPlacement = (
     placement as BannerPlacement,
   );
 };
-
-
 
 const normalizeDate = (
   value?: Date | string | null,
@@ -180,8 +193,7 @@ const hasArrayValues = (
   values?: string[] | null,
 ): boolean => {
   return Boolean(
-    values &&
-      values.length > 0,
+    values && values.length > 0,
   );
 };
 
@@ -412,6 +424,67 @@ const validateMultipleBrands = async (
   }
 };
 
+const validateSingleBundle = async (
+  bundle?: string | null,
+): Promise<void> => {
+  if (!bundle) {
+    throw new Error('BANNER_BUNDLE_REQUIRED');
+  }
+
+  if (!isValidObjectId(bundle)) {
+    throw new Error('BUNDLE_NOT_FOUND');
+  }
+
+  const exists = await Bundle.exists({
+    _id: bundle,
+  });
+
+  if (!exists) {
+    throw new Error('BUNDLE_NOT_FOUND');
+  }
+};
+
+const validateMultipleBundles = async (
+  bundles?: string[] | null,
+): Promise<void> => {
+  if (!hasArrayValues(bundles)) {
+    throw new Error(
+      'BANNER_BUNDLES_REQUIRED',
+    );
+  }
+
+  const ids = bundles!;
+
+  if (
+    ids.some(
+      (id) => !isValidObjectId(id),
+    )
+  ) {
+    throw new Error('BUNDLE_NOT_FOUND');
+  }
+
+  const uniqueIds = new Set(
+    ids.map((id) => id.toLowerCase()),
+  );
+
+  if (uniqueIds.size !== ids.length) {
+    throw new Error(
+      'DUPLICATE_BUNDLE_TARGET',
+    );
+  }
+
+  const count =
+    await Bundle.countDocuments({
+      _id: {
+        $in: normalizeObjectIds(ids),
+      },
+    });
+
+  if (count !== ids.length) {
+    throw new Error('BUNDLE_NOT_FOUND');
+  }
+};
+
 /*
  * ============================================================
  * LINK TARGET VALIDATION
@@ -423,12 +496,19 @@ const validateBannerTarget = async (
 ): Promise<void> => {
   const {
     linkType,
+
     product,
     products,
+
     category,
     categories,
+
+    bundle,
+    bundles,
+
     brand,
     brands,
+
     customUrl,
   } = target;
 
@@ -445,6 +525,8 @@ const validateBannerTarget = async (
     if (
       product ||
       hasArrayValues(products) ||
+      bundle ||
+      hasArrayValues(bundles) ||
       customUrl
     ) {
       throw new Error(
@@ -514,7 +596,11 @@ const validateBannerTarget = async (
    */
 
   if (linkType === 'product') {
-    if (hasArrayValues(products)) {
+    if (
+      hasArrayValues(products) ||
+      bundle ||
+      hasArrayValues(bundles)
+    ) {
       throw new Error(
         'INVALID_BANNER_LINK_TYPE',
       );
@@ -574,7 +660,11 @@ const validateBannerTarget = async (
    */
 
   if (linkType === 'products') {
-    if (product) {
+    if (
+      product ||
+      bundle ||
+      hasArrayValues(bundles)
+    ) {
       throw new Error(
         'INVALID_BANNER_LINK_TYPE',
       );
@@ -636,7 +726,9 @@ const validateBannerTarget = async (
    */
 
   if (linkType === 'category') {
-    if (hasArrayValues(categories)) {
+    if (
+      hasArrayValues(categories)
+    ) {
       throw new Error(
         'INVALID_BANNER_LINK_TYPE',
       );
@@ -649,6 +741,8 @@ const validateBannerTarget = async (
     if (
       product ||
       hasArrayValues(products) ||
+      bundle ||
+      hasArrayValues(bundles) ||
       brand ||
       hasArrayValues(brands) ||
       customUrl
@@ -681,6 +775,78 @@ const validateBannerTarget = async (
     if (
       product ||
       hasArrayValues(products) ||
+      bundle ||
+      hasArrayValues(bundles) ||
+      brand ||
+      hasArrayValues(brands) ||
+      customUrl
+    ) {
+      throw new Error(
+        'INVALID_BANNER_LINK_TYPE',
+      );
+    }
+
+    return;
+  }
+
+  /*
+   * ----------------------------------------------------------
+   * BUNDLE
+   * ----------------------------------------------------------
+   */
+
+  if (linkType === 'bundle') {
+    if (hasArrayValues(bundles)) {
+      throw new Error(
+        'INVALID_BANNER_LINK_TYPE',
+      );
+    }
+
+    await validateSingleBundle(bundle);
+
+    if (
+      product ||
+      hasArrayValues(products) ||
+      (category &&
+        target.placement !== 'category') ||
+      (hasArrayValues(categories) &&
+        target.placement !== 'category') ||
+      brand ||
+      hasArrayValues(brands) ||
+      customUrl
+    ) {
+      throw new Error(
+        'INVALID_BANNER_LINK_TYPE',
+      );
+    }
+
+    return;
+  }
+
+  /*
+   * ----------------------------------------------------------
+   * BUNDLES
+   * ----------------------------------------------------------
+   */
+
+  if (linkType === 'bundles') {
+    if (bundle) {
+      throw new Error(
+        'INVALID_BANNER_LINK_TYPE',
+      );
+    }
+
+    await validateMultipleBundles(
+      bundles,
+    );
+
+    if (
+      product ||
+      hasArrayValues(products) ||
+      (category &&
+        target.placement !== 'category') ||
+      (hasArrayValues(categories) &&
+        target.placement !== 'category') ||
       brand ||
       hasArrayValues(brands) ||
       customUrl
@@ -715,6 +881,8 @@ const validateBannerTarget = async (
         target.placement !== 'category') ||
       (hasArrayValues(categories) &&
         target.placement !== 'category') ||
+      bundle ||
+      hasArrayValues(bundles) ||
       customUrl
     ) {
       throw new Error(
@@ -749,6 +917,8 @@ const validateBannerTarget = async (
         target.placement !== 'category') ||
       (hasArrayValues(categories) &&
         target.placement !== 'category') ||
+      bundle ||
+      hasArrayValues(bundles) ||
       customUrl
     ) {
       throw new Error(
@@ -779,6 +949,8 @@ const validateBannerTarget = async (
         target.placement !== 'category') ||
       (hasArrayValues(categories) &&
         target.placement !== 'category') ||
+      bundle ||
+      hasArrayValues(bundles) ||
       brand ||
       hasArrayValues(brands)
     ) {
@@ -879,20 +1051,33 @@ export const createBanner = async (
     title,
     subtitle,
     description,
+
     desktopImage,
     mobileImage,
+
     buttonText,
+
     linkType,
+
     product,
     products,
+
     category,
     categories,
+
+    bundle,
+    bundles,
+
     brand,
     brands,
+
     customUrl,
+
     placement,
+
     sortOrder = 0,
     isActive = true,
+
     startAt,
     endAt,
   } = data;
@@ -901,26 +1086,42 @@ export const createBanner = async (
     placement,
     {
       linkType,
+
       product,
       products,
+
       category,
       categories,
+
+      bundle,
+      bundles,
+
       brand,
       brands,
+
       customUrl,
+
       placement,
     },
   );
 
   await validateBannerTarget({
     linkType,
+
     product,
     products,
+
     category,
     categories,
+
+    bundle,
+    bundles,
+
     brand,
     brands,
+
     customUrl,
+
     placement,
   });
 
@@ -982,6 +1183,16 @@ export const createBanner = async (
           ? normalizeObjectIds(categories)
           : undefined,
 
+      bundle:
+        linkType === 'bundle'
+          ? new Types.ObjectId(bundle)
+          : undefined,
+
+      bundles:
+        linkType === 'bundles'
+          ? normalizeObjectIds(bundles)
+          : undefined,
+
       brand:
         brand
           ? new Types.ObjectId(brand)
@@ -1000,7 +1211,6 @@ export const createBanner = async (
       placement,
 
       sortOrder,
-
       isActive,
 
       startAt:
@@ -1052,6 +1262,7 @@ export const getBanners = async (
           { startAt: { $lte: now } },
         ],
       },
+
       {
         $or: [
           { endAt: null },
@@ -1083,6 +1294,14 @@ export const getBanners = async (
       'name slug',
     )
     .populate(
+      'bundle',
+      'name slug images',
+    )
+    .populate(
+      'bundles',
+      'name slug images',
+    )
+    .populate(
       'brand',
       'name slug logo',
     )
@@ -1106,7 +1325,9 @@ export const getBannerById = async (
   bannerId: string,
 ) => {
   if (!isValidObjectId(bannerId)) {
-    throw new Error('BANNER_NOT_FOUND');
+    throw new Error(
+      'BANNER_NOT_FOUND',
+    );
   }
 
   const banner = await Banner.findOne({
@@ -1130,6 +1351,14 @@ export const getBannerById = async (
       'name slug',
     )
     .populate(
+      'bundle',
+      'name slug images',
+    )
+    .populate(
+      'bundles',
+      'name slug images',
+    )
+    .populate(
       'brand',
       'name slug logo',
     )
@@ -1139,7 +1368,9 @@ export const getBannerById = async (
     );
 
   if (!banner) {
-    throw new Error('BANNER_NOT_FOUND');
+    throw new Error(
+      'BANNER_NOT_FOUND',
+    );
   }
 
   return banner;
@@ -1202,7 +1433,8 @@ export const getAdminBanners = async (
     ];
   }
 
-  const skip = (page - 1) * limit;
+  const skip =
+    (page - 1) * limit;
 
   const [banners, total] =
     await Promise.all([
@@ -1221,6 +1453,14 @@ export const getAdminBanners = async (
         )
         .populate(
           'categories',
+          'name slug',
+        )
+        .populate(
+          'bundle',
+          'name slug',
+        )
+        .populate(
+          'bundles',
           'name slug',
         )
         .populate(
@@ -1246,13 +1486,16 @@ export const getAdminBanners = async (
 
   return {
     banners,
+
     pagination: {
       page,
       limit,
       total,
       totalPages,
+
       hasNextPage:
         page < totalPages,
+
       hasPrevPage:
         page > 1,
     },
@@ -1292,6 +1535,14 @@ export const getAdminBannerById =
           'name slug',
         )
         .populate(
+          'bundle',
+          'name slug',
+        )
+        .populate(
+          'bundles',
+          'name slug',
+        )
+        .populate(
           'brand',
           'name slug logo',
         )
@@ -1320,7 +1571,9 @@ export const updateBanner = async (
   data: UpdateBannerInput,
 ) => {
   if (!isValidObjectId(bannerId)) {
-    throw new Error('BANNER_NOT_FOUND');
+    throw new Error(
+      'BANNER_NOT_FOUND',
+    );
   }
 
   const banner =
@@ -1371,6 +1624,18 @@ export const updateBanner = async (
           (id) => id.toString(),
         );
 
+  const finalBundle =
+    data.bundle !== undefined
+      ? data.bundle
+      : banner.bundle?.toString();
+
+  const finalBundles =
+    data.bundles !== undefined
+      ? data.bundles
+      : banner.bundles?.map(
+          (id) => id.toString(),
+        );
+
   const finalBrand =
     data.brand !== undefined
       ? data.brand
@@ -1404,6 +1669,12 @@ export const updateBanner = async (
     string | undefined;
 
   let targetCategories:
+    string[] | undefined;
+
+  let targetBundle:
+    string | undefined;
+
+  let targetBundles:
     string[] | undefined;
 
   let targetBrand:
@@ -1473,10 +1744,42 @@ export const updateBanner = async (
      * singular category reference.
      */
 
-    if (finalPlacement === 'category') {
+    if (
+      finalPlacement === 'category'
+    ) {
       targetCategory =
         finalCategory;
     }
+  }
+
+  if (finalLinkType === 'bundle') {
+    targetBundle =
+      finalBundle;
+
+    targetCategory =
+      finalPlacement === 'category'
+        ? finalCategory
+        : undefined;
+
+    targetBrand =
+      finalPlacement === 'brand'
+        ? finalBrand
+        : undefined;
+  }
+
+  if (finalLinkType === 'bundles') {
+    targetBundles =
+      finalBundles;
+
+    targetCategory =
+      finalPlacement === 'category'
+        ? finalCategory
+        : undefined;
+
+    targetBrand =
+      finalPlacement === 'brand'
+        ? finalBrand
+        : undefined;
   }
 
   if (finalLinkType === 'brand') {
@@ -1503,15 +1806,17 @@ export const updateBanner = async (
      * singular brand reference.
      */
 
-    if (finalPlacement === 'brand') {
+    if (
+      finalPlacement === 'brand'
+    ) {
       targetBrand =
         finalBrand;
     }
   }
 
   if (finalLinkType === 'custom') {
-   targetCustomUrl =
-  finalCustomUrl ?? undefined;
+    targetCustomUrl =
+      finalCustomUrl ?? undefined;
 
     targetCategory =
       finalPlacement === 'category'
@@ -1550,26 +1855,42 @@ export const updateBanner = async (
     finalPlacement,
     {
       linkType: finalLinkType,
+
       product: targetProduct,
       products: targetProducts,
+
       category: targetCategory,
       categories: targetCategories,
+
+      bundle: targetBundle,
+      bundles: targetBundles,
+
       brand: targetBrand,
       brands: targetBrands,
+
       customUrl: targetCustomUrl,
+
       placement: finalPlacement,
     },
   );
 
   await validateBannerTarget({
     linkType: finalLinkType,
+
     product: targetProduct,
     products: targetProducts,
+
     category: targetCategory,
     categories: targetCategories,
+
+    bundle: targetBundle,
+    bundles: targetBundles,
+
     brand: targetBrand,
     brands: targetBrands,
+
     customUrl: targetCustomUrl,
+
     placement: finalPlacement,
   });
 
@@ -1686,6 +2007,20 @@ export const updateBanner = async (
     targetCategories?.length
       ? normalizeObjectIds(
           targetCategories,
+        )
+      : [];
+
+  banner.bundle =
+    targetBundle
+      ? new Types.ObjectId(
+          targetBundle,
+        )
+      : undefined;
+
+  banner.bundles =
+    targetBundles?.length
+      ? normalizeObjectIds(
+          targetBundles,
         )
       : [];
 
@@ -1855,26 +2190,42 @@ export const activateBanner =
       {
         linkType:
           banner.linkType,
+
         product:
           banner.product?.toString(),
+
         products:
           banner.products?.map(
             (id) => id.toString(),
           ),
+
         category:
           banner.category?.toString(),
+
         categories:
           banner.categories?.map(
             (id) => id.toString(),
           ),
+
+        bundle:
+          banner.bundle?.toString(),
+
+        bundles:
+          banner.bundles?.map(
+            (id) => id.toString(),
+          ),
+
         brand:
           banner.brand?.toString(),
+
         brands:
           banner.brands?.map(
             (id) => id.toString(),
           ),
+
         customUrl:
           banner.customUrl,
+
         placement:
           banner.placement,
       },
@@ -1883,26 +2234,42 @@ export const activateBanner =
     await validateBannerTarget({
       linkType:
         banner.linkType,
+
       product:
         banner.product?.toString(),
+
       products:
         banner.products?.map(
           (id) => id.toString(),
         ),
+
       category:
         banner.category?.toString(),
+
       categories:
         banner.categories?.map(
           (id) => id.toString(),
         ),
+
+      bundle:
+        banner.bundle?.toString(),
+
+      bundles:
+        banner.bundles?.map(
+          (id) => id.toString(),
+        ),
+
       brand:
         banner.brand?.toString(),
+
       brands:
         banner.brands?.map(
           (id) => id.toString(),
         ),
+
       customUrl:
         banner.customUrl,
+
       placement:
         banner.placement,
     });

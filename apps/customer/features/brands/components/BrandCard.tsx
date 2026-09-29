@@ -34,7 +34,7 @@ export default function BrandCard({ brand }: BrandCardProps) {
           justify-center
           overflow-hidden
           rounded-xl
-          bg-[var(--color-light)]
+          bg-[var(--color-accent)]
         "
       >
         {brand.logo?.url ? (

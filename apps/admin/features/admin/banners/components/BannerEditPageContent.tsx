@@ -77,7 +77,14 @@ export default function BannerEditPageContent({ bannerId }: BannerEditPageConten
   // LOADING
   // ============================================================
 
-  if (isBannerLoading || isBannerFetching || isMediaFoldersLoading) {
+  /*
+   * Do not wait for media folders here.
+   *
+   * BannerForm already handles the media-folder loading state.
+   * This allows the banner data to render without unnecessary delay.
+   */
+
+  if (isBannerLoading || isBannerFetching) {
     return (
       <div className="rounded-xl border border-gray-200 bg-white p-6">
         <div className="animate-pulse space-y-4">
@@ -131,7 +138,9 @@ export default function BannerEditPageContent({ bannerId }: BannerEditPageConten
 
   const initialData = {
     title: banner.title,
+
     subtitle: banner.subtitle ?? '',
+
     description: banner.description ?? '',
 
     desktopImage: banner.desktopImage,
@@ -142,14 +151,48 @@ export default function BannerEditPageContent({ bannerId }: BannerEditPageConten
 
     linkType: banner.linkType ?? null,
 
+    // ----------------------------------------------------------
+    // PRODUCT TARGET
+    // ----------------------------------------------------------
+
     product: typeof banner.product === 'string' ? banner.product : (banner.product?._id ?? null),
+
+    products: banner.products ?? [],
+
+    // ----------------------------------------------------------
+    // BUNDLE TARGET
+    // ----------------------------------------------------------
+
+    bundle: typeof banner.bundle === 'string' ? banner.bundle : (banner.bundle?._id ?? null),
+
+    bundles: banner.bundles ?? [],
+
+    // ----------------------------------------------------------
+    // CATEGORY TARGET
+    // ----------------------------------------------------------
 
     category:
       typeof banner.category === 'string' ? banner.category : (banner.category?._id ?? null),
 
+    categories: banner.categories ?? [],
+
+    // ----------------------------------------------------------
+    // BRAND TARGET
+    // ----------------------------------------------------------
+
     brand: typeof banner.brand === 'string' ? banner.brand : (banner.brand?._id ?? null),
 
+    brands: banner.brands ?? [],
+
+    // ----------------------------------------------------------
+    // CUSTOM URL
+    // ----------------------------------------------------------
+
     customUrl: banner.customUrl ?? null,
+
+    // ----------------------------------------------------------
+    // BANNER SETTINGS
+    // ----------------------------------------------------------
 
     placement: banner.placement,
 

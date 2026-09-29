@@ -73,6 +73,8 @@ export const bannerLinkTypeSchema = z.enum([
   'categories',
   'brand',
   'brands',
+  'bundle',
+  'bundles',
   'custom',
 ]);
 
@@ -110,7 +112,8 @@ type LinkTargetValidationData = {
 
   category?: string;
   categories?: string[];
-
+bundle?: string;
+bundles?: string[];
   brand?: string;
   brands?: string[];
 
@@ -133,6 +136,8 @@ const validateLinkTarget = (
       data.products?.length ||
       data.brand ||
       data.brands?.length ||
+        data.bundle ||
+  data.bundles?.length ||
       data.customUrl ||
       (data.category &&
         data.placement !== 'category') ||
@@ -172,6 +177,8 @@ const validateLinkTarget = (
       data.categories?.length ||
       data.brand ||
       data.brands?.length ||
+      data.bundles?.length ||
+data.bundle ||
       data.customUrl
     ) {
       ctx.addIssue({
@@ -208,6 +215,8 @@ const validateLinkTarget = (
       data.categories?.length ||
       data.brand ||
       data.brands?.length ||
+      data.bundle ||
+data.bundles?.length ||
       data.customUrl
     ) {
       ctx.addIssue({
@@ -242,6 +251,8 @@ const validateLinkTarget = (
       data.categories?.length ||
       data.brand ||
       data.brands?.length ||
+      data.bundle ||
+data.bundles?.length ||
       data.customUrl
     ) {
       ctx.addIssue({
@@ -277,6 +288,8 @@ const validateLinkTarget = (
       data.category ||
       data.brand ||
       data.brands?.length ||
+      data.bundle ||
+data.bundles?.length ||
       data.customUrl
     ) {
       ctx.addIssue({
@@ -289,6 +302,81 @@ const validateLinkTarget = (
 
     return;
   }
+
+  /*
+ * ----------------------------------------------------------
+ * BUNDLE LINK
+ * ----------------------------------------------------------
+ */
+
+if (data.linkType === 'bundle') {
+  if (!data.bundle) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['bundle'],
+      message: 'Bundle is required for bundle link',
+    });
+  }
+
+  if (
+    data.product ||
+    data.products?.length ||
+    (data.category &&
+      data.placement !== 'category') ||
+    data.categories?.length ||
+    data.brand ||
+    data.brands?.length ||
+    data.bundles?.length ||
+    data.customUrl
+  ) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['linkType'],
+      message:
+        'Only bundle target can be provided for bundle link',
+    });
+  }
+
+  return;
+}
+
+/*
+ * ----------------------------------------------------------
+ * MULTIPLE BUNDLES LINK
+ * ----------------------------------------------------------
+ */
+
+if (data.linkType === 'bundles') {
+  if (!data.bundles?.length) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['bundles'],
+      message:
+        'At least one bundle is required for bundles link',
+    });
+  }
+
+  if (
+    data.product ||
+    data.products?.length ||
+    (data.category &&
+      data.placement !== 'category') ||
+    data.categories?.length ||
+    data.brand ||
+    data.brands?.length ||
+    data.bundle ||
+    data.customUrl
+  ) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['linkType'],
+      message:
+        'Only bundles target can be provided for bundles link',
+    });
+  }
+
+  return;
+}
 
   /*
    * ----------------------------------------------------------
@@ -312,6 +400,8 @@ const validateLinkTarget = (
         data.placement !== 'category') ||
       data.categories?.length ||
       data.brands?.length ||
+      data.bundle ||
+data.bundles?.length ||
       data.customUrl
     ) {
       ctx.addIssue({
@@ -348,6 +438,8 @@ const validateLinkTarget = (
         data.placement !== 'category') ||
       data.categories?.length ||
       data.brand ||
+      data.bundle ||
+data.bundles?.length ||
       data.customUrl
     ) {
       ctx.addIssue({
@@ -383,7 +475,9 @@ const validateLinkTarget = (
         data.placement !== 'category') ||
       data.categories?.length ||
       data.brand ||
-      data.brands?.length
+      data.brands?.length ||
+      data.bundle ||
+      data.bundles?.length
     ) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
@@ -492,6 +586,9 @@ export const createBannerValidator = z
     category: objectIdSchema.optional(),
 
     categories: objectIdArraySchema.optional(),
+bundle: objectIdSchema.optional(),
+
+bundles: objectIdArraySchema.optional(),
 
     brand: objectIdSchema.optional(),
 
@@ -601,7 +698,9 @@ export const updateBannerValidator = z
     category: objectIdSchema.optional(),
 
     categories: objectIdArraySchema.optional(),
+bundle: objectIdSchema.optional(),
 
+bundles: objectIdArraySchema.optional(),
     brand: objectIdSchema.optional(),
 
     brands: objectIdArraySchema.optional(),
