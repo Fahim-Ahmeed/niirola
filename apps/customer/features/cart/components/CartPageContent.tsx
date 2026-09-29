@@ -1,12 +1,23 @@
 "use client";
+
 import { useState } from "react";
 import Link from "next/link";
+
 import { ArrowLeft, ShoppingBag } from "lucide-react";
-import { useToast } from "@/components/ui/hooks/useToast";
+
+import { toast } from "sonner";
+
 import CartItem from "./CartItem";
 import CartSummary from "./CartSummary";
+
 import { useConfirm } from "@/components/ui/modal/useConfirm";
 import { useCart } from "@/features/cart/hooks/useCart";
+
+import type {
+  CartItem as CartItemType,
+  RemoveCartItemInput,
+  UpdateCartItemInput,
+} from "@/features/cart/types/cart.types";
 
 export default function CartPageContent() {
   const {
@@ -21,104 +32,138 @@ export default function CartPageContent() {
     isClearingCart,
     error,
   } = useCart();
-  const [updatingVariantId, setUpdatingVariantId] = useState<string | null>(null);
-  const { confirm } = useConfirm();
-  const [removingVariantId, setRemovingVariantId] = useState<string | null>(null);
-  const toast = useToast();
 
-  const handleUpdateQuantity = async (variantId: string, quantity: number) => {
-    if (updatingVariantId || removingVariantId) {
+  const [updatingItemId, setUpdatingItemId] = useState<string | null>(null);
+
+  const [removingItemId, setRemovingItemId] = useState<string | null>(null);
+
+  const getItemId = (item: CartItemType) => {
+    if (item.type === "PRODUCT") {
+      return `PRODUCT-${item.variant._id}`;
+    }
+
+    return `BUNDLE-${item.bundle._id}`;
+  };
+
+  const getUpdateItem = (item: CartItemType): UpdateCartItemInput => {
+    if (item.type === "PRODUCT") {
+      return {
+        type: "PRODUCT",
+        variantId: item.variant._id,
+      };
+    }
+
+    return {
+      type: "BUNDLE",
+      bundleId: item.bundle._id,
+    };
+  };
+
+  const getRemoveItem = (item: CartItemType): RemoveCartItemInput => {
+    if (item.type === "PRODUCT") {
+      return {
+        type: "PRODUCT",
+        variantId: item.variant._id,
+      };
+    }
+
+    return {
+      type: "BUNDLE",
+      bundleId: item.bundle._id,
+    };
+  };
+
+  const handleUpdateQuantity = async (item: UpdateCartItemInput, quantity: number) => {
+    const itemId =
+      item.type === "PRODUCT" ? `PRODUCT-${item.variantId}` : `BUNDLE-${item.bundleId}`;
+
+    if (updatingItemId === itemId) {
       return;
     }
 
+    setUpdatingItemId(itemId);
+
     try {
-      setUpdatingVariantId(variantId);
-
-      await updateQuantity(variantId, quantity);
+      await updateQuantity(item, quantity);
     } catch (error: unknown) {
-      console.error("FAILED TO UPDATE CART QUANTITY:", error);
+      console.error("FAILED TO UPDATE CART ITEM:", error);
 
-      toast.error("Failed to update quantity.", {
+      toast.error("Failed to update cart item.", {
         description: "Please try again in a moment.",
       });
     } finally {
-      setUpdatingVariantId(null);
+      setUpdatingItemId(null);
     }
   };
 
-  const handleRemove = async (variantId: string) => {
-    if (updatingVariantId || removingVariantId) {
+  const handleRemove = async (item: RemoveCartItemInput) => {
+    const itemId =
+      item.type === "PRODUCT" ? `PRODUCT-${item.variantId}` : `BUNDLE-${item.bundleId}`;
+
+    if (removingItemId === itemId) {
       return;
     }
 
-    try {
-      setRemovingVariantId(variantId);
+    setRemovingItemId(itemId);
 
-      await removeItem(variantId);
+    try {
+      await removeItem(item);
 
       toast.success("Item removed from your cart.");
     } catch (error: unknown) {
       console.error("FAILED TO REMOVE CART ITEM:", error);
 
-      toast.error("Failed to remove this item from your cart.", {
+      toast.error("Failed to remove cart item.", {
         description: "Please try again in a moment.",
       });
     } finally {
-      setRemovingVariantId(null);
+      setRemovingItemId(null);
     }
   };
 
-  const handleClearCart = async () => {
-    if (updatingVariantId || removingVariantId || isClearingCart) {
-      return;
-    }
+  const { confirm } = useConfirm();
+
+  const handleClearCart = () => {
+    if (isClearingCart || items.length === 0) return;
 
     confirm({
-      title: "Clear your cart?",
-      description: "All items in your cart will be removed. This action cannot be undone.",
+      title: "Clear Cart",
+      description: "Are you sure you want to remove all items from your cart?",
       confirmText: "Clear Cart",
-      cancelText: "Keep Cart",
-      variant: "danger",
-
+      cancelText: "Cancel",
       onConfirm: async () => {
         try {
           await clearCart();
 
-          toast.success("Your cart has been cleared.");
+          toast.success("Cart cleared successfully");
         } catch (error: unknown) {
           console.error("FAILED TO CLEAR CART:", error);
 
-          toast.error("Failed to clear your cart.", {
-            description: "Please try again in a moment.",
-          });
-
-          throw error;
+          toast.error("Failed to clear cart");
         }
       },
     });
   };
 
   /*
-   * ==========================================
+   * ============================================================
    * LOADING
-   * ==========================================
-   *
-   * Works for both guest and authenticated
-   * carts.
+   * ============================================================
    */
+
   if (isLoading) {
     return (
-      <section className="mx-auto w-full max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
+      <section className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
         <div className="animate-pulse">
-          <div className="h-8 w-32 rounded bg-[#EAE3DE]" />
+          <div className="h-8 w-32 rounded bg-[#E8ECE8]" />
 
           <div className="mt-8 grid gap-8 lg:grid-cols-[1fr_360px]">
-            <div className="rounded-2xl border border-[#E8ECE8] p-5">
-              <div className="h-28 rounded-xl bg-[#F1ECE8]" />
-              <div className="mt-5 h-28 rounded-xl bg-[#F1ECE8]" />
+            <div className="rounded-2xl border border-[#E8ECE8] p-6">
+              <div className="h-24 rounded bg-[#F3F6F4]" />
+              <div className="mt-5 h-24 rounded bg-[#F3F6F4]" />
             </div>
 
-            <div className="h-64 rounded-2xl bg-[#F1ECE8]" />
+            <div className="h-72 rounded-2xl bg-[#F3F6F4]" />
           </div>
         </div>
       </section>
@@ -126,59 +171,54 @@ export default function CartPageContent() {
   }
 
   /*
-   * ==========================================
+   * ============================================================
    * ERROR
-   * ==========================================
+   * ============================================================
    */
 
   if (error) {
     return (
-      <section className="mx-auto flex min-h-[60vh] w-full max-w-7xl items-center justify-center px-4 py-10">
-        <div className="text-center">
-          <h1 className="text-xl font-semibold text-[var(--color-text)]">
-            Unable to load your cart
-          </h1>
+      <section className="mx-auto max-w-7xl px-4 py-16 text-center sm:px-6 lg:px-8">
+        <ShoppingBag size={38} strokeWidth={1.5} className="mx-auto text-[#B9827D]" />
 
-          <p className="mt-2 text-sm text-[#7A8A80]">
-            Something went wrong while loading your cart.
-          </p>
+        <h1 className="mt-5 text-xl font-semibold text-[var(--color-text)]">
+          Unable to load your cart
+        </h1>
 
-          <Link
-            href="/"
-            className="
-              mt-5
-              inline-flex
-              items-center
-              gap-2
-              rounded-xl
-              bg-[var(--color-primary)]
-              px-5
-              py-3
-              text-sm
-              font-medium
-              text-white
-              transition-colors
-              hover:bg-[#24543E]
-            "
-          >
-            <ArrowLeft size={16} strokeWidth={1.8} />
-            Continue Shopping
-          </Link>
-        </div>
+        <p className="mt-2 text-sm text-[#7A8A80]">Please try again in a moment.</p>
+
+        <button
+          type="button"
+          onClick={() => window.location.reload()}
+          className="
+            mt-6
+            rounded-xl
+            bg-[var(--color-button)]
+            px-5
+            py-3
+            text-sm
+            font-medium
+            text-white
+            transition-colors
+            hover:opacity-90
+          "
+        >
+          Try Again
+        </button>
       </section>
     );
   }
 
   /*
-   * ==========================================
+   * ============================================================
    * EMPTY CART
-   * ==========================================
+   * ============================================================
    */
 
   if (items.length === 0) {
     return (
-      <section className="mx-auto flex min-h-[60vh] w-full max-w-7xl items-center justify-center px-4 py-10 sm:px-6 lg:px-8">
-        <div className="max-w-md text-center">
+      <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
+        <div className="mx-auto max-w-xl text-center">
           <div
             className="
               mx-auto
@@ -188,8 +228,8 @@ export default function CartPageContent() {
               items-center
               justify-center
               rounded-full
-              bg-[#F8F3EF]
-              text-[#7A8A80]
+              bg-[#E8F1EC]
+              text-[var(--color-primary)]
             "
           >
             <ShoppingBag size={32} strokeWidth={1.5} />
@@ -200,29 +240,28 @@ export default function CartPageContent() {
           </h1>
 
           <p className="mt-2 text-sm leading-6 text-[#7A8A80]">
-            Looks like you haven&apos;t added anything to your cart yet.
+            Looks like you have not added anything to your cart yet.
           </p>
 
           <Link
-            href="/"
+            href="/shop"
             className="
               mt-6
               inline-flex
               items-center
               gap-2
               rounded-xl
-              bg-[var(--color-primary)]
-              px-6
-              py-3.5
+              bg-[var(--color-button)]
+              px-5
+              py-3
               text-sm
               font-medium
               text-white
-              transition-colors
-              hover:bg-[#24543E]
+              transition-opacity
+              hover:opacity-90
             "
           >
-            Start Shopping
-            <ArrowLeft size={16} strokeWidth={1.8} />
+            Continue Shopping
           </Link>
         </div>
       </section>
@@ -230,57 +269,45 @@ export default function CartPageContent() {
   }
 
   /*
-   * ==========================================
+   * ============================================================
    * CART
-   * ==========================================
+   * ============================================================
    */
 
   return (
-    <section className="mx-auto w-full max-w-7xl px-4 py-8 sm:px-6 sm:py-10 lg:px-8">
-      {/* ========================================
-          HEADER
-      ======================================== */}
+    <section className="mx-auto max-w-7xl px-4 py-8 sm:px-6 sm:py-10 lg:px-8">
+      {/* Header */}
 
-      <div className="flex items-end justify-between gap-4">
+      <div className="flex items-center justify-between gap-4">
         <div>
-          <p className="text-xs font-medium uppercase tracking-[0.2em] text-[#9A8174]">Shopping</p>
+          <Link
+            href="/shop"
+            className="
+              inline-flex
+              items-center
+              gap-2
+              text-sm
+              text-[#6F8075]
+              transition-colors
+              hover:text-[var(--color-primary)]
+            "
+          >
+            <ArrowLeft size={16} strokeWidth={1.8} />
+            Continue Shopping
+          </Link>
 
-          <h1 className="mt-2 text-2xl font-semibold text-[var(--color-text)] sm:text-3xl">
+          <h1 className="mt-4 text-2xl font-semibold text-[var(--color-text)] sm:text-3xl">
             Your Cart
           </h1>
 
-          <p className="mt-2 text-sm text-[#7A8A80]">
+          <p className="mt-1 text-sm text-[#7A8A80]">
             {itemCount} {itemCount === 1 ? "item" : "items"} in your cart
           </p>
         </div>
-
-        <Link
-          href="/"
-          className="
-            hidden
-            items-center
-            gap-2
-            text-sm
-            font-medium
-            text-[#6F8075]
-            transition-colors
-            hover:text-[var(--color-primary)]
-            sm:inline-flex
-          "
-        >
-          <ArrowLeft size={16} strokeWidth={1.8} />
-          Continue Shopping
-        </Link>
       </div>
 
-      {/* ========================================
-          CONTENT
-      ======================================== */}
-
       <div className="mt-8 grid gap-8 lg:grid-cols-[1fr_360px]">
-        {/* ======================================
-            CART ITEMS
-        ====================================== */}
+        {/* Cart Items */}
 
         <div
           className="
@@ -292,44 +319,23 @@ export default function CartPageContent() {
             sm:p-6
           "
         >
-          <div className="divide-y divide-[#E8ECE8]">
-            {items.map((item) => (
+          {items.map((item) => {
+            const itemId = getItemId(item);
+
+            return (
               <CartItem
-                key={item.variant._id}
+                key={itemId}
                 item={item}
                 onUpdateQuantity={handleUpdateQuantity}
                 onRemove={handleRemove}
-                isUpdating={updatingVariantId === item.variant._id}
-                isRemoving={removingVariantId === item.variant._id}
+                isUpdating={updatingItemId === itemId}
+                isRemoving={removingItemId === itemId}
               />
-            ))}
-          </div>
-
-          {/* Mobile continue shopping */}
-
-          <Link
-            href="/"
-            className="
-              mt-6
-              inline-flex
-              items-center
-              gap-2
-              text-sm
-              font-medium
-              text-[#6F8075]
-              transition-colors
-              hover:text-[var(--color-primary)]
-              sm:hidden
-            "
-          >
-            <ArrowLeft size={16} strokeWidth={1.8} />
-            Continue Shopping
-          </Link>
+            );
+          })}
         </div>
 
-        {/* ======================================
-            SUMMARY
-        ====================================== */}
+        {/* Summary */}
 
         <div className="lg:sticky lg:top-24 lg:self-start">
           <CartSummary

@@ -1,4 +1,9 @@
 
+import type { Product } from "@/features/products/types/product.types";
+import type { Bundle } from "@/features/bundles/types/bundle.types";
+import type { Category } from "@/features/categories/types/category.types";
+import type { Brand } from "@/features/brands/types/brand.types";
+
 export const BANNER_PLACEMENTS = [
   "homepage_hero",
   "homepage_secondary",
@@ -12,8 +17,13 @@ export type BannerPlacement =
 
 export type BannerLinkType =
   | "product"
+  | "products"
+  | "bundle"
+  | "bundles"
   | "category"
+  | "categories"
   | "brand"
+  | "brands"
   | "custom";
 
 export interface BannerImage {
@@ -23,7 +33,20 @@ export interface BannerImage {
   alt?: string;
 }
 
+/*
+ * Singular banner references
+ *
+ * These are intentionally lightweight because
+ * singular links only need the target slug.
+ */
+
 export interface BannerProductReference {
+  _id: string;
+  name: string;
+  slug: string;
+}
+
+export interface BannerBundleReference {
   _id: string;
   name: string;
   slug: string;
@@ -43,7 +66,7 @@ export interface BannerBrandReference {
 
 export interface CustomerBanner {
   _id: string;
-
+  slug: string;
   title: string;
   subtitle?: string;
   description?: string;
@@ -55,14 +78,30 @@ export interface CustomerBanner {
 
   linkType?: BannerLinkType | null;
 
+  /*
+   * Singular references
+   */
+
   product?: BannerProductReference | null;
+  bundle?: BannerBundleReference | null;
   category?: BannerCategoryReference | null;
   brand?: BannerBrandReference | null;
+
+  /*
+   * Full collection data
+   *
+   * Backend hydrates these when the banner
+   * linkType is a plural collection type.
+   */
+
+  products?: Product[];
+  bundles?: Bundle[];
+  categories?: Category[];
+  brands?: Brand[];
 
   customUrl?: string | null;
 
   placement: BannerPlacement;
-
   sortOrder: number;
   isActive: boolean;
 
@@ -79,3 +118,8 @@ export interface GetBannersResponse {
   data: CustomerBanner[];
 }
 
+export interface GetBannerBySlugResponse {
+  success: boolean;
+  message?: string;
+  data: CustomerBanner;
+}

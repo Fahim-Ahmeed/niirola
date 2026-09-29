@@ -1,3 +1,4 @@
+
 export interface CartProductImage {
   url: string;
   alt: string;
@@ -19,39 +20,27 @@ export interface CartVariant {
   price: number;
   discountPrice?: number | null;
   stockQuantity: number;
+  unitName?: string;
+  weight?: number;
   attributes: Record<string, string>;
   images: CartProductImage[];
   isActive: boolean;
   product?: string;
 }
 
-/*
- * ==========================================
- * CART BUNDLE
- * ==========================================
- *
- * Keep this flexible for the current backend
- * bundle response. We can make it stricter
- * once the actual populated bundle response
- * is confirmed.
- */
-
 export interface CartBundle {
   _id: string;
   name: string;
   slug?: string;
+  sku?: string;
   description?: string;
-  price?: number;
-  discountPrice?: number | null;
   images?: CartProductImage[];
-  isActive?: boolean;
+  regularPrice: number;
+  sellingPrice: number;
+  status?: "active" | "inactive" | string;
+  startAt?: string | null;
+  endAt?: string | null;
 }
-
-/*
- * ==========================================
- * CART ITEMS
- * ==========================================
- */
 
 export type CartItemType = "PRODUCT" | "BUNDLE";
 
@@ -70,44 +59,19 @@ export interface CartBundleItem {
 
 export type CartItem = CartProductItem | CartBundleItem;
 
-/*
- * ==========================================
- * CART
- * ==========================================
- */
-
 export interface Cart {
   _id?: string;
-
-  /*
-   * Authenticated cart has user.
-   * Guest cart is identified by the backend
-   * guestCartId cookie, so user is optional.
-   */
   user?: string;
-
+  guestId?: string;
   items: CartItem[];
-
   createdAt?: string;
   updatedAt?: string;
 }
-
-/*
- * ==========================================
- * GET CART
- * ==========================================
- */
 
 export interface GetCartResponse {
   success: boolean;
   data: Cart;
 }
-
-/*
- * ==========================================
- * ADD TO CART
- * ==========================================
- */
 
 export interface AddToCartProductPayload {
   type: "PRODUCT";
@@ -122,60 +86,68 @@ export interface AddToCartBundlePayload {
   quantity: number;
 }
 
-export type AddToCartPayload = AddToCartProductPayload | AddToCartBundlePayload;
-export interface AddToCartResponse {
-  success: boolean;
-  message: string;
-  data: Cart;
-}
-/*
- * ==========================================
- * UPDATE CART ITEM
- * ==========================================
- */
+export type AddToCartPayload =
+  | AddToCartProductPayload
+  | AddToCartBundlePayload;
 
 export interface UpdateCartItemPayload {
   quantity: number;
 }
 
-export interface UpdateCartItemResponse {
+export interface UpdateProductCartItemInput {
+  type: "PRODUCT";
+  variantId: string;
+}
+
+export interface UpdateBundleCartItemInput {
+  type: "BUNDLE";
+  bundleId: string;
+}
+
+export type UpdateCartItemInput =
+  | UpdateProductCartItemInput
+  | UpdateBundleCartItemInput;
+
+export interface RemoveProductCartItemInput {
+  type: "PRODUCT";
+  variantId: string;
+}
+
+export interface RemoveBundleCartItemInput {
+  type: "BUNDLE";
+  bundleId: string;
+}
+
+export type RemoveCartItemInput =
+  | RemoveProductCartItemInput
+  | RemoveBundleCartItemInput;
+
+export interface AddToCartResponse {
   success: boolean;
-  message: string;
+  message?: string;
   data: Cart;
 }
 
-/*
- * ==========================================
- * REMOVE CART ITEM
- * ==========================================
- */
+export interface UpdateCartItemResponse {
+  success: boolean;
+  message?: string;
+  data: Cart;
+}
 
 export interface RemoveCartItemResponse {
   success: boolean;
-  message: string;
+  message?: string;
   data: Cart;
 }
-
-/*
- * ==========================================
- * CLEAR CART
- * ==========================================
- */
 
 export interface ClearCartResponse {
   success: boolean;
-  message: string;
+  message?: string;
   data: Cart;
 }
 
-/*
- * ==========================================
- * MERGE GUEST CART
- * ==========================================
- */
-
 export interface MergeGuestCartResponse {
   success: boolean;
-  message: string;
+  message?: string;
   data: Cart;
 }

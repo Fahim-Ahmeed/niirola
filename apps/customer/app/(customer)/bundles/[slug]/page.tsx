@@ -1,4 +1,3 @@
-
 import BundleDetailsContainer from "@/features/bundles/components/BundleDetailsContainer";
 
 interface BundlePageProps {
@@ -7,11 +6,8 @@ interface BundlePageProps {
   }>;
 }
 
-export default async function BundlePage({
-  params,
-}: BundlePageProps) {
+export default async function BundlePage({ params }: BundlePageProps) {
   const { slug } = await params;
 
   return <BundleDetailsContainer slug={slug} />;
 }
-

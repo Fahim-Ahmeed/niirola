@@ -27,28 +27,89 @@ export default function BannerContent({
 
   return (
     <div className="absolute inset-0 z-10 flex items-center">
-      <div className={`${maxWidth} px-6 py-8 sm:px-8 lg:px-12`}>
+      <div
+        className={`
+          w-full
+          ${maxWidth}
+          px-5
+          py-6
+          sm:px-8
+          sm:py-8
+          lg:px-12
+          lg:py-10
+        `}
+      >
         {banner.title && (
-          <h2 className={`${titleSize} font-bold leading-tight text-white drop-shadow-md`}>
+          <h2
+            className={`
+              ${titleSize}
+              font-bold
+              leading-[1.08]
+              tracking-tight
+              text-white
+              drop-shadow-[0_2px_8px_rgba(0,0,0,0.35)]
+            `}
+          >
             {banner.title}
           </h2>
         )}
 
         {banner.subtitle && (
-          <p className="mt-2 text-sm font-medium text-white drop-shadow-md sm:text-base lg:text-lg">
+          <p
+            className="
+              mt-2
+              max-w-lg
+              text-sm
+              font-medium
+              leading-6
+              text-white
+              drop-shadow-[0_2px_6px_rgba(0,0,0,0.35)]
+              sm:mt-3
+              sm:text-base
+              lg:text-lg
+            "
+          >
             {banner.subtitle}
           </p>
         )}
 
         {banner.description && (
-          <p className="mt-2 hidden max-w-lg text-sm text-white/90 drop-shadow-md sm:block">
+          <p
+            className="
+              mt-2
+              hidden
+              max-w-lg
+              text-sm
+              leading-6
+              text-white/90
+              drop-shadow-[0_2px_6px_rgba(0,0,0,0.35)]
+              sm:mt-3
+              sm:block
+            "
+          >
             {banner.description}
           </p>
         )}
 
         {banner.buttonText && (
           <span
-            className={`mt-4 inline-flex items-center rounded-full bg-[var(--color-button)] ${buttonSize} text-sm font-semibold text-white shadow-md transition-opacity hover:opacity-90`}
+            className={`
+              mt-4
+              inline-flex
+              items-center
+              justify-center
+              rounded-full
+              bg-[var(--color-button)]
+              ${buttonSize}
+              text-sm
+              font-semibold
+              text-white
+              shadow-lg
+              transition-opacity
+              duration-200
+              hover:opacity-90
+              sm:mt-5
+            `}
           >
             {banner.buttonText}
           </span>

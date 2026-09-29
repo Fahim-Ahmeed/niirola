@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 
 import type { Bundle } from "@/features/bundles/types/bundle.types";
 import { useBundleCartAction } from "@/features/bundles/hooks/useBundleCartAction";
@@ -11,7 +12,9 @@ interface BundleCardProps {
 }
 
 export default function BundleCard({ bundle }: BundleCardProps) {
-  const { handleAddToCart, isAddingToCart, isAuthLoading } = useBundleCartAction();
+  const router = useRouter();
+
+  const { handleAddToCart, isBundleInCart, isAddingToCart, isAuthLoading } = useBundleCartAction();
 
   /* =====================================================
      IMAGE
@@ -42,7 +45,7 @@ export default function BundleCard({ bundle }: BundleCardProps) {
 
   /* =====================================================
      STOCK
-     ===================================================== */
+  ===================================================== */
 
   const availableQuantity = bundle.items.reduce<number | null>((available, item) => {
     const variant = item.productVariant;
@@ -61,6 +64,32 @@ export default function BundleCard({ bundle }: BundleCardProps) {
   }, null);
 
   const isOutOfStock = !availableQuantity || availableQuantity <= 0;
+
+  /* =====================================================
+     CART STATE
+  ===================================================== */
+
+  const isInCart = isBundleInCart(bundle._id);
+
+  /* =====================================================
+     CART ACTION
+  ===================================================== */
+
+  const handleCartAction = async () => {
+    if (isOutOfStock) {
+      return;
+    }
+
+    if (isInCart) {
+      router.push("/cart");
+      return;
+    }
+
+    await handleAddToCart({
+      bundleId: bundle._id,
+      quantity: 1,
+    });
+  };
 
   /* =====================================================
      UI
@@ -85,14 +114,26 @@ export default function BundleCard({ bundle }: BundleCardProps) {
           BUNDLE IMAGE
       ================================================= */}
 
-      <div className="relative aspect-square overflow-hidden rounded-2xl bg-[var(--color-background)]">
+      <div
+        className="
+          relative
+          aspect-square
+          overflow-hidden
+          rounded-2xl
+          bg-[var(--color-background)]
+        "
+      >
         <Link href={`/bundle/${bundle.slug}`} className="relative block h-full w-full">
           {primaryImage ? (
             <Image
               src={primaryImage}
               alt={imageAlt}
               fill
-              sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
+              sizes="
+                (max-width: 640px) 100vw,
+                (max-width: 1024px) 50vw,
+                25vw
+              "
               className="
                 object-cover
                 transition-transform
@@ -102,7 +143,17 @@ export default function BundleCard({ bundle }: BundleCardProps) {
               "
             />
           ) : (
-            <div className="flex h-full w-full items-center justify-center text-sm text-[#6F8075]">
+            <div
+              className="
+                flex
+                h-full
+                w-full
+                items-center
+                justify-center
+                text-sm
+                text-[#6F8075]
+              "
+            >
               No image
             </div>
           )}
@@ -144,7 +195,7 @@ export default function BundleCard({ bundle }: BundleCardProps) {
             top-3
             z-10
             rounded-full
-            text-[var(--color-primary)]
+            bg-[var(--color-primary)]
             px-2.5
             py-1
             text-[10px]
@@ -217,12 +268,24 @@ export default function BundleCard({ bundle }: BundleCardProps) {
         ================================================= */}
 
         <div className="mt-2 flex items-center justify-center gap-2">
-          <span className="text-base font-semibold text-[var(--color-primary)]">
+          <span
+            className="
+              text-base
+              font-semibold
+              text-[var(--color-primary)]
+            "
+          >
             ৳{bundle.sellingPrice.toLocaleString()}
           </span>
 
           {hasDiscount && (
-            <span className="text-xs text-[#8A968F] line-through">
+            <span
+              className="
+                text-xs
+                text-[#8A968F]
+                line-through
+              "
+            >
               ৳{bundle.regularPrice.toLocaleString()}
             </span>
           )}
@@ -232,22 +295,28 @@ export default function BundleCard({ bundle }: BundleCardProps) {
             AVAILABILITY
         ================================================= */}
 
-        {isOutOfStock && <p className="mt-2 text-xs font-medium text-[#B9827D]">Out of Stock</p>}
+        {isOutOfStock && (
+          <p
+            className="
+              mt-2
+              text-xs
+              font-medium
+              text-[#B9827D]
+            "
+          >
+            Out of Stock
+          </p>
+        )}
 
         {/* =================================================
-            ADD TO CART
+            CART ACTION
         ================================================= */}
 
         <button
           type="button"
-          disabled={isOutOfStock || isAddingToCart || isAuthLoading}
-          onClick={() =>
-            handleAddToCart({
-              bundleId: bundle._id,
-              quantity: 1,
-            })
-          }
-          className="
+          disabled={isOutOfStock || isAuthLoading || (isAddingToCart && !isInCart)}
+          onClick={handleCartAction}
+          className={`
             mt-4
             flex
             w-full
@@ -257,23 +326,38 @@ export default function BundleCard({ bundle }: BundleCardProps) {
             gap-2
             rounded-xl
             border
-            border-[var(--color-primary)]
-            bg-[var(--color-button)]
             px-4
             py-3
             text-sm
             font-medium
-            text-white
             transition-all
             duration-250
-            hover:bg-[#24543E]
-            hover:shadow-[0_6px_12px_rgba(15,23,42,0.10)]
+
+            ${
+              isInCart
+                ? `
+                  border-[var(--color-primary)]
+                  bg-white
+                  text-[var(--color-primary)]
+                  hover:bg-[var(--color-primary)]
+                  hover:text-white
+                  hover:shadow-[0_6px_12px_rgba(15,23,42,0.10)]
+                `
+                : `
+                  border-[var(--color-primary)]
+                  bg-[var(--color-button)]
+                  text-white
+                  hover:bg-[#24543E]
+                  hover:shadow-[0_6px_12px_rgba(15,23,42,0.10)]
+                `
+            }
+
             disabled:cursor-not-allowed
             disabled:border-[#D4DCD6]
             disabled:bg-[#E6EBE7]
             disabled:text-[#6F8075]
             disabled:shadow-none
-          "
+          `}
         >
           {isOutOfStock
             ? "Out of Stock"
@@ -281,7 +365,9 @@ export default function BundleCard({ bundle }: BundleCardProps) {
               ? "Checking..."
               : isAddingToCart
                 ? "Adding..."
-                : "Add to Cart"}
+                : isInCart
+                  ? "✓ In Cart · View Cart"
+                  : "Add to Cart"}
         </button>
       </div>
     </article>

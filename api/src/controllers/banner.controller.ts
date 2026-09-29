@@ -3,6 +3,7 @@ import { Request, Response } from 'express';
 import {
   createBanner,
   getBanners,
+  getBannerBySlug,
   getBannerById,
   getAdminBanners,
   getAdminBannerById,
@@ -374,6 +375,59 @@ export const getBannersController = async (
     res.status(500).json({
       success: false,
       message: 'Failed to fetch banners',
+    });
+  }
+};
+
+/**
+ * ============================================================
+ * GET ACTIVE BANNER BY SLUG
+ * ============================================================
+ */
+
+export const getBannerBySlugController = async (
+  req: Request,
+  res: Response,
+): Promise<void> => {
+  try {
+    const { slug } = req.params;
+
+    if (typeof slug !== 'string' || !slug.trim()) {
+      res.status(400).json({
+        success: false,
+        message: 'Invalid banner slug',
+      });
+      return;
+    }
+
+    const banner = await getBannerBySlug(slug);
+
+    res.status(200).json({
+      success: true,
+      data: banner,
+    });
+  } catch (error: unknown) {
+    const message = getErrorMessage(error);
+
+    if (message === 'INVALID_BANNER_SLUG') {
+      res.status(400).json({
+        success: false,
+        message: 'Invalid banner slug',
+      });
+      return;
+    }
+
+    if (message === 'BANNER_NOT_FOUND') {
+      res.status(404).json({
+        success: false,
+        message: 'Banner not found',
+      });
+      return;
+    }
+
+    res.status(500).json({
+      success: false,
+      message: 'Failed to fetch banner',
     });
   }
 };

@@ -8,7 +8,7 @@ interface CartSummaryProps {
   subtotal: number;
   isLoading?: boolean;
   isClearing?: boolean;
-  onClearCart?: () => Promise<unknown>;
+  onClearCart?: () => void;
 }
 
 export default function CartSummary({

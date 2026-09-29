@@ -1,7 +1,5 @@
 "use client";
 
-import Image from "next/image";
-
 import type { CustomerBanner } from "../../types/banner.types";
 
 interface BannerImageProps {
@@ -14,8 +12,7 @@ interface BannerImageProps {
 export default function BannerImage({
   banner,
   priority = false,
-  sizes = "100vw",
-  className = "object-cover",
+  className = "object-cover object-center",
 }: BannerImageProps) {
   const desktopImage = banner.desktopImage;
 
@@ -26,18 +23,17 @@ export default function BannerImage({
   const mobileAlt = mobileImage.alt?.trim() || banner.title?.trim() || "Banner";
 
   return (
-    <picture className="absolute inset-0 block">
+    <picture className="absolute inset-0 block h-full w-full">
       {banner.mobileImage?.url && (
         <source media="(max-width: 639px)" srcSet={banner.mobileImage.url} />
       )}
 
-      <Image
+      <img
         src={desktopImage.url}
         alt={desktopAlt}
-        fill
-        priority={priority}
-        sizes={sizes}
-        className={className}
+        className={`h-full w-full ${className}`}
+        loading={priority ? "eager" : "lazy"}
+        fetchPriority={priority ? "high" : "auto"}
       />
 
       {banner.mobileImage?.url && <span className="sr-only">{mobileAlt}</span>}

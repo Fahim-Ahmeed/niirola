@@ -37,14 +37,51 @@ export default function BannerLink({ banner, children, className }: BannerLinkPr
 
 function getBannerHref(banner: CustomerBanner): string | null {
   switch (banner.linkType) {
+    /*
+     * ==========================================================
+     * SINGULAR ROUTES
+     * ==========================================================
+     */
+
     case "product":
       return banner.product?.slug ? `/product/${banner.product.slug}` : null;
+
+    case "bundle":
+      return banner.bundle?.slug ? `/bundle/${banner.bundle.slug}` : null;
 
     case "category":
       return banner.category?.slug ? `/categories/${banner.category.slug}` : null;
 
     case "brand":
       return banner.brand?.slug ? `/brands/${banner.brand.slug}` : null;
+
+    /*
+     * ==========================================================
+     * COLLECTION ROUTES
+     * ==========================================================
+     *
+     * The banner slug identifies the collection.
+     *
+     * Example:
+     *
+     * Eid Sale
+     *   ↓
+     * eid-sale
+     *   ↓
+     * /collections/eid-sale
+     */
+
+    case "products":
+    case "bundles":
+    case "categories":
+    case "brands":
+      return banner.slug ? `/collections/${banner.slug}` : null;
+
+    /*
+     * ==========================================================
+     * CUSTOM URL
+     * ==========================================================
+     */
 
     case "custom": {
       const customUrl = banner.customUrl?.trim();

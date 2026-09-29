@@ -12,7 +12,7 @@ import { Category } from '../models/category.model';
 import { Brand } from '../models/brand.model';
 import { Media } from '../models/media.model';
 import { Bundle } from '../models/bundle.model';
-
+import { ProductVariant } from '../models/product-variant.model';
 import { deleteMedia } from './media.service';
 import { getSystemMediaFolderBySlug } from './media-folder.service';
 
@@ -195,6 +195,68 @@ const hasArrayValues = (
   return Boolean(
     values && values.length > 0,
   );
+};
+
+/*
+ * ============================================================
+ * SLUG
+ * ============================================================
+ *
+ * Banner slugs are generated from the banner title.
+ *
+ * Example:
+ *
+ * Eid Sale
+ *   → eid-sale
+ *
+ * Eid Sale (duplicate)
+ *   → eid-sale-2
+ *
+ * The slug is generated only when a banner is created.
+ * Existing slugs remain unchanged when the title is edited.
+ */
+
+const createSlug = (value: string): string => {
+  const slug = value
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+
+  return slug || 'banner';
+};
+
+const generateUniqueBannerSlug = async (
+  title: string,
+  excludeBannerId?: string,
+): Promise<string> => {
+  const baseSlug = createSlug(title);
+
+  let slug = baseSlug;
+  let counter = 2;
+
+  while (true) {
+    const filter: Record<string, unknown> = {
+      slug,
+    };
+
+    if (excludeBannerId) {
+      filter._id = {
+        $ne: new Types.ObjectId(excludeBannerId),
+      };
+    }
+
+    const exists = await Banner.exists(filter);
+
+    if (!exists) {
+      return slug;
+    }
+
+    slug = `${baseSlug}-${counter}`;
+    counter += 1;
+  }
 };
 
 /*
@@ -1141,11 +1203,11 @@ export const createBanner = async (
           mobileImage,
         )
       : undefined;
-
+const slug = await generateUniqueBannerSlug(title);
   try {
     const banner = await Banner.create({
       title: title.trim(),
-
+      slug,
       subtitle:
         subtitle?.trim() || undefined,
 
@@ -1313,6 +1375,334 @@ export const getBanners = async (
       sortOrder: 1,
       createdAt: -1,
     });
+};
+
+
+/*
+ * ============================================================
+ * GET ACTIVE BANNER BY SLUG
+ * ============================================================
+ *
+ * Used by customer collection pages.
+ *
+ * Only active banners are returned.
+ * Scheduled banners must also be currently visible.
+ */
+
+/*
+ * ============================================================
+ * GET ACTIVE BANNER BY SLUG
+ * ============================================================
+ *
+ * Used by customer dynamic collection pages.
+ *
+ * For collection targets:
+ *
+ * products   -> complete active products + representative variant
+ * bundles    -> complete active bundles + populated variants
+ * categories -> category references
+ * brands     -> brand references
+ *
+ * Existing Product APIs are not modified.
+ */
+
+
+export const getBannerBySlug = async (
+  slug: string,
+) => {
+  const normalizedSlug = slug.trim().toLowerCase();
+
+  if (!normalizedSlug) {
+    throw new Error('INVALID_BANNER_SLUG');
+  }
+
+  const now = new Date();
+
+  const banner = await Banner.findOne({
+    slug: normalizedSlug,
+    isActive: true,
+    $and: [
+      {
+        $or: [
+          { startAt: null },
+          { startAt: { $lte: now } },
+        ],
+      },
+      {
+        $or: [
+          { endAt: null },
+          { endAt: { $gte: now } },
+        ],
+      },
+    ],
+  })
+    .populate('product', 'name slug')
+    .populate('category', 'name slug description image')
+    .populate('brand', 'name slug description logo')
+    .populate('bundle', 'name slug')
+    .populate('categories', 'name slug description image')
+    .populate('brands', 'name slug description logo');
+
+  if (!banner) {
+    throw new Error('BANNER_NOT_FOUND');
+  }
+
+  /*
+   * ============================================================
+   * COLLECTION PRODUCTS
+   * ============================================================
+   */
+
+  let hydratedProducts: unknown[] | undefined;
+
+  if (
+    banner.linkType === 'products' &&
+    banner.products?.length
+  ) {
+    const productIds = banner.products.map(
+      (product) => product._id,
+    );
+
+    const products = await Product.find({
+      _id: {
+        $in: productIds,
+      },
+      status: 'active',
+    })
+      .populate('brand', 'name slug logo')
+      .populate('category', 'name slug')
+      .lean();
+
+    /*
+     * ----------------------------------------------------------
+     * ACTIVE + IN-STOCK VARIANTS
+     * ----------------------------------------------------------
+     */
+
+    const variants = await ProductVariant.find({
+      product: {
+        $in: productIds,
+      },
+      isActive: true,
+      stockQuantity: {
+        $gt: 0,
+      },
+    })
+      .select('-buyingPrice')
+      .sort({
+        createdAt: -1,
+      })
+      .lean();
+
+    /*
+     * ----------------------------------------------------------
+     * GROUP VARIANTS BY PRODUCT
+     * ----------------------------------------------------------
+     */
+
+    const variantsByProduct = new Map<
+      string,
+      typeof variants
+    >();
+
+    for (const variant of variants) {
+      const productId = variant.product.toString();
+
+      const existing =
+        variantsByProduct.get(productId);
+
+      if (existing) {
+        existing.push(variant);
+      } else {
+        variantsByProduct.set(productId, [variant]);
+      }
+    }
+
+    /*
+     * ----------------------------------------------------------
+     * BUILD PRODUCTS WITH REPRESENTATIVE VARIANT
+     * ----------------------------------------------------------
+     */
+
+    const productsWithVariants = products
+      .map((product) => {
+        const productVariants =
+          variantsByProduct.get(
+            product._id.toString(),
+          ) ?? [];
+
+        /*
+         * Product must have at least one active,
+         * in-stock variant.
+         */
+
+        if (productVariants.length === 0) {
+          return null;
+        }
+
+        /*
+         * Lowest effective selling price.
+         */
+
+        const representativeVariant =
+          productVariants.reduce(
+            (lowest, current) => {
+              const lowestPrice =
+                lowest.discountPrice != null &&
+                lowest.discountPrice < lowest.price
+                  ? lowest.discountPrice
+                  : lowest.price;
+
+              const currentPrice =
+                current.discountPrice != null &&
+                current.discountPrice < current.price
+                  ? current.discountPrice
+                  : current.price;
+
+              return currentPrice < lowestPrice
+                ? current
+                : lowest;
+            },
+          );
+
+        return {
+          ...product,
+          representativeVariant,
+        };
+      })
+      .filter(
+        (
+          product,
+        ): product is NonNullable<typeof product> =>
+          product !== null,
+      );
+
+    /*
+     * ----------------------------------------------------------
+     * PRESERVE ADMIN SELECTED ORDER
+     * ----------------------------------------------------------
+     */
+
+    const productMap = new Map(
+      productsWithVariants.map((product) => [
+        product._id.toString(),
+        product,
+      ]),
+    );
+
+    hydratedProducts = banner.products
+      .map((reference) =>
+        productMap.get(reference._id.toString()),
+      )
+      .filter(
+        (
+          product,
+        ): product is NonNullable<typeof product> =>
+          product !== undefined,
+      );
+  }
+
+  /*
+   * ============================================================
+   * COLLECTION BUNDLES
+   * ============================================================
+   */
+
+  let hydratedBundles: unknown[] | undefined;
+
+  if (
+    banner.linkType === 'bundles' &&
+    banner.bundles?.length
+  ) {
+    const bundleIds = banner.bundles.map(
+      (bundle) => bundle._id,
+    );
+
+    const bundles = await Bundle.find({
+      _id: {
+        $in: bundleIds,
+      },
+      status: 'active',
+      $and: [
+        {
+          $or: [
+            { startAt: null },
+            { startAt: { $lte: now } },
+          ],
+        },
+        {
+          $or: [
+            { endAt: null },
+            { endAt: { $gte: now } },
+          ],
+        },
+      ],
+    })
+      .populate({
+        path: 'items.productVariant',
+        select:
+          'product sku price discountPrice stockQuantity lowStockThreshold unitName weight attributes images isActive',
+        populate: {
+          path: 'product',
+          select: 'name slug images status',
+        },
+      })
+      .lean();
+
+    /*
+     * ----------------------------------------------------------
+     * PRESERVE ADMIN SELECTED ORDER
+     * ----------------------------------------------------------
+     */
+
+    const bundleMap = new Map(
+      bundles.map((bundle) => [
+        bundle._id.toString(),
+        bundle,
+      ]),
+    );
+
+    hydratedBundles = banner.bundles
+      .map((reference) =>
+        bundleMap.get(reference._id.toString()),
+      )
+      .filter(
+        (
+          bundle,
+        ): bundle is NonNullable<typeof bundle> =>
+          bundle !== undefined,
+      );
+  }
+
+  /*
+   * ============================================================
+   * PUBLIC RESPONSE
+   * ============================================================
+   *
+   * IMPORTANT:
+   *
+   * Do NOT use banner.set('products', ...)
+   * or banner.set('bundles', ...).
+   *
+   * Banner schema stores ObjectId references.
+   * We create a plain response object so the hydrated
+   * Product / Bundle objects are returned as-is.
+   */
+
+  const bannerData = banner.toObject() as Record<
+    string,
+    unknown
+  >;
+
+  if (hydratedProducts !== undefined) {
+    bannerData.products = hydratedProducts;
+  }
+
+  if (hydratedBundles !== undefined) {
+    bannerData.bundles = hydratedBundles;
+  }
+
+  return bannerData;
 };
 
 /*
@@ -1903,7 +2293,23 @@ export const updateBanner = async (
       ? data.endAt
       : banner.endAt,
   );
+/*
+ * ============================================================
+ * SLUG
+ * ============================================================
+ *
+ * Existing banner slugs remain stable.
+ *
+ * If an older banner does not have a slug yet,
+ * generate one from its current/final title.
+ */
 
+if (!banner.slug) {
+  banner.slug = await generateUniqueBannerSlug(
+    data.title?.trim() || banner.title,
+    bannerId,
+  );
+}
   /*
    * ----------------------------------------------------------
    * MEDIA

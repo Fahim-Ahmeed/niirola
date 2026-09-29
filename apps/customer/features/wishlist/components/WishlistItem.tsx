@@ -21,7 +21,9 @@ export default function WishlistItem({ item, onRemove, isRemoving = false }: Wis
   const { addToCart, items: cartItems, isAddingToCart } = useCart();
 
   const [addToCartError, setAddToCartError] = useState<string | null>(null);
+
   const toast = useToast();
+
   const primaryImage =
     variant.images?.find((image) => image.isPrimary)?.url ??
     variant.images?.[0]?.url ??
@@ -32,7 +34,15 @@ export default function WishlistItem({ item, onRemove, isRemoving = false }: Wis
 
   const isOutOfStock = variant.stockQuantity <= 0;
 
-  const isInCart = cartItems.some((cartItem) => cartItem.variant._id === variant._id);
+  /*
+   * Cart now supports both PRODUCT and BUNDLE items.
+   *
+   * Wishlist items are always PRODUCT items, so only
+   * inspect variant when the cart item type is PRODUCT.
+   */
+  const isInCart = cartItems.some(
+    (cartItem) => cartItem.type === "PRODUCT" && cartItem.variant._id === variant._id
+  );
 
   const hasDiscount =
     typeof variant.discountPrice === "number" && variant.discountPrice < variant.price;
@@ -44,6 +54,9 @@ export default function WishlistItem({ item, onRemove, isRemoving = false }: Wis
     if (isAddingToCart || isInCart || !isAvailable || isOutOfStock) {
       return;
     }
+
+    setAddToCartError(null);
+
     try {
       await addToCart({
         type: "PRODUCT",
@@ -51,14 +64,21 @@ export default function WishlistItem({ item, onRemove, isRemoving = false }: Wis
         variantId: variant._id,
         quantity: 1,
       });
-      toast.success("Item added to your cart.", { description: product.name });
+
+      toast.success("Item added to your cart.", {
+        description: product.name,
+      });
     } catch (error: unknown) {
       console.error("FAILED TO ADD WISHLIST ITEM TO CART:", error);
+
+      setAddToCartError("Failed to add this item to your cart.");
+
       toast.error("Failed to add this item to your cart.", {
         description: "Please try again in a moment.",
       });
     }
   };
+
   return (
     <article
       className="
@@ -148,14 +168,14 @@ export default function WishlistItem({ item, onRemove, isRemoving = false }: Wis
                     <span
                       key={key}
                       className="
-                          rounded-md
-                          bg-[#F3F6F3]
-                          px-2
-                          py-1
-                          text-[11px]
-                          font-medium
-                          text-[#596A60]
-                        "
+                            rounded-md
+                            bg-[#F3F6F3]
+                            px-2
+                            py-1
+                            text-[11px]
+                            font-medium
+                            text-[#596A60]
+                          "
                     >
                       {key}: {String(value)}
                     </span>
@@ -220,27 +240,25 @@ export default function WishlistItem({ item, onRemove, isRemoving = false }: Wis
             </span>
 
             {/* Add to Cart */}
-
-            {/* Add to Cart */}
             {isAvailable && !isOutOfStock && (
               <>
                 {isInCart ? (
                   <Link
                     href="/cart"
                     className="
-          inline-flex
-          items-center
-          gap-1.5
-          rounded-lg
-          bg-[#E8F1EC]
-          px-3
-          py-2
-          text-xs
-          font-medium
-          text-[var(--color-primary)]
-          transition-colors
-          hover:bg-[#DCEBE2]
-        "
+                      inline-flex
+                      items-center
+                      gap-1.5
+                      rounded-lg
+                      bg-[#E8F1EC]
+                      px-3
+                      py-2
+                      text-xs
+                      font-medium
+                      text-[var(--color-primary)]
+                      transition-colors
+                      hover:bg-[#DCEBE2]
+                    "
                   >
                     <Check size={14} strokeWidth={2} />
                     In Cart
@@ -251,21 +269,21 @@ export default function WishlistItem({ item, onRemove, isRemoving = false }: Wis
                     onClick={() => void handleAddToCart()}
                     disabled={isAddingToCart}
                     className="
-          inline-flex
-          items-center
-          gap-1.5
-          rounded-lg
-          text-[var(--color-primary)]
-          px-3
-          py-2
-          text-xs
-          font-medium
-          text-white
-          transition-colors
-          hover:bg-[var(--color-secondary)]
-          disabled:cursor-not-allowed
-          disabled:opacity-70
-        "
+                      inline-flex
+                      items-center
+                      gap-1.5
+                      rounded-lg
+                      bg-[var(--color-primary)]
+                      px-3
+                      py-2
+                      text-xs
+                      font-medium
+                      text-white
+                      transition-colors
+                      hover:bg-[var(--color-secondary)]
+                      disabled:cursor-not-allowed
+                      disabled:opacity-70
+                    "
                   >
                     {isAddingToCart ? (
                       <>

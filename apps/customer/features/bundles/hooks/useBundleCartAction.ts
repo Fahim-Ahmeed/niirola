@@ -9,15 +9,18 @@ interface AddBundleToCartParams {
 }
 
 export function useBundleCartAction() {
-  const { addToCart, isAddingToCart, isAuthLoading } = useCart();
+  const {
+    addToCart,
+    isBundleInCart,
+    isAddingToCart,
+    isAuthLoading,
+  } = useCart();
 
   const handleAddToCart = async ({
     bundleId,
     quantity = 1,
   }: AddBundleToCartParams) => {
-    if (isAddingToCart || isAuthLoading) {
-      return;
-    }
+    if (isAddingToCart || isAuthLoading) return;
 
     try {
       await addToCart({
@@ -32,8 +35,8 @@ export function useBundleCartAction() {
 
   return {
     handleAddToCart,
+    isBundleInCart,
     isAddingToCart,
     isAuthLoading,
   };
 }
-

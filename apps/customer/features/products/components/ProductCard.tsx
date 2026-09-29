@@ -1,40 +1,57 @@
 "use client";
-import type { Product } from "@/features/products/types/product.types";
+
 import Image from "next/image";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+
+import type { Product } from "@/features/products/types/product.types";
+
 import ProductDiscountBadge from "./ProductDiscountBadge";
 import ProductPrice from "./ProductPrice";
 import ProductRating from "./ProductRating";
 import ProductAttributes from "./ProductAttributes";
+
 import { getProductImageAlt, getProductImageUrl } from "@/utils/images";
+
 import { useProductCartAction } from "@/features/cart/hooks/useProductCartAction";
 import WishlistButton from "@/features/wishlist/components/WishlistButton";
+
 interface ProductCardProps {
   product: Product;
 }
 
 export default function ProductCard({ product }: ProductCardProps) {
-  const { handleAddToCart, isAddingToCart, isAuthLoading } = useProductCartAction();
+  const router = useRouter();
+
+  const { handleAddToCart, isProductInCart, isAddingToCart, isAuthLoading } =
+    useProductCartAction();
+
   const variant = product.representativeVariant;
 
-  /* =====================================================
-     IMAGE
-  ===================================================== */
   const primaryImage = getProductImageUrl(product.images, variant?.images);
 
   const imageAlt = getProductImageAlt(product.images, variant?.images, product.name);
-  /* =====================================================
-     PRICE
-  ===================================================== */
-  /* =====================================================
-     STOCK
-  ===================================================== */
 
   const isOutOfStock = !variant || variant.stockQuantity <= 0;
 
-  /* =====================================================
-     UI
-  ===================================================== */
+  const isInCart = variant != null && isProductInCart(product._id, variant._id);
+
+  const handleCartAction = async () => {
+    if (!variant) {
+      return;
+    }
+
+    if (isInCart) {
+      router.push("/cart");
+      return;
+    }
+
+    await handleAddToCart({
+      productId: product._id,
+      variantId: variant._id,
+      quantity: 1,
+    });
+  };
 
   return (
     <article
@@ -51,9 +68,9 @@ export default function ProductCard({ product }: ProductCardProps) {
         hover:shadow-[0_6px_12px_rgba(15,23,42,0.10)]
       "
     >
-      {/* =================================================
+      {/* ==========================================
           PRODUCT IMAGE
-      ================================================= */}
+          ========================================== */}
 
       <div className="relative aspect-square overflow-hidden rounded-2xl bg-white">
         <Link href={`/product/${product.slug}`} className="relative block h-full w-full">
@@ -61,7 +78,11 @@ export default function ProductCard({ product }: ProductCardProps) {
             src={primaryImage}
             alt={imageAlt}
             fill
-            sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
+            sizes="
+              (max-width: 640px) 100vw,
+              (max-width: 1024px) 50vw,
+              25vw
+            "
             className="
               object-cover
               transition-transform
@@ -72,43 +93,44 @@ export default function ProductCard({ product }: ProductCardProps) {
           />
         </Link>
 
-        {/* =================================================
-            DISCOUNT BADGE
-        ================================================= */}
-
         <ProductDiscountBadge variant={variant} />
-        {/* =================================================
-            WISHLIST
-        ================================================= */}
 
         {variant && (
           <WishlistButton
             productId={product._id}
             variantId={variant._id}
-            className=" absolute bottom-3 right-3 z-20 flex h-9 w-9 items-center justify-center rounded-full border border-[#E8ECE8] bg-white/95 text-[#4A5B50] shadow-[0_2px_4px_rgba(15,23,42,0.08)] backdrop-blur-sm transition-all duration-200 hover:scale-105 hover:bg-white hover:shadow-[0_6px_12px_rgba(15,23,42,0.10)] "
+            className="
+              absolute
+              bottom-3
+              right-3
+              z-20
+              flex
+              h-9
+              w-9
+              items-center
+              justify-center
+              rounded-full
+              border
+              border-[#E8ECE8]
+              bg-white/95
+              text-[#4A5B50]
+              shadow-[0_2px_4px_rgba(15,23,42,0.08)]
+              backdrop-blur-sm
+              transition-all
+              duration-200
+              hover:scale-105
+              hover:bg-white
+              hover:shadow-[0_6px_12px_rgba(15,23,42,0.10)]
+            "
           />
         )}
       </div>
 
-      {/* =================================================
-          PRODUCT INFORMATION
-      ================================================= */}
+      {/* ==========================================
+          PRODUCT INFO
+          ========================================== */}
 
-      <div
-        className="
-          flex
-          flex-col
-          items-center
-          px-3
-          pb-4
-          pt-4
-          text-center
-        "
-      >
-        {/* =================================================
-            BRAND
-        ================================================= */}
-
+      <div className="flex flex-col items-center px-3 pb-4 pt-4 text-center">
         {product.brand?.name && (
           <p
             className="
@@ -123,10 +145,6 @@ export default function ProductCard({ product }: ProductCardProps) {
             {product.brand.name}
           </p>
         )}
-
-        {/* =================================================
-            PRODUCT NAME
-        ================================================= */}
 
         <Link
           href={`/product/${product.slug}`}
@@ -145,10 +163,6 @@ export default function ProductCard({ product }: ProductCardProps) {
           {product.name}
         </Link>
 
-        {/* =================================================
-            RATING
-        ================================================= */}
-
         <div className="mt-2">
           <ProductRating
             rating={product.rating?.average ?? 0}
@@ -156,63 +170,64 @@ export default function ProductCard({ product }: ProductCardProps) {
           />
         </div>
 
-        {/* =================================================
-            PRICE
-        ================================================= */}
-
         <div className="mt-2">
           <ProductPrice variant={variant} />
         </div>
-
-        {/* =================================================
-            PRODUCT ATTRIBUTES
-        ================================================= */}
 
         <div className="mt-2">
           <ProductAttributes attributes={variant?.attributes ?? {}} />
         </div>
 
-        {/* =================================================
-            ADD TO CART
-        ================================================= */}
+        {/* ==========================================
+            CART ACTION
+            ========================================== */}
 
         <button
           type="button"
-          disabled={isOutOfStock || isAddingToCart || isAuthLoading}
-          onClick={() =>
-            handleAddToCart({
-              productId: product._id,
-              variantId: variant?._id ?? "",
-              quantity: 1,
-            })
-          }
-          className="
-    mt-4
-    flex
-    w-full
-    cursor-pointer
-    items-center
-    justify-center
-    gap-2
-    rounded-xl
-    border
-    border-[var(--color-primary)]
-    bg-[var(--color-button)]
-    px-4
-    py-3
-    text-sm
-    font-medium
-    text-white
-    transition-all
-    duration-250
-    hover:bg-[#24543E]
-    hover:shadow-[0_6px_12px_rgba(15,23,42,0.10)]
-    disabled:cursor-not-allowed
-    disabled:border-[#D4DCD6]
-    disabled:bg-[#E6EBE7]
-    disabled:text-[#6F8075]
-    disabled:shadow-none
-  "
+          disabled={isOutOfStock || isAuthLoading || (isAddingToCart && !isInCart)}
+          onClick={handleCartAction}
+          className={`
+            mt-4
+            flex
+            w-full
+            cursor-pointer
+            items-center
+            justify-center
+            gap-2
+            rounded-xl
+            border
+            px-4
+            py-3
+            text-sm
+            font-medium
+            transition-all
+            duration-250
+
+            ${
+              isInCart
+                ? `
+                  border-[var(--color-primary)]
+                  bg-white
+                  text-[var(--color-primary)]
+                  hover:bg-[var(--color-primary)]
+                  hover:text-white
+                  hover:shadow-[0_6px_12px_rgba(15,23,42,0.10)]
+                `
+                : `
+                  border-[var(--color-primary)]
+                  bg-[var(--color-button)]
+                  text-white
+                  hover:bg-[#24543E]
+                  hover:shadow-[0_6px_12px_rgba(15,23,42,0.10)]
+                `
+            }
+
+            disabled:cursor-not-allowed
+            disabled:border-[#D4DCD6]
+            disabled:bg-[#E6EBE7]
+            disabled:text-[#6F8075]
+            disabled:shadow-none
+          `}
         >
           {isOutOfStock
             ? "Out of Stock"
@@ -220,7 +235,9 @@ export default function ProductCard({ product }: ProductCardProps) {
               ? "Checking..."
               : isAddingToCart
                 ? "Adding..."
-                : "Add to Cart"}
+                : isInCart
+                  ? "✓ In Cart · View Cart"
+                  : "Add to Cart"}
         </button>
       </div>
     </article>

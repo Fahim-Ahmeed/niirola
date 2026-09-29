@@ -39,7 +39,7 @@ export default function NewsletterSection() {
           </p>
 
           <h2 className="mt-3 font-['Plus_Jakarta_Sans'] text-2xl font-semibold sm:text-3xl">
-            Get beauty updates from Niirola
+            Get beauty updates from Niroola
           </h2>
 
           <p className="mt-3 text-sm leading-6 text-white/70">

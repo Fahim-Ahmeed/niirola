@@ -153,7 +153,7 @@ const DEFAULT_FOOTER_COLUMNS = [
 
 const DEFAULT_SETTINGS = {
   general: {
-    storeName: 'Niirola',
+    storeName: 'Niroola',
     tagline: 'Beauty made simple.',
     announcementBar: {
       isEnabled: false,
@@ -176,7 +176,7 @@ const DEFAULT_SETTINGS = {
   footer: {
     isEnabled: true,
     columns: DEFAULT_FOOTER_COLUMNS,
-    copyrightText: '© Niirola. All rights reserved.',
+    copyrightText: '© Niroola. All rights reserved.',
   },
 
   theme: {

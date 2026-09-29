@@ -3,6 +3,7 @@ import { Router } from 'express';
 import {
   createBannerController,
   getBannersController,
+  getBannerBySlugController,
   getBannerByIdController,
   getAdminBannersController,
   getAdminBannerByIdController,
@@ -22,6 +23,12 @@ const router = Router();
 
 // GET /banners
 router.get('/', getBannersController);
+// GET /banners/slug/:slug
+
+router.get(
+  '/slug/:slug',
+  getBannerBySlugController,
+);
 
 /* =========================================================
    ADMIN

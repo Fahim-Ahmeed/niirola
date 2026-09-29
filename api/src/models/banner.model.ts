@@ -339,9 +339,7 @@ bannerSchema.index({
  * Used by the customer collection route.
  */
 
-bannerSchema.index({
-  slug: 1,
-});
+
 
 /*
  * ============================================================

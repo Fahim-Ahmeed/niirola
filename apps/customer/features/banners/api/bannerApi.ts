@@ -1,9 +1,9 @@
-
 import { baseApi } from "@/store/api/baseApi";
 
 import type {
   BannerPlacement,
   GetBannersResponse,
+  GetBannerBySlugResponse,
 } from "../types/banner.types";
 
 export const bannerApi = baseApi.injectEndpoints({
@@ -15,10 +15,18 @@ export const bannerApi = baseApi.injectEndpoints({
       query: (placement) => ({
         url: "/banners",
         params: placement
-          ? {
-              placement,
-            }
+          ? { placement }
           : undefined,
+      }),
+      providesTags: ["Banners"],
+    }),
+
+    getBannerBySlug: builder.query<
+      GetBannerBySlugResponse,
+      string
+    >({
+      query: (slug) => ({
+        url: `/banners/slug/${encodeURIComponent(slug)}`,
       }),
       providesTags: ["Banners"],
     }),
@@ -28,5 +36,5 @@ export const bannerApi = baseApi.injectEndpoints({
 
 export const {
   useGetBannersQuery,
+  useGetBannerBySlugQuery,
 } = bannerApi;
-

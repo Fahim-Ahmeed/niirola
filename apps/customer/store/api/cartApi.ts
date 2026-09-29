@@ -1,3 +1,4 @@
+
 import { baseApi } from "./baseApi";
 
 import type {
@@ -6,7 +7,9 @@ import type {
   ClearCartResponse,
   GetCartResponse,
   MergeGuestCartResponse,
+  RemoveCartItemInput,
   RemoveCartItemResponse,
+  UpdateCartItemInput,
   UpdateCartItemPayload,
   UpdateCartItemResponse,
 } from "@/features/cart/types/cart.types";
@@ -33,23 +36,53 @@ export const cartApi = baseApi.injectEndpoints({
     updateCartItem: builder.mutation<
       UpdateCartItemResponse,
       {
-        variantId: string;
+        item: UpdateCartItemInput;
         data: UpdateCartItemPayload;
       }
     >({
-      query: ({ variantId, data }) => ({
-        url: `/cart/items/${variantId}`,
-        method: "PATCH",
-        body: data,
-      }),
+      query: ({ item, data }) => {
+        if (item.type === "PRODUCT") {
+          return {
+            url: `/cart/items/${item.variantId}`,
+            method: "PATCH",
+            body: data,
+          };
+        }
+
+        return {
+          url: `/cart/items/${item.bundleId}`,
+          method: "PATCH",
+          body: {
+            ...data,
+            type: "BUNDLE",
+            bundleId: item.bundleId,
+          },
+        };
+      },
       invalidatesTags: ["Cart"],
     }),
 
-    removeCartItem: builder.mutation<RemoveCartItemResponse, string>({
-      query: (variantId) => ({
-        url: `/cart/items/${variantId}`,
-        method: "DELETE",
-      }),
+    removeCartItem: builder.mutation<
+      RemoveCartItemResponse,
+      RemoveCartItemInput
+    >({
+      query: (item) => {
+        if (item.type === "PRODUCT") {
+          return {
+            url: `/cart/items/${item.variantId}`,
+            method: "DELETE",
+          };
+        }
+
+        return {
+          url: `/cart/items/${item.bundleId}`,
+          method: "DELETE",
+          body: {
+            type: "BUNDLE",
+            bundleId: item.bundleId,
+          },
+        };
+      },
       invalidatesTags: ["Cart"],
     }),
 
