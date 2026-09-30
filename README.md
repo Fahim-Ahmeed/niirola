@@ -1,4 +1,4 @@
-# Niirola
+# Niroola
 
 A professional full-stack cosmetics e-commerce platform built with modern web technologies.
 

@@ -100,6 +100,7 @@ export const baseApi = createApi({
     'Brand',
     'Bundle',
 'StorefrontSettings',
+  'AppearanceOverride',
     'Order',
     'Inventory',
     'Review',

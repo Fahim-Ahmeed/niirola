@@ -6,46 +6,61 @@ import type {
   UpdateStorefrontSettingsInput,
 } from '../types/storefront-settings.types';
 
-export const storefrontSettingsApi = baseApi.injectEndpoints({
-  endpoints: (builder) => ({
-    getAdminStorefrontSettings: builder.query<
-      StorefrontSettingsResponse,
-      void
-    >({
-      query: () => ({
-        url: '/storefront-settings/admin',
-        method: 'GET',
-      }),
+export const storefrontSettingsApi =
+  baseApi.injectEndpoints({
+    endpoints: (builder) => ({
+      /*
+       * ======================================================
+       * GET ADMIN SETTINGS
+       * ======================================================
+       */
 
-      providesTags: [
-        {
-          type: 'StorefrontSettings',
-          id: 'SETTINGS',
-        },
-      ],
+      getAdminStorefrontSettings:
+        builder.query<
+          StorefrontSettingsResponse,
+          void
+        >({
+          query: () => ({
+            url: '/storefront-settings/admin',
+            method: 'GET',
+          }),
+
+          providesTags: [
+            {
+              type: 'StorefrontSettings',
+              id: 'SETTINGS',
+            },
+          ],
+        }),
+
+      /*
+       * ======================================================
+       * UPDATE SETTINGS
+       * ======================================================
+       */
+
+      updateStorefrontSettings:
+        builder.mutation<
+          StorefrontSettingsResponse,
+          UpdateStorefrontSettingsInput
+        >({
+          query: (body) => ({
+            url: '/storefront-settings',
+            method: 'PATCH',
+            body,
+          }),
+
+          invalidatesTags: [
+            {
+              type: 'StorefrontSettings',
+              id: 'SETTINGS',
+            },
+          ],
+        }),
     }),
 
-    updateStorefrontSettings: builder.mutation<
-      StorefrontSettingsResponse,
-      UpdateStorefrontSettingsInput
-    >({
-      query: (body) => ({
-        url: '/storefront-settings',
-        method: 'PATCH',
-        body,
-      }),
-
-      invalidatesTags: [
-        {
-          type: 'StorefrontSettings',
-          id: 'SETTINGS',
-        },
-      ],
-    }),
-  }),
-
-  overrideExisting: false,
-});
+    overrideExisting: false,
+  });
 
 export const {
   useGetAdminStorefrontSettingsQuery,

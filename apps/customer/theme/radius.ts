@@ -1,4 +1,4 @@
-// Niirola Theme Radius v1.0
+// Niroola Theme Radius v1.0
 
 export const radius = {
   none: "0px",

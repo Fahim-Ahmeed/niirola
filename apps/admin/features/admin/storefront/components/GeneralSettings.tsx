@@ -1,5 +1,5 @@
 'use client';
-
+import { toast } from 'sonner';
 import { useState } from 'react';
 
 import { useUpdateStorefrontSettingsMutation } from '../api/storefrontSettingsApi';
@@ -34,18 +34,24 @@ export default function GeneralSettings({ settings }: GeneralSettingsProps) {
   );
 
   const handleSave = async () => {
-    await updateStorefrontSettings({
-      general: {
-        storeName,
-        tagline,
-        isStorefrontEnabled,
-        announcementBar: {
-          isEnabled: announcementEnabled,
-          message: announcementMessage,
-          href: announcementHref,
+    try {
+      await updateStorefrontSettings({
+        general: {
+          storeName,
+          tagline,
+          isStorefrontEnabled,
+          announcementBar: {
+            isEnabled: announcementEnabled,
+            message: announcementMessage,
+            href: announcementHref,
+          },
         },
-      },
-    }).unwrap();
+      }).unwrap();
+
+      toast.success('General settings updated successfully.');
+    } catch (error) {
+      console.error('Failed to update general settings:', error);
+    }
   };
 
   return (

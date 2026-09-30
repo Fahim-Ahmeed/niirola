@@ -9,6 +9,12 @@ import {
   storefrontSettingsUpdateValidator,
 } from '../validators/storefront-settings.validator';
 
+/*
+ * ============================================================
+ * PUBLIC — GET STOREFRONT SETTINGS
+ * ============================================================
+ */
+
 export const getStorefrontSettingsController = async (
   _req: Request,
   res: Response,
@@ -20,6 +26,12 @@ export const getStorefrontSettingsController = async (
     data: settings,
   });
 };
+
+/*
+ * ============================================================
+ * ADMIN — GET STOREFRONT SETTINGS
+ * ============================================================
+ */
 
 export const getAdminStorefrontSettingsController = async (
   _req: Request,
@@ -33,11 +45,26 @@ export const getAdminStorefrontSettingsController = async (
   });
 };
 
+/*
+ * ============================================================
+ * ADMIN — UPDATE STOREFRONT SETTINGS
+ * ============================================================
+ */
+
 export const updateStorefrontSettingsController = async (
   req: Request,
   res: Response,
 ) => {
-  const parsed = storefrontSettingsUpdateValidator.safeParse(req.body);
+  const parsed =
+    storefrontSettingsUpdateValidator.safeParse(
+      req.body,
+    );
+
+  /*
+   * ----------------------------------------------------------
+   * VALIDATION
+   * ----------------------------------------------------------
+   */
 
   if (!parsed.success) {
     return res.status(400).json({
@@ -47,22 +74,38 @@ export const updateStorefrontSettingsController = async (
     });
   }
 
+  /*
+   * ----------------------------------------------------------
+   * UPDATE
+   * ----------------------------------------------------------
+   */
+
   try {
-    const settings = await updateStorefrontSettings(parsed.data);
+    const settings =
+      await updateStorefrontSettings(parsed.data);
 
     return res.status(200).json({
       success: true,
-      message: 'Storefront settings updated successfully',
+      message:
+        'Storefront settings updated successfully',
       data: settings,
     });
   } catch (error) {
+    /*
+     * --------------------------------------------------------
+     * NOT FOUND
+     * --------------------------------------------------------
+     */
+
     if (
       error instanceof Error &&
-      error.message === 'STOREFRONT_SETTINGS_NOT_FOUND'
+      error.message ===
+        'STOREFRONT_SETTINGS_NOT_FOUND'
     ) {
       return res.status(404).json({
         success: false,
-        message: 'Storefront settings not found',
+        message:
+          'Storefront settings not found',
       });
     }
 

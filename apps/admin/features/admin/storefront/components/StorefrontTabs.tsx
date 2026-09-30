@@ -1,6 +1,6 @@
 'use client';
 
-type StorefrontSection = 'general' | 'navbar' | 'homepage' | 'footer' | 'theme';
+type StorefrontSection = 'general' | 'navbar' | 'homepage' | 'footer' | 'theme' | 'appearance';
 
 interface StorefrontTabsProps {
   activeSection: StorefrontSection;
@@ -11,11 +11,30 @@ const sections: {
   key: StorefrontSection;
   label: string;
 }[] = [
-  { key: 'general', label: 'General' },
-  { key: 'navbar', label: 'Navbar' },
-  { key: 'homepage', label: 'Homepage' },
-  { key: 'footer', label: 'Footer' },
-  { key: 'theme', label: 'Theme' },
+  {
+    key: 'general',
+    label: 'General',
+  },
+  {
+    key: 'navbar',
+    label: 'Navbar',
+  },
+  {
+    key: 'homepage',
+    label: 'Homepage',
+  },
+  {
+    key: 'footer',
+    label: 'Footer',
+  },
+  {
+    key: 'theme',
+    label: 'Theme',
+  },
+  {
+    key: 'appearance',
+    label: 'Appearance Overrides',
+  },
 ];
 
 export default function StorefrontTabs({ activeSection, onSectionChange }: StorefrontTabsProps) {

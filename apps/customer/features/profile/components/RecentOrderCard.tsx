@@ -9,7 +9,7 @@ interface RecentOrderCardProps {
 
 /*
  * =====================================================
- * NIIROLA STATUS COLORS
+ * NIROOLA STATUS COLORS
  * =====================================================
  *
  * Primary       → #1F5C45

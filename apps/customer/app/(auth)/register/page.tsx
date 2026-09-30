@@ -5,7 +5,7 @@ export default function RegisterPage() {
   return (
     <AuthLayout
       title="Create your account"
-      description="Join Niirola and make your beauty journey more personal."
+      description="Join Niroola and make your beauty journey more personal."
     >
       <RegisterForm />
     </AuthLayout>

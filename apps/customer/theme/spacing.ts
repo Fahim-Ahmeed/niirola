@@ -1,4 +1,4 @@
-// Niirola Theme Spacing v1.0
+// Niroola Theme Spacing v1.0
 
 export const spacing = {
   xs: "4px",

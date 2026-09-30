@@ -1,5 +1,5 @@
 import { Router } from 'express';
-
+import storefrontAppearanceOverrideRoutes from './storefront-appearance-override.routes';
 import shippingPolicyRoutes from './shipping-policy.route';
 import shippingPoliciesRoutes from './shipping-policies.route';
 import storefrontSettingsRoutes from './storefront-settings.route';
@@ -37,6 +37,10 @@ router.use('/user', userRoutes);
 
 router.use('/admin', adminRoutes);
 router.use('/storefront-settings', storefrontSettingsRoutes);
+router.use(
+  '/appearance-overrides',
+  storefrontAppearanceOverrideRoutes,
+);
 router.use('/product', productRoutes);
 router.use('/bundle', bundleRoutes);
 router.use('/brands', brandRoutes);

@@ -5,7 +5,7 @@ interface BrandHeaderProps {
 
 export default function BrandHeader({
   title = "Explore Brands",
-  description = "Discover beauty products from the brands we offer at Niirola.",
+  description = "Discover beauty products from the brands we offer at NIROOLA.",
 }: BrandHeaderProps) {
   return (
     <header>

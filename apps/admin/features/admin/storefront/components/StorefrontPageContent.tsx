@@ -4,6 +4,7 @@ import { useState } from 'react';
 
 import { useGetAdminStorefrontSettingsQuery } from '../api/storefrontSettingsApi';
 
+import AppearanceOverrideSettings from './AppearanceOverrideSettings';
 import FooterSettings from './FooterSettings';
 import GeneralSettings from './GeneralSettings';
 import HomepageSettings from './HomepageSettings';
@@ -11,10 +12,10 @@ import NavbarSettings from './NavbarSettings';
 import StorefrontTabs from './StorefrontTabs';
 import ThemeSettings from './ThemeSettings';
 
+type StorefrontSection = 'general' | 'navbar' | 'homepage' | 'footer' | 'theme' | 'appearance';
+
 export default function StorefrontPageContent() {
-  const [activeSection, setActiveSection] = useState<
-    'general' | 'navbar' | 'homepage' | 'footer' | 'theme'
-  >('general');
+  const [activeSection, setActiveSection] = useState<StorefrontSection>('general');
 
   const { data, isLoading, isError } = useGetAdminStorefrontSettingsQuery();
 
@@ -66,6 +67,8 @@ export default function StorefrontPageContent() {
       {activeSection === 'footer' && <FooterSettings settings={settings} />}
 
       {activeSection === 'theme' && <ThemeSettings settings={settings} />}
+
+      {activeSection === 'appearance' && <AppearanceOverrideSettings />}
     </div>
   );
 }

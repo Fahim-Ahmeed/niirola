@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-
+import { toast } from 'sonner';
 import { useUpdateStorefrontSettingsMutation } from '../api/storefrontSettingsApi';
 
 import type { StorefrontNavbarItem, StorefrontSettings } from '../types/storefront-settings.types';
@@ -21,13 +21,49 @@ const createNewNavbarItem = (sortOrder: number): StorefrontNavbarItem => ({
 export default function NavbarSettings({ settings }: NavbarSettingsProps) {
   const [updateStorefrontSettings, { isLoading: isSaving }] = useUpdateStorefrontSettingsMutation();
 
+  /*
+   * ============================================================
+   * NAVBAR GENERAL
+   * ============================================================
+   */
+
   const [isEnabled, setIsEnabled] = useState(settings.navbar.isEnabled);
+
+  /*
+   * ============================================================
+   * NAVBAR APPEARANCE
+   * ============================================================
+   */
+
+  const [backgroundColor, setBackgroundColor] = useState(settings.navbar.backgroundColor);
+
+  const [textColor, setTextColor] = useState(settings.navbar.textColor);
+
+  const [activeTextColor, setActiveTextColor] = useState(settings.navbar.activeTextColor);
+
+  const [hoverBackgroundColor, setHoverBackgroundColor] = useState(
+    settings.navbar.hoverBackgroundColor,
+  );
+
+  const [borderColor, setBorderColor] = useState(settings.navbar.borderColor);
+
+  /*
+   * ============================================================
+   * NAVBAR ITEMS
+   * ============================================================
+   */
 
   const [items, setItems] = useState<StorefrontNavbarItem[]>(
     [...settings.navbar.items].sort((a, b) => a.sortOrder - b.sortOrder),
   );
 
   const [draggedIndex, setDraggedIndex] = useState<number | null>(null);
+
+  /*
+   * ============================================================
+   * ITEM CHANGE
+   * ============================================================
+   */
 
   const handleItemChange = (
     index: number,
@@ -46,6 +82,12 @@ export default function NavbarSettings({ settings }: NavbarSettingsProps) {
     );
   };
 
+  /*
+   * ============================================================
+   * ADD / REMOVE
+   * ============================================================
+   */
+
   const handleAddItem = () => {
     setItems((currentItems) => [...currentItems, createNewNavbarItem(currentItems.length)]);
   };
@@ -53,6 +95,12 @@ export default function NavbarSettings({ settings }: NavbarSettingsProps) {
   const handleRemoveItem = (index: number) => {
     setItems((currentItems) => currentItems.filter((_, itemIndex) => itemIndex !== index));
   };
+
+  /*
+   * ============================================================
+   * DRAG & DROP
+   * ============================================================
+   */
 
   const handleDragStart = (index: number) => {
     setDraggedIndex(index);
@@ -87,30 +135,54 @@ export default function NavbarSettings({ settings }: NavbarSettingsProps) {
     setDraggedIndex(null);
   };
 
+  /*
+   * ============================================================
+   * SAVE
+   * ============================================================
+   */
+
   const handleSave = async () => {
     const normalizedItems = items.map((item, index) => ({
       ...item,
       sortOrder: index,
     }));
 
-    await updateStorefrontSettings({
-      navbar: {
-        isEnabled,
-        items: normalizedItems,
-      },
-    }).unwrap();
+    try {
+      await updateStorefrontSettings({
+        navbar: {
+          isEnabled,
+          backgroundColor,
+          textColor,
+          activeTextColor,
+          hoverBackgroundColor,
+          borderColor,
+          items: normalizedItems,
+        },
+      }).unwrap();
+
+      toast.success('Navbar settings updated successfully.');
+    } catch (error) {
+      /*
+       * API errors are already handled by apiToastMiddleware.
+       * Do not show another error toast here.
+       */
+      console.error('Failed to update navbar settings:', error);
+    }
   };
 
   return (
     <div className="rounded-xl border border-[#DCE9E3] bg-white shadow-sm">
-      {/* Header */}
+      {/* ======================================================
+          HEADER
+      ======================================================= */}
+
       <div className="border-b border-[#E8EFEB] px-6 py-5">
         <div className="flex items-center justify-between gap-4">
           <div>
             <h2 className="text-lg font-semibold text-[#164536]">Navbar Settings</h2>
 
             <p className="mt-1 text-sm text-[#64748B]">
-              Manage your customer storefront navigation.
+              Manage your customer storefront navigation and appearance.
             </p>
           </div>
 
@@ -133,8 +205,156 @@ export default function NavbarSettings({ settings }: NavbarSettingsProps) {
         </div>
       </div>
 
-      {/* Navbar Items */}
+      {/* ======================================================
+          NAVBAR APPEARANCE
+      ======================================================= */}
+
+      <div className="border-b border-[#E8EFEB] p-6">
+        <div className="mb-5">
+          <h3 className="text-base font-semibold text-[#164536]">Navbar Appearance</h3>
+
+          <p className="mt-1 text-sm text-[#64748B]">
+            Customize the colors used by your customer storefront navbar.
+          </p>
+        </div>
+
+        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          {/* Background Color */}
+          <div>
+            <label className="mb-2 block text-sm font-medium text-[#334155]">
+              Background Color
+            </label>
+
+            <div className="flex items-center gap-2">
+              <input
+                type="color"
+                value={backgroundColor || '#FFFFFF'}
+                onChange={(event) => setBackgroundColor(event.target.value)}
+                className="h-10 w-12 cursor-pointer rounded-lg border border-[#D5E2DC] bg-white p-1"
+                aria-label="Navbar background color"
+              />
+
+              <input
+                type="text"
+                value={backgroundColor}
+                onChange={(event) => setBackgroundColor(event.target.value)}
+                placeholder="#FFFFFF"
+                className="w-full rounded-lg border border-[#D5E2DC] bg-white px-3 py-2.5 text-sm text-[#164536] outline-none transition focus:border-[#1F5C45] focus:ring-2 focus:ring-[#1F5C45]/10"
+              />
+            </div>
+          </div>
+
+          {/* Text Color */}
+          <div>
+            <label className="mb-2 block text-sm font-medium text-[#334155]">Text Color</label>
+
+            <div className="flex items-center gap-2">
+              <input
+                type="color"
+                value={textColor || '#1F2937'}
+                onChange={(event) => setTextColor(event.target.value)}
+                className="h-10 w-12 cursor-pointer rounded-lg border border-[#D5E2DC] bg-white p-1"
+                aria-label="Navbar text color"
+              />
+
+              <input
+                type="text"
+                value={textColor}
+                onChange={(event) => setTextColor(event.target.value)}
+                placeholder="#1F2937"
+                className="w-full rounded-lg border border-[#D5E2DC] bg-white px-3 py-2.5 text-sm text-[#164536] outline-none transition focus:border-[#1F5C45] focus:ring-2 focus:ring-[#1F5C45]/10"
+              />
+            </div>
+          </div>
+
+          {/* Active Text Color */}
+          <div>
+            <label className="mb-2 block text-sm font-medium text-[#334155]">
+              Active Text Color
+            </label>
+
+            <div className="flex items-center gap-2">
+              <input
+                type="color"
+                value={activeTextColor || '#1F5C45'}
+                onChange={(event) => setActiveTextColor(event.target.value)}
+                className="h-10 w-12 cursor-pointer rounded-lg border border-[#D5E2DC] bg-white p-1"
+                aria-label="Navbar active text color"
+              />
+
+              <input
+                type="text"
+                value={activeTextColor}
+                onChange={(event) => setActiveTextColor(event.target.value)}
+                placeholder="#1F5C45"
+                className="w-full rounded-lg border border-[#D5E2DC] bg-white px-3 py-2.5 text-sm text-[#164536] outline-none transition focus:border-[#1F5C45] focus:ring-2 focus:ring-[#1F5C45]/10"
+              />
+            </div>
+          </div>
+
+          {/* Hover Background Color */}
+          <div>
+            <label className="mb-2 block text-sm font-medium text-[#334155]">
+              Hover Background Color
+            </label>
+
+            <div className="flex items-center gap-2">
+              <input
+                type="color"
+                value={hoverBackgroundColor || '#E8F1EC'}
+                onChange={(event) => setHoverBackgroundColor(event.target.value)}
+                className="h-10 w-12 cursor-pointer rounded-lg border border-[#D5E2DC] bg-white p-1"
+                aria-label="Navbar hover background color"
+              />
+
+              <input
+                type="text"
+                value={hoverBackgroundColor}
+                onChange={(event) => setHoverBackgroundColor(event.target.value)}
+                placeholder="#E8F1EC"
+                className="w-full rounded-lg border border-[#D5E2DC] bg-white px-3 py-2.5 text-sm text-[#164536] outline-none transition focus:border-[#1F5C45] focus:ring-2 focus:ring-[#1F5C45]/10"
+              />
+            </div>
+          </div>
+
+          {/* Border Color */}
+          <div>
+            <label className="mb-2 block text-sm font-medium text-[#334155]">Border Color</label>
+
+            <div className="flex items-center gap-2">
+              <input
+                type="color"
+                value={borderColor || '#E5E7EB'}
+                onChange={(event) => setBorderColor(event.target.value)}
+                className="h-10 w-12 cursor-pointer rounded-lg border border-[#D5E2DC] bg-white p-1"
+                aria-label="Navbar border color"
+              />
+
+              <input
+                type="text"
+                value={borderColor}
+                onChange={(event) => setBorderColor(event.target.value)}
+                placeholder="#E5E7EB"
+                className="w-full rounded-lg border border-[#D5E2DC] bg-white px-3 py-2.5 text-sm text-[#164536] outline-none transition focus:border-[#1F5C45] focus:ring-2 focus:ring-[#1F5C45]/10"
+              />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* ======================================================
+          NAVBAR ITEMS
+      ======================================================= */}
+
       <div className="space-y-4 p-6">
+        <div className="mb-2">
+          <h3 className="text-base font-semibold text-[#164536]">Navigation Items</h3>
+
+          <p className="mt-1 text-sm text-[#64748B]">
+            Add, remove, edit, show, hide, and reorder your navigation items.
+          </p>
+        </div>
+
         {items.length === 0 && (
           <div className="rounded-lg border border-dashed border-[#CFE3D9] bg-[#F8FAF9] px-6 py-10 text-center">
             <p className="text-sm font-medium text-[#164536]">No navigation items</p>

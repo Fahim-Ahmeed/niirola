@@ -74,7 +74,7 @@ export default function VerifyEmailClient() {
     <main className="flex min-h-screen items-center justify-center bg-[#f8f6f2] px-4">
       <div className="w-full max-w-md rounded-2xl border border-[#e7e2da] bg-white p-8 text-center shadow-sm">
         <div className="mb-8">
-          <p className="text-sm font-semibold tracking-[0.2em] text-[#c9a77c]">NIIROLA</p>
+          <p className="text-sm font-semibold tracking-[0.2em] text-[#c9a77c]">NIROOLA</p>
 
           <h1 className="mt-3 text-2xl font-semibold text-[#1f1b18]">Email Verification</h1>
         </div>

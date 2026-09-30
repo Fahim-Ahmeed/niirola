@@ -1,8 +1,12 @@
 "use client";
-import { useStorefrontSettings } from "@/providers/StorefrontSettingsProvider";
+
 import Image from "next/image";
-import { useState } from "react";
 import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
+import { useMemo, useState, type CSSProperties, type FormEvent } from "react";
+import { ChevronDown, Heart, Menu, Search, ShoppingCart, User, X } from "lucide-react";
+
+import { useStorefrontSettings } from "@/providers/StorefrontSettingsProvider";
 import { useAppDispatch } from "@/store/hooks";
 import { baseApi } from "@/store/api/baseApi";
 
@@ -11,12 +15,13 @@ import { useAuth } from "@/features/auth/context/AuthContext";
 import { useCart } from "@/features/cart/hooks/useCart";
 
 export default function Navbar() {
+  const pathname = usePathname();
+  const router = useRouter();
+  const dispatch = useAppDispatch();
+
   const { user, isLoading, logout } = useAuth();
   const { general, navbar } = useStorefrontSettings();
-  const dispatch = useAppDispatch();
-  const navigationItems = [...navbar.items]
-    .filter((item) => item.isVisible)
-    .sort((a, b) => a.sortOrder - b.sortOrder);
+
   const { itemCount } = useCart();
   const { itemCount: wishlistItemCount } = useWishlist();
 
@@ -24,9 +29,57 @@ export default function Navbar() {
   const [isAccountMenuOpen, setIsAccountMenuOpen] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
 
-  // =====================================================
-  // LOGOUT
-  // =====================================================
+  const [desktopSearch, setDesktopSearch] = useState("");
+  const [mobileSearch, setMobileSearch] = useState("");
+
+  const navigationItems = useMemo(
+    () =>
+      [...navbar.items].filter((item) => item.isVisible).sort((a, b) => a.sortOrder - b.sortOrder),
+    [navbar.items]
+  );
+
+  const navbarStyle = {
+    "--navbar-background": navbar.backgroundColor || "#FFFFFF",
+    "--navbar-text": navbar.textColor || "#1F2937",
+    "--navbar-active": navbar.activeTextColor || "#1F5C45",
+    "--navbar-hover": navbar.hoverBackgroundColor || "#E8F1EC",
+    "--navbar-border": navbar.borderColor || "#E5E7EB",
+  } as CSSProperties;
+
+  const isNavItemActive = (href: string) => {
+    if (!href || !href.startsWith("/")) {
+      return false;
+    }
+
+    if (href === "/") {
+      return pathname === "/";
+    }
+
+    return pathname === href || pathname.startsWith(`${href}/`);
+  };
+
+  const handleSearch = (event: FormEvent<HTMLFormElement>, value: string) => {
+    event.preventDefault();
+
+    const query = value.trim();
+
+    if (!query) {
+      router.push("/search");
+      return;
+    }
+
+    router.push(`/search?q=${encodeURIComponent(query)}`);
+
+    setIsMobileMenuOpen(false);
+  };
+
+  const closeMobileMenu = () => {
+    setIsMobileMenuOpen(false);
+  };
+
+  const closeAccountMenu = () => {
+    setIsAccountMenuOpen(false);
+  };
 
   const handleLogout = async () => {
     try {
@@ -34,16 +87,12 @@ export default function Navbar() {
 
       await logout();
 
-      /*
-       * Clear all RTK Query cached data after logout.
-       *
-       * This prevents authenticated data from the previous
-       * user from remaining temporarily in the client cache.
-       */
       dispatch(baseApi.util.resetApiState());
 
       setIsAccountMenuOpen(false);
       setIsMobileMenuOpen(false);
+
+      router.push("/");
     } catch (error) {
       console.error("LOGOUT FAILED:", error);
     } finally {
@@ -51,43 +100,105 @@ export default function Navbar() {
     }
   };
 
-  // =====================================================
-  // MOBILE MENU
-  // =====================================================
+  const renderSearchBar = (value: string, onChange: (value: string) => void, mobile = false) => (
+    <form
+      onSubmit={(event) => handleSearch(event, value)}
+      className={mobile ? "flex w-full items-center" : "flex min-w-0 flex-1 items-center"}
+    >
+      <div
+        className="
+          flex w-full items-center
+          rounded-full
+          border
+          px-4
+          transition
+          focus-within:ring-2
+        "
+        style={{
+          borderColor: "var(--navbar-border)",
+          backgroundColor: "#FFFFFF",
+        }}
+      >
+        <Search
+          size={mobile ? 19 : 20}
+          strokeWidth={1.8}
+          className="shrink-0"
+          style={{
+            color: "var(--navbar-text)",
+          }}
+        />
 
-  const closeMobileMenu = () => {
-    setIsMobileMenuOpen(false);
-  };
+        <input
+          type="search"
+          value={value}
+          onChange={(event) => onChange(event.target.value)}
+          placeholder="Search products, brands..."
+          aria-label="Search products and brands"
+          className="
+            h-10
+            min-w-0
+            flex-1
+            border-0
+            bg-transparent
+            px-3
+            text-sm
+            outline-none
+            placeholder:text-stone-400
+          "
+        />
 
-  // =====================================================
-  // ACCOUNT MENU
-  // =====================================================
-
-  const closeAccountMenu = () => {
-    setIsAccountMenuOpen(false);
-  };
+        {value && (
+          <button
+            type="button"
+            onClick={() => onChange("")}
+            aria-label="Clear search"
+            className="
+              flex
+              h-7
+              w-7
+              shrink-0
+              items-center
+              justify-center
+              rounded-full
+              transition
+            "
+            style={{
+              color: "var(--navbar-text)",
+            }}
+            onMouseEnter={(event) => {
+              event.currentTarget.style.backgroundColor = "var(--navbar-hover)";
+              event.currentTarget.style.color = "var(--navbar-active)";
+            }}
+            onMouseLeave={(event) => {
+              event.currentTarget.style.backgroundColor = "transparent";
+              event.currentTarget.style.color = "var(--navbar-text)";
+            }}
+          >
+            <X size={15} />
+          </button>
+        )}
+      </div>
+    </form>
+  );
 
   return (
-    <>
-      <header className="sticky top-0 z-50 border-b border-stone-200 bg-white/95 backdrop-blur">
-        <nav
-          aria-label="Main navigation"
-          className="
-          mx-auto
-          flex
-          h-16
-          max-w-7xl
-          items-center
-          justify-between
-          px-4
-          sm:px-6
-          lg:px-8
-        "
-        >
-          {/* =================================================
-            LOGO
-        ================================================== */}
-
+    <header
+      style={{
+        ...navbarStyle,
+        backgroundColor: "var(--navbar-background)",
+        borderColor: "var(--navbar-border)",
+      }}
+      className="sticky top-0 z-50 border-b backdrop-blur"
+    >
+      {/* =========================================================
+          DESKTOP NAVBAR
+      ========================================================= */}
+      <div className="mx-auto hidden max-w-7xl lg:block">
+        {/* -------------------------------------------------------
+            TOP ROW
+        ------------------------------------------------------- */}
+        <div className="flex h-[76px] items-center gap-6 px-4 sm:px-6 lg:px-8">
+          {/* Logo */}
           <Link
             href="/"
             onClick={closeMobileMenu}
@@ -104,890 +215,875 @@ export default function Navbar() {
             />
           </Link>
 
-          {/* =================================================
-            DESKTOP NAVIGATION
-        ================================================== */}
+          {/* Flexible Search */}
+          <div className="min-w-0 flex-1">{renderSearchBar(desktopSearch, setDesktopSearch)}</div>
 
-          {navbar.isEnabled && navigationItems.length > 0 && (
-            <div className="hidden items-center gap-7 lg:flex">
-              {navigationItems.map((item) => (
-                <Link
-                  key={`${item.href}-${item.sortOrder}`}
-                  href={item.href}
-                  target={item.openInNewTab ? "_blank" : undefined}
-                  rel={item.openInNewTab ? "noopener noreferrer" : undefined}
-                  className="
-          text-sm
-          font-medium
-          text-stone-700
-          transition
-          hover:text-[var(--color-primary)]
-        "
-                >
-                  {item.label}
-                </Link>
-              ))}
-            </div>
-          )}
-
-          {/* =================================================
-            DESKTOP ACTIONS
-        ================================================== */}
-
-          <div className="hidden items-center gap-4 lg:flex">
-            {/* -------------------------------------------------
-              SEARCH
-          -------------------------------------------------- */}
-
-            <Link
-              href="/search"
-              aria-label="Search products"
-              className="
-              flex
-              h-10
-              w-10
-              items-center
-              justify-center
-              rounded-full
-              text-stone-600
-              transition
-              hover:bg-[#E8F1EC]
-              hover:text-[var(--color-primary)]
-            "
-            >
-              <svg
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.8"
-                className="h-5 w-5"
-                aria-hidden="true"
-              >
-                <circle cx="11" cy="11" r="7" />
-                <path d="m20 20-4-4" />
-              </svg>
-            </Link>
-
-            {/* -------------------------------------------------
-              WISHLIST
-          -------------------------------------------------- */}
-
+          {/* Desktop Actions */}
+          <div className="flex shrink-0 items-center gap-2">
+            {/* Wishlist */}
             <Link
               href="/wishlist"
-              aria-label={`Wishlist with ${wishlistItemCount} items`}
+              aria-label="Wishlist"
               className="
-              relative
-              flex
-              h-10
-              w-10
-              items-center
-              justify-center
-              rounded-full
-              text-stone-600
-              transition
-              hover:bg-[#E8F1EC]
-              hover:text-[var(--color-primary)]
-            "
+                relative
+                flex
+                h-10
+                w-10
+                items-center
+                justify-center
+                rounded-full
+                transition
+              "
+              style={{
+                color: "var(--navbar-text)",
+              }}
+              onMouseEnter={(event) => {
+                event.currentTarget.style.backgroundColor = "var(--navbar-hover)";
+                event.currentTarget.style.color = "var(--navbar-active)";
+              }}
+              onMouseLeave={(event) => {
+                event.currentTarget.style.backgroundColor = "transparent";
+                event.currentTarget.style.color = "var(--navbar-text)";
+              }}
             >
-              <svg
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.8"
-                className="h-5 w-5"
-                aria-hidden="true"
-              >
-                <path d="M20.8 8.7c0 5.5-8.8 10.3-8.8 10.3S3.2 14.2 3.2 8.7A4.7 4.7 0 0 1 12 6.1a4.7 4.7 0 0 1 8.8 2.6Z" />
-              </svg>
+              <Heart size={20} strokeWidth={1.8} />
 
               {wishlistItemCount > 0 && (
                 <span
                   className="
-                  absolute
-                  -right-0.5
-                  -top-0.5
-                  z-10
-                  flex
-                  h-4
-                  min-w-4
-                  items-center
-                  justify-center
-                  rounded-full
-                  bg-[var(--color-primary)]
-                  px-1
-                  text-[9px]
-                  font-semibold
-                  leading-none
-                  text-white
-                  ring-2
-                  ring-white
-                "
-                >
-                  {wishlistItemCount}
-                </span>
-              )}
-            </Link>
-
-            {/* -------------------------------------------------
-              CART
-          -------------------------------------------------- */}
-
-            <Link
-              href="/cart"
-              aria-label={`Shopping cart with ${itemCount} items`}
-              className="
-              relative
-              flex
-              h-10
-              w-10
-              items-center
-              justify-center
-              rounded-full
-              text-stone-600
-              transition
-              hover:bg-[#E8F1EC]
-              hover:text-[var(--color-primary)]
-            "
-            >
-              <svg
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.8"
-                className="h-5 w-5"
-                aria-hidden="true"
-              >
-                <path d="M3 4h2l2.4 11.2a2 2 0 0 0 2 1.6h7.9a2 2 0 0 0 1.9-1.4L21 8H6" />
-                <circle cx="9" cy="20" r="1" />
-                <circle cx="18" cy="20" r="1" />
-              </svg>
-
-              <span
-                className="
-                absolute
-                right-0
-                top-0
-                flex
-                h-4
-                min-w-4
-                items-center
-                justify-center
-                rounded-full
-                bg-[var(--color-primary)]
-                px-1
-                text-[9px]
-                font-semibold
-                leading-none
-                text-white
-              "
-              >
-                {itemCount}
-              </span>
-            </Link>
-
-            {/* =================================================
-              ACCOUNT
-          ================================================== */}
-
-            {isLoading ? (
-              <div
-                aria-label="Loading account"
-                className="h-9 w-9 animate-pulse rounded-full bg-[#E8F1EC]"
-              />
-            ) : user ? (
-              <div className="relative">
-                {/* -------------------------------------------------
-                  ACCOUNT BUTTON
-              -------------------------------------------------- */}
-
-                <button
-                  type="button"
-                  aria-label="Open account menu"
-                  aria-expanded={isAccountMenuOpen}
-                  onClick={() => setIsAccountMenuOpen((value) => !value)}
-                  className="
-                  flex
-                  h-10
-                  items-center
-                  gap-2
-                  rounded-full
-                  border
-                  border-stone-200
-                  px-3
-                  text-sm
-                  font-medium
-                  text-stone-700
-                  transition
-                  hover:border-[var(--color-primary)]/40
-                  hover:bg-[#E8F1EC]
-                  hover:text-[var(--color-primary)]
-                "
-                >
-                  {/* Avatar */}
-
-                  <span
-                    className="
+                    absolute
+                    -right-0.5
+                    -top-0.5
                     flex
-                    h-7
-                    w-7
+                    h-5
+                    min-w-5
                     items-center
                     justify-center
                     rounded-full
-                    bg-[var(--color-primary)]
-                    text-xs
+                    px-1
+                    text-[10px]
                     font-semibold
                     text-white
                   "
-                  >
-                    {user.name?.charAt(0).toUpperCase() || "U"}
-                  </span>
-
-                  {/* Name */}
-
-                  <span className="max-w-24 truncate">{user.name}</span>
-
-                  {/* Chevron */}
-
-                  <svg
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="1.8"
-                    className={`h-4 w-4 transition-transform ${
-                      isAccountMenuOpen ? "rotate-180 text-[var(--color-primary)]" : ""
-                    }`}
-                    aria-hidden="true"
-                  >
-                    <path d="m6 9 6 6 6-6" />
-                  </svg>
-                </button>
-
-                {/* -------------------------------------------------
-                  ACCOUNT DROPDOWN
-              -------------------------------------------------- */}
-
-                {isAccountMenuOpen && (
-                  <div
-                    className="
-                    absolute
-                    right-0
-                    top-12
-                    w-56
-                    overflow-hidden
-                    rounded-2xl
-                    border
-                    border-stone-200
-                    bg-white
-                    py-2
-                    shadow-lg
-                  "
-                  >
-                    {/* User Information */}
-
-                    <div className="border-b border-stone-100 px-4 py-3">
-                      <p className="truncate text-sm font-semibold text-[var(--color-primary)]">
-                        {user.name}
-                      </p>
-
-                      <p className="truncate text-xs text-stone-500">{user.email}</p>
-                    </div>
-
-                    {/* -------------------------------------------------
-                      MY PROFILE
-                  -------------------------------------------------- */}
-
-                    <Link
-                      href="/profile"
-                      onClick={closeAccountMenu}
-                      className="
-                      block
-                      px-4
-                      py-2.5
-                      text-sm
-                      font-medium
-                      text-stone-700
-                      transition
-                      hover:bg-[#E8F1EC]
-                      hover:text-[var(--color-primary)]
-                    "
-                    >
-                      My Profile
-                    </Link>
-
-                    {/* -------------------------------------------------
-                      MY ORDERS
-                  -------------------------------------------------- */}
-
-                    <Link
-                      href="/order"
-                      onClick={closeAccountMenu}
-                      className="
-                      block
-                      px-4
-                      py-2.5
-                      text-sm
-                      text-stone-700
-                      transition
-                      hover:bg-[#E8F1EC]
-                      hover:text-[var(--color-primary)]
-                    "
-                    >
-                      My Orders
-                    </Link>
-
-                    {/* -------------------------------------------------
-                      MY ADDRESSES
-                  -------------------------------------------------- */}
-
-                    <Link
-                      href="/address"
-                      onClick={closeAccountMenu}
-                      className="
-                      block
-                      px-4
-                      py-2.5
-                      text-sm
-                      text-stone-700
-                      transition
-                      hover:bg-[#E8F1EC]
-                      hover:text-[var(--color-primary)]
-                    "
-                    >
-                      My Addresses
-                    </Link>
-
-                    {/* -------------------------------------------------
-                      WISHLIST
-                  -------------------------------------------------- */}
-
-                    <Link
-                      href="/wishlist"
-                      onClick={closeAccountMenu}
-                      className="
-                      block
-                      px-4
-                      py-2.5
-                      text-sm
-                      text-stone-700
-                      transition
-                      hover:bg-[#E8F1EC]
-                      hover:text-[var(--color-primary)]
-                    "
-                    >
-                      Wishlist
-                    </Link>
-
-                    {/* -------------------------------------------------
-                      LOGOUT
-                  -------------------------------------------------- */}
-
-                    <div className="mt-1 border-t border-stone-100 pt-1">
-                      <button
-                        type="button"
-                        disabled={isLoggingOut}
-                        onClick={handleLogout}
-                        className="
-                        w-full
-                        px-4
-                        py-2.5
-                        text-left
-                        text-sm
-                        font-medium
-                        text-red-600
-                        transition
-                        hover:bg-red-50
-                        disabled:cursor-not-allowed
-                        disabled:opacity-50
-                      "
-                      >
-                        {isLoggingOut ? "Signing out..." : "Logout"}
-                      </button>
-                    </div>
-                  </div>
-                )}
-              </div>
-            ) : (
-              /* -------------------------------------------------
-               GUEST ACTIONS
-            -------------------------------------------------- */
-
-              <div className="flex items-center gap-2">
-                <Link
-                  href="/login"
-                  className="
-                  rounded-full
-                  px-4
-                  py-2
-                  text-sm
-                  font-medium
-                  text-stone-700
-                  transition
-                  hover:bg-[#E8F1EC]
-                  hover:text-[var(--color-primary)]
-                "
+                  style={{
+                    backgroundColor: "var(--color-primary)",
+                  }}
                 >
-                  Sign In
-                </Link>
-
-                <Link
-                  href="/register"
-                  className="
-                  rounded-full
-                  bg-[var(--color-primary)]
-                  px-4
-                  py-2
-                  text-sm
-                  font-medium
-                  text-white
-                  transition
-                  hover:bg-[var(--color-secondary)]
-                "
-                >
-                  Create Account
-                </Link>
-              </div>
-            )}
-          </div>
-
-          {/* =================================================
-            MOBILE ACTIONS
-        ================================================== */}
-
-          <div className="flex items-center gap-2 lg:hidden">
-            {/* -------------------------------------------------
-              CART
-          -------------------------------------------------- */}
-
-            <Link
-              href="/cart"
-              aria-label={`Shopping cart with ${itemCount} items`}
-              className="
-              relative
-              flex
-              h-10
-              w-10
-              items-center
-              justify-center
-              rounded-full
-              text-stone-700
-              transition
-              hover:bg-[#E8F1EC]
-              hover:text-[var(--color-primary)]
-            "
-            >
-              <svg
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.8"
-                className="h-5 w-5"
-                aria-hidden="true"
-              >
-                <path d="M3 4h2l2.4 11.2a2 2 0 0 0 2 1.6h7.9a2 2 0 0 0 1.9-1.4L21 8H6" />
-                <circle cx="9" cy="20" r="1" />
-                <circle cx="18" cy="20" r="1" />
-              </svg>
-
-              <span
-                className="
-                absolute
-                right-0
-                top-0
-                flex
-                h-4
-                min-w-4
-                items-center
-                justify-center
-                rounded-full
-                bg-[var(--color-primary)]
-                px-1
-                text-[9px]
-                font-semibold
-                leading-none
-                text-white
-              "
-              >
-                {itemCount}
-              </span>
-            </Link>
-
-            {/* -------------------------------------------------
-              WISHLIST
-          -------------------------------------------------- */}
-
-            <Link
-              href="/wishlist"
-              aria-label={`Wishlist with ${wishlistItemCount} items`}
-              className="
-              relative
-              flex
-              h-10
-              w-10
-              items-center
-              justify-center
-              rounded-full
-              text-stone-600
-              transition
-              hover:bg-[#E8F1EC]
-              hover:text-[var(--color-primary)]
-            "
-            >
-              <svg
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.8"
-                className="h-5 w-5"
-                aria-hidden="true"
-              >
-                <path d="M20.8 8.7c0 5.5-8.8 10.3-8.8 10.3S3.2 14.2 3.2 8.7A4.7 4.7 0 0 1 12 6.1a4.7 4.7 0 0 1 8.8 2.6Z" />
-              </svg>
-
-              {wishlistItemCount > 0 && (
-                <span
-                  className="
-                  absolute
-                  -right-0.5
-                  -top-0.5
-                  z-10
-                  flex
-                  h-4
-                  min-w-4
-                  items-center
-                  justify-center
-                  rounded-full
-                  bg-[var(--color-primary)]
-                  px-1
-                  text-[9px]
-                  font-semibold
-                  leading-none
-                  text-white
-                  ring-2
-                  ring-white
-                "
-                >
-                  {wishlistItemCount}
+                  {wishlistItemCount > 99 ? "99+" : wishlistItemCount}
                 </span>
               )}
             </Link>
 
-            {/* -------------------------------------------------
-              MOBILE MENU BUTTON
-          -------------------------------------------------- */}
-
-            <button
-              type="button"
-              aria-label={isMobileMenuOpen ? "Close navigation menu" : "Open navigation menu"}
-              aria-expanded={isMobileMenuOpen}
-              onClick={() => setIsMobileMenuOpen((value) => !value)}
+            {/* Cart */}
+            <Link
+              href="/cart"
+              aria-label="Shopping cart"
               className="
+                relative
+                flex
+                h-10
+                w-10
+                items-center
+                justify-center
+                rounded-full
+                transition
+              "
+              style={{
+                color: "var(--navbar-text)",
+              }}
+              onMouseEnter={(event) => {
+                event.currentTarget.style.backgroundColor = "var(--navbar-hover)";
+                event.currentTarget.style.color = "var(--navbar-active)";
+              }}
+              onMouseLeave={(event) => {
+                event.currentTarget.style.backgroundColor = "transparent";
+                event.currentTarget.style.color = "var(--navbar-text)";
+              }}
+            >
+              <ShoppingCart size={20} strokeWidth={1.8} />
+
+              {itemCount > 0 && (
+                <span
+                  className="
+                    absolute
+                    -right-0.5
+                    -top-0.5
+                    flex
+                    h-5
+                    min-w-5
+                    items-center
+                    justify-center
+                    rounded-full
+                    px-1
+                    text-[10px]
+                    font-semibold
+                    text-white
+                  "
+                  style={{
+                    backgroundColor: "var(--color-primary)",
+                  }}
+                >
+                  {itemCount > 99 ? "99+" : itemCount}
+                </span>
+              )}
+            </Link>
+
+            {/* Account */}
+            <div className="relative">
+              {isLoading ? (
+                <div
+                  className="h-10 w-10 animate-pulse rounded-full"
+                  style={{
+                    backgroundColor: "var(--navbar-hover)",
+                  }}
+                />
+              ) : user ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => setIsAccountMenuOpen((current) => !current)}
+                    aria-expanded={isAccountMenuOpen}
+                    aria-label="Open account menu"
+                    className="
+                      flex
+                      h-10
+                      items-center
+                      gap-2
+                      rounded-full
+                      border
+                      px-2
+                      transition
+                    "
+                    style={{
+                      borderColor: "var(--navbar-border)",
+                      color: "var(--navbar-text)",
+                    }}
+                    onMouseEnter={(event) => {
+                      event.currentTarget.style.backgroundColor = "var(--navbar-hover)";
+                      event.currentTarget.style.borderColor = "var(--navbar-active)";
+                      event.currentTarget.style.color = "var(--navbar-active)";
+                    }}
+                    onMouseLeave={(event) => {
+                      event.currentTarget.style.backgroundColor = "transparent";
+                      event.currentTarget.style.borderColor = "var(--navbar-border)";
+                      event.currentTarget.style.color = "var(--navbar-text)";
+                    }}
+                  >
+                    <span
+                      className="
+                        flex
+                        h-8
+                        w-8
+                        items-center
+                        justify-center
+                        rounded-full
+                        text-white
+                      "
+                      style={{
+                        backgroundColor: "var(--color-primary)",
+                      }}
+                    >
+                      <User size={17} />
+                    </span>
+
+                    <ChevronDown
+                      size={15}
+                      className={`hidden xl:block transition-transform ${
+                        isAccountMenuOpen ? "rotate-180" : ""
+                      }`}
+                    />
+                  </button>
+
+                  {isAccountMenuOpen && (
+                    <div
+                      className="
+                        absolute
+                        right-0
+                        top-12
+                        z-50
+                        w-56
+                        overflow-hidden
+                        rounded-xl
+                        border
+                        bg-white
+                        shadow-lg
+                      "
+                      style={{
+                        borderColor: "var(--navbar-border)",
+                      }}
+                    >
+                      <div className="border-b px-4 py-3">
+                        <p className="truncate text-sm font-semibold text-stone-900">
+                          {user.name || user.email || "My Account"}
+                        </p>
+
+                        {user.email && (
+                          <p className="mt-0.5 truncate text-xs text-stone-500">{user.email}</p>
+                        )}
+                      </div>
+
+                      <div className="p-1.5">
+                        <Link
+                          href="/profile"
+                          onClick={closeAccountMenu}
+                          className="
+                            block
+                            rounded-lg
+                            px-3
+                            py-2.5
+                            text-sm
+                            text-stone-700
+                            transition
+                          "
+                          onMouseEnter={(event) => {
+                            event.currentTarget.style.backgroundColor = "var(--navbar-hover)";
+                            event.currentTarget.style.color = "var(--navbar-active)";
+                          }}
+                          onMouseLeave={(event) => {
+                            event.currentTarget.style.backgroundColor = "transparent";
+                            event.currentTarget.style.color = "";
+                          }}
+                        >
+                          Profile
+                        </Link>
+
+                        <Link
+                          href="/orders"
+                          onClick={closeAccountMenu}
+                          className="
+                            block
+                            rounded-lg
+                            px-3
+                            py-2.5
+                            text-sm
+                            text-stone-700
+                            transition
+                          "
+                          onMouseEnter={(event) => {
+                            event.currentTarget.style.backgroundColor = "var(--navbar-hover)";
+                            event.currentTarget.style.color = "var(--navbar-active)";
+                          }}
+                          onMouseLeave={(event) => {
+                            event.currentTarget.style.backgroundColor = "transparent";
+                            event.currentTarget.style.color = "";
+                          }}
+                        >
+                          Orders
+                        </Link>
+
+                        <Link
+                          href="/address"
+                          onClick={closeAccountMenu}
+                          className="
+                            block
+                            rounded-lg
+                            px-3
+                            py-2.5
+                            text-sm
+                            text-stone-700
+                            transition
+                          "
+                          onMouseEnter={(event) => {
+                            event.currentTarget.style.backgroundColor = "var(--navbar-hover)";
+                            event.currentTarget.style.color = "var(--navbar-active)";
+                          }}
+                          onMouseLeave={(event) => {
+                            event.currentTarget.style.backgroundColor = "transparent";
+                            event.currentTarget.style.color = "";
+                          }}
+                        >
+                          Addresses
+                        </Link>
+
+                        <button
+                          type="button"
+                          onClick={handleLogout}
+                          disabled={isLoggingOut}
+                          className="
+                            mt-1
+                            block
+                            w-full
+                            rounded-lg
+                            px-3
+                            py-2.5
+                            text-left
+                            text-sm
+                            text-red-600
+                            transition
+                            hover:bg-red-50
+                            disabled:cursor-not-allowed
+                            disabled:opacity-60
+                          "
+                        >
+                          {isLoggingOut ? "Signing out..." : "Logout"}
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </>
+              ) : (
+                <div className="flex items-center gap-2">
+                  <Link
+                    href="/login"
+                    className="
+                      rounded-full
+                      px-3
+                      py-2
+                      text-sm
+                      font-medium
+                      transition
+                    "
+                    style={{
+                      color: "var(--navbar-active)",
+                    }}
+                    onMouseEnter={(event) => {
+                      event.currentTarget.style.backgroundColor = "var(--navbar-hover)";
+                    }}
+                    onMouseLeave={(event) => {
+                      event.currentTarget.style.backgroundColor = "transparent";
+                    }}
+                  >
+                    Sign in
+                  </Link>
+
+                  <Link
+                    href="/register"
+                    className="
+                      rounded-full
+                      px-4
+                      py-2
+                      text-sm
+                      font-medium
+                      text-white
+                      transition
+                    "
+                    style={{
+                      backgroundColor: "var(--color-primary)",
+                    }}
+                    onMouseEnter={(event) => {
+                      event.currentTarget.style.backgroundColor = "var(--color-secondary)";
+                    }}
+                    onMouseLeave={(event) => {
+                      event.currentTarget.style.backgroundColor = "var(--color-primary)";
+                    }}
+                  >
+                    Create account
+                  </Link>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+
+        {/* -------------------------------------------------------
+            DESKTOP NAVIGATION ROW
+        ------------------------------------------------------- */}
+        {navbar.isEnabled && navigationItems.length > 0 && (
+          <div
+            className="
+              flex
+              min-h-12
+              items-center
+              justify-center
+              border-t
+              px-4
+              sm:px-6
+              lg:px-8
+            "
+            style={{
+              borderColor: "var(--navbar-border)",
+            }}
+          >
+            <nav aria-label="Main navigation" className="flex items-center gap-2">
+              {navigationItems.map((item) => {
+                const active = isNavItemActive(item.href);
+
+                return (
+                  <Link
+                    key={item._id || `${item.href}-${item.sortOrder}-${item.label}`}
+                    href={item.href}
+                    target={item.openInNewTab ? "_blank" : undefined}
+                    rel={item.openInNewTab ? "noopener noreferrer" : undefined}
+                    className="
+                      rounded-lg
+                      px-4
+                      py-2
+                      text-sm
+                      font-medium
+                      transition
+                    "
+                    style={{
+                      color: active ? "var(--navbar-active)" : "var(--navbar-text)",
+                      backgroundColor: active ? "var(--navbar-hover)" : "transparent",
+                    }}
+                    onMouseEnter={(event) => {
+                      event.currentTarget.style.backgroundColor = "var(--navbar-hover)";
+                      event.currentTarget.style.color = "var(--navbar-active)";
+                    }}
+                    onMouseLeave={(event) => {
+                      event.currentTarget.style.backgroundColor = active
+                        ? "var(--navbar-hover)"
+                        : "transparent";
+
+                      event.currentTarget.style.color = active
+                        ? "var(--navbar-active)"
+                        : "var(--navbar-text)";
+                    }}
+                  >
+                    {item.label}
+                  </Link>
+                );
+              })}
+            </nav>
+          </div>
+        )}
+      </div>
+
+      {/* =========================================================
+          MOBILE NAVBAR
+      ========================================================= */}
+      <div className="lg:hidden">
+        {/* -------------------------------------------------------
+            MOBILE TOP ROW
+        ------------------------------------------------------- */}
+        <div className="flex h-16 items-center gap-3 px-4">
+          {/* Logo */}
+          <Link
+            href="/"
+            onClick={closeMobileMenu}
+            className="shrink-0"
+            aria-label={`${general.storeName} home`}
+          >
+            <Image
+              src="/niroola.jpeg"
+              alt={general.storeName}
+              width={120}
+              height={36}
+              priority
+              className="h-9 w-auto object-contain"
+            />
+          </Link>
+
+          {/* Mobile Search */}
+          <div className="min-w-0 flex-1">
+            {renderSearchBar(mobileSearch, setMobileSearch, true)}
+          </div>
+
+          {/* Three-dot menu */}
+          <button
+            type="button"
+            onClick={() => setIsMobileMenuOpen((current) => !current)}
+            aria-label={isMobileMenuOpen ? "Close navigation menu" : "Open navigation menu"}
+            aria-expanded={isMobileMenuOpen}
+            className="
               flex
               h-10
               w-10
+              shrink-0
               items-center
               justify-center
               rounded-full
-              text-stone-700
               transition
-              hover:bg-[#E8F1EC]
-              hover:text-[var(--color-primary)]
             "
-            >
-              {isMobileMenuOpen ? (
-                <svg
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.8"
-                  className="h-5 w-5"
-                  aria-hidden="true"
-                >
-                  <path d="m6 6 12 12M18 6 6 18" />
-                </svg>
-              ) : (
-                <svg
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.8"
-                  className="h-5 w-5"
-                  aria-hidden="true"
-                >
-                  <path d="M4 7h16M4 12h16M4 17h16" />
-                </svg>
-              )}
-            </button>
-          </div>
-        </nav>
+            style={{
+              color: "var(--navbar-text)",
+            }}
+            onMouseEnter={(event) => {
+              event.currentTarget.style.backgroundColor = "var(--navbar-hover)";
+              event.currentTarget.style.color = "var(--navbar-active)";
+            }}
+            onMouseLeave={(event) => {
+              event.currentTarget.style.backgroundColor = "transparent";
+              event.currentTarget.style.color = "var(--navbar-text)";
+            }}
+          >
+            {isMobileMenuOpen ? <X size={22} /> : <Menu size={22} />}
+          </button>
+        </div>
 
-        {/* =====================================================
-          MOBILE NAVIGATION
-      ====================================================== */}
-
+        {/* -------------------------------------------------------
+            MOBILE MENU
+        ------------------------------------------------------- */}
         {isMobileMenuOpen && (
-          <div className="border-t border-[#E8F1EC] bg-white lg:hidden">
-            <div className="mx-auto max-w-7xl px-4 py-5 sm:px-6">
-              {/* -------------------------------------------------
-                SEARCH
-            -------------------------------------------------- */}
+          <div
+            className="
+              border-t
+              px-4
+              pb-5
+              pt-3
+            "
+            style={{
+              borderColor: "var(--navbar-border)",
+              backgroundColor: "var(--navbar-background)",
+            }}
+          >
+            {/* Navigation */}
+            {navbar.isEnabled && navigationItems.length > 0 && (
+              <nav aria-label="Mobile navigation" className="space-y-1">
+                {navigationItems.map((item) => {
+                  const active = isNavItemActive(item.href);
 
-              <Link
-                href="/search"
-                onClick={closeMobileMenu}
-                className="
-                mb-5
-                flex
-                items-center
-                gap-3
-                rounded-xl
-                border
-                border-stone-200
-                px-4
-                py-3
-                text-sm
-                text-stone-500
-                transition
-                hover:border-[var(--color-primary)]/40
-                hover:text-[var(--color-primary)]
-              "
-              >
-                <svg
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.8"
-                  className="h-5 w-5"
-                  aria-hidden="true"
-                >
-                  <circle cx="11" cy="11" r="7" />
-                  <path d="m20 20-4-4" />
-                </svg>
-                Search products
-              </Link>
-
-              {/* -------------------------------------------------
-                MAIN LINKS
-            -------------------------------------------------- */}
-
-              {navbar.isEnabled && navigationItems.length > 0 && (
-                <div className="space-y-1">
-                  {navigationItems.map((item) => (
+                  return (
                     <Link
-                      key={`${item.href}-${item.sortOrder}`}
+                      key={item._id || `${item.href}-${item.sortOrder}-${item.label}`}
                       href={item.href}
                       target={item.openInNewTab ? "_blank" : undefined}
                       rel={item.openInNewTab ? "noopener noreferrer" : undefined}
                       onClick={closeMobileMenu}
                       className="
-          block
-          rounded-xl
-          px-4
-          py-3
-          text-sm
-          font-medium
-          text-stone-800
-          transition
-          hover:bg-[#E8F1EC]
-          hover:text-[var(--color-primary)]
-        "
+                        block
+                        rounded-lg
+                        px-3
+                        py-3
+                        text-sm
+                        font-medium
+                        transition
+                      "
+                      style={{
+                        color: active ? "var(--navbar-active)" : "var(--navbar-text)",
+                        backgroundColor: active ? "var(--navbar-hover)" : "transparent",
+                      }}
+                      onMouseEnter={(event) => {
+                        event.currentTarget.style.backgroundColor = "var(--navbar-hover)";
+                        event.currentTarget.style.color = "var(--navbar-active)";
+                      }}
+                      onMouseLeave={(event) => {
+                        event.currentTarget.style.backgroundColor = active
+                          ? "var(--navbar-hover)"
+                          : "transparent";
+
+                        event.currentTarget.style.color = active
+                          ? "var(--navbar-active)"
+                          : "var(--navbar-text)";
+                      }}
                     >
                       {item.label}
                     </Link>
-                  ))}
-                </div>
-              )}
+                  );
+                })}
+              </nav>
+            )}
 
-              {/* =================================================
-                MOBILE ACCOUNT
-            ================================================== */}
+            {/* Divider */}
+            <div
+              className="my-3 border-t"
+              style={{
+                borderColor: "var(--navbar-border)",
+              }}
+            />
 
-              <div className="mt-5 border-t border-[#E8F1EC] pt-5">
-                {isLoading ? (
-                  <div className="h-11 animate-pulse rounded-xl bg-[#E8F1EC]" />
-                ) : user ? (
-                  <div className="space-y-1">
-                    {/* User Information */}
+            {/* Mobile Actions */}
+            <div className="grid grid-cols-2 gap-2">
+              <Link
+                href="/wishlist"
+                onClick={closeMobileMenu}
+                className="
+                  flex
+                  items-center
+                  justify-center
+                  gap-2
+                  rounded-lg
+                  px-3
+                  py-3
+                  text-sm
+                  font-medium
+                  transition
+                "
+                style={{
+                  color: "var(--navbar-text)",
+                }}
+                onMouseEnter={(event) => {
+                  event.currentTarget.style.backgroundColor = "var(--navbar-hover)";
+                  event.currentTarget.style.color = "var(--navbar-active)";
+                }}
+                onMouseLeave={(event) => {
+                  event.currentTarget.style.backgroundColor = "transparent";
+                  event.currentTarget.style.color = "var(--navbar-text)";
+                }}
+              >
+                <Heart size={18} />
 
-                    <div className="mb-3 rounded-xl bg-[#E8F1EC] px-4 py-3">
-                      <p className="text-sm font-semibold text-[var(--color-primary)]">
-                        {user.name}
+                <span>Wishlist</span>
+
+                {wishlistItemCount > 0 && (
+                  <span
+                    className="
+                      flex
+                      min-w-5
+                      items-center
+                      justify-center
+                      rounded-full
+                      px-1
+                      text-[10px]
+                      font-semibold
+                      text-white
+                    "
+                    style={{
+                      backgroundColor: "var(--color-primary)",
+                    }}
+                  >
+                    {wishlistItemCount > 99 ? "99+" : wishlistItemCount}
+                  </span>
+                )}
+              </Link>
+
+              <Link
+                href="/cart"
+                onClick={closeMobileMenu}
+                className="
+                  flex
+                  items-center
+                  justify-center
+                  gap-2
+                  rounded-lg
+                  px-3
+                  py-3
+                  text-sm
+                  font-medium
+                  transition
+                "
+                style={{
+                  color: "var(--navbar-text)",
+                }}
+                onMouseEnter={(event) => {
+                  event.currentTarget.style.backgroundColor = "var(--navbar-hover)";
+                  event.currentTarget.style.color = "var(--navbar-active)";
+                }}
+                onMouseLeave={(event) => {
+                  event.currentTarget.style.backgroundColor = "transparent";
+                  event.currentTarget.style.color = "var(--navbar-text)";
+                }}
+              >
+                <ShoppingCart size={18} />
+
+                <span>Cart</span>
+
+                {itemCount > 0 && (
+                  <span
+                    className="
+                      flex
+                      min-w-5
+                      items-center
+                      justify-center
+                      rounded-full
+                      px-1
+                      text-[10px]
+                      font-semibold
+                      text-white
+                    "
+                    style={{
+                      backgroundColor: "var(--color-primary)",
+                    }}
+                  >
+                    {itemCount > 99 ? "99+" : itemCount}
+                  </span>
+                )}
+              </Link>
+            </div>
+
+            {/* Mobile Account */}
+            <div className="mt-2">
+              {isLoading ? (
+                <div
+                  className="h-12 w-full animate-pulse rounded-lg"
+                  style={{
+                    backgroundColor: "var(--navbar-hover)",
+                  }}
+                />
+              ) : user ? (
+                <div
+                  className="rounded-lg border p-3"
+                  style={{
+                    borderColor: "var(--navbar-border)",
+                  }}
+                >
+                  <div className="flex items-center gap-3">
+                    <span
+                      className="
+                        flex
+                        h-10
+                        w-10
+                        shrink-0
+                        items-center
+                        justify-center
+                        rounded-full
+                        text-white
+                      "
+                      style={{
+                        backgroundColor: "var(--color-primary)",
+                      }}
+                    >
+                      <User size={18} />
+                    </span>
+
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-semibold text-stone-900">
+                        {user.name || user.email || "My Account"}
                       </p>
 
-                      <p className="truncate text-xs text-stone-500">{user.email}</p>
+                      {user.email && (
+                        <p className="truncate text-xs text-stone-500">{user.email}</p>
+                      )}
                     </div>
+                  </div>
 
-                    {/* -------------------------------------------------
-                      MY PROFILE
-                  -------------------------------------------------- */}
-
+                  <div className="mt-3 space-y-1">
                     <Link
                       href="/profile"
                       onClick={closeMobileMenu}
                       className="
-                      block
-                      rounded-xl
-                      px-4
-                      py-3
-                      text-sm
-                      font-medium
-                      text-stone-800
-                      transition
-                      hover:bg-[#E8F1EC]
-                      hover:text-[var(--color-primary)]
-                    "
+                        block
+                        rounded-lg
+                        px-3
+                        py-2.5
+                        text-sm
+                        text-stone-700
+                        transition
+                      "
+                      onMouseEnter={(event) => {
+                        event.currentTarget.style.backgroundColor = "var(--navbar-hover)";
+                        event.currentTarget.style.color = "var(--navbar-active)";
+                      }}
+                      onMouseLeave={(event) => {
+                        event.currentTarget.style.backgroundColor = "transparent";
+                        event.currentTarget.style.color = "";
+                      }}
                     >
-                      My Profile
+                      Profile
                     </Link>
-
-                    {/* -------------------------------------------------
-                      MY ORDERS
-                  -------------------------------------------------- */}
 
                     <Link
-                      href="/order"
+                      href="/orders"
                       onClick={closeMobileMenu}
                       className="
-                      block
-                      rounded-xl
-                      px-4
-                      py-3
-                      text-sm
-                      font-medium
-                      text-stone-800
-                      transition
-                      hover:bg-[#E8F1EC]
-                      hover:text-[var(--color-primary)]
-                    "
+                        block
+                        rounded-lg
+                        px-3
+                        py-2.5
+                        text-sm
+                        text-stone-700
+                        transition
+                      "
+                      onMouseEnter={(event) => {
+                        event.currentTarget.style.backgroundColor = "var(--navbar-hover)";
+                        event.currentTarget.style.color = "var(--navbar-active)";
+                      }}
+                      onMouseLeave={(event) => {
+                        event.currentTarget.style.backgroundColor = "transparent";
+                        event.currentTarget.style.color = "";
+                      }}
                     >
-                      My Orders
+                      Orders
                     </Link>
-
-                    {/* -------------------------------------------------
-                      MY ADDRESSES
-                  -------------------------------------------------- */}
 
                     <Link
                       href="/address"
                       onClick={closeMobileMenu}
                       className="
-                      block
-                      rounded-xl
-                      px-4
-                      py-3
-                      text-sm
-                      font-medium
-                      text-stone-800
-                      transition
-                      hover:bg-[#E8F1EC]
-                      hover:text-[var(--color-primary)]
-                    "
+                        block
+                        rounded-lg
+                        px-3
+                        py-2.5
+                        text-sm
+                        text-stone-700
+                        transition
+                      "
+                      onMouseEnter={(event) => {
+                        event.currentTarget.style.backgroundColor = "var(--navbar-hover)";
+                        event.currentTarget.style.color = "var(--navbar-active)";
+                      }}
+                      onMouseLeave={(event) => {
+                        event.currentTarget.style.backgroundColor = "transparent";
+                        event.currentTarget.style.color = "";
+                      }}
                     >
-                      My Addresses
+                      Addresses
                     </Link>
-
-                    {/* -------------------------------------------------
-                      WISHLIST
-                  -------------------------------------------------- */}
-
-                    <Link
-                      href="/wishlist"
-                      onClick={closeMobileMenu}
-                      className="
-                      block
-                      rounded-xl
-                      px-4
-                      py-3
-                      text-sm
-                      font-medium
-                      text-stone-800
-                      transition
-                      hover:bg-[#E8F1EC]
-                      hover:text-[var(--color-primary)]
-                    "
-                    >
-                      Wishlist
-                    </Link>
-
-                    {/* -------------------------------------------------
-                      LOGOUT
-                  -------------------------------------------------- */}
 
                     <button
                       type="button"
-                      disabled={isLoggingOut}
                       onClick={handleLogout}
+                      disabled={isLoggingOut}
                       className="
-                      mt-1
-                      w-full
-                      rounded-xl
-                      px-4
-                      py-3
-                      text-left
-                      text-sm
-                      font-medium
-                      text-red-600
-                      transition
-                      hover:bg-red-50
-                      disabled:cursor-not-allowed
-                      disabled:opacity-50
-                    "
+                        mt-1
+                        block
+                        w-full
+                        rounded-lg
+                        px-3
+                        py-2.5
+                        text-left
+                        text-sm
+                        text-red-600
+                        transition
+                        hover:bg-red-50
+                        disabled:cursor-not-allowed
+                        disabled:opacity-60
+                      "
                     >
                       {isLoggingOut ? "Signing out..." : "Logout"}
                     </button>
                   </div>
-                ) : (
-                  /* -------------------------------------------------
-                   GUEST MOBILE ACTIONS
-                -------------------------------------------------- */
-
-                  <div className="grid gap-2">
-                    <Link
-                      href="/login"
-                      onClick={closeMobileMenu}
-                      className="
-                      rounded-xl
+                </div>
+              ) : (
+                <div className="grid grid-cols-2 gap-2">
+                  <Link
+                    href="/login"
+                    onClick={closeMobileMenu}
+                    className="
+                      rounded-lg
                       border
-                      border-stone-200
-                      px-4
+                      px-3
                       py-3
                       text-center
                       text-sm
                       font-medium
-                      text-stone-800
                       transition
-                      hover:border-[var(--color-primary)]/40
-                      hover:bg-[#E8F1EC]
-                      hover:text-[var(--color-primary)]
                     "
-                    >
-                      Sign In
-                    </Link>
+                    style={{
+                      borderColor: "var(--navbar-border)",
+                      color: "var(--navbar-active)",
+                    }}
+                    onMouseEnter={(event) => {
+                      event.currentTarget.style.backgroundColor = "var(--navbar-hover)";
+                    }}
+                    onMouseLeave={(event) => {
+                      event.currentTarget.style.backgroundColor = "transparent";
+                    }}
+                  >
+                    Sign in
+                  </Link>
 
-                    <Link
-                      href="/register"
-                      onClick={closeMobileMenu}
-                      className="
-                      rounded-xl
-                      bg-[var(--color-primary)]
-                      px-4
+                  <Link
+                    href="/register"
+                    onClick={closeMobileMenu}
+                    className="
+                      rounded-lg
+                      px-3
                       py-3
                       text-center
                       text-sm
                       font-medium
                       text-white
                       transition
-                      hover:bg-[var(--color-secondary)]
                     "
-                    >
-                      Create Account
-                    </Link>
-                  </div>
-                )}
-              </div>
+                    style={{
+                      backgroundColor: "var(--color-primary)",
+                    }}
+                    onMouseEnter={(event) => {
+                      event.currentTarget.style.backgroundColor = "var(--color-secondary)";
+                    }}
+                    onMouseLeave={(event) => {
+                      event.currentTarget.style.backgroundColor = "var(--color-primary)";
+                    }}
+                  >
+                    Create account
+                  </Link>
+                </div>
+              )}
             </div>
           </div>
         )}
-      </header>
-    </>
+      </div>
+    </header>
   );
 }

@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { toast } from 'sonner';
 
 import { useUpdateStorefrontSettingsMutation } from '../api/storefrontSettingsApi';
 
@@ -230,13 +231,23 @@ export default function FooterSettings({ settings }: FooterSettingsProps) {
       })),
     }));
 
-    await updateStorefrontSettings({
-      footer: {
-        isEnabled,
-        copyrightText,
-        columns: normalizedColumns,
-      },
-    }).unwrap();
+    try {
+      await updateStorefrontSettings({
+        footer: {
+          isEnabled,
+          copyrightText,
+          columns: normalizedColumns,
+        },
+      }).unwrap();
+
+      toast.success('Footer settings updated successfully.');
+    } catch (error) {
+      /*
+       * API errors are already handled by apiToastMiddleware.
+       * Do not show another error toast here.
+       */
+      console.error('Failed to update footer settings:', error);
+    }
   };
 
   return (

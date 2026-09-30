@@ -1,4 +1,4 @@
-// Niirola Theme Typography v1.0
+// Niroola Theme Typography v1.0
 
 export const typography = {
   fontFamily: {

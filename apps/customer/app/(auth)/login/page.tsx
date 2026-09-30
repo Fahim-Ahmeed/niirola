@@ -14,7 +14,7 @@ export default function LoginPage() {
           <div className="relative z-10 flex w-full flex-col justify-between p-12 xl:p-16">
             <div>
               <p className="text-sm font-semibold uppercase tracking-[0.3em] text-[#c9a77c]">
-                Niirola
+                Niroola
               </p>
 
               <h1 className="mt-6 max-w-lg text-4xl font-semibold leading-tight text-white xl:text-5xl">
@@ -30,7 +30,7 @@ export default function LoginPage() {
 
             <div>
               <p className="text-xs font-medium uppercase tracking-[0.25em] text-stone-500">
-                Niirola Beauty Care
+                Niroola Beauty Care
               </p>
 
               <p className="mt-2 text-sm text-stone-400">
@@ -50,7 +50,7 @@ export default function LoginPage() {
 
             <div className="mb-10 text-center lg:hidden">
               <p className="text-sm font-semibold uppercase tracking-[0.3em] text-[#a17c52]">
-                Niirola
+                Niroola
               </p>
 
               <h1 className="mt-3 text-2xl font-semibold text-stone-900">Beauty Care</h1>
@@ -68,7 +68,7 @@ export default function LoginPage() {
               </h2>
 
               <p className="mt-3 text-sm leading-6 text-stone-500">
-                Access your account, manage your orders, and continue your Niirola journey.
+                Access your account, manage your orders, and continue your Niroola journey.
               </p>
             </div>
 

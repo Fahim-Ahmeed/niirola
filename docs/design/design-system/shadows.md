@@ -1,4 +1,4 @@
-# 🌿 Niirola Theme Shadows v1.0
+# 🌿 Niroola Theme Shadows v1.0
 
 > **Status:** 🔒 Locked  
 > **Version:** v1.0  
@@ -8,7 +8,7 @@
 
 # 🎯 Objective
 
-Create a consistent, scalable, and token-based shadow system for the **Niirola Design System**.
+Create a consistent, scalable, and token-based shadow system for the **niroola Design System**.
 
 The purpose of the shadow system is to provide subtle depth, visual hierarchy, and elevation throughout the interface while preserving the brand's calm, minimal, and premium aesthetic.
 
@@ -18,7 +18,7 @@ Shadows should never become the primary visual focus. Instead, they should gentl
 
 # 🌿 Design Philosophy
 
-The Niirola Shadow System is designed around the brand's core personality.
+The niroola Shadow System is designed around the brand's core personality.
 
 Every shadow should communicate:
 
@@ -36,7 +36,7 @@ Our shadows should feel:
 
 The interface should never feel heavy or overly elevated.
 
-Unlike Material Design's stronger elevation model, Niirola embraces a more subtle and refined approach.
+Unlike Material Design's stronger elevation model, niroola embraces a more subtle and refined approach.
 
 ---
 
@@ -300,9 +300,9 @@ Shadows should always be secondary to spacing, color, and typography.
 ## ❌ Never
 
 ```css
-box-shadow: 0 3px 9px rgba(0,0,0,0.28);
+box-shadow: 0 3px 9px rgba(0, 0, 0, 0.28);
 
-box-shadow: 0 10px 30px rgba(0,0,0,.5);
+box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
 
 box-shadow: 5px 5px 20px rgba(...);
 ```
@@ -328,17 +328,7 @@ box-shadow: var(--shadow-xl);
 Or using Tailwind Theme Tokens
 
 ```html
-shadow-none
-
-shadow-xs
-
-shadow-sm
-
-shadow-md
-
-shadow-lg
-
-shadow-xl
+shadow-none shadow-xs shadow-sm shadow-md shadow-lg shadow-xl
 ```
 
 ---
@@ -451,8 +441,8 @@ Apply shadow tokens consistently across:
 
 # 🎯 Final Decision
 
-**Niirola Theme Shadows v1.0** is the official elevation system for the project.
+**niroola Theme Shadows v1.0** is the official elevation system for the project.
 
-All components must use the predefined semantic shadow tokens to ensure a calm, elegant, lightweight, and premium visual experience across the entire Niirola application.
+All components must use the predefined semantic shadow tokens to ensure a calm, elegant, lightweight, and premium visual experience across the entire niroola application.
 
 Future enhancements should extend this system rather than introduce arbitrary shadow values.

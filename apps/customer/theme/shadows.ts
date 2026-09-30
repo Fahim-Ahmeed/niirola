@@ -1,4 +1,4 @@
-// Niirola Theme Shadows v1.0
+// Niroola Theme Shadows v1.0
 
 export const shadows = {
   none: "none",

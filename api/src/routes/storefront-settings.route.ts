@@ -10,7 +10,22 @@ import { adminAuthMiddleware } from '../middlewares/admin-auth.middleware';
 
 const router = Router();
 
-router.get('/', getStorefrontSettingsController);
+/*
+ * ============================================================
+ * PUBLIC
+ * ============================================================
+ */
+
+router.get(
+  '/',
+  getStorefrontSettingsController,
+);
+
+/*
+ * ============================================================
+ * ADMIN
+ * ============================================================
+ */
 
 router.get(
   '/admin',

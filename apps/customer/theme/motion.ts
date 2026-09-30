@@ -1,4 +1,4 @@
-// Niirola Theme Motion v1.0
+// Niroola Theme Motion v1.0
 
 export const motion = {
   duration: {

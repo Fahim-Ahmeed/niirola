@@ -142,7 +142,7 @@ const getSourceLabel = (source: TrackingHistoryItem["source"]) => {
       return "System";
 
     case "ADMIN":
-      return "Updated by Niirola";
+      return "Updated by Niroola";
 
     case "CUSTOMER":
       return "Customer update";

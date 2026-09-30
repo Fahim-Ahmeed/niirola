@@ -87,7 +87,7 @@ export async function generateMetadata({ params }: CollectionPageProps): Promise
   const title = banner.title;
 
   const description =
-    banner.description?.trim() || banner.subtitle?.trim() || `Explore ${banner.title} at Niirola.`;
+    banner.description?.trim() || banner.subtitle?.trim() || `Explore ${banner.title} at Niroola.`;
 
   const image = banner.desktopImage?.url || banner.mobileImage?.url;
 

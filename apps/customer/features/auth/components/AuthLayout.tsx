@@ -19,7 +19,7 @@ export default function AuthLayout({ children, title, description }: AuthLayoutP
         <section className="hidden flex-col justify-between bg-[#1F2923] p-12 text-white lg:flex">
           {/* Brand */}
           <div>
-            <h1 className="text-3xl font-semibold tracking-[0.2em]">NIIROLA</h1>
+            <h1 className="text-3xl font-semibold tracking-[0.2em]">Niroola</h1>
 
             <p className="mt-3 max-w-sm text-sm leading-6 text-[#D4DCD6]">
               Beauty, care, and confidence — thoughtfully made for you.
@@ -39,7 +39,7 @@ export default function AuthLayout({ children, title, description }: AuthLayoutP
 
           {/* Copyright */}
           <p className="text-xs text-[#87998B]">
-            © {new Date().getFullYear()} Niirola. All rights reserved.
+            © {new Date().getFullYear()} Niroola. All rights reserved.
           </p>
         </section>
 
@@ -52,7 +52,7 @@ export default function AuthLayout({ children, title, description }: AuthLayoutP
             {/* Mobile Brand */}
             <div className="mb-10 lg:hidden">
               <h1 className="text-2xl font-semibold tracking-[0.2em] text-[var(--color-text)]">
-                NIIROLA
+                Niroola
               </h1>
             </div>
 

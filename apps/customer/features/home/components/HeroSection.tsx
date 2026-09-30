@@ -121,7 +121,7 @@ export default function HeroSection() {
         >
           <Image
             src="https://i.ibb.co.com/C3m7CkFg/Gemini-Generated-Image-jtp90bjtp90bjtp9-1.jpg"
-            alt="Niirola beauty collection"
+            alt="Niroola beauty collection"
             fill
             priority
             sizes="(max-width: 1024px) 100vw, 50vw"

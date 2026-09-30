@@ -24,33 +24,35 @@ export default function HomepageSectionRenderer() {
   return (
     <>
       {visibleSections.map((section) => {
+        const key = `${section.key}-${section.sortOrder}`;
+
         switch (section.key) {
           case "hero":
-            return <BannerSection key={section.key} placement="homepage_hero" />;
-
-          case "categories":
-            return <FeaturedCategoriesContainer key={section.key} />;
-
-          case "featured_products":
-            return <FeaturedProducts key={section.key} />;
+            return <BannerSection key={key} placement="homepage_hero" />;
 
           case "promo_banner":
-            return <BannerSection key={section.key} placement="homepage_secondary" />;
+            return <BannerSection key={key} placement="homepage_secondary" />;
+
+          case "categories":
+            return <FeaturedCategoriesContainer key={key} section={section} />;
+
+          case "featured_products":
+            return <FeaturedProducts key={key} section={section} />;
 
           case "best_sellers":
-            return <BestSellingProducts key={section.key} />;
+            return <BestSellingProducts key={key} section={section} />;
 
           case "brands":
-            return <FeaturedBrands key={section.key} />;
+            return <FeaturedBrands key={key} section={section} />;
 
           case "bundles":
-            return <FeaturedBundles key={section.key} />;
+            return <FeaturedBundles key={key} section={section} />;
 
           case "new_arrivals":
-            return <NewArrivals key={section.key} />;
+            return <NewArrivals key={key} section={section} />;
 
           case "newsletter":
-            return <NewsletterSection key={section.key} />;
+            return <NewsletterSection key={key} section={section} />;
 
           default:
             return null;

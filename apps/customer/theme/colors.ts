@@ -1,4 +1,4 @@
-// Niirola Theme Colors v1.0
+// Niroola Theme Colors v1.0
 
 export const colors = {
   storefront: {

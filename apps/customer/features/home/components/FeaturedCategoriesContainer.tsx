@@ -1,10 +1,15 @@
 "use client";
 
+import type { StorefrontHomepageSection } from "@/providers/StorefrontSettingsProvider";
 import { useGetCategoriesQuery } from "@/store/api/categoryApi";
 
 import FeaturedCategories from "./FeaturedCategories";
 
-export default function FeaturedCategoriesContainer() {
+interface FeaturedCategoriesContainerProps {
+  section?: StorefrontHomepageSection;
+}
+
+export default function FeaturedCategoriesContainer({ section }: FeaturedCategoriesContainerProps) {
   const { data: categories = [], isLoading, isError } = useGetCategoriesQuery();
 
   if (isError) {
@@ -18,5 +23,7 @@ export default function FeaturedCategoriesContainer() {
     image: category.image?.url,
   }));
 
-  return <FeaturedCategories categories={featuredCategories} isLoading={isLoading} />;
+  return (
+    <FeaturedCategories categories={featuredCategories} isLoading={isLoading} section={section} />
+  );
 }

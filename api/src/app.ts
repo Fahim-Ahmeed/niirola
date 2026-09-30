@@ -84,7 +84,7 @@ app.use('/api/v1', routes);
 app.get('/', (_req, res) => {
   res.json({
     success: true,
-    message: 'Niirola API is running',
+    message: 'Niroola API is running',
   });
 });
 

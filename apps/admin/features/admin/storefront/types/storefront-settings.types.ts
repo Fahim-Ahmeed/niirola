@@ -1,4 +1,10 @@
 
+/*
+ * ============================================================
+ * HOMEPAGE
+ * ============================================================
+ */
+
 export type HomepageSectionKey =
   | 'hero'
   | 'categories'
@@ -10,6 +16,38 @@ export type HomepageSectionKey =
   | 'new_arrivals'
   | 'newsletter';
 
+export type TextAlign =
+  | 'left'
+  | 'center'
+  | 'right';
+
+export type HeadingWeight =
+  | '400'
+  | '500'
+  | '600'
+  | '700'
+  | '800'
+  | '900';
+
+export type SubHeadingWeight =
+  | '400'
+  | '500'
+  | '600'
+  | '700'
+  | '800';
+
+export type BodyWeight =
+  | '400'
+  | '500'
+  | '600'
+  | '700';
+
+/*
+ * ============================================================
+ * NAVBAR
+ * ============================================================
+ */
+
 export interface StorefrontNavbarItem {
   _id?: string;
   label: string;
@@ -18,6 +56,102 @@ export interface StorefrontNavbarItem {
   sortOrder: number;
   openInNewTab: boolean;
 }
+
+export interface StorefrontNavbarSettings {
+  isEnabled: boolean;
+
+  backgroundColor: string;
+  textColor: string;
+  activeTextColor: string;
+  hoverBackgroundColor: string;
+  borderColor: string;
+
+  items: StorefrontNavbarItem[];
+}
+
+/*
+ * ============================================================
+ * HOMEPAGE
+ * ============================================================
+ */
+
+export interface StorefrontHomepageSectionContent {
+  heading?: string;
+  subHeading?: string;
+  description?: string;
+}
+
+export interface StorefrontHomepageSectionAppearance {
+  backgroundColor?: string;
+  textColor?: string;
+  headingColor?: string;
+  borderColor?: string;
+  borderWidth?: number;
+  borderRadius?: number;
+}
+
+export interface StorefrontHomepageSectionTypography {
+  headingSize?: number;
+  headingWeight?: HeadingWeight;
+  headingAlign?: TextAlign;
+
+  subHeadingSize?: number;
+  subHeadingWeight?: SubHeadingWeight;
+
+  bodySize?: number;
+  bodyWeight?: BodyWeight;
+  bodyAlign?: TextAlign;
+
+  lineHeight?: number;
+}
+
+export interface StorefrontHomepageSection {
+  key: HomepageSectionKey;
+  isVisible: boolean;
+  sortOrder: number;
+
+  content?: StorefrontHomepageSectionContent;
+  appearance?: StorefrontHomepageSectionAppearance;
+  typography?: StorefrontHomepageSectionTypography;
+}
+
+export interface StorefrontHomepageSettings {
+  isEnabled: boolean;
+  sections: StorefrontHomepageSection[];
+}
+
+/*
+ * ============================================================
+ * ANNOUNCEMENT
+ * ============================================================
+ */
+
+export interface StorefrontAnnouncementBar {
+  isEnabled: boolean;
+  message?: string;
+  href?: string;
+}
+
+/*
+ * ============================================================
+ * GENERAL
+ * ============================================================
+ */
+
+export interface StorefrontGeneralSettings {
+  storeName: string;
+  tagline?: string;
+
+  announcementBar?: StorefrontAnnouncementBar;
+
+  isStorefrontEnabled: boolean;
+}
+
+/*
+ * ============================================================
+ * FOOTER
+ * ============================================================
+ */
 
 export interface StorefrontFooterLink {
   _id?: string;
@@ -36,40 +170,73 @@ export interface StorefrontFooterColumn {
   links: StorefrontFooterLink[];
 }
 
-export interface StorefrontHomepageSection {
-  key: HomepageSectionKey;
-  isVisible: boolean;
-  sortOrder: number;
-}
-
-export interface StorefrontAnnouncementBar {
-  isEnabled: boolean;
-  message?: string;
-  href?: string;
-}
-
-export interface StorefrontGeneralSettings {
-  storeName: string;
-  tagline?: string;
-  announcementBar?: StorefrontAnnouncementBar;
-  isStorefrontEnabled: boolean;
-}
-
-export interface StorefrontNavbarSettings {
-  isEnabled: boolean;
-  items: StorefrontNavbarItem[];
-}
-
-export interface StorefrontHomepageSettings {
-  isEnabled: boolean;
-  sections: StorefrontHomepageSection[];
-}
-
 export interface StorefrontFooterSettings {
   isEnabled: boolean;
   columns: StorefrontFooterColumn[];
   copyrightText?: string;
 }
+
+/*
+ * ============================================================
+ * COMPONENT DEFAULTS
+ * ============================================================
+ */
+
+export interface ProductComponentDefault {
+  cardBackgroundColor?: string;
+  cardBorderColor?: string;
+  titleColor?: string;
+  descriptionColor?: string;
+  priceColor?: string;
+  discountPriceColor?: string;
+  badgeBackgroundColor?: string;
+  badgeTextColor?: string;
+  buttonBackgroundColor?: string;
+  buttonTextColor?: string;
+}
+
+export interface BannerComponentDefault {
+  overlayColor?: string;
+  overlayOpacity?: number;
+  headingColor?: string;
+  descriptionColor?: string;
+  buttonBackgroundColor?: string;
+  buttonTextColor?: string;
+  buttonBorderColor?: string;
+}
+
+export interface BundleComponentDefault {
+  cardBackgroundColor?: string;
+  cardBorderColor?: string;
+  titleColor?: string;
+  descriptionColor?: string;
+  priceColor?: string;
+  discountPriceColor?: string;
+  buttonBackgroundColor?: string;
+  buttonTextColor?: string;
+}
+
+export interface CategoryComponentDefault {
+  cardBackgroundColor?: string;
+  cardBorderColor?: string;
+  titleColor?: string;
+  descriptionColor?: string;
+  overlayColor?: string;
+  overlayOpacity?: number;
+}
+
+export interface StorefrontComponentDefaults {
+  product?: ProductComponentDefault;
+  banner?: BannerComponentDefault;
+  bundle?: BundleComponentDefault;
+  category?: CategoryComponentDefault;
+}
+
+/*
+ * ============================================================
+ * THEME
+ * ============================================================
+ */
 
 export interface StorefrontThemeSettings {
   primaryColor: string;
@@ -78,29 +245,58 @@ export interface StorefrontThemeSettings {
   backgroundColor: string;
   textColor: string;
   buttonColor: string;
+
+  componentDefaults?: StorefrontComponentDefaults;
 }
+
+/*
+ * ============================================================
+ * FULL SETTINGS
+ * ============================================================
+ */
 
 export interface StorefrontSettings {
   _id: string;
+
   general: StorefrontGeneralSettings;
+
   navbar: StorefrontNavbarSettings;
+
   homepage: StorefrontHomepageSettings;
+
   footer: StorefrontFooterSettings;
+
   theme: StorefrontThemeSettings;
+
   createdAt: string;
   updatedAt: string;
 }
+
+/*
+ * ============================================================
+ * API RESPONSE
+ * ============================================================
+ */
 
 export interface StorefrontSettingsResponse {
   success: boolean;
   data: StorefrontSettings;
 }
 
+/*
+ * ============================================================
+ * UPDATE INPUT
+ * ============================================================
+ */
+
 export interface UpdateStorefrontSettingsInput {
   general?: Partial<StorefrontGeneralSettings>;
+
   navbar?: Partial<StorefrontNavbarSettings>;
+
   homepage?: Partial<StorefrontHomepageSettings>;
+
   footer?: Partial<StorefrontFooterSettings>;
+
   theme?: Partial<StorefrontThemeSettings>;
 }
-

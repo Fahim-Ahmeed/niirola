@@ -2,6 +2,75 @@
 
 import { createContext, useContext } from "react";
 
+interface StorefrontNavbarItem {
+  _id?: string;
+  label: string;
+  href: string;
+  isVisible: boolean;
+  sortOrder: number;
+  openInNewTab: boolean;
+}
+
+export type HomepageSectionKey =
+  | "hero"
+  | "categories"
+  | "featured_products"
+  | "promo_banner"
+  | "best_sellers"
+  | "brands"
+  | "bundles"
+  | "new_arrivals"
+  | "newsletter";
+
+export type TextAlign = "left" | "center" | "right";
+
+export type HeadingWeight = "400" | "500" | "600" | "700" | "800" | "900";
+
+export type SubHeadingWeight = "400" | "500" | "600" | "700" | "800";
+
+export type BodyWeight = "400" | "500" | "600" | "700";
+
+export interface HomepageSectionContent {
+  heading?: string;
+  subHeading?: string;
+  description?: string;
+}
+
+export interface HomepageSectionAppearance {
+  backgroundColor?: string;
+  textColor?: string;
+  headingColor?: string;
+  borderColor?: string;
+  borderWidth?: number;
+  borderRadius?: number;
+}
+
+export interface HomepageSectionTypography {
+  headingSize?: number;
+  headingWeight?: HeadingWeight;
+  headingAlign?: TextAlign;
+
+  subHeadingSize?: number;
+  subHeadingWeight?: SubHeadingWeight;
+
+  bodySize?: number;
+  bodyWeight?: BodyWeight;
+  bodyAlign?: TextAlign;
+
+  lineHeight?: number;
+}
+
+export interface StorefrontHomepageSection {
+  _id?: string;
+  key: HomepageSectionKey;
+  isVisible: boolean;
+  sortOrder: number;
+
+  content?: HomepageSectionContent;
+  appearance?: HomepageSectionAppearance;
+  typography?: HomepageSectionTypography;
+}
+
 interface StorefrontSettings {
   general: {
     storeName: string;
@@ -16,22 +85,17 @@ interface StorefrontSettings {
 
   navbar: {
     isEnabled: boolean;
-    items: Array<{
-      label: string;
-      href: string;
-      isVisible: boolean;
-      sortOrder: number;
-      openInNewTab: boolean;
-    }>;
+    backgroundColor: string;
+    textColor: string;
+    activeTextColor: string;
+    hoverBackgroundColor: string;
+    borderColor: string;
+    items: StorefrontNavbarItem[];
   };
 
   homepage: {
     isEnabled: boolean;
-    sections: Array<{
-      key: string;
-      isVisible: boolean;
-      sortOrder: number;
-    }>;
+    sections: StorefrontHomepageSection[];
   };
 
   footer: {

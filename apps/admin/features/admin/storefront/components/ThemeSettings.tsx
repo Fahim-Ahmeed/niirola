@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { toast } from 'sonner';
 
 import { useUpdateStorefrontSettingsMutation } from '../api/storefrontSettingsApi';
 
@@ -13,8 +14,16 @@ interface ThemeSettingsProps {
   settings: StorefrontSettings;
 }
 
+type ThemeColorKey =
+  | 'primaryColor'
+  | 'secondaryColor'
+  | 'accentColor'
+  | 'backgroundColor'
+  | 'textColor'
+  | 'buttonColor';
+
 const THEME_FIELDS: {
-  key: keyof StorefrontThemeSettings;
+  key: ThemeColorKey;
   label: string;
   description: string;
 }[] = [
@@ -50,6 +59,9 @@ const THEME_FIELDS: {
   },
 ];
 
+const isValidHexColor = (value: string): boolean =>
+  /^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{3})$/.test(value.trim()) ||
+  value.trim().toLowerCase() === 'transparent';
 export default function ThemeSettings({ settings }: ThemeSettingsProps) {
   const [updateStorefrontSettings, { isLoading: isSaving }] = useUpdateStorefrontSettingsMutation();
 
@@ -57,17 +69,60 @@ export default function ThemeSettings({ settings }: ThemeSettingsProps) {
     ...settings.theme,
   });
 
-  const handleColorChange = (key: keyof StorefrontThemeSettings, value: string) => {
+  const handleColorChange = (key: ThemeColorKey, value: string) => {
     setTheme((currentTheme) => ({
       ...currentTheme,
       [key]: value,
     }));
   };
+  const validateThemeColors = (value: unknown, path = 'theme'): string[] => {
+    const errors: string[] = [];
 
+    if (!value || typeof value !== 'object') {
+      return errors;
+    }
+
+    for (const [key, child] of Object.entries(value)) {
+      const currentPath = `${path}.${key}`;
+
+      if (
+        typeof child === 'string' &&
+        key.toLowerCase().includes('color') &&
+        !isValidHexColor(child.trim())
+      ) {
+        errors.push(`${currentPath}: ${JSON.stringify(child)}`);
+        continue;
+      }
+
+      if (child && typeof child === 'object') {
+        errors.push(...validateThemeColors(child, currentPath));
+      }
+    }
+
+    return errors;
+  };
   const handleSave = async () => {
-    await updateStorefrontSettings({
-      theme,
-    }).unwrap();
+    const colorErrors = validateThemeColors(theme);
+
+    if (colorErrors.length > 0) {
+      console.error('Invalid theme colors:', colorErrors);
+
+      toast.error('Invalid theme color. Check the browser console.');
+      return;
+    }
+    try {
+      await updateStorefrontSettings({
+        theme,
+      }).unwrap();
+
+      toast.success('Theme settings updated successfully.');
+    } catch (error) {
+      /*
+       * API errors are already handled by apiToastMiddleware.
+       * Do not show another error toast here.
+       */
+      console.error('Failed to update theme settings:', error);
+    }
   };
 
   return (
@@ -100,7 +155,7 @@ export default function ThemeSettings({ settings }: ThemeSettingsProps) {
                   <div className="relative h-11 w-14 shrink-0 overflow-hidden rounded-lg border border-[#D5E2DC] bg-white">
                     <input
                       type="color"
-                      value={/^#[0-9A-Fa-f]{6}$/.test(value) ? value : '#000000'}
+                      value={isValidHexColor(value) ? value : '#000000'}
                       onChange={(event) =>
                         handleColorChange(field.key, event.target.value.toUpperCase())
                       }
@@ -110,7 +165,7 @@ export default function ThemeSettings({ settings }: ThemeSettingsProps) {
                     <div
                       className="h-full w-full"
                       style={{
-                        backgroundColor: /^#[0-9A-Fa-f]{6}$/.test(value) ? value : '#000000',
+                        backgroundColor: isValidHexColor(value) ? value : '#000000',
                       }}
                     />
                   </div>
