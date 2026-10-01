@@ -215,6 +215,53 @@ const bundleStyleSchema = new Schema(
 
 /*
  * ============================================================
+ * BRAND STYLE
+ * ============================================================
+ *
+ * Brand storefront representation:
+ *
+ * - Logo
+ * - Name
+ * - Description
+ *
+ * Brand does not use an image overlay.
+ * ============================================================
+ */
+
+const brandStyleSchema = new Schema(
+  {
+    cardBackgroundColor: {
+      type: String,
+      trim: true,
+    },
+
+    cardBorderColor: {
+      type: String,
+      trim: true,
+    },
+
+    titleColor: {
+      type: String,
+      trim: true,
+    },
+
+    descriptionColor: {
+      type: String,
+      trim: true,
+    },
+
+    logoBackgroundColor: {
+      type: String,
+      trim: true,
+    },
+  },
+  {
+    _id: false,
+  },
+);
+
+/*
+ * ============================================================
  * CATEGORY STYLE
  * ============================================================
  */
@@ -278,6 +325,7 @@ const storefrontAppearanceOverrideSchema = new Schema(
         'banner',
         'bundle',
         'category',
+        'brand',
       ],
       required: true,
     },
@@ -336,6 +384,15 @@ const storefrontAppearanceOverrideSchema = new Schema(
         type: categoryStyleSchema,
         default: undefined,
       },
+
+      /*
+       * Brand-specific styling
+       */
+
+      brand: {
+        type: brandStyleSchema,
+        default: undefined,
+      },
     },
 
     /*
@@ -365,6 +422,7 @@ const storefrontAppearanceOverrideSchema = new Schema(
  *
  * product + 123 -> one document
  * banner  + 456 -> one document
+ * brand   + 789 -> one document
  *
  * Same entity cannot have multiple override documents.
  */

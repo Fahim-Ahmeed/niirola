@@ -273,7 +273,7 @@ export default function ProductEditPage() {
 
     brand: getEntityId(product.brand),
 
-    category: getEntityId(product.category),
+    categories: product.categories?.map((category) => getEntityId(category)) ?? [],
 
     status: product.status,
 

@@ -1,6 +1,9 @@
 
 import { Types, startSession, type PipelineStage } from 'mongoose';
-
+import {
+  getActiveAppearance,
+  getActiveAppearanceMap,
+} from "./storefront-appearance.service";
 import type {
   GetAdminProductsQuery,
   GetProductsQuery,
@@ -403,15 +406,31 @@ export const createProduct = async (
      * VALIDATE CATEGORY
      * --------------------------------------------------------
      */
+const uniqueCategoryIds = [
+  ...new Set(data.categories),
+];
 
-    const categoryExists = await Category.exists({
-      _id: data.category,
-      isActive: true,
-    }).session(session);
+if (
+  uniqueCategoryIds.length !==
+  data.categories.length
+) {
+  throw new Error('DUPLICATE_CATEGORY');
+}
 
-    if (!categoryExists) {
-      throw new Error('CATEGORY_NOT_FOUND');
-    }
+const activeCategoryCount =
+  await Category.countDocuments({
+    _id: {
+      $in: uniqueCategoryIds,
+    },
+    isActive: true,
+  }).session(session);
+
+if (
+  activeCategoryCount !==
+  uniqueCategoryIds.length
+) {
+  throw new Error('CATEGORY_NOT_FOUND');
+}
 
     /*
      * --------------------------------------------------------
@@ -454,20 +473,21 @@ export const createProduct = async (
      * --------------------------------------------------------
      */
 
-    const product = new Product({
-      name: data.name,
-      slug: data.slug,
-      shortDescription: data.shortDescription,
-      description: data.description,
-      brand: data.brand,
-      category: data.category,
-      status: 'active',
-      condition: data.condition ?? 'new',
-      videoUrl: data.videoUrl,
-      images: resolvedImages ?? [],
-      attributes: data.attributes ?? {},
-      initialSoldCount: data.initialSoldCount ?? 0,
-    });
+const product = new Product({
+  name: data.name,
+  slug: data.slug,
+  shortDescription: data.shortDescription,
+  description: data.description,
+  descriptionSections: data.descriptionSections,
+  brand: data.brand,
+  categories: uniqueCategoryIds,
+  status: 'active',
+  condition: data.condition ?? 'new',
+  videoUrl: data.videoUrl,
+  images: resolvedImages ?? [],
+  attributes: data.attributes ?? {},
+  initialSoldCount: data.initialSoldCount ?? 0,
+});
 
     await product.save({
       session,
@@ -560,16 +580,33 @@ export const createProductDraft = async (
    * VALIDATE CATEGORY IF PROVIDED
    */
 
-  if (data.category) {
-    const categoryExists = await Category.exists({
-      _id: data.category,
+if (data.categories) {
+  const uniqueCategoryIds = [
+    ...new Set(data.categories),
+  ];
+
+  if (
+    uniqueCategoryIds.length !==
+    data.categories.length
+  ) {
+    throw new Error('DUPLICATE_CATEGORY');
+  }
+
+  const activeCategoryCount =
+    await Category.countDocuments({
+      _id: {
+        $in: uniqueCategoryIds,
+      },
       isActive: true,
     });
 
-    if (!categoryExists) {
-      throw new Error('CATEGORY_NOT_FOUND');
-    }
+  if (
+    activeCategoryCount !==
+    uniqueCategoryIds.length
+  ) {
+    throw new Error('CATEGORY_NOT_FOUND');
   }
+}
 
   /*
    * VALIDATE SLUG IF PROVIDED
@@ -590,21 +627,21 @@ export const createProductDraft = async (
   /*
    * CREATE DRAFT
    */
-
-  const product = new Product({
-    name: data.name,
-    slug: data.slug,
-    shortDescription: data.shortDescription,
-    description: data.description,
-    brand: data.brand,
-    category: data.category,
-    status: 'draft',
-    condition: data.condition ?? 'new',
-    videoUrl: data.videoUrl,
-    images: resolvedImages ?? [],
-    attributes: data.attributes ?? {},
-    initialSoldCount: data.initialSoldCount ?? 0,
-  });
+const product = new Product({
+  name: data.name,
+  slug: data.slug,
+  shortDescription: data.shortDescription,
+  description: data.description,
+  descriptionSections: data.descriptionSections,
+  brand: data.brand,
+  categories: data.categories ?? [],
+  status: 'draft',
+  condition: data.condition ?? 'new',
+  videoUrl: data.videoUrl,
+  images: resolvedImages ?? [],
+  attributes: data.attributes ?? {},
+  initialSoldCount: data.initialSoldCount ?? 0,
+});
 
   return product.save();
 };
@@ -636,7 +673,9 @@ export const getProducts = async (
 
   const filter: {
     status: 'active';
-    category?: Types.ObjectId;
+      categories?: {
+    $in: Types.ObjectId[];
+  };
     brand?: Types.ObjectId;
     condition?: 'new' | 'box_packed';
     'rating.average'?: {
@@ -657,7 +696,9 @@ export const getProducts = async (
       throw new Error('CATEGORY_NOT_FOUND');
     }
 
-    filter.category = categoryDoc._id;
+    filter.categories = {
+      $in: [categoryDoc._id],
+    };
   }
 
   if (brand) {
@@ -697,7 +738,7 @@ export const getProducts = async (
 
   const products = await Product.find(filter)
     .populate('brand', 'name slug logo')
-    .populate('category', 'name slug')
+    .populate('categories', 'name slug')
     .sort({
       createdAt: -1,
     });
@@ -1015,19 +1056,26 @@ export const getProducts = async (
       endIndex,
     );
 
-  return {
-    products: paginatedProducts,
-    pagination: {
-      page,
-      limit,
-      total,
-      totalPages,
-      hasNextPage:
-        page < totalPages,
-      hasPrevPage:
-        page > 1,
-    },
-  };
+    const appearanceMap = await getActiveAppearanceMap(
+  "product",
+  paginatedProducts.map((product) => product._id),
+);
+
+const productsWithAppearance = paginatedProducts.map((product) => ({
+  ...product,
+  appearance: appearanceMap.get(product._id.toString()) ?? null,
+}));
+return {
+  products: productsWithAppearance,
+  pagination: {
+    page,
+    limit,
+    total,
+    totalPages,
+    hasNextPage: page < totalPages,
+    hasPrevPage: page > 1,
+  },
+};
 };
 
 /*
@@ -1053,9 +1101,7 @@ function getEffectiveVariantPrice(
   return variant.price;
 }
 
-function escapeRegExp(
-  value: string,
-) {
+function escapeRegExp(value: string) {
   return value.replace(
     /[.*+?^${}()|[\]\\]/g,
     '\\$&',
@@ -1092,10 +1138,10 @@ export const getProductById = async (
         'brand',
         'name slug logo',
       )
-      .populate(
-        'category',
-        'name slug',
-      );
+    .populate(
+  'categories',
+  'name slug',
+);
 
   if (!product) {
     throw new Error(
@@ -1118,10 +1164,15 @@ export const getProductById = async (
       .sort({
         createdAt: -1,
       });
+    const appearance = await getActiveAppearance(
+  "product",
+  product._id,
+);  
 
   return {
     ...product.toObject(),
     variants,
+    appearance,
   };
 };
 
@@ -1144,7 +1195,7 @@ export const getProductBySlug = async (
         'name slug logo',
       )
       .populate(
-        'category',
+        'categories',
         'name slug',
       );
 
@@ -1163,10 +1214,14 @@ export const getProductBySlug = async (
       .sort({
         createdAt: -1,
       });
-
+const appearance = await getActiveAppearance(
+  "product",
+  product._id,
+);
   return {
     ...product.toObject(),
     variants,
+    appearance,
   };
 };
 
@@ -1543,7 +1598,7 @@ export const getAdminProducts = async (
         {
           $lookup: {
             from: 'categories',
-            localField: 'category',
+            localField: 'categories',
             foreignField: '_id',
             pipeline: [
               {
@@ -1554,15 +1609,7 @@ export const getAdminProducts = async (
                 },
               },
             ],
-            as: 'category',
-          },
-        },
-
-        {
-          $unwind: {
-            path: '$category',
-            preserveNullAndEmptyArrays:
-              true,
+            as: 'categories',
           },
         },
 
@@ -1674,19 +1721,35 @@ export const updateProduct = async (
    * Validate category if changed.
    */
 
-  if (data.category) {
-    const categoryExists =
-      await Category.exists({
-        _id: data.category,
+if (data.categories) {
+  const uniqueCategoryIds = [
+    ...new Set(data.categories),
+  ];
+
+  if (
+    uniqueCategoryIds.length !==
+    data.categories.length
+  ) {
+    throw new Error('DUPLICATE_CATEGORY');
+  }
+
+  if (uniqueCategoryIds.length > 0) {
+    const activeCategoryCount =
+      await Category.countDocuments({
+        _id: {
+          $in: uniqueCategoryIds,
+        },
         isActive: true,
       });
 
-    if (!categoryExists) {
-      throw new Error(
-        'CATEGORY_NOT_FOUND',
-      );
+    if (
+      activeCategoryCount !==
+      uniqueCategoryIds.length
+    ) {
+      throw new Error('CATEGORY_NOT_FOUND');
     }
   }
+}
 
   /*
    * Validate slug uniqueness.
@@ -1815,19 +1878,35 @@ export const updateProductDraft =
      * Validate category if supplied.
      */
 
-    if (data.category) {
-      const categoryExists =
-        await Category.exists({
-          _id: data.category,
-          isActive: true,
-        });
+if (data.categories) {
+  const uniqueCategoryIds = [
+    ...new Set(data.categories),
+  ];
 
-      if (!categoryExists) {
-        throw new Error(
-          'CATEGORY_NOT_FOUND',
-        );
-      }
+  if (
+    uniqueCategoryIds.length !==
+    data.categories.length
+  ) {
+    throw new Error('DUPLICATE_CATEGORY');
+  }
+
+  if (uniqueCategoryIds.length > 0) {
+    const activeCategoryCount =
+      await Category.countDocuments({
+        _id: {
+          $in: uniqueCategoryIds,
+        },
+        isActive: true,
+      });
+
+    if (
+      activeCategoryCount !==
+      uniqueCategoryIds.length
+    ) {
+      throw new Error('CATEGORY_NOT_FOUND');
     }
+  }
+}
 
     /*
      * Validate slug uniqueness.
@@ -1944,45 +2023,36 @@ export const publishProduct = async (
      * STRICT PRODUCT VALIDATION
      */
 
-    const validation =
-      publishProductValidator.safeParse(
-        {
-          name: product.name,
-          slug: product.slug,
-          shortDescription:
-            product.shortDescription,
-          description:
-            product.description,
-          brand:
-            product.brand?.toString(),
-          category:
-            product.category?.toString(),
-          condition:
-            product.condition,
-          videoUrl:
-            product.videoUrl,
-          images:
-            product.images.map(
-              (image) => ({
-                mediaId:
-                  image.mediaId.toString(),
-                alt: image.alt,
-                isPrimary:
-                  image.isPrimary,
-                sortOrder:
-                  image.sortOrder,
-              }),
-            ),
-          attributes:
-            product.attributes
-              ? Object.fromEntries(
-                  product.attributes,
-                )
-              : {},
-          initialSoldCount:
-            product.initialSoldCount,
-        },
-      );
+    const validation = publishProductValidator.safeParse({
+  name: product.name,
+  slug: product.slug,
+  shortDescription: product.shortDescription,
+
+  description: product.description,
+
+  descriptionSections:
+    product.descriptionSections,
+
+  brand: product.brand?.toString(),
+ categories: (product.categories ?? []).map(
+  (category) => category.toString(),
+),
+  condition: product.condition,
+  videoUrl: product.videoUrl,
+
+  images: product.images.map((image) => ({
+    mediaId: image.mediaId.toString(),
+    alt: image.alt,
+    isPrimary: image.isPrimary,
+    sortOrder: image.sortOrder,
+  })),
+
+  attributes: product.attributes
+    ? Object.fromEntries(product.attributes)
+    : {},
+
+  initialSoldCount: product.initialSoldCount,
+});
 
     if (!validation.success) {
       throw new Error(
@@ -2010,17 +2080,28 @@ export const publishProduct = async (
      * VALIDATE CATEGORY
      */
 
-    const categoryExists =
-      await Category.exists({
-        _id: product.category,
-        isActive: true,
-      }).session(session);
+ const categoryIds = product.categories ?? [];
 
-    if (!categoryExists) {
-      throw new Error(
-        'CATEGORY_NOT_FOUND',
-      );
-    }
+if (categoryIds.length === 0) {
+  throw new Error('CATEGORY_NOT_FOUND');
+}
+
+const activeCategoryCount =
+  await Category.countDocuments({
+    _id: {
+      $in: categoryIds,
+    },
+    isActive: true,
+  }).session(session);
+
+if (
+  activeCategoryCount !==
+  categoryIds.length
+) {
+  throw new Error(
+    'CATEGORY_NOT_FOUND',
+  );
+}
 
     /*
      * VALIDATE ACTIVE VARIANT

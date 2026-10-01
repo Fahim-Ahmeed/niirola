@@ -42,7 +42,7 @@ interface ProductFormInitialData {
   shortDescription?: string;
   description: string;
   brand: string;
-  category: string;
+  categories: string[];
   status: 'active' | 'inactive' | 'draft';
   condition: 'new' | 'box_packed';
   videoUrl?: string;
@@ -229,7 +229,7 @@ type ProductDraftInitialState = {
   shortDescription: string;
   description: string;
   brand: string;
-  category: string;
+  categories: string[];
   status: 'active' | 'inactive' | 'draft';
   condition: 'new' | 'box_packed';
   videoUrl: string;
@@ -249,7 +249,7 @@ const getInitialState = (
     shortDescription: initialData?.shortDescription ?? '',
     description: initialData?.description ?? '',
     brand: initialData?.brand ?? '',
-    category: initialData?.category ?? '',
+    categories: initialData?.categories ?? [],
     status: initialData?.status ?? 'active',
     condition: initialData?.condition ?? 'new',
     videoUrl: initialData?.videoUrl ?? '',
@@ -257,10 +257,9 @@ const getInitialState = (
     attributes: initialData?.attributes ?? {},
     variants: initialData?.variants?.map(toVariantFormValue) ?? [],
   };
-
   const draft = loadProductDraft(draftId);
 
-  if (!draft) {
+  if (!draft || isEditMode) {
     return fallbackState;
   }
 
@@ -270,7 +269,7 @@ const getInitialState = (
     shortDescription: draft.shortDescription,
     description: draft.description,
     brand: draft.brand,
-    category: draft.category,
+    categories: draft.categories ?? [],
     status: draft.status,
     condition: draft.condition,
     videoUrl: draft.videoUrl,
@@ -341,7 +340,7 @@ function ProductFormContent({
 
   const [brand, setBrand] = useState(initialState.brand);
 
-  const [category, setCategory] = useState(initialState.category);
+  const [categories, setCategories] = useState<string[]>(initialState.categories);
 
   /*
    * --------------------------------------------------------
@@ -366,14 +365,14 @@ function ProductFormContent({
    */
 
   const {
-    options: categoryOptions = [],
-    selectedOption: selectedCategoryOption,
-    hasMore: hasMoreCategories = false,
+    options: categoryOptions,
+    selectedOptions: selectedCategoryOptions,
     setSearch: setCategorySearch,
     loadMore: loadMoreCategories,
-    isLoading: isCategoriesLoading = false,
-    isLoadingMore: isCategoriesLoadingMore = false,
-  } = useCategoryOptions(category);
+    hasMore: hasMoreCategories,
+    isLoading: isCategoryLoading,
+    isLoadingMore: isCategoryLoadingMore,
+  } = useCategoryOptions(categories);
 
   /*
    * --------------------------------------------------------
@@ -463,7 +462,7 @@ function ProductFormContent({
           shortDescription,
           description,
           brand,
-          category,
+          categories,
           status: isDatabaseDraft ? 'draft' : isEditMode ? 'active' : 'draft',
           condition,
           videoUrl,
@@ -485,7 +484,7 @@ function ProductFormContent({
     shortDescription,
     description,
     brand,
-    category,
+    categories,
     condition,
     videoUrl,
     images,
@@ -515,6 +514,35 @@ function ProductFormContent({
       name: '',
       slug: '',
     }));
+  };
+
+  /*
+   * --------------------------------------------------------
+   * CATEGORY HANDLERS
+   * --------------------------------------------------------
+   */
+
+  const handleAddCategory = (categoryId: string) => {
+    if (!categoryId) {
+      return;
+    }
+
+    setCategories((current) => {
+      if (current.includes(categoryId)) {
+        return current;
+      }
+
+      return [...current, categoryId];
+    });
+
+    setErrors((current) => ({
+      ...current,
+      categories: '',
+    }));
+  };
+
+  const handleRemoveCategory = (categoryId: string) => {
+    setCategories((current) => current.filter((id) => id !== categoryId));
   };
 
   /*
@@ -626,8 +654,8 @@ function ProductFormContent({
       nextErrors.brand = 'Brand is required';
     }
 
-    if (!category) {
-      nextErrors.category = 'Category is required';
+    if (categories.length === 0) {
+      nextErrors.categories = 'At least one category is required';
     }
 
     if (images.length === 0) {
@@ -802,7 +830,7 @@ function ProductFormContent({
     shortDescription: shortDescription.trim() || undefined,
     description: description.trim() || undefined,
     brand: brand || undefined,
-    category: category || undefined,
+    categories: categories.length > 0 ? categories : undefined,
     condition,
     videoUrl: videoUrl.trim() || undefined,
 
@@ -842,8 +870,8 @@ function ProductFormContent({
     event.preventDefault();
 
     /*
-     * Database draft edit uses the permissive
-     * Update Draft operation.
+     * Database draft edit uses the
+     * permissive Update Draft operation.
      */
 
     if (isDatabaseDraft) {
@@ -852,7 +880,8 @@ function ProductFormContent({
     }
 
     /*
-     * Normal Create / Edit uses strict validation.
+     * Normal Create / Edit uses
+     * strict validation.
      */
 
     if (!validate()) {
@@ -867,7 +896,7 @@ function ProductFormContent({
       shortDescription: shortDescription.trim() || undefined,
       description: description.trim(),
       brand,
-      category,
+      categories,
       condition,
       videoUrl: videoUrl.trim() || undefined,
 
@@ -881,30 +910,20 @@ function ProductFormContent({
       attributes: cleanedAttributes,
     };
 
-    /*
-     * Active / Inactive Product Edit
-     */
-
     if (isEditMode) {
-      const payload: UpdateProductPayload = basePayload;
-
-      await onSubmit(payload);
+      await onSubmit(basePayload as UpdateProductPayload);
 
       return;
     }
 
-    /*
-     * Complete Product Creation
-     */
-
-    const payload: CreateProductPayload = {
+    const createPayload: CreateProductPayload = {
       ...basePayload,
       status: 'active',
       initialSoldCount: 0,
       variants: variants.map(toVariantPayload),
     };
 
-    await onSubmit(payload);
+    await onSubmit(createPayload);
   };
 
   /*
@@ -929,19 +948,15 @@ function ProductFormContent({
    * --------------------------------------------------------
    * SELECT LOADING STATES
    * --------------------------------------------------------
-   *
-   * Initial loading and pagination loading are separated.
-   * This prevents the selector from showing "Loading..."
-   * while loading the next page.
    */
 
   const isBrandSelectorLoading = isBrandsLoading;
 
   const isBrandSelectorLoadingMore = isBrandsLoadingMore;
 
-  const isCategorySelectorLoading = isCategoriesLoading;
+  const isCategorySelectorLoading = isCategoryLoading;
 
-  const isCategorySelectorLoadingMore = isCategoriesLoadingMore;
+  const isCategorySelectorLoadingMore = isCategoryLoadingMore;
 
   /*
    * --------------------------------------------------------
@@ -1015,7 +1030,12 @@ function ProductFormContent({
           {/* BRAND */}
 
           <div>
-            <label className="mb-2 block text-sm font-medium text-[#164536]">Brand</label>
+            <label
+              htmlFor="product-brand"
+              className="mb-2 block text-sm font-medium text-[#164536]"
+            >
+              Brand
+            </label>
 
             <SearchableSelect
               value={brand}
@@ -1033,37 +1053,30 @@ function ProductFormContent({
               hasMore={hasMoreBrands}
               onLoadMore={loadMoreBrands}
               placeholder="Select brand"
-              searchPlaceholder="Search brand..."
+              searchPlaceholder="Search brands..."
               emptyText="No brands found."
               disabled={isSubmitting}
               loading={isBrandSelectorLoading}
               loadingMore={isBrandSelectorLoadingMore}
+              clearable
             />
 
             {errors.brand && <p className="mt-1.5 text-xs text-red-600">{errors.brand}</p>}
           </div>
 
-          {/* CATEGORY */}
+          {/* CATEGORIES */}
 
-          <div>
-            <label className="mb-2 block text-sm font-medium text-[#164536]">Category</label>
+          <div className="md:col-span-2">
+            <label className="mb-2 block text-sm font-medium text-[#164536]">Categories</label>
 
             <SearchableSelect
-              value={category}
-              options={categoryOptions}
-              selectedOption={selectedCategoryOption}
-              onChange={(value) => {
-                setCategory(value);
-
-                setErrors((current) => ({
-                  ...current,
-                  category: '',
-                }));
-              }}
+              value=""
+              options={categoryOptions.filter((option) => !categories.includes(option.value))}
+              onChange={handleAddCategory}
               onSearch={setCategorySearch}
               hasMore={hasMoreCategories}
               onLoadMore={loadMoreCategories}
-              placeholder="Select category"
+              placeholder={categories.length > 0 ? 'Add another category' : 'Select categories'}
               searchPlaceholder="Search category..."
               emptyText="No categories found."
               disabled={isSubmitting}
@@ -1071,7 +1084,32 @@ function ProductFormContent({
               loadingMore={isCategorySelectorLoadingMore}
             />
 
-            {errors.category && <p className="mt-1.5 text-xs text-red-600">{errors.category}</p>}
+            {selectedCategoryOptions.length > 0 && (
+              <div className="mt-3 flex flex-wrap gap-2">
+                {selectedCategoryOptions.map((category) => (
+                  <div
+                    key={category.value}
+                    className="flex items-center gap-2 rounded-full border border-[#D9A6A1] bg-[#F6E9E7] px-3 py-1.5 text-sm text-[#164536]"
+                  >
+                    <span>{category.label}</span>
+
+                    <button
+                      type="button"
+                      onClick={() => handleRemoveCategory(category.value)}
+                      disabled={isSubmitting}
+                      aria-label={`Remove ${category.label}`}
+                      className="inline-flex h-5 w-5 items-center justify-center rounded-full text-[#B9827D] transition hover:bg-white hover:text-red-600 disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      ×
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {errors.categories && (
+              <p className="mt-1.5 text-xs text-red-600">{errors.categories}</p>
+            )}
           </div>
 
           {/* SHORT DESCRIPTION */}
@@ -1166,6 +1204,7 @@ function ProductFormContent({
               className="h-11 w-full rounded-xl border border-[#DCE5DF] bg-white px-4 text-sm text-[#164536] outline-none transition focus:border-[#1F5C45] focus:ring-2 focus:ring-[#1F5C45]/10 disabled:cursor-not-allowed disabled:bg-[#F6F8F7]"
             >
               <option value="new">New</option>
+
               <option value="box_packed">Box Packed</option>
             </select>
           </div>

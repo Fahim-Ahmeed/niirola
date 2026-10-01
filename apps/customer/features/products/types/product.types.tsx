@@ -55,6 +55,7 @@ export type Product = {
   createdAt?: string;
   updatedAt?: string;
   representativeVariant: ProductVariant;
+  appearance?: ProductAppearance | null;
 };
 
 export type ProductDetails = Omit<Product, "representativeVariant"> & {
@@ -81,4 +82,31 @@ export type GetProductResponse = {
   success: boolean;
   message?: string;
   data: ProductDetails;
+};
+export type ProductCardAppearance = {
+  cardBackgroundColor?: string | null;
+  cardBorderColor?: string | null;
+  titleColor?: string | null;
+  descriptionColor?: string | null;
+  priceColor?: string | null;
+  discountPriceColor?: string | null;
+  badgeBackgroundColor?: string | null;
+  badgeTextColor?: string | null;
+  buttonBackgroundColor?: string | null;
+  buttonTextColor?: string | null;
+};
+
+export type ProductDetailsAppearance = {
+  backgroundColor?: string | null;
+  titleColor?: string | null;
+  descriptionColor?: string | null;
+  priceColor?: string | null;
+  discountPriceColor?: string | null;
+  buttonBackgroundColor?: string | null;
+  buttonTextColor?: string | null;
+};
+
+export type ProductAppearance = {
+  card?: ProductCardAppearance | null;
+  details?: ProductDetailsAppearance | null;
 };

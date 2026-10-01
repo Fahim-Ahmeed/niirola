@@ -8,6 +8,8 @@ interface ProductPurchaseActionsProps {
   isAddingToCart: boolean;
   onAddToCart: () => void;
   onBuyNow: () => void;
+  buttonBackgroundColor?: string | null;
+  buttonTextColor?: string | null;
 }
 
 export default function ProductPurchaseActions({
@@ -16,8 +18,22 @@ export default function ProductPurchaseActions({
   isAddingToCart,
   onAddToCart,
   onBuyNow,
+  buttonBackgroundColor,
+  buttonTextColor,
 }: ProductPurchaseActionsProps) {
   const isDisabled = isOutOfStock || isAddingToCart || isAuthLoading;
+
+  const addToCartButtonStyle = {
+    backgroundColor: buttonBackgroundColor ?? "var(--color-button)",
+    color: buttonTextColor ?? "#ffffff",
+    borderColor: buttonBackgroundColor ?? "var(--color-primary)",
+  };
+
+  const buyNowButtonStyle = {
+    backgroundColor: buttonBackgroundColor ?? "var(--color-secondary)",
+    color: buttonTextColor ?? "#ffffff",
+    borderColor: buttonBackgroundColor ?? "var(--color-secondary)",
+  };
 
   return (
     <div className="mt-7 grid w-full gap-3 sm:grid-cols-2">
@@ -27,6 +43,7 @@ export default function ProductPurchaseActions({
         type="button"
         onClick={onAddToCart}
         disabled={isDisabled}
+        style={addToCartButtonStyle}
         className="
           flex
           w-full
@@ -36,16 +53,13 @@ export default function ProductPurchaseActions({
           gap-2
           rounded-xl
           border
-          border-[var(--color-primary)]
-          bg-[var(--color-button)]
           px-5
           py-3.5
           text-sm
           font-medium
-          text-white
           transition-all
           duration-200
-          hover:bg-[#24543E]
+          hover:opacity-90
           disabled:cursor-not-allowed
           disabled:border-[#D4DCD6]
           disabled:bg-[#E6EBE7]
@@ -69,29 +83,27 @@ export default function ProductPurchaseActions({
         type="button"
         onClick={onBuyNow}
         disabled={isDisabled}
+        style={buyNowButtonStyle}
         className="
-  flex
-  w-full
-  items-center
-  justify-center
-  gap-2
-  rounded-xl
-  border
-  border-[var(--color-secondary)]
-  bg-[var(--color-secondary)]
-  px-5
-  py-3.5
-  text-sm
-  font-medium
-  text-white
-  transition-all
-  duration-200
-  hover:bg-[#0F382B]
-  disabled:cursor-not-allowed
-  disabled:border-[#D4DCD6]
-  disabled:bg-[#E6EBE7]
-  disabled:text-[#6F8075]
-"
+          flex
+          w-full
+          items-center
+          justify-center
+          gap-2
+          rounded-xl
+          border
+          px-5
+          py-3.5
+          text-sm
+          font-medium
+          transition-all
+          duration-200
+          hover:opacity-90
+          disabled:cursor-not-allowed
+          disabled:border-[#D4DCD6]
+          disabled:bg-[#E6EBE7]
+          disabled:text-[#6F8075]
+        "
       >
         <Zap size={18} strokeWidth={1.8} />
         Buy Now

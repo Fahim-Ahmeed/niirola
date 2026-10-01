@@ -1,11 +1,12 @@
 import { Types } from 'mongoose';
 
-import StorefrontAppearanceOverride from '../models/StorefrontAppearanceOverride.model'
+import StorefrontAppearanceOverride from '../models/StorefrontAppearanceOverride.model';
 
 import { Product } from '../models/product.model';
 import { Banner } from '../models/banner.model';
 import { Bundle } from '../models/bundle.model';
 import { Category } from '../models/category.model';
+import { Brand } from '../models/brand.model';
 
 import type {
   AppearanceOverrideCreateInput,
@@ -31,7 +32,7 @@ const isValidObjectId = (id: string) => {
  * IMPORTANT:
  * We intentionally do NOT create:
  *
- * const Model = Product | Banner | Bundle | Category;
+ * const Model = Product | Banner | Bundle | Category | Brand;
  *
  * because Mongoose model overloads do not work correctly with
  * a union of different Model types.
@@ -97,6 +98,18 @@ const ensureTargetExists = async (
       return category;
     }
 
+    case 'brand': {
+      const brand = await Brand.findById(targetId)
+        .select('_id')
+        .lean();
+
+      if (!brand) {
+        throw new Error('BRAND_NOT_FOUND');
+      }
+
+      return brand;
+    }
+
     default: {
       throw new Error('INVALID_TARGET_TYPE');
     }
@@ -114,6 +127,7 @@ const ensureTargetExists = async (
  * banner   -> styles.banner
  * bundle   -> styles.bundle
  * category -> styles.category
+ * brand    -> styles.brand
  * ============================================================
  */
 
@@ -134,7 +148,8 @@ const validateStylesForTarget = (
       if (
         styles.banner ||
         styles.bundle ||
-        styles.category
+        styles.category ||
+        styles.brand
       ) {
         throw new Error('INVALID_PRODUCT_STYLE_BRANCH');
       }
@@ -150,7 +165,8 @@ const validateStylesForTarget = (
       if (
         styles.product ||
         styles.bundle ||
-        styles.category
+        styles.category ||
+        styles.brand
       ) {
         throw new Error('INVALID_BANNER_STYLE_BRANCH');
       }
@@ -166,7 +182,8 @@ const validateStylesForTarget = (
       if (
         styles.product ||
         styles.banner ||
-        styles.category
+        styles.category ||
+        styles.brand
       ) {
         throw new Error('INVALID_BUNDLE_STYLE_BRANCH');
       }
@@ -182,9 +199,27 @@ const validateStylesForTarget = (
       if (
         styles.product ||
         styles.banner ||
-        styles.bundle
+        styles.bundle ||
+        styles.brand
       ) {
         throw new Error('INVALID_CATEGORY_STYLE_BRANCH');
+      }
+
+      break;
+    }
+
+    case 'brand': {
+      if (!styles.brand) {
+        throw new Error('BRAND_STYLES_REQUIRED');
+      }
+
+      if (
+        styles.product ||
+        styles.banner ||
+        styles.bundle ||
+        styles.category
+      ) {
+        throw new Error('INVALID_BRAND_STYLE_BRANCH');
       }
 
       break;
@@ -214,7 +249,6 @@ export const createAppearanceOverride = async (
   /*
    * Validate target.
    */
-
   await ensureTargetExists(
     targetType,
     targetId,
@@ -223,7 +257,6 @@ export const createAppearanceOverride = async (
   /*
    * Validate style branch.
    */
-
   validateStylesForTarget(
     targetType,
     styles,
@@ -234,7 +267,6 @@ export const createAppearanceOverride = async (
    *
    * If one already exists, update it.
    */
-
   const override =
     await StorefrontAppearanceOverride.findOneAndUpdate(
       {
@@ -275,7 +307,6 @@ export const createAppearanceOverride = async (
 
 export const upsertAppearanceOverride =
   createAppearanceOverride;
-
 
 /*
  * ============================================================
@@ -322,7 +353,6 @@ export const updateAppearanceOverride = async (
   /*
    * Ensure target still exists.
    */
-
   await ensureTargetExists(
     targetType,
     targetId,
@@ -331,7 +361,6 @@ export const updateAppearanceOverride = async (
   /*
    * Update only the supplied fields.
    */
-
   const updateData: Record<string, unknown> = {};
 
   if (data.styles !== undefined) {
@@ -339,7 +368,6 @@ export const updateAppearanceOverride = async (
      * For PATCH we still need to make sure that only the
      * correct style branch is being supplied.
      */
-
     validateStylesForTarget(
       targetType,
       data.styles,
@@ -372,7 +400,9 @@ export const updateAppearanceOverride = async (
     ).lean();
 
   if (!override) {
-    throw new Error('APPEARANCE_OVERRIDE_NOT_FOUND');
+    throw new Error(
+      'APPEARANCE_OVERRIDE_NOT_FOUND',
+    );
   }
 
   return override;
@@ -407,7 +437,9 @@ export const deleteAppearanceOverride = async (
     }).lean();
 
   if (!deleted) {
-    throw new Error('APPEARANCE_OVERRIDE_NOT_FOUND');
+    throw new Error(
+      'APPEARANCE_OVERRIDE_NOT_FOUND',
+    );
   }
 
   return deleted;
@@ -430,7 +462,8 @@ export interface ListAppearanceOverridesQuery {
  * IMPORTANT:
  * Pagination is performed at the override level.
  * Entity search is handled separately because Product,
- * Banner, Bundle and Category have different search fields.
+ * Banner, Bundle, Category and Brand have different
+ * search fields.
  */
 
 export const listAppearanceOverrides = async (
@@ -494,7 +527,7 @@ export const listAppearanceOverrides = async (
  *
  * Example:
  *
- * ?type=product&search=lipstick
+ * ?targetType=product&search=lipstick
  *
  * Product:
  *   name / slug
@@ -506,6 +539,9 @@ export const listAppearanceOverrides = async (
  *   name / slug / sku
  *
  * Category:
+ *   name / slug
+ *
+ * Brand:
  *   name / slug
  * ============================================================
  */
@@ -550,7 +586,9 @@ export const searchAppearanceTargets = async (
       }
 
       const items = await Product.find(filter)
-        .select('_id name slug status images')
+        .select(
+          '_id name slug status images',
+        )
         .sort({ createdAt: -1 })
         .limit(limit)
         .lean();
@@ -629,6 +667,32 @@ export const searchAppearanceTargets = async (
       const items = await Category.find(filter)
         .select(
           '_id name slug description image isActive',
+        )
+        .sort({ name: 1 })
+        .limit(limit)
+        .lean();
+
+      return items;
+    }
+
+    case 'brand': {
+      const filter: Record<string, unknown> = {};
+
+      if (searchText) {
+        const regex = new RegExp(
+          escapeRegExp(searchText),
+          'i',
+        );
+
+        filter.$or = [
+          { name: regex },
+          { slug: regex },
+        ];
+      }
+
+      const items = await Brand.find(filter)
+        .select(
+          '_id name slug description logo isActive',
         )
         .sort({ name: 1 })
         .limit(limit)

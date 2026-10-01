@@ -4,40 +4,350 @@ import { z } from 'zod';
 /* Shared                                                                     */
 /* -------------------------------------------------------------------------- */
 
-export const objectIdSchema = z.string().regex(/^[0-9a-fA-F]{24}$/, 'Invalid ObjectId');
+export const objectIdSchema = z
+  .string()
+  .regex(/^[0-9a-fA-F]{24}$/, 'Invalid ObjectId');
+
+/* -------------------------------------------------------------------------- */
+/* Product Rich Text                                                          */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * Supported inline marks.
+ *
+ * - bold
+ * - italic
+ * - strike
+ * - underline
+ * - code
+ * - link
+ *
+ * Tiptap-compatible mark structure.
+ */
+const richTextMarkSchema = z
+  .object({
+    type: z.enum([
+      'bold',
+      'italic',
+      'strike',
+      'underline',
+      'code',
+      'link',
+    ]),
+
+    attrs: z.record(z.string(), z.unknown()).optional(),
+  })
+  .strict();
+
+/**
+ * Inline text node.
+ */
+const richTextTextNodeSchema = z
+  .object({
+    type: z.literal('text'),
+
+    text: z.string().min(1),
+
+    marks: z.array(richTextMarkSchema).optional(),
+  })
+  .strict();
+
+/**
+ * Hard break.
+ */
+const richTextHardBreakNodeSchema = z
+  .object({
+    type: z.literal('hardBreak'),
+
+    marks: z.array(richTextMarkSchema).optional(),
+  })
+  .strict();
+
+/**
+ * Inline content.
+ */
+const richTextInlineNodeSchema = z.union([
+  richTextTextNodeSchema,
+  richTextHardBreakNodeSchema,
+]);
+
+/**
+ * Paragraph.
+ */
+const richTextParagraphSchema = z
+  .object({
+    type: z.literal('paragraph'),
+
+    attrs: z.record(z.string(), z.unknown()).optional(),
+
+    content: z.array(richTextInlineNodeSchema).optional(),
+  })
+  .strict();
+
+/**
+ * Heading.
+ *
+ * level:
+ * 1 = h1
+ * 2 = h2
+ * 3 = h3
+ * 4 = h4
+ * 5 = h5
+ * 6 = h6
+ */
+const richTextHeadingSchema = z
+  .object({
+    type: z.literal('heading'),
+
+    attrs: z
+      .object({
+        level: z.number().int().min(1).max(6),
+      })
+      .strict(),
+
+    content: z.array(richTextInlineNodeSchema).optional(),
+  })
+  .strict();
+
+/**
+ * List item.
+ *
+ * A list item normally contains one or more block nodes.
+ */
+const richTextListItemSchema: z.ZodType<unknown> = z.lazy(() =>
+  z
+    .object({
+      type: z.literal('listItem'),
+
+      content: z
+        .array(
+          z.union([
+            richTextParagraphSchema,
+            richTextHeadingSchema,
+          ]),
+        )
+        .min(1),
+    })
+    .strict(),
+);
+
+/**
+ * Bullet list.
+ */
+const richTextBulletListSchema: z.ZodType<unknown> = z.lazy(() =>
+  z
+    .object({
+      type: z.literal('bulletList'),
+
+      content: z.array(
+        richTextListItemSchema as z.ZodTypeAny,
+      ),
+    })
+    .strict(),
+);
+
+/**
+ * Ordered list.
+ */
+const richTextOrderedListSchema: z.ZodType<unknown> = z.lazy(() =>
+  z
+    .object({
+      type: z.literal('orderedList'),
+
+      attrs: z
+        .object({
+          start: z.number().int().min(1).optional(),
+        })
+        .strict()
+        .optional(),
+
+      content: z.array(
+        richTextListItemSchema as z.ZodTypeAny,
+      ),
+    })
+    .strict(),
+);
+
+/**
+ * Blockquote.
+ */
+const richTextBlockquoteSchema: z.ZodType<unknown> = z.lazy(() =>
+  z
+    .object({
+      type: z.literal('blockquote'),
+
+      content: z
+        .array(
+          z.union([
+            richTextParagraphSchema,
+            richTextHeadingSchema,
+            richTextBulletListSchema as z.ZodTypeAny,
+            richTextOrderedListSchema as z.ZodTypeAny,
+          ]),
+        )
+        .min(1),
+    })
+    .strict(),
+);
+
+/**
+ * Horizontal rule.
+ */
+const richTextHorizontalRuleSchema = z
+  .object({
+    type: z.literal('horizontalRule'),
+  })
+  .strict();
+
+/**
+ * Top-level block node.
+ */
+const richTextBlockNodeSchema: z.ZodType<unknown> = z.lazy(() =>
+  z.union([
+    richTextParagraphSchema,
+    richTextHeadingSchema,
+    richTextBulletListSchema as z.ZodTypeAny,
+    richTextOrderedListSchema as z.ZodTypeAny,
+    richTextBlockquoteSchema as z.ZodTypeAny,
+    richTextHorizontalRuleSchema,
+  ]),
+);
+
+/**
+ * Complete rich-text document.
+ *
+ * Tiptap-compatible JSON document.
+ */
+export const richTextContentSchema = z
+  .object({
+    type: z.literal('doc'),
+
+    content: z
+      .array(
+        richTextBlockNodeSchema as z.ZodTypeAny,
+      )
+      .default([]),
+  })
+  .strict();
+
+/* -------------------------------------------------------------------------- */
+/* Product Description Section                                               */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * Product description sections.
+ *
+ * Supported sections:
+ *
+ * - overview
+ * - keyFeatures
+ * - howToUse
+ *
+ * Each section stores a Tiptap-compatible JSON document.
+ */
+const productDescriptionSectionSchema = z
+  .object({
+    key: z.enum([
+      'overview',
+      'keyFeatures',
+      'howToUse',
+    ]),
+
+    title: z
+      .string()
+      .trim()
+      .max(100)
+      .optional(),
+
+    content: richTextContentSchema,
+
+    isActive: z.boolean().default(true),
+
+    sortOrder: z
+      .number()
+      .int()
+      .min(0)
+      .default(0),
+  })
+  .strict();
+
+/**
+ * Product description sections collection.
+ *
+ * Each section key must be unique within a product.
+ */
+const productDescriptionSectionsSchema = z
+  .array(productDescriptionSectionSchema)
+  .default([])
+  .superRefine((sections, ctx) => {
+    const keys = sections.map(
+      (section) => section.key,
+    );
+
+    const uniqueKeys = new Set(keys);
+
+    if (uniqueKeys.size !== keys.length) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message:
+          'Each description section key must be unique',
+      });
+    }
+  });
 
 /* -------------------------------------------------------------------------- */
 /* Product Image                                                              */
 /* -------------------------------------------------------------------------- */
 
-export const productImageSchema = z.object({
-  mediaId: objectIdSchema,
+export const productImageSchema = z
+  .object({
+    mediaId: objectIdSchema,
 
-  alt: z.string().trim().max(200).optional(),
+    alt: z
+      .string()
+      .trim()
+      .max(200)
+      .optional(),
 
-  isPrimary: z.boolean().default(false),
+    isPrimary: z
+      .boolean()
+      .default(false),
 
-  sortOrder: z.number().int().min(0).default(0),
-});
+    sortOrder: z
+      .number()
+      .int()
+      .min(0)
+      .default(0),
+  })
+  .strict();
 
 /* -------------------------------------------------------------------------- */
 /* Product Images Validation                                                  */
 /* -------------------------------------------------------------------------- */
 
-export const validateProductImages = (images: z.infer<typeof productImageSchema>[]) => {
+export const validateProductImages = (
+  images: z.infer<typeof productImageSchema>[],
+) => {
   if (images.length === 0) {
     return false;
   }
 
-  const mediaIds = images.map((image) => image.mediaId);
+  const mediaIds = images.map(
+    (image) => image.mediaId,
+  );
 
   const uniqueMediaIds = new Set(mediaIds);
 
-  if (uniqueMediaIds.size !== mediaIds.length) {
+  if (
+    uniqueMediaIds.size !==
+    mediaIds.length
+  ) {
     return false;
   }
 
-  const primaryImages = images.filter((image) => image.isPrimary);
+  const primaryImages = images.filter(
+    (image) => image.isPrimary,
+  );
 
   return primaryImages.length === 1;
 };
@@ -46,7 +356,10 @@ export const validateProductImages = (images: z.infer<typeof productImageSchema>
 /* Attributes                                                                 */
 /* -------------------------------------------------------------------------- */
 
-export const attributesSchema = z.record(z.string(), z.string().trim().min(1));
+export const attributesSchema = z.record(
+  z.string(),
+  z.string().trim().min(1),
+);
 
 /* -------------------------------------------------------------------------- */
 /* YouTube URL                                                                */
@@ -62,10 +375,14 @@ const youtubeUrlSchema = z
         const parsedUrl = new URL(url);
 
         return (
-          parsedUrl.hostname === 'youtube.com' ||
-          parsedUrl.hostname === 'www.youtube.com' ||
-          parsedUrl.hostname === 'youtu.be' ||
-          parsedUrl.hostname === 'www.youtu.be'
+          parsedUrl.hostname ===
+            'youtube.com' ||
+          parsedUrl.hostname ===
+            'www.youtube.com' ||
+          parsedUrl.hostname ===
+            'youtu.be' ||
+          parsedUrl.hostname ===
+            'www.youtu.be'
         );
       } catch {
         return false;
@@ -80,15 +397,27 @@ const youtubeUrlSchema = z
 /* Variant Image                                                              */
 /* -------------------------------------------------------------------------- */
 
-export const variantImageSchema = z.object({
-  mediaId: objectIdSchema,
+export const variantImageSchema = z
+  .object({
+    mediaId: objectIdSchema,
 
-  alt: z.string().trim().max(200).optional(),
+    alt: z
+      .string()
+      .trim()
+      .max(200)
+      .optional(),
 
-  isPrimary: z.boolean().default(false),
+    isPrimary: z
+      .boolean()
+      .default(false),
 
-  sortOrder: z.number().int().min(0).default(0),
-});
+    sortOrder: z
+      .number()
+      .int()
+      .min(0)
+      .default(0),
+  })
+  .strict();
 
 /* -------------------------------------------------------------------------- */
 /* Variant Images Validation                                                  */
@@ -102,20 +431,29 @@ export const variantImageSchema = z.object({
  * - No duplicate media IDs
  * - Exactly one primary image
  */
-export const validateVariantImages = (images: z.infer<typeof variantImageSchema>[]) => {
+export const validateVariantImages = (
+  images: z.infer<typeof variantImageSchema>[],
+) => {
   if (images.length === 0) {
     return false;
   }
 
-  const mediaIds = images.map((image) => image.mediaId);
+  const mediaIds = images.map(
+    (image) => image.mediaId,
+  );
 
   const uniqueMediaIds = new Set(mediaIds);
 
-  if (uniqueMediaIds.size !== mediaIds.length) {
+  if (
+    uniqueMediaIds.size !==
+    mediaIds.length
+  ) {
     return false;
   }
 
-  const primaryImages = images.filter((image) => image.isPrimary);
+  const primaryImages = images.filter(
+    (image) => image.isPrimary,
+  );
 
   return primaryImages.length === 1;
 };
@@ -146,22 +484,69 @@ export const createProductVariantSchema = z
       .string()
       .trim()
       .min(1, 'SKU is required')
-      .max(100, 'SKU cannot exceed 100 characters')
-      .transform((value) => value.toUpperCase()),
+      .max(
+        100,
+        'SKU cannot exceed 100 characters',
+      )
+      .transform((value) =>
+        value.toUpperCase(),
+      ),
 
-    price: z.number().min(0, 'Price cannot be negative'),
+    price: z
+      .number()
+      .min(0, 'Price cannot be negative'),
 
-    discountPrice: z.number().min(0, 'Discount price cannot be negative').optional(),
+    discountPrice: z
+      .number()
+      .min(
+        0,
+        'Discount price cannot be negative',
+      )
+      .optional(),
 
-    buyingPrice: z.number().min(0, 'Buying price cannot be negative'),
+    buyingPrice: z
+      .number()
+      .min(
+        0,
+        'Buying price cannot be negative',
+      ),
 
-    stockQuantity: z.number().int().min(0, 'Stock quantity cannot be negative').default(0),
+    stockQuantity: z
+      .number()
+      .int()
+      .min(
+        0,
+        'Stock quantity cannot be negative',
+      )
+      .default(0),
 
-    lowStockThreshold: z.number().int().min(0, 'Low stock threshold cannot be negative').default(5),
+    lowStockThreshold: z
+      .number()
+      .int()
+      .min(
+        0,
+        'Low stock threshold cannot be negative',
+      )
+      .default(5),
 
-    unitName: z.string().trim().max(30, 'Unit name cannot exceed 30 characters').optional(),
-    weight: z.number().min(1, 'Weight must be at least 1'),
-    attributes: attributesSchema.default({}),
+    unitName: z
+      .string()
+      .trim()
+      .max(
+        30,
+        'Unit name cannot exceed 30 characters',
+      )
+      .optional(),
+
+    weight: z
+      .number()
+      .min(
+        1,
+        'Weight must be at least 1',
+      ),
+
+    attributes:
+      attributesSchema.default({}),
 
     images: z
       .array(variantImageSchema)
@@ -174,27 +559,41 @@ export const createProductVariantSchema = z
         if (!validateVariantImages(images)) {
           ctx.addIssue({
             code: z.ZodIssueCode.custom,
-            message: 'Variant must have exactly one primary image and no duplicate images',
+            message:
+              'Variant must have exactly one primary image and no duplicate images',
           });
         }
       }),
 
-    isActive: z.boolean().default(true),
+    isActive: z
+      .boolean()
+      .default(true),
   })
+  .strict()
   .superRefine((data, ctx) => {
-    if (data.discountPrice !== undefined && data.discountPrice > data.price) {
+    if (
+      data.discountPrice !==
+        undefined &&
+      data.discountPrice >
+        data.price
+    ) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ['discountPrice'],
-        message: 'Discount price cannot exceed price',
+        message:
+          'Discount price cannot exceed price',
       });
     }
 
-    if (data.buyingPrice > data.price) {
+    if (
+      data.buyingPrice >
+      data.price
+    ) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ['buyingPrice'],
-        message: 'Buying price cannot exceed price',
+        message:
+          'Buying price cannot exceed price',
       });
     }
   });
@@ -207,41 +606,97 @@ const completeProductFields = {
   name: z
     .string()
     .trim()
-    .min(2, 'Product name must be at least 2 characters')
-    .max(150, 'Product name cannot exceed 150 characters'),
+    .min(
+      2,
+      'Product name must be at least 2 characters',
+    )
+    .max(
+      150,
+      'Product name cannot exceed 150 characters',
+    ),
 
   slug: z
     .string()
     .trim()
-    .min(2, 'Slug must be at least 2 characters')
-    .max(180, 'Slug cannot exceed 180 characters')
+    .min(
+      2,
+      'Slug must be at least 2 characters',
+    )
+    .max(
+      180,
+      'Slug cannot exceed 180 characters',
+    )
     .regex(
       /^[a-z0-9]+(?:-[a-z0-9]+)*$/,
       'Slug must contain only lowercase letters, numbers and hyphens',
     ),
 
-  shortDescription: z.string().trim().max(500).optional(),
+  shortDescription: z
+    .string()
+    .trim()
+    .max(500)
+    .optional(),
 
-  description: z.string().trim().min(10, 'Description must be at least 10 characters'),
+  /**
+   * Legacy/plain product description.
+   *
+   * Existing products continue using this field.
+   *
+   * New structured descriptions use
+   * descriptionSections.
+   */
+  description: z
+    .string()
+    .trim()
+    .min(
+      10,
+      'Description must be at least 10 characters',
+    ),
+
+  /**
+   * Structured product description.
+   *
+   * Each section contains Tiptap-compatible JSON.
+   *
+   * Existing products can continue with an empty array.
+   */
+  descriptionSections:
+    productDescriptionSectionsSchema,
 
   brand: objectIdSchema,
 
-  category: objectIdSchema,
+categories: z
+  .array(objectIdSchema)
+  .min(1, 'At least one category is required'),
 
-  condition: z.enum(['new', 'box_packed']),
+  condition: z.enum([
+    'new',
+    'box_packed',
+  ]),
 
-  videoUrl: youtubeUrlSchema.optional(),
+  videoUrl:
+    youtubeUrlSchema.optional(),
 
   images: z
     .array(productImageSchema)
-    .min(1, 'At least one product image is required')
-    .refine(validateProductImages, {
-      message: 'Product must have exactly one primary image and no duplicate images',
-    }),
+    .min(
+      1,
+      'At least one product image is required',
+    )
+    .refine(
+      validateProductImages,
+      {
+        message:
+          'Product must have exactly one primary image and no duplicate images',
+      },
+    ),
 
   attributes: attributesSchema,
 
-  initialSoldCount: z.number().min(0).default(0),
+  initialSoldCount: z
+    .number()
+    .min(0)
+    .default(0),
 };
 
 /* -------------------------------------------------------------------------- */
@@ -255,11 +710,21 @@ const completeProductFields = {
  *
  * Draft creation is intentionally separate and does NOT require variants.
  */
-export const createProductValidator = z.object({
-  ...completeProductFields,
+export const createProductValidator =
+  z
+    .object({
+      ...completeProductFields,
 
-  variants: z.array(createProductVariantSchema).min(1, 'At least one product variant is required'),
-});
+      variants: z
+        .array(
+          createProductVariantSchema,
+        )
+        .min(
+          1,
+          'At least one product variant is required',
+        ),
+    })
+    .strict();
 
 /* -------------------------------------------------------------------------- */
 /* Complete Product Update                                                    */
@@ -273,7 +738,11 @@ export const createProductValidator = z.object({
  *
  * Variant updates are handled by ProductVariant service.
  */
-export const updateProductValidator = z.object(completeProductFields).partial();
+export const updateProductValidator =
+  z
+    .object(completeProductFields)
+    .partial()
+    .strict();
 
 /* -------------------------------------------------------------------------- */
 /* Product Draft Creation                                                     */
@@ -286,37 +755,73 @@ export const updateProductValidator = z.object(completeProductFields).partial();
  *
  * Product draft and ProductVariant remain separate resources.
  */
-export const createProductDraftValidator = z.object({
-  name: z.string().trim().max(150).optional(),
+export const createProductDraftValidator =
+  z
+    .object({
+      name: z
+        .string()
+        .trim()
+        .max(150)
+        .optional(),
 
-  slug: z
-    .string()
-    .trim()
-    .max(180)
-    .regex(
-      /^[a-z0-9]+(?:-[a-z0-9]+)*$/,
-      'Slug must contain only lowercase letters, numbers and hyphens',
-    )
-    .optional(),
+      slug: z
+        .string()
+        .trim()
+        .max(180)
+        .regex(
+          /^[a-z0-9]+(?:-[a-z0-9]+)*$/,
+          'Slug must contain only lowercase letters, numbers and hyphens',
+        )
+        .optional(),
 
-  shortDescription: z.string().trim().max(500).optional(),
+      shortDescription: z
+        .string()
+        .trim()
+        .max(500)
+        .optional(),
 
-  description: z.string().trim().optional(),
+      description: z
+        .string()
+        .trim()
+        .optional(),
 
-  brand: objectIdSchema.optional(),
+      /**
+       * Structured Tiptap product description.
+       */
+      descriptionSections:
+        productDescriptionSectionsSchema,
 
-  category: objectIdSchema.optional(),
+      brand:
+        objectIdSchema.optional(),
 
-  condition: z.enum(['new', 'box_packed']).optional(),
+      categories: z
+  .array(objectIdSchema)
+  .optional(),
 
-  videoUrl: youtubeUrlSchema.optional(),
 
-  images: z.array(productImageSchema).default([]),
+      condition: z
+        .enum([
+          'new',
+          'box_packed',
+        ])
+        .optional(),
 
-  attributes: attributesSchema.default({}),
+      videoUrl:
+        youtubeUrlSchema.optional(),
 
-  initialSoldCount: z.number().min(0).default(0),
-});
+      images: z
+        .array(productImageSchema)
+        .default([]),
+
+      attributes:
+        attributesSchema.default({}),
+
+      initialSoldCount: z
+        .number()
+        .min(0)
+        .default(0),
+    })
+    .strict();
 
 /* -------------------------------------------------------------------------- */
 /* Product Draft Update                                                       */
@@ -329,7 +834,8 @@ export const createProductDraftValidator = z.object({
  *
  * Variants are intentionally excluded.
  */
-export const updateProductDraftValidator = createProductDraftValidator.partial();
+export const updateProductDraftValidator =
+  createProductDraftValidator.partial();
 
 /* -------------------------------------------------------------------------- */
 /* Publish Product Validator                                                  */
@@ -343,124 +849,268 @@ export const updateProductDraftValidator = createProductDraftValidator.partial()
  * Publishing additionally checks in the service that the Product
  * has at least one active ProductVariant.
  */
-export const publishProductValidator = z.object({
-  name: completeProductFields.name,
+export const publishProductValidator =
+  z
+    .object({
+      name: completeProductFields.name,
 
-  slug: completeProductFields.slug,
+      slug: completeProductFields.slug,
 
-  shortDescription: completeProductFields.shortDescription,
+      shortDescription:
+        completeProductFields.shortDescription,
 
-  description: completeProductFields.description,
+      description:
+        completeProductFields.description,
 
-  brand: completeProductFields.brand,
+      descriptionSections:
+        completeProductFields.descriptionSections,
 
-  category: completeProductFields.category,
+      brand:
+        completeProductFields.brand,
 
-  condition: completeProductFields.condition,
+      categories:
+  completeProductFields.categories,
 
-  videoUrl: completeProductFields.videoUrl,
+      condition:
+        completeProductFields.condition,
 
-  images: completeProductFields.images,
+      videoUrl:
+        completeProductFields.videoUrl,
 
-  attributes: completeProductFields.attributes,
+      images:
+        completeProductFields.images,
 
-  initialSoldCount: completeProductFields.initialSoldCount,
-});
-export const getAdminProductsQueryValidator = z.object({
-  status: z.enum(['active', 'inactive', 'draft', 'all']).default('all'),
+      attributes:
+        completeProductFields.attributes,
 
-  search: z.string().trim().max(100).optional(),
+      initialSoldCount:
+        completeProductFields.initialSoldCount,
+    })
+    .strict();
 
-  sortBy: z.enum(['createdAt', 'name', 'price', 'stock']).default('createdAt'),
+/* -------------------------------------------------------------------------- */
+/* Admin Product Query                                                        */
+/* -------------------------------------------------------------------------- */
 
-  sortOrder: z.enum(['asc', 'desc']).default('desc'),
+export const getAdminProductsQueryValidator =
+  z.object({
+    status: z
+      .enum([
+        'active',
+        'inactive',
+        'draft',
+        'all',
+      ])
+      .default('all'),
 
-  page: z.coerce.number().int().min(1).default(1),
+    search: z
+      .string()
+      .trim()
+      .max(100)
+      .optional(),
 
-  limit: z.coerce.number().int().min(1).max(50).default(12),
-});
+    sortBy: z
+      .enum([
+        'createdAt',
+        'name',
+        'price',
+        'stock',
+      ])
+      .default('createdAt'),
+
+    sortOrder: z
+      .enum([
+        'asc',
+        'desc',
+      ])
+      .default('desc'),
+
+    page: z
+      .coerce
+      .number()
+      .int()
+      .min(1)
+      .default(1),
+
+    limit: z
+      .coerce
+      .number()
+      .int()
+      .min(1)
+      .max(50)
+      .default(12),
+  });
+
 /* -------------------------------------------------------------------------- */
 /* Public Product Query                                                       */
 /* -------------------------------------------------------------------------- */
 
-export const getProductsQueryValidator = z.object({
-  search: z.string().trim().max(100).optional(),
+export const getProductsQueryValidator =
+  z.object({
+    search: z
+      .string()
+      .trim()
+      .max(100)
+      .optional(),
 
-  category: z.string().trim().max(180).optional(),
+    category: z
+      .string()
+      .trim()
+      .max(180)
+      .optional(),
 
-  brand: z.string().trim().max(180).optional(),
+    brand: z
+      .string()
+      .trim()
+      .max(180)
+      .optional(),
 
-  minPrice: z.coerce.number().min(0).optional(),
+    minPrice: z
+      .coerce
+      .number()
+      .min(0)
+      .optional(),
 
-  maxPrice: z.coerce.number().min(0).optional(),
+    maxPrice: z
+      .coerce
+      .number()
+      .min(0)
+      .optional(),
 
-  minRating: z.coerce.number().min(0).max(5).optional(),
+    minRating: z
+      .coerce
+      .number()
+      .min(0)
+      .max(5)
+      .optional(),
 
-  inStock: z
-    .enum(['true', 'false'])
-    .transform((value) => value === 'true')
-    .optional(),
+    inStock: z
+      .enum(['true', 'false'])
+      .transform(
+        (value) => value === 'true',
+      )
+      .optional(),
 
-  discount: z
-    .enum(['true', 'false'])
-    .transform((value) => value === 'true')
-    .optional(),
+    discount: z
+      .enum(['true', 'false'])
+      .transform(
+        (value) => value === 'true',
+      )
+      .optional(),
 
-  condition: z.enum(['new', 'box_packed']).optional(),
+    condition: z
+      .enum([
+        'new',
+        'box_packed',
+      ])
+      .optional(),
 
-  sort: z
-    .enum([
-      'featured',
-      'newest',
-      'price_asc',
-      'price_desc',
-      'rating',
-      'best_selling',
-    ])
-    .default('featured'),
+    sort: z
+      .enum([
+        'featured',
+        'newest',
+        'price_asc',
+        'price_desc',
+        'rating',
+        'best_selling',
+      ])
+      .default('featured'),
 
-  page: z.coerce.number().int().min(1).default(1),
+    page: z
+      .coerce
+      .number()
+      .int()
+      .min(1)
+      .default(1),
 
-  limit: z.coerce.number().int().min(1).max(50).default(12),
+    limit: z
+      .coerce
+      .number()
+      .int()
+      .min(1)
+      .max(50)
+      .default(12),
 
-  /*
-   * Dynamic cosmetics/product attributes.
-   *
-   * Examples:
-   * attribute.skinType=oily
-   * attribute.finish=matte
-   * attribute.coverage=full
-   */
-  attribute: z
-    .preprocess((value) => {
-    if (typeof value === 'string') {
-      try {
-        return JSON.parse(value);
-      } catch {
-        return value;
-      }
-    }
+    /**
+     * Dynamic cosmetics/product attributes.
+     *
+     * Examples:
+     * attribute.skinType=oily
+     * attribute.finish=matte
+     * attribute.coverage=full
+     */
+    attribute: z
+      .preprocess(
+        (value) => {
+          if (
+            typeof value === 'string'
+          ) {
+            try {
+              return JSON.parse(value);
+            } catch {
+              return value;
+            }
+          }
 
-    return value;
-  }, z.record(
-    z.string().trim().max(50),
-    z.string().trim().max(200),
-  ))
-    .optional(),
-});
+          return value;
+        },
+        z.record(
+          z.string()
+            .trim()
+            .max(50),
+          z.string()
+            .trim()
+            .max(200),
+        ),
+      )
+      .optional(),
+  });
+
 /* -------------------------------------------------------------------------- */
 /* Types                                                                      */
 /* -------------------------------------------------------------------------- */
 
-export type CreateProductVariantInput = z.infer<typeof createProductVariantSchema>;
+export type CreateProductVariantInput =
+  z.infer<
+    typeof createProductVariantSchema
+  >;
 
-export type CreateProductInput = z.infer<typeof createProductValidator>;
+export type CreateProductInput =
+  z.infer<
+    typeof createProductValidator
+  >;
 
-export type UpdateProductInput = z.infer<typeof updateProductValidator>;
+export type UpdateProductInput =
+  z.infer<
+    typeof updateProductValidator
+  >;
 
-export type CreateProductDraftInput = z.infer<typeof createProductDraftValidator>;
+export type CreateProductDraftInput =
+  z.infer<
+    typeof createProductDraftValidator
+  >;
 
-export type UpdateProductDraftInput = z.infer<typeof updateProductDraftValidator>;
-export type GetProductsQuery = z.infer<typeof getProductsQueryValidator>;
-export type PublishProductInput = z.infer<typeof publishProductValidator>;
-export type GetAdminProductsQuery = z.infer<typeof getAdminProductsQueryValidator>;
+export type UpdateProductDraftInput =
+  z.infer<
+    typeof updateProductDraftValidator
+  >;
+
+export type GetProductsQuery =
+  z.infer<
+    typeof getProductsQueryValidator
+  >;
+
+export type PublishProductInput =
+  z.infer<
+    typeof publishProductValidator
+  >;
+
+export type GetAdminProductsQuery =
+  z.infer<
+    typeof getAdminProductsQueryValidator
+  >;
+
+export type RichTextContent =
+  z.infer<
+    typeof richTextContentSchema
+  >;

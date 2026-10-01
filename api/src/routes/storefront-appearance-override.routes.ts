@@ -18,8 +18,15 @@ const router = Router();
  * ============================================================
  *
  * IMPORTANT:
- * This route must come before /:targetType/:targetId
- * patterns if your router later gets a conflicting route.
+ * Keep this route before /:targetType/:targetId
+ * to avoid route conflicts.
+ *
+ * Supported target types:
+ * - product
+ * - banner
+ * - bundle
+ * - category
+ * - brand
  */
 
 router.get(

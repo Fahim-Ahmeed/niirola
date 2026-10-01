@@ -200,15 +200,24 @@ export default function ProductList({
 
                 <div className="min-w-0">
                   <p className="text-[11px] font-medium uppercase tracking-wide text-[#9AA79F]">
-                    Category
+                    Categories
                   </p>
 
-                  <p
-                    title={product.category?.name}
-                    className="mt-0.5 truncate text-sm font-medium text-[#52635A]"
-                  >
-                    {product.category?.name ?? '—'}
-                  </p>
+                  {product.categories?.length > 0 ? (
+                    <div className="mt-1 flex flex-wrap gap-1.5">
+                      {product.categories.map((category) => (
+                        <span
+                          key={category._id}
+                          title={category.name}
+                          className="max-w-full truncate rounded-full bg-[#F6E9E7] px-2 py-0.5 text-xs font-medium text-[#52635A]"
+                        >
+                          {category.name}
+                        </span>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="mt-0.5 text-sm font-medium text-[#52635A]">—</p>
+                  )}
                 </div>
               </div>
 

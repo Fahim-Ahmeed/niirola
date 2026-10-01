@@ -1,4 +1,3 @@
-
 import { z } from 'zod';
 
 /*
@@ -36,6 +35,7 @@ export const APPEARANCE_TARGET_TYPES = [
   'banner',
   'bundle',
   'category',
+  'brand',
 ] as const;
 
 export const appearanceTargetTypeSchema = z.enum(
@@ -56,7 +56,8 @@ export type AppearanceOverrideTargetType =
 
 const productCardStyleSchema = z
   .object({
-    cardBackgroundColor: hexColorSchema.nullable().optional(),
+    cardBackgroundColor:
+      hexColorSchema.nullable().optional(),
 
     cardBorderColor: z
       .union([
@@ -66,12 +67,14 @@ const productCardStyleSchema = z
       .nullable()
       .optional(),
 
-    titleColor: hexColorSchema.nullable().optional(),
+    titleColor:
+      hexColorSchema.nullable().optional(),
 
     descriptionColor:
       hexColorSchema.nullable().optional(),
 
-    priceColor: hexColorSchema.nullable().optional(),
+    priceColor:
+      hexColorSchema.nullable().optional(),
 
     discountPriceColor:
       hexColorSchema.nullable().optional(),
@@ -129,7 +132,8 @@ const productDetailsStyleSchema = z
 
 const productStyleSchema = z
   .object({
-    card: productCardStyleSchema.optional(),
+    card:
+      productCardStyleSchema.optional(),
 
     details:
       productDetailsStyleSchema.optional(),
@@ -246,6 +250,47 @@ const categoryStyleSchema = z
 
 /*
  * ============================================================
+ * BRAND STYLE
+ * ============================================================
+ *
+ * Brand storefront representation:
+ *
+ * - Logo
+ * - Name
+ * - Description
+ *
+ * Unlike Category, Brand does not use an image overlay.
+ * Therefore overlayColor / overlayOpacity are intentionally
+ * not included here.
+ * ============================================================
+ */
+
+const brandStyleSchema = z
+  .object({
+    cardBackgroundColor:
+      hexColorSchema.nullable().optional(),
+
+    cardBorderColor: z
+      .union([
+        hexColorSchema,
+        z.literal('transparent'),
+      ])
+      .nullable()
+      .optional(),
+
+    titleColor:
+      hexColorSchema.nullable().optional(),
+
+    descriptionColor:
+      hexColorSchema.nullable().optional(),
+
+    logoBackgroundColor:
+      hexColorSchema.nullable().optional(),
+  })
+  .strict();
+
+/*
+ * ============================================================
  * STYLE ROOT
  * ============================================================
  */
@@ -264,6 +309,9 @@ export const appearanceOverrideStylesSchema =
 
       category:
         categoryStyleSchema.optional(),
+
+      brand:
+        brandStyleSchema.optional(),
     })
     .strict();
 

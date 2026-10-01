@@ -48,7 +48,7 @@ export interface AdminProductListItem {
   shortDescription?: string;
   description: string;
   brand: ProductReference;
-  category: ProductReference;
+  categories: ProductReference[];
   status: Exclude<ProductStatus, 'all'>;
   condition: 'new' | 'box_packed';
   videoUrl?: string;

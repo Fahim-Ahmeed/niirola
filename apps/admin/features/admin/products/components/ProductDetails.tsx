@@ -150,10 +150,28 @@ export default function ProductDetails({ product }: ProductDetailsProps) {
           <div className="mt-6 grid gap-5 sm:grid-cols-2">
             <InfoItem label="Brand" value={product.brand?.name || '—'} />
 
-            <InfoItem label="Category" value={product.category?.name || '—'} />
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-wide text-[#8A9990]">
+                Categories
+              </p>
+
+              {product.categories?.length > 0 ? (
+                <div className="mt-1 flex flex-wrap gap-2">
+                  {product.categories.map((category) => (
+                    <span
+                      key={category._id}
+                      className="rounded-full bg-[#F6E9E7] px-3 py-1 text-xs font-semibold text-[#164536]"
+                    >
+                      {category.name}
+                    </span>
+                  ))}
+                </div>
+              ) : (
+                <p className="mt-1 text-sm font-medium text-[#43564B]">—</p>
+              )}
+            </div>
 
             <InfoItem label="Condition" value={formatValue(product.condition)} />
-
             <InfoItem label="Initial Sold Count" value={String(product.initialSoldCount)} />
 
             <InfoItem

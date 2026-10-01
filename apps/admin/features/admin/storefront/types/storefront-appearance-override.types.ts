@@ -2,7 +2,8 @@ export type AppearanceTargetType =
   | 'product'
   | 'banner'
   | 'bundle'
-  | 'category';
+  | 'category'
+  | 'brand';
 
 export type AppearanceOverrideTargetType =
   AppearanceTargetType;
@@ -115,6 +116,28 @@ export interface CategoryAppearanceStyle {
 
 /*
  * ============================================================
+ * BRAND STYLE
+ * ============================================================
+ *
+ * Brand storefront representation:
+ * - Logo
+ * - Name
+ * - Description
+ *
+ * Brand does not use category-style overlay controls.
+ * ============================================================
+ */
+
+export interface BrandAppearanceStyle {
+  cardBackgroundColor?: Nullable<string>;
+  cardBorderColor?: Nullable<AppearanceColor>;
+  titleColor?: Nullable<string>;
+  descriptionColor?: Nullable<string>;
+  logoBackgroundColor?: Nullable<string>;
+}
+
+/*
+ * ============================================================
  * STYLE ROOT
  * ============================================================
  */
@@ -124,6 +147,7 @@ export interface AppearanceOverrideStyles {
   banner?: BannerAppearanceStyle;
   bundle?: BundleAppearanceStyle;
   category?: CategoryAppearanceStyle;
+  brand?: BrandAppearanceStyle;
 }
 
 /*
@@ -237,6 +261,15 @@ export interface CategoryAppearanceTarget {
   isActive: boolean;
 }
 
+export interface BrandAppearanceTarget {
+  _id: string;
+  name: string;
+  slug: string;
+  description?: string;
+  logo?: unknown;
+  isActive: boolean;
+}
+
 export interface SearchAppearanceTargetBase {
   _id: string;
 }
@@ -245,7 +278,8 @@ export type SearchAppearanceTarget =
   | ProductAppearanceTarget
   | BannerAppearanceTarget
   | BundleAppearanceTarget
-  | CategoryAppearanceTarget;
+  | CategoryAppearanceTarget
+  | BrandAppearanceTarget;
 
 export interface SearchAppearanceTargetsResponse {
   success: boolean;

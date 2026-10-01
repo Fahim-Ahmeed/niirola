@@ -34,7 +34,7 @@ export interface CreateProductPayload {
   shortDescription?: string;
   description: string;
   brand: string;
-  category: string;
+  categories: string[];
   status: 'active' | 'inactive' | 'draft';
   condition: 'new' | 'box_packed';
   videoUrl?: string;

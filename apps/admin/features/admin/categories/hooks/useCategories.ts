@@ -6,8 +6,8 @@ import {
   useActivateCategoryMutation,
   useDeactivateCategoryMutation,
   useGetAdminCategoriesQuery,
-  useGetAdminCategoryByIdQuery,
   useLazyGetAdminCategoriesQuery,
+  useLazyGetAdminCategoryByIdQuery,
 } from '../api/categoryApi';
 
 import type {
@@ -194,18 +194,23 @@ export function useCategories() {
  * PRODUCT FORM CATEGORY OPTIONS
  * ============================================================
  *
- * Server-side searchable + paginated categories.
+ * Supports:
  *
- * - Initial load: 10 categories
- * - Search: server-side
- * - Load more: next 10 categories
- * - Selected category: fetched separately for edit mode
- * - Supports categories outside the first page
+ * - Multiple selected categories
+ * - Server-side search
+ * - Pagination / load more
+ * - Edit mode selected categories
+ * - Selected categories outside current page
+ * - Dynamic number of selected categories
+ *
+ * The existing SearchableSelect remains single-value.
+ * ProductForm will use it as a picker and maintain the
+ * selected category IDs separately.
  * ============================================================
  */
 
 export function useCategoryOptions(
-  selectedCategoryId = '',
+  selectedCategoryIds: string[] = [],
 ) {
   /*
    * ============================================================
@@ -227,8 +232,8 @@ export function useCategoryOptions(
    * REQUEST VERSION
    * ============================================================
    *
-   * Prevents an old search/load-more request from updating
-   * state after the user has already changed the search.
+   * Prevents stale search/load-more requests from updating
+   * state after the search value has already changed.
    * ============================================================
    */
 
@@ -236,14 +241,14 @@ export function useCategoryOptions(
 
   /*
    * ============================================================
-   * LAZY CATEGORY QUERY
+   * CATEGORY LIST QUERY
    * ============================================================
    */
 
   const [
     triggerCategoriesQuery,
     {
-      isFetching,
+      isFetching: isCategoriesFetching,
       isError,
       error,
     },
@@ -251,25 +256,125 @@ export function useCategoryOptions(
 
   /*
    * ============================================================
-   * SELECTED CATEGORY
+   * SELECTED CATEGORY QUERY
    * ============================================================
    *
-   * Important for edit mode:
-   *
-   * The selected category may not exist in the first 10
-   * categories, so fetch it independently.
+   * This is a lazy query so we can dynamically fetch any number
+   * of selected categories.
    * ============================================================
    */
 
-  const {
-    data: selectedCategoryData,
-    isLoading: isSelectedCategoryLoading,
-  } = useGetAdminCategoryByIdQuery(
-    selectedCategoryId,
+  const [
+    triggerCategoryById,
     {
-      skip: !selectedCategoryId,
+      isFetching: isSelectedCategoryFetching,
     },
-  );
+  ] = useLazyGetAdminCategoryByIdQuery();
+
+  /*
+   * ============================================================
+   * SELECTED OPTIONS
+   * ============================================================
+   */
+
+  const [selectedOptions, setSelectedOptions] = useState<
+    SearchableSelectOption[]
+  >([]);
+
+  /*
+   * ============================================================
+   * SELECTED CATEGORY REQUEST VERSION
+   * ============================================================
+   *
+   * Prevents an older edit-mode request from overwriting the
+   * latest selected category state.
+   * ============================================================
+   */
+
+  const selectedRequestVersionRef = useRef(0);
+
+  /*
+   * ============================================================
+   * LOAD SELECTED CATEGORIES
+   * ============================================================
+   *
+   * Important:
+   *
+   * The selected category may not exist in the current first
+   * page or search results.
+   *
+   * Therefore each selected category is fetched independently.
+   * ============================================================
+   */
+
+  useEffect(() => {
+    const currentVersion =
+      ++selectedRequestVersionRef.current;
+
+    const loadSelectedCategories = async () => {
+      if (selectedCategoryIds.length === 0) {
+        setSelectedOptions([]);
+        return;
+      }
+
+      try {
+       const results: Array<
+  SearchableSelectOption | null
+> = await Promise.all(
+  selectedCategoryIds.map(
+    async (categoryId): Promise<
+      SearchableSelectOption | null
+    > => {
+      try {
+        const category =
+          await triggerCategoryById(
+            categoryId,
+          ).unwrap();
+
+        const option: SearchableSelectOption = {
+          value: category._id,
+          label: category.name,
+          ...(category.slug
+            ? {
+                description: category.slug,
+              }
+            : {}),
+        };
+
+        return option;
+      } catch {
+        return null;
+      }
+    },
+  ),
+);
+
+if (
+  currentVersion !==
+  selectedRequestVersionRef.current
+) {
+  return;
+}
+
+const nextSelectedOptions =
+  results.filter(
+    (option) => option !== null,
+  ) as SearchableSelectOption[];
+
+setSelectedOptions(nextSelectedOptions);
+      } catch {
+        /*
+         * Keep the existing selected options if the request
+         * fails unexpectedly.
+         */
+      }
+    };
+
+    void loadSelectedCategories();
+  }, [
+    selectedCategoryIds,
+    triggerCategoryById,
+  ]);
 
   /*
    * ============================================================
@@ -279,25 +384,31 @@ export function useCategoryOptions(
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
-      const currentVersion = requestVersionRef.current;
+      const currentVersion =
+        requestVersionRef.current;
+
       const currentSearch = search.trim();
 
       const loadFirstPage = async () => {
         try {
-          const response = await triggerCategoriesQuery({
-            page: DEFAULT_PAGE,
-            limit: DEFAULT_LIMIT,
-            ...(currentSearch
-              ? { search: currentSearch }
-              : {}),
-            status: 'all',
-          }).unwrap();
+          const response =
+            await triggerCategoriesQuery({
+              page: DEFAULT_PAGE,
+              limit: DEFAULT_LIMIT,
+              ...(currentSearch
+                ? {
+                    search: currentSearch,
+                  }
+                : {}),
+              status: 'all',
+            }).unwrap();
 
           /*
            * Ignore stale request.
            */
           if (
-            currentVersion !== requestVersionRef.current
+            currentVersion !==
+            requestVersionRef.current
           ) {
             return;
           }
@@ -306,7 +417,8 @@ export function useCategoryOptions(
             (response.data ?? []).map((category) => ({
               value: category._id,
               label: category.name,
-              description: category.slug,
+              description:
+                category.slug || undefined,
             }));
 
           setOptions(nextOptions);
@@ -318,7 +430,6 @@ export function useCategoryOptions(
         } catch {
           /*
            * RTK Query exposes the error through its state.
-           * No additional local error handling is required.
            */
         }
       };
@@ -329,7 +440,10 @@ export function useCategoryOptions(
     return () => {
       window.clearTimeout(timer);
     };
-  }, [search, triggerCategoriesQuery]);
+  }, [
+    search,
+    triggerCategoriesQuery,
+  ]);
 
   /*
    * ============================================================
@@ -347,8 +461,7 @@ export function useCategoryOptions(
     setPage(DEFAULT_PAGE);
 
     /*
-     * Clear current results immediately so the selector does not
-     * show results from the previous search while waiting.
+     * Clear previous search results immediately.
      */
     setOptions([]);
     setHasMore(false);
@@ -361,30 +474,40 @@ export function useCategoryOptions(
    */
 
   const loadMore = () => {
-    if (isFetching || !hasMore) {
+    if (
+      isCategoriesFetching ||
+      !hasMore
+    ) {
       return;
     }
 
     const nextPage = page + 1;
-    const currentVersion = requestVersionRef.current;
+
+    const currentVersion =
+      requestVersionRef.current;
+
     const currentSearch = search.trim();
 
     const loadNextPage = async () => {
       try {
-        const response = await triggerCategoriesQuery({
-          page: nextPage,
-          limit: DEFAULT_LIMIT,
-          ...(currentSearch
-            ? { search: currentSearch }
-            : {}),
-          status: 'all',
-        }).unwrap();
+        const response =
+          await triggerCategoriesQuery({
+            page: nextPage,
+            limit: DEFAULT_LIMIT,
+            ...(currentSearch
+              ? {
+                  search: currentSearch,
+                }
+              : {}),
+            status: 'all',
+          }).unwrap();
 
         /*
          * Ignore stale request.
          */
         if (
-          currentVersion !== requestVersionRef.current
+          currentVersion !==
+          requestVersionRef.current
         ) {
           return;
         }
@@ -393,17 +516,24 @@ export function useCategoryOptions(
           (response.data ?? []).map((category) => ({
             value: category._id,
             label: category.name,
-            description: category.slug,
+            description:
+              category.slug || undefined,
           }));
 
         setOptions((currentOptions) => {
           const existingIds = new Set(
-            currentOptions.map((option) => option.value),
+            currentOptions.map(
+              (option) => option.value,
+            ),
           );
 
-          const uniqueNextOptions = nextOptions.filter(
-            (option) => !existingIds.has(option.value),
-          );
+          const uniqueNextOptions =
+            nextOptions.filter(
+              (option) =>
+                !existingIds.has(
+                  option.value,
+                ),
+            );
 
           return [
             ...currentOptions,
@@ -415,7 +545,8 @@ export function useCategoryOptions(
 
         setHasMore(
           nextPage <
-            (response.pagination?.totalPages ?? nextPage),
+            (response.pagination?.totalPages ??
+              nextPage),
         );
       } catch {
         /*
@@ -429,32 +560,16 @@ export function useCategoryOptions(
 
   /*
    * ============================================================
-   * SELECTED OPTION
-   * ============================================================
-   */
-
-
-const selectedOption =
-  selectedCategoryData &&
-  selectedCategoryData._id === selectedCategoryId
-    ? {
-        value: selectedCategoryData._id,
-        label: selectedCategoryData.name,
-        description: selectedCategoryData.slug,
-      }
-    : undefined;
-  /*
-   * ============================================================
-   * INITIAL LOADING
+   * LOADING STATES
    * ============================================================
    */
 
   const isInitialLoading =
-    isFetching &&
+    isCategoriesFetching &&
     options.length === 0;
 
   const isLoadingMore =
-    isFetching &&
+    isCategoriesFetching &&
     options.length > 0;
 
   /*
@@ -464,9 +579,17 @@ const selectedOption =
    */
 
   return {
+    /*
+     * Searchable category options.
+     */
     options,
 
-    selectedOption,
+    /*
+     * All currently selected category options.
+     *
+     * ProductForm uses this to render selected category chips.
+     */
+    selectedOptions,
 
     search,
     setSearch: handleSearch,
@@ -477,13 +600,13 @@ const selectedOption =
 
     isLoading:
       isInitialLoading ||
-      isSelectedCategoryLoading,
+      isSelectedCategoryFetching,
 
     isLoadingMore,
 
     isFetching:
-      isFetching ||
-      isSelectedCategoryLoading,
+      isCategoriesFetching ||
+      isSelectedCategoryFetching,
 
     isError,
     error,

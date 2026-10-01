@@ -73,7 +73,7 @@ export const metadata: Metadata = {
     google: process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION,
   },
 };
-
+export const dynamic = "force-dynamic";
 /* ============================================================
    API RESPONSE TYPES
 ============================================================ */
@@ -290,9 +290,6 @@ async function getStorefrontSettings() {
        IMPORTANT:
        Preserve content, appearance and typography from backend.
     ---------------------------------------------------------- */
-    function isHomepageSectionKey(key: string | undefined): key is HomepageSectionKey {
-      return !!key && HOMEPAGE_SECTION_KEYS.includes(key as HomepageSectionKey);
-    }
     const homepageSections =
       result.data?.homepage?.sections
         ?.filter((section) => isHomepageSectionKey(section.key))

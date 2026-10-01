@@ -34,7 +34,8 @@ export const getAppearanceOverrideController =
     if (!parsed.success) {
       return res.status(400).json({
         success: false,
-        message: 'Invalid appearance override parameters',
+        message:
+          'Invalid appearance override parameters',
         errors: parsed.error.flatten(),
       });
     }
@@ -75,7 +76,8 @@ export const upsertAppearanceOverrideController =
     if (!parsed.success) {
       return res.status(400).json({
         success: false,
-        message: 'Invalid appearance override data',
+        message:
+          'Invalid appearance override data',
         errors: parsed.error.flatten(),
       });
     }
@@ -119,7 +121,8 @@ export const updateAppearanceOverrideController =
     if (!params.success) {
       return res.status(400).json({
         success: false,
-        message: 'Invalid appearance override parameters',
+        message:
+          'Invalid appearance override parameters',
         errors: params.error.flatten(),
       });
     }
@@ -132,7 +135,8 @@ export const updateAppearanceOverrideController =
     if (!body.success) {
       return res.status(400).json({
         success: false,
-        message: 'Invalid appearance override data',
+        message:
+          'Invalid appearance override data',
         errors: body.error.flatten(),
       });
     }
@@ -178,7 +182,8 @@ export const deleteAppearanceOverrideController =
     if (!parsed.success) {
       return res.status(400).json({
         success: false,
-        message: 'Invalid appearance override parameters',
+        message:
+          'Invalid appearance override parameters',
         errors: parsed.error.flatten(),
       });
     }
@@ -226,15 +231,22 @@ export const searchAppearanceTargetsController =
       });
     }
 
-    const results =
-      await searchAppearanceTargets(
-        parsed.data,
-      );
+    try {
+      const results =
+        await searchAppearanceTargets(
+          parsed.data,
+        );
 
-    return res.status(200).json({
-      success: true,
-      data: results,
-    });
+      return res.status(200).json({
+        success: true,
+        data: results,
+      });
+    } catch (error) {
+      return handleAppearanceOverrideError(
+        error,
+        res,
+      );
+    }
   };
 
 /*
@@ -280,6 +292,7 @@ const handleAppearanceOverrideError = (
     case 'BANNER_NOT_FOUND':
     case 'BUNDLE_NOT_FOUND':
     case 'CATEGORY_NOT_FOUND':
+    case 'BRAND_NOT_FOUND':
       return res.status(404).json({
         success: false,
         message: 'Target entity not found',
@@ -294,7 +307,8 @@ const handleAppearanceOverrideError = (
     case 'STYLES_REQUIRED':
       return res.status(400).json({
         success: false,
-        message: 'Style configuration is required',
+        message:
+          'Style configuration is required',
       });
 
     case 'PRODUCT_STYLES_REQUIRED':
@@ -325,10 +339,18 @@ const handleAppearanceOverrideError = (
           'Category style configuration is required',
       });
 
+    case 'BRAND_STYLES_REQUIRED':
+      return res.status(400).json({
+        success: false,
+        message:
+          'Brand style configuration is required',
+      });
+
     case 'INVALID_PRODUCT_STYLE_BRANCH':
     case 'INVALID_BANNER_STYLE_BRANCH':
     case 'INVALID_BUNDLE_STYLE_BRANCH':
     case 'INVALID_CATEGORY_STYLE_BRANCH':
+    case 'INVALID_BRAND_STYLE_BRANCH':
       return res.status(400).json({
         success: false,
         message:
@@ -344,7 +366,8 @@ const handleAppearanceOverrideError = (
     case 'NO_UPDATE_DATA':
       return res.status(400).json({
         success: false,
-        message: 'No update data provided',
+        message:
+          'No update data provided',
       });
 
     /*
@@ -370,4 +393,3 @@ const handleAppearanceOverrideError = (
       throw error;
   }
 };
-

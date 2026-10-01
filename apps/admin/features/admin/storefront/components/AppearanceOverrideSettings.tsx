@@ -15,6 +15,7 @@ import ProductAppearanceEditor from './ProductAppearanceEditor';
 import BannerAppearanceEditor from './BannerAppearanceEditor';
 import BundleAppearanceEditor from './BundleAppearanceEditor';
 import CategoryAppearanceEditor from './CategoryAppearanceEditor';
+import BrandAppearanceEditor from './BrandAppearanceEditor';
 
 import type {
   AppearanceOverrideStyles,
@@ -41,6 +42,10 @@ const TARGET_TYPES: {
   {
     value: 'category',
     label: 'Category',
+  },
+  {
+    value: 'brand',
+    label: 'Brand',
   },
 ];
 
@@ -159,9 +164,10 @@ export default function AppearanceOverrideSettings() {
    * Merge only the selected target branch.
    *
    * This is important because an override can theoretically
-   * contain multiple branches. Updating product must not
-   * remove banner/bundle/category styles.
+   * contain multiple branches. Updating one target must not
+   * remove other style branches.
    */
+
   const updateProductStyles = (productStyles: NonNullable<AppearanceOverrideStyles['product']>) => {
     setDraftStyles({
       ...styles,
@@ -189,6 +195,13 @@ export default function AppearanceOverrideSettings() {
     setDraftStyles({
       ...styles,
       category: categoryStyles,
+    });
+  };
+
+  const updateBrandStyles = (brandStyles: NonNullable<AppearanceOverrideStyles['brand']>) => {
+    setDraftStyles({
+      ...styles,
+      brand: brandStyles,
     });
   };
 
@@ -221,6 +234,8 @@ export default function AppearanceOverrideSettings() {
       toast.success('Appearance override saved successfully.');
     } catch (error) {
       console.error('Failed to save appearance override:', error);
+
+      toast.error('Failed to save appearance override.');
     }
   };
 
@@ -241,6 +256,8 @@ export default function AppearanceOverrideSettings() {
       toast.success('Appearance override reset successfully.');
     } catch (error) {
       console.error('Failed to reset appearance override:', error);
+
+      toast.error('Failed to reset appearance override.');
     }
   };
 
@@ -257,7 +274,8 @@ export default function AppearanceOverrideSettings() {
             <h2 className="text-lg font-semibold text-gray-900">Appearance Overrides</h2>
 
             <p className="mt-1 text-sm text-gray-500">
-              Customize the appearance of individual products, banners, bundles, and categories.
+              Customize the appearance of individual products, banners, bundles, categories, and
+              brands.
             </p>
           </div>
         </div>
@@ -427,11 +445,13 @@ export default function AppearanceOverrideSettings() {
                     value={styles.bundle ?? {}}
                     onChange={updateBundleStyles}
                   />
-                ) : (
+                ) : targetType === 'category' ? (
                   <CategoryAppearanceEditor
                     value={styles.category ?? {}}
                     onChange={updateCategoryStyles}
                   />
+                ) : (
+                  <BrandAppearanceEditor value={styles.brand ?? {}} onChange={updateBrandStyles} />
                 )}
               </div>
 

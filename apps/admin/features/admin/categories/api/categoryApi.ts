@@ -118,22 +118,21 @@ export const categoryApi = baseApi.injectEndpoints({
      * Works for both active and inactive categories.
      * ============================================================
      */
+getAdminCategoryById: builder.query<AdminCategory, string>({
+  query: (id) => ({
+    url: `/categories/admin/${id}`,
+    method: 'GET',
+  }),
 
-    getAdminCategoryById: builder.query<AdminCategory, string>({
-      query: (id) => ({
-        url: `/categories/admin/${id}`,
-        method: 'GET',
-      }),
+  transformResponse: (response: CategoryResponse) => response.data,
 
-      transformResponse: (response: CategoryResponse) => response.data,
-
-      providesTags: (_result, _error, id) => [
-        {
-          type: 'Category',
-          id,
-        },
-      ],
-    }),
+  providesTags: (_result, _error, id) => [
+    {
+      type: 'Category',
+      id,
+    },
+  ],
+}),
 
     /*
      * ============================================================
@@ -272,6 +271,7 @@ export const {
   useGetAdminCategoriesQuery,
   useLazyGetAdminCategoriesQuery,
   useGetAdminCategoryByIdQuery,
+  useLazyGetAdminCategoryByIdQuery,
   useCreateCategoryMutation,
   useUpdateCategoryMutation,
   useActivateCategoryMutation,

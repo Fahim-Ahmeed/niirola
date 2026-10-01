@@ -36,6 +36,8 @@ export default function ProductCard({ product }: ProductCardProps) {
 
   const isInCart = variant != null && isProductInCart(product._id, variant._id);
 
+  const cardAppearance = product.appearance?.card;
+
   const handleCartAction = async () => {
     if (!variant) {
       return;
@@ -67,6 +69,10 @@ export default function ProductCard({ product }: ProductCardProps) {
         duration-250
         hover:shadow-[0_6px_12px_rgba(15,23,42,0.10)]
       "
+      style={{
+        backgroundColor: cardAppearance?.cardBackgroundColor ?? undefined,
+        borderColor: cardAppearance?.cardBorderColor ?? undefined,
+      }}
     >
       {/* ==========================================
           PRODUCT IMAGE
@@ -93,7 +99,11 @@ export default function ProductCard({ product }: ProductCardProps) {
           />
         </Link>
 
-        <ProductDiscountBadge variant={variant} />
+        <ProductDiscountBadge
+          variant={variant}
+          backgroundColor={cardAppearance?.badgeBackgroundColor}
+          textColor={cardAppearance?.badgeTextColor}
+        />
 
         {variant && (
           <WishlistButton
@@ -159,6 +169,9 @@ export default function ProductCard({ product }: ProductCardProps) {
             duration-200
             hover:text-[var(--color-primary)]
           "
+          style={{
+            color: cardAppearance?.titleColor ?? undefined,
+          }}
         >
           {product.name}
         </Link>
@@ -171,7 +184,11 @@ export default function ProductCard({ product }: ProductCardProps) {
         </div>
 
         <div className="mt-2">
-          <ProductPrice variant={variant} />
+          <ProductPrice
+            variant={variant}
+            priceColor={cardAppearance?.priceColor}
+            discountPriceColor={cardAppearance?.discountPriceColor}
+          />
         </div>
 
         <div className="mt-2">
@@ -228,6 +245,10 @@ export default function ProductCard({ product }: ProductCardProps) {
             disabled:text-[#6F8075]
             disabled:shadow-none
           `}
+          style={{
+            backgroundColor: cardAppearance?.buttonBackgroundColor ?? undefined,
+            color: cardAppearance?.buttonTextColor ?? undefined,
+          }}
         >
           {isOutOfStock
             ? "Out of Stock"

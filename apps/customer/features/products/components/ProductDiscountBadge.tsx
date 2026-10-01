@@ -5,9 +5,15 @@ import { getProductPricing } from "@/utils/pricing";
 
 interface ProductDiscountBadgeProps {
   variant?: ProductVariant;
+  backgroundColor?: string | null;
+  textColor?: string | null;
 }
 
-export default function ProductDiscountBadge({ variant }: ProductDiscountBadgeProps) {
+export default function ProductDiscountBadge({
+  variant,
+  backgroundColor,
+  textColor,
+}: ProductDiscountBadgeProps) {
   const { hasDiscount, discountPercentage } = getProductPricing(variant);
 
   if (!hasDiscount) {
@@ -30,6 +36,10 @@ export default function ProductDiscountBadge({ variant }: ProductDiscountBadgePr
         leading-none
         text-white
       "
+      style={{
+        backgroundColor: backgroundColor ?? undefined,
+        color: textColor ?? undefined,
+      }}
     >
       {discountPercentage}% OFF
     </span>

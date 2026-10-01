@@ -1,5 +1,9 @@
 import { Schema, model, Types } from 'mongoose';
 
+/* -------------------------------------------------------------------------- */
+/* Product Image                                                              */
+/* -------------------------------------------------------------------------- */
+
 const productImageSchema = new Schema(
   {
     mediaId: {
@@ -40,6 +44,99 @@ const productImageSchema = new Schema(
   { _id: false },
 );
 
+/* -------------------------------------------------------------------------- */
+/* Rich Text                                                                  */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * Rich text document is intentionally stored as Mixed.
+ *
+ * The structure is validated at the Zod/application layer.
+ *
+ * Example:
+ *
+ * {
+ *   type: "doc",
+ *   content: [
+ *     {
+ *       type: "paragraph",
+ *       content: [
+ *         {
+ *           type: "text",
+ *           text: "This is ",
+ *         },
+ *         {
+ *           type: "text",
+ *           text: "bold",
+ *           marks: [{ type: "bold" }]
+ *         }
+ *       ]
+ *     }
+ *   ]
+ * }
+ */
+const richTextDocumentSchema = new Schema(
+  {
+    type: {
+      type: String,
+      required: true,
+      enum: ['doc'],
+    },
+
+    content: {
+      type: [Schema.Types.Mixed],
+      default: [],
+    },
+  },
+  {
+    _id: false,
+    strict: false,
+  },
+);
+
+/* -------------------------------------------------------------------------- */
+/* Product Description Section                                                */
+/* -------------------------------------------------------------------------- */
+
+const productDescriptionSectionSchema = new Schema(
+  {
+    key: {
+      type: String,
+      required: true,
+      enum: ['overview', 'keyFeatures', 'howToUse'],
+    },
+
+    title: {
+      type: String,
+      trim: true,
+      maxlength: 100,
+    },
+
+    content: {
+      type: richTextDocumentSchema,
+      required: true,
+    },
+
+    isActive: {
+      type: Boolean,
+      default: true,
+    },
+
+    sortOrder: {
+      type: Number,
+      min: 0,
+      default: 0,
+    },
+  },
+  {
+    _id: false,
+  },
+);
+
+/* -------------------------------------------------------------------------- */
+/* Product                                                                    */
+/* -------------------------------------------------------------------------- */
+
 const productSchema = new Schema(
   {
     name: {
@@ -61,9 +158,26 @@ const productSchema = new Schema(
       maxlength: 500,
     },
 
+    /**
+     * Legacy/plain product description.
+     *
+     * Existing products continue using this field.
+     *
+     * New structured descriptions should use descriptionSections.
+     */
     description: {
       type: String,
       trim: true,
+    },
+
+    /**
+     * Structured product description.
+     *
+     * Optional so existing products require NO migration.
+     */
+    descriptionSections: {
+      type: [productDescriptionSectionSchema],
+      default: [],
     },
 
     brand: {
@@ -75,20 +189,19 @@ const productSchema = new Schema(
       type: Types.ObjectId,
       ref: 'Category',
     },
-
+categories: [
+  {
+    type: Types.ObjectId,
+    ref: 'Category',
+  },
+],
     status: {
       type: String,
       enum: ['active', 'inactive', 'draft'],
       default: 'active',
       required: true,
     },
-    /**
-     * Variant IDs that were active when the product
-     * was deactivated.
-     *
-     * Used to restore the same variant active/inactive
-     * state when the product is reactivated.
-     */
+
     deactivatedActiveVariantIds: {
       type: [Schema.Types.ObjectId],
       ref: 'ProductVariant',
@@ -143,35 +256,29 @@ const productSchema = new Schema(
   },
 );
 
-/**
- * Product indexes
- */
+/* -------------------------------------------------------------------------- */
+/* Indexes                                                                    */
+/* -------------------------------------------------------------------------- */
+
 productSchema.index({ brand: 1 });
 productSchema.index({ category: 1 });
+productSchema.index({ categories: 1 });
 productSchema.index({ status: 1 });
+
 productSchema.index({
   'images.mediaId': 1,
 });
+
 productSchema.index({
   status: 1,
   category: 1,
 });
-
+productSchema.index({ status: 1, categories: 1 });
 productSchema.index({
   status: 1,
   brand: 1,
 });
 
-/**
- * Slug must be unique only when a real slug exists.
- *
- * Draft products are allowed to have:
- * - no slug
- * - undefined slug
- * - empty slug is prevented at validation layer
- *
- * Active/inactive products with a slug must be unique.
- */
 productSchema.index(
   { slug: 1 },
   {

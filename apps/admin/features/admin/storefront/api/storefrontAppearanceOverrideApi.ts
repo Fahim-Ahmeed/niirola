@@ -67,6 +67,10 @@ export const storefrontAppearanceOverrideApi =
             type: 'AppearanceOverride',
             id: 'LIST',
           },
+          {
+            type: 'AppearanceOverride',
+            id: 'TARGET_SEARCH',
+          },
         ],
       }),
 
@@ -107,6 +111,10 @@ export const storefrontAppearanceOverrideApi =
             type: 'AppearanceOverride',
             id: 'LIST',
           },
+          {
+            type: 'AppearanceOverride',
+            id: 'TARGET_SEARCH',
+          },
         ],
       }),
 
@@ -140,6 +148,10 @@ export const storefrontAppearanceOverrideApi =
             type: 'AppearanceOverride',
             id: 'LIST',
           },
+          {
+            type: 'AppearanceOverride',
+            id: 'TARGET_SEARCH',
+          },
         ],
       }),
 
@@ -147,6 +159,13 @@ export const storefrontAppearanceOverrideApi =
        * ========================================================
        * SEARCH TARGET ENTITIES
        * ========================================================
+       *
+       * Supported target types:
+       * - product
+       * - banner
+       * - bundle
+       * - category
+       * - brand
        */
 
       searchAppearanceTargets: builder.query<

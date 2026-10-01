@@ -35,12 +35,13 @@ export default function ProductDetails({ product }: ProductDetailsProps) {
 
   const variant = selectedVariant;
 
-  /*
+  const detailsAppearance = product.appearance?.details;
 
-* =====================================================
-* QUANTITY
-* =====================================================
-  */
+  /*
+   * =====================================================
+   * QUANTITY
+   * =====================================================
+   */
 
   const [quantity, setQuantity] = useState(1);
 
@@ -50,31 +51,28 @@ export default function ProductDetails({ product }: ProductDetailsProps) {
   };
 
   /*
-
-* =====================================================
-* PRICE
-* =====================================================
-  */
+   * =====================================================
+   * PRICE
+   * =====================================================
+   */
 
   const { regularPrice, salePrice, hasDiscount, discountPercentage } = getProductPricing(variant);
 
   /*
-
-* =====================================================
-* STOCK
-* =====================================================
-  */
+   * =====================================================
+   * STOCK
+   * =====================================================
+   */
 
   const stockQuantity = variant?.stockQuantity ?? 0;
 
   const isOutOfStock = !variant || stockQuantity <= 0;
 
   /*
-
-* =====================================================
-* QUANTITY HANDLERS
-* =====================================================
-  */
+   * =====================================================
+   * QUANTITY HANDLERS
+   * =====================================================
+   */
 
   const decreaseQuantity = () => {
     setQuantity((currentQuantity) => Math.max(currentQuantity - 1, 1));
@@ -87,17 +85,16 @@ export default function ProductDetails({ product }: ProductDetailsProps) {
   };
 
   /*
-
-* =====================================================
-* ADD TO CART
-* =====================================================
-*
-* Guest users are allowed to add products.
-*
-* Backend identifies guest cart using guestCartId
-* cookie.
-* =====================================================
-  */
+   * =====================================================
+   * ADD TO CART
+   * =====================================================
+   *
+   * Guest users are allowed to add products.
+   *
+   * Backend identifies guest cart using guestCartId
+   * cookie.
+   * =====================================================
+   */
 
   const handleAddToCart = async () => {
     if (!variant || isOutOfStock || isAddingToCart || isAuthLoading) {
@@ -117,17 +114,16 @@ export default function ProductDetails({ product }: ProductDetailsProps) {
   };
 
   /*
-
-* =====================================================
-* BUY NOW
-* =====================================================
-*
-* Guest users are allowed to start Buy Now.
-*
-* CheckoutPageContent handles authentication and
-* preserves these query parameters during login.
-* =====================================================
-  */
+   * =====================================================
+   * BUY NOW
+   * =====================================================
+   *
+   * Guest users are allowed to start Buy Now.
+   *
+   * CheckoutPageContent handles authentication and
+   * preserves these query parameters during login.
+   * =====================================================
+   */
 
   const handleBuyNow = () => {
     if (!variant || isOutOfStock || isAuthLoading) {
@@ -144,15 +140,13 @@ export default function ProductDetails({ product }: ProductDetailsProps) {
   };
 
   /*
-
-* =====================================================
-* UI
-* =====================================================
-  */
+   * =====================================================
+   * UI
+   * =====================================================
+   */
 
   return (
     <section className="mx-auto w-full max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-      {" "}
       <div className="grid gap-8 lg:grid-cols-2 lg:gap-12">
         {/* PRODUCT GALLERY */}
 
@@ -165,22 +159,27 @@ export default function ProductDetails({ product }: ProductDetailsProps) {
 
         {/* PRODUCT INFORMATION */}
 
-        <div className="flex min-w-0 flex-col">
+        <div
+          className="flex min-w-0 flex-col"
+          style={{
+            backgroundColor: detailsAppearance?.backgroundColor ?? undefined,
+          }}
+        >
           {/* BRAND */}
 
           {product.brand?.name && (
             <Link
               href={`/brands/${product.brand.slug}`}
               className="
-            w-fit
-            text-xs
-            font-medium
-            uppercase
-            tracking-[0.18em]
-            text-[#6F8075]
-            transition-colors
-            hover:text-[var(--color-primary)]
-          "
+                w-fit
+                text-xs
+                font-medium
+                uppercase
+                tracking-[0.18em]
+                text-[#6F8075]
+                transition-colors
+                hover:text-[var(--color-primary)]
+              "
             >
               {product.brand.name}
             </Link>
@@ -190,14 +189,17 @@ export default function ProductDetails({ product }: ProductDetailsProps) {
 
           <h1
             className="
-          mt-2
-          font-['Plus_Jakarta_Sans']
-          text-2xl
-          font-semibold
-          leading-tight
-          text-[var(--color-text)]
-          sm:text-3xl
-        "
+              mt-2
+              font-['Plus_Jakarta_Sans']
+              text-2xl
+              font-semibold
+              leading-tight
+              text-[var(--color-text)]
+              sm:text-3xl
+            "
+            style={{
+              color: detailsAppearance?.titleColor ?? undefined,
+            }}
           >
             {product.name}
           </h1>
@@ -205,18 +207,37 @@ export default function ProductDetails({ product }: ProductDetailsProps) {
           {/* RATING + WISHLIST */}
 
           <div className="mt-3 flex items-center justify-between gap-4">
-            {" "}
             <ProductRating
               rating={product.rating?.average ?? 0}
               reviewCount={product.rating?.count ?? 0}
-            />{" "}
+            />
+
             {variant && (
               <WishlistButton
                 productId={product._id}
                 variantId={variant._id}
-                className=" flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[#E8ECE8] bg-white text-[#4A5B50] shadow-[0_2px_4px_rgba(15,23,42,0.06)] transition-all duration-200 hover:scale-105 hover:border-[var(--color-primary)] hover:text-[var(--color-primary)] hover:shadow-[0_6px_12px_rgba(15,23,42,0.10)] "
+                className="
+                  flex
+                  h-10
+                  w-10
+                  shrink-0
+                  items-center
+                  justify-center
+                  rounded-full
+                  border
+                  border-[#E8ECE8]
+                  bg-white
+                  text-[#4A5B50]
+                  shadow-[0_2px_4px_rgba(15,23,42,0.06)]
+                  transition-all
+                  duration-200
+                  hover:scale-105
+                  hover:border-[var(--color-primary)]
+                  hover:text-[var(--color-primary)]
+                  hover:shadow-[0_6px_12px_rgba(15,23,42,0.10)]
+                "
               />
-            )}{" "}
+            )}
           </div>
 
           {/* SHORT DESCRIPTION */}
@@ -224,13 +245,16 @@ export default function ProductDetails({ product }: ProductDetailsProps) {
           {product.shortDescription && (
             <p
               className="
-            mt-5
-            max-w-xl
-            text-sm
-            leading-6
-            text-[#64766A]
-            sm:text-[15px]
-          "
+                mt-5
+                max-w-xl
+                text-sm
+                leading-6
+                text-[#64766A]
+                sm:text-[15px]
+              "
+              style={{
+                color: detailsAppearance?.descriptionColor ?? undefined,
+              }}
             >
               {product.shortDescription}
             </p>
@@ -241,10 +265,13 @@ export default function ProductDetails({ product }: ProductDetailsProps) {
           <div className="mt-6 flex flex-wrap items-center gap-3">
             <span
               className="
-            text-2xl
-            font-semibold
-            text-[var(--color-primary)]
-          "
+                text-2xl
+                font-semibold
+                text-[var(--color-primary)]
+              "
+              style={{
+                color: detailsAppearance?.priceColor ?? undefined,
+              }}
             >
               ৳{salePrice.toLocaleString("en-BD")}
             </span>
@@ -252,10 +279,13 @@ export default function ProductDetails({ product }: ProductDetailsProps) {
             {hasDiscount && (
               <span
                 className="
-              text-sm
-              text-[#6F8075]
-              line-through
-            "
+                  text-sm
+                  text-[#6F8075]
+                  line-through
+                "
+                style={{
+                  color: detailsAppearance?.discountPriceColor ?? undefined,
+                }}
               >
                 ৳{regularPrice.toLocaleString("en-BD")}
               </span>
@@ -264,14 +294,14 @@ export default function ProductDetails({ product }: ProductDetailsProps) {
             {hasDiscount && (
               <span
                 className="
-              rounded-md
-              bg-[var(--color-primary)]
-              px-2.5
-              py-1
-              text-xs
-              font-semibold
-              text-white
-            "
+                  rounded-md
+                  bg-[var(--color-primary)]
+                  px-2.5
+                  py-1
+                  text-xs
+                  font-semibold
+                  text-white
+                "
               >
                 {discountPercentage}% OFF
               </span>
@@ -296,14 +326,14 @@ export default function ProductDetails({ product }: ProductDetailsProps) {
             <div className="mt-6 space-y-3 text-sm">
               <div
                 className="
-              flex
-              items-center
-              justify-between
-              gap-4
-              border-b
-              border-[#E8ECE8]
-              pb-2
-            "
+                  flex
+                  items-center
+                  justify-between
+                  gap-4
+                  border-b
+                  border-[#E8ECE8]
+                  pb-2
+                "
               >
                 <span className="text-[#6F8075]">SKU</span>
 
@@ -344,6 +374,8 @@ export default function ProductDetails({ product }: ProductDetailsProps) {
             isAddingToCart={isAddingToCart}
             onAddToCart={handleAddToCart}
             onBuyNow={handleBuyNow}
+            buttonBackgroundColor={detailsAppearance?.buttonBackgroundColor}
+            buttonTextColor={detailsAppearance?.buttonTextColor}
           />
 
           {/* PURCHASE NOTE */}
@@ -355,40 +387,48 @@ export default function ProductDetails({ product }: ProductDetailsProps) {
           )}
         </div>
       </div>
+
       {/* FULL PRODUCT DESCRIPTION */}
+
       {product.description && (
         <section
           className="
-        mt-12
-        border-t
-        border-[#E8ECE8]
-        pt-10
-        sm:mt-16
-        sm:pt-12
-      "
+            mt-12
+            border-t
+            border-[#E8ECE8]
+            pt-10
+            sm:mt-16
+            sm:pt-12
+          "
         >
           <div className="max-w-4xl">
             <h2
               className="
-            font-['Plus_Jakarta_Sans']
-            text-xl
-            font-semibold
-            text-[var(--color-text)]
-            sm:text-2xl
-          "
+                font-['Plus_Jakarta_Sans']
+                text-xl
+                font-semibold
+                text-[var(--color-text)]
+                sm:text-2xl
+              "
+              style={{
+                color: detailsAppearance?.titleColor ?? undefined,
+              }}
             >
               Product Details
             </h2>
 
             <div
               className="
-            mt-5
-            text-sm
-            leading-7
-            text-[#64766A]
-            sm:text-[15px]
-            sm:leading-8
-          "
+                mt-5
+                text-sm
+                leading-7
+                text-[#64766A]
+                sm:text-[15px]
+                sm:leading-8
+              "
+              style={{
+                color: detailsAppearance?.descriptionColor ?? undefined,
+              }}
             >
               {product.description.split(/\r?\n/).map((paragraph, index) =>
                 paragraph.trim() ? (
