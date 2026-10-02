@@ -74,11 +74,6 @@ export default function HeroBanner({ banners }: HeroBannerProps) {
    * ============================================================
    * AUTOPLAY
    * ============================================================
-   *
-   * Autoplay stops when:
-   * - only one banner exists
-   * - user is hovering/focused
-   * - reduced motion is enabled
    */
 
   useEffect(() => {
@@ -103,7 +98,6 @@ export default function HeroBanner({ banners }: HeroBannerProps) {
 
   const handleTouchStart = (event: React.TouchEvent<HTMLDivElement>) => {
     touchStartX.current = event.touches[0]?.clientX ?? null;
-
     touchEndX.current = null;
   };
 
@@ -117,7 +111,6 @@ export default function HeroBanner({ banners }: HeroBannerProps) {
     }
 
     const distance = touchStartX.current - touchEndX.current;
-
     const minimumSwipeDistance = 50;
 
     if (Math.abs(distance) < minimumSwipeDistance) {
@@ -170,6 +163,7 @@ export default function HeroBanner({ banners }: HeroBannerProps) {
         {banners.map((banner, index) => {
           const isActive = index === currentIndex;
 
+          const appearance = banner.appearance;
           return (
             <div
               key={banner._id}
@@ -201,6 +195,8 @@ export default function HeroBanner({ banners }: HeroBannerProps) {
                     (max-width: 1280px) calc(100vw - 2rem),
                     1280px
                   "
+                  overlayColor={appearance?.overlayColor}
+                  overlayOpacity={appearance?.overlayOpacity}
                 />
 
                 <BannerContent
@@ -225,6 +221,11 @@ export default function HeroBanner({ banners }: HeroBannerProps) {
                     sm:py-3
                     sm:text-base
                   "
+                  headingColor={appearance?.headingColor}
+                  descriptionColor={appearance?.descriptionColor}
+                  buttonBackgroundColor={appearance?.buttonBackgroundColor}
+                  buttonTextColor={appearance?.buttonTextColor}
+                  buttonBorderColor={appearance?.buttonBorderColor}
                 />
 
                 {banner.linkType && (
@@ -246,10 +247,7 @@ export default function HeroBanner({ banners }: HeroBannerProps) {
 
         {hasMultipleBanners && (
           <>
-            {/* ==================================================
-                PREVIOUS
-            ================================================== */}
-
+            {/* PREVIOUS */}
             <button
               type="button"
               onClick={goToPrevious}
@@ -299,10 +297,7 @@ export default function HeroBanner({ banners }: HeroBannerProps) {
               />
             </button>
 
-            {/* ==================================================
-                NEXT
-            ================================================== */}
-
+            {/* NEXT */}
             <button
               type="button"
               onClick={goToNext}
@@ -352,10 +347,7 @@ export default function HeroBanner({ banners }: HeroBannerProps) {
               />
             </button>
 
-            {/* ==================================================
-                DOTS
-            ================================================== */}
-
+            {/* DOTS */}
             <div
               className="
                 absolute

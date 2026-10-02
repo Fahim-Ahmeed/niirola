@@ -3,20 +3,22 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-
-import ProductQuantitySelector from "./ProductQuantitySelector";
+import Image from "next/image";
+import ProductDescriptionAccordion from "./ProductDescriptionAccordion";
+import ProductGallery from "./ProductGallery";
 import ProductPurchaseActions from "./ProductPurchaseActions";
+import ProductQuantitySelector from "./ProductQuantitySelector";
 import ProductRating from "./ProductRating";
 import ProductVariantSelector from "./ProductVariantSelector";
-import ProductGallery from "./ProductGallery";
 
-import { getProductPricing } from "@/utils/pricing";
-import { useProductVariant } from "@/features/products/hooks/useProductVariant";
-import { useCart } from "@/features/cart/hooks/useCart";
 import { useAuth } from "@/features/auth/context/AuthContext";
+import { useCart } from "@/features/cart/hooks/useCart";
+import { useProductVariant } from "@/features/products/hooks/useProductVariant";
 import WishlistButton from "@/features/wishlist/components/WishlistButton";
 
 import type { ProductDetails as ProductDetailsType } from "@/features/products/types/product.types";
+import { getProductPricing } from "@/utils/pricing";
+import { sanitizeHtml } from "@/utils/sanitizeHtml";
 
 interface ProductDetailsProps {
   product: ProductDetailsType;
@@ -34,25 +36,13 @@ export default function ProductDetails({ product }: ProductDetailsProps) {
   const { addToCart, isAddingToCart } = useCart();
 
   const variant = selectedVariant;
-
+  const cardAppearance = product.appearance?.card;
   const detailsAppearance = product.appearance?.details;
-
-  /*
-   * =====================================================
-   * QUANTITY
-   * =====================================================
-   */
-
   const [quantity, setQuantity] = useState(1);
 
-  const handleVariantChange = (variantId: string) => {
-    selectVariant(variantId);
-    setQuantity(1);
-  };
-
   /*
    * =====================================================
-   * PRICE
+   * PRICING
    * =====================================================
    */
 
@@ -65,12 +55,22 @@ export default function ProductDetails({ product }: ProductDetailsProps) {
    */
 
   const stockQuantity = variant?.stockQuantity ?? 0;
-
   const isOutOfStock = !variant || stockQuantity <= 0;
 
   /*
    * =====================================================
-   * QUANTITY HANDLERS
+   * VARIANT
+   * =====================================================
+   */
+
+  const handleVariantChange = (variantId: string) => {
+    selectVariant(variantId);
+    setQuantity(1);
+  };
+
+  /*
+   * =====================================================
+   * QUANTITY
    * =====================================================
    */
 
@@ -87,12 +87,6 @@ export default function ProductDetails({ product }: ProductDetailsProps) {
   /*
    * =====================================================
    * ADD TO CART
-   * =====================================================
-   *
-   * Guest users are allowed to add products.
-   *
-   * Backend identifies guest cart using guestCartId
-   * cookie.
    * =====================================================
    */
 
@@ -117,12 +111,6 @@ export default function ProductDetails({ product }: ProductDetailsProps) {
    * =====================================================
    * BUY NOW
    * =====================================================
-   *
-   * Guest users are allowed to start Buy Now.
-   *
-   * CheckoutPageContent handles authentication and
-   * preserves these query parameters during login.
-   * =====================================================
    */
 
   const handleBuyNow = () => {
@@ -138,13 +126,8 @@ export default function ProductDetails({ product }: ProductDetailsProps) {
 
     router.push(`/checkout?${params.toString()}`);
   };
-
-  /*
-   * =====================================================
-   * UI
-   * =====================================================
-   */
-
+  console.log("BRAND:", product.brand);
+  console.log("BRAND LOGO:", product.brand?.logo);
   return (
     <section className="mx-auto w-full max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
       <div className="grid gap-8 lg:grid-cols-2 lg:gap-12">
@@ -166,22 +149,37 @@ export default function ProductDetails({ product }: ProductDetailsProps) {
           }}
         >
           {/* BRAND */}
-
-          {product.brand?.name && (
+          {product.brand && (
             <Link
               href={`/brands/${product.brand.slug}`}
-              className="
-                w-fit
-                text-xs
-                font-medium
-                uppercase
-                tracking-[0.18em]
-                text-[#6F8075]
-                transition-colors
-                hover:text-[var(--color-primary)]
-              "
+              className="inline-flex w-fit items-center"
+              aria-label={`View ${product.brand.name} brand`}
             >
-              {product.brand.name}
+              {product.brand.logo?.url ? (
+                <div className="relative h-10 w-32 sm:h-12 sm:w-40">
+                  <Image
+                    src={product.brand.logo.url}
+                    alt={product.brand.logo.alt || product.brand.name}
+                    fill
+                    sizes="160px"
+                    className="object-contain object-left"
+                  />
+                </div>
+              ) : (
+                <span
+                  className="
+          text-xs
+          font-medium
+          uppercase
+          tracking-[0.18em]
+          text-[#6F8075]
+          transition-colors
+          hover:text-[var(--color-primary)]
+        "
+                >
+                  {product.brand.name}
+                </span>
+              )}
             </Link>
           )}
 
@@ -197,9 +195,7 @@ export default function ProductDetails({ product }: ProductDetailsProps) {
               text-[var(--color-text)]
               sm:text-3xl
             "
-            style={{
-              color: detailsAppearance?.titleColor ?? undefined,
-            }}
+            style={{ color: cardAppearance?.titleColor ?? undefined }}
           >
             {product.name}
           </h1>
@@ -243,7 +239,7 @@ export default function ProductDetails({ product }: ProductDetailsProps) {
           {/* SHORT DESCRIPTION */}
 
           {product.shortDescription && (
-            <p
+            <div
               className="
                 mt-5
                 max-w-xl
@@ -253,11 +249,12 @@ export default function ProductDetails({ product }: ProductDetailsProps) {
                 sm:text-[15px]
               "
               style={{
-                color: detailsAppearance?.descriptionColor ?? undefined,
+                color: cardAppearance?.descriptionColor ?? undefined,
               }}
-            >
-              {product.shortDescription}
-            </p>
+              dangerouslySetInnerHTML={{
+                __html: sanitizeHtml(product.shortDescription),
+              }}
+            />
           )}
 
           {/* PRICE */}
@@ -270,7 +267,7 @@ export default function ProductDetails({ product }: ProductDetailsProps) {
                 text-[var(--color-primary)]
               "
               style={{
-                color: detailsAppearance?.priceColor ?? undefined,
+                color: cardAppearance?.priceColor ?? undefined,
               }}
             >
               ৳{salePrice.toLocaleString("en-BD")}
@@ -284,7 +281,7 @@ export default function ProductDetails({ product }: ProductDetailsProps) {
                   line-through
                 "
                 style={{
-                  color: detailsAppearance?.discountPriceColor ?? undefined,
+                  color: cardAppearance?.discountPriceColor ?? undefined,
                 }}
               >
                 ৳{regularPrice.toLocaleString("en-BD")}
@@ -294,14 +291,16 @@ export default function ProductDetails({ product }: ProductDetailsProps) {
             {hasDiscount && (
               <span
                 className="
-                  rounded-md
-                  bg-[var(--color-primary)]
-                  px-2.5
-                  py-1
-                  text-xs
-                  font-semibold
-                  text-white
-                "
+    rounded-md
+    px-2.5
+    py-1
+    text-xs
+    font-semibold
+  "
+                style={{
+                  backgroundColor: cardAppearance?.badgeBackgroundColor ?? undefined,
+                  color: cardAppearance?.badgeTextColor ?? undefined,
+                }}
               >
                 {discountPercentage}% OFF
               </span>
@@ -374,8 +373,8 @@ export default function ProductDetails({ product }: ProductDetailsProps) {
             isAddingToCart={isAddingToCart}
             onAddToCart={handleAddToCart}
             onBuyNow={handleBuyNow}
-            buttonBackgroundColor={detailsAppearance?.buttonBackgroundColor}
-            buttonTextColor={detailsAppearance?.buttonTextColor}
+            buttonBackgroundColor={cardAppearance?.buttonBackgroundColor}
+            buttonTextColor={cardAppearance?.buttonTextColor}
           />
 
           {/* PURCHASE NOTE */}
@@ -391,57 +390,11 @@ export default function ProductDetails({ product }: ProductDetailsProps) {
       {/* FULL PRODUCT DESCRIPTION */}
 
       {product.description && (
-        <section
-          className="
-            mt-12
-            border-t
-            border-[#E8ECE8]
-            pt-10
-            sm:mt-16
-            sm:pt-12
-          "
-        >
-          <div className="max-w-4xl">
-            <h2
-              className="
-                font-['Plus_Jakarta_Sans']
-                text-xl
-                font-semibold
-                text-[var(--color-text)]
-                sm:text-2xl
-              "
-              style={{
-                color: detailsAppearance?.titleColor ?? undefined,
-              }}
-            >
-              Product Details
-            </h2>
-
-            <div
-              className="
-                mt-5
-                text-sm
-                leading-7
-                text-[#64766A]
-                sm:text-[15px]
-                sm:leading-8
-              "
-              style={{
-                color: detailsAppearance?.descriptionColor ?? undefined,
-              }}
-            >
-              {product.description.split(/\r?\n/).map((paragraph, index) =>
-                paragraph.trim() ? (
-                  <p key={index} className="mb-4 last:mb-0">
-                    {paragraph}
-                  </p>
-                ) : (
-                  <div key={index} className="h-2" />
-                )
-              )}
-            </div>
-          </div>
-        </section>
+        <ProductDescriptionAccordion
+          description={product.description}
+          titleColor={cardAppearance?.titleColor}
+          descriptionColor={cardAppearance?.descriptionColor}
+        />
       )}
     </section>
   );

@@ -11,6 +11,7 @@ import {
   ShieldCheck,
   ShoppingBag,
   Star,
+  Store,
   Tags,
   Truck,
   Users,
@@ -66,6 +67,7 @@ export const ADMIN_NAVIGATION: AdminNavigationGroup[] = [
       },
     ],
   },
+
   {
     label: 'Sales',
     items: [
@@ -76,6 +78,7 @@ export const ADMIN_NAVIGATION: AdminNavigationGroup[] = [
       },
     ],
   },
+
   {
     label: 'Customers',
     items: [
@@ -91,6 +94,7 @@ export const ADMIN_NAVIGATION: AdminNavigationGroup[] = [
       },
     ],
   },
+
   {
     label: 'Management',
     items: [
@@ -101,6 +105,7 @@ export const ADMIN_NAVIGATION: AdminNavigationGroup[] = [
       },
     ],
   },
+
   {
     label: 'Content',
     items: [
@@ -116,6 +121,7 @@ export const ADMIN_NAVIGATION: AdminNavigationGroup[] = [
       },
     ],
   },
+
   {
     label: 'Operations',
     items: [
@@ -131,6 +137,7 @@ export const ADMIN_NAVIGATION: AdminNavigationGroup[] = [
       },
     ],
   },
+
   {
     label: 'System',
     items: [
@@ -138,6 +145,11 @@ export const ADMIN_NAVIGATION: AdminNavigationGroup[] = [
         label: 'Settings',
         href: '/settings',
         icon: Settings,
+      },
+      {
+        label: 'Storefront',
+        href: '/storefront',
+        icon: Store,
       },
     ],
   },

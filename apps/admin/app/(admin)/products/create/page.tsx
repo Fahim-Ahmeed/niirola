@@ -48,7 +48,9 @@ export default function CreateProductPage() {
   const variantMediaFolder = mediaFolders.find(
     (folder) => folder.slug === 'product-variants' && folder.isActive,
   );
-
+  const productDescriptionMediaFolder = mediaFolders.find(
+    (folder) => folder.slug === 'YOUR_PRODUCT_DESCRIPTION_MEDIA_SLUG' && folder.isActive,
+  );
   /*
    * ============================================================
    * MEDIA
@@ -134,6 +136,7 @@ export default function CreateProductPage() {
         mode="create"
         mediaItems={mediaItems}
         productMediaFolder={productMediaFolder}
+        productDescriptionMediaFolder={productDescriptionMediaFolder}
         variantMediaFolder={variantMediaFolder}
         isMediaLoading={isMediaLoading}
         isSubmitting={isSubmitting}

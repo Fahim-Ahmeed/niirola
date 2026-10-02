@@ -16,7 +16,7 @@ export type WishlistProduct = {
   slug: string;
   description: string;
   brand: ProductBrand;
-  category: ProductCategory;
+  categories: ProductCategory[];
   images: ProductImage[];
   status: string;
 };

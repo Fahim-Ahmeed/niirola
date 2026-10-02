@@ -63,7 +63,17 @@ export interface BannerBrandReference {
   name: string;
   slug: string;
 }
+export interface BannerAppearance {
+  overlayColor?: string | null;
+  overlayOpacity?: number | null;
 
+  headingColor?: string | null;
+  descriptionColor?: string | null;
+
+  buttonBackgroundColor?: string | null;
+  buttonTextColor?: string | null;
+  buttonBorderColor?: string | null;
+}
 export interface CustomerBanner {
   _id: string;
   slug: string;
@@ -110,6 +120,7 @@ export interface CustomerBanner {
 
   createdAt: string;
   updatedAt: string;
+  appearance?: BannerAppearance | null;
 }
 
 export interface GetBannersResponse {

@@ -96,7 +96,9 @@ export default function ProductEditPage() {
   const variantMediaFolder = mediaFolders.find(
     (folder) => folder.slug === 'product-variants' && folder.isActive,
   );
-
+  const productDescriptionMediaFolder = mediaFolders.find(
+    (folder) => folder.slug === 'product-description-media' && folder.isActive,
+  );
   /*
    * ============================================================
    * MEDIA
@@ -377,6 +379,7 @@ export default function ProductEditPage() {
         initialData={initialData}
         mediaItems={mediaItems}
         productMediaFolder={productMediaFolder}
+        productDescriptionMediaFolder={productDescriptionMediaFolder}
         variantMediaFolder={variantMediaFolder}
         isMediaLoading={isMediaLoading}
         isSubmitting={isSubmitting}

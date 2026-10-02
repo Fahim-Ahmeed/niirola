@@ -7,6 +7,13 @@ interface BannerContentProps {
   maxWidth?: string;
   titleSize?: string;
   buttonSize?: string;
+
+  headingColor?: string | null;
+  descriptionColor?: string | null;
+
+  buttonBackgroundColor?: string | null;
+  buttonTextColor?: string | null;
+  buttonBorderColor?: string | null;
 }
 
 export default function BannerContent({
@@ -14,6 +21,13 @@ export default function BannerContent({
   maxWidth = "max-w-xl",
   titleSize = "text-2xl sm:text-4xl lg:text-5xl",
   buttonSize = "px-5 py-2.5 sm:px-6 sm:py-3",
+
+  headingColor,
+  descriptionColor,
+
+  buttonBackgroundColor,
+  buttonTextColor,
+  buttonBorderColor,
 }: BannerContentProps) {
   const hasContent =
     Boolean(banner.title) ||
@@ -46,9 +60,11 @@ export default function BannerContent({
               font-bold
               leading-[1.08]
               tracking-tight
-              text-white
               drop-shadow-[0_2px_8px_rgba(0,0,0,0.35)]
             `}
+            style={{
+              color: headingColor ?? undefined,
+            }}
           >
             {banner.title}
           </h2>
@@ -62,12 +78,14 @@ export default function BannerContent({
               text-sm
               font-medium
               leading-6
-              text-white
               drop-shadow-[0_2px_6px_rgba(0,0,0,0.35)]
               sm:mt-3
               sm:text-base
               lg:text-lg
             "
+            style={{
+              color: descriptionColor ?? undefined,
+            }}
           >
             {banner.subtitle}
           </p>
@@ -81,11 +99,13 @@ export default function BannerContent({
               max-w-lg
               text-sm
               leading-6
-              text-white/90
               drop-shadow-[0_2px_6px_rgba(0,0,0,0.35)]
               sm:mt-3
               sm:block
             "
+            style={{
+              color: descriptionColor ?? undefined,
+            }}
           >
             {banner.description}
           </p>
@@ -99,17 +119,22 @@ export default function BannerContent({
               items-center
               justify-center
               rounded-full
-              bg-[var(--color-button)]
               ${buttonSize}
               text-sm
               font-semibold
-              text-white
               shadow-lg
               transition-opacity
               duration-200
               hover:opacity-90
               sm:mt-5
             `}
+            style={{
+              backgroundColor: buttonBackgroundColor ?? "var(--color-button)",
+              color: buttonTextColor ?? "#ffffff",
+              borderWidth: buttonBorderColor ? "1px" : undefined,
+              borderStyle: buttonBorderColor ? "solid" : undefined,
+              borderColor: buttonBorderColor ?? undefined,
+            }}
           >
             {banner.buttonText}
           </span>

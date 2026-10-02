@@ -32,7 +32,7 @@ export type ProductBrand = {
   _id: string;
   name: string;
   slug: string;
-  logo?: string;
+  logo?: ProductImage | null;
 };
 
 export type ProductCategory = {
@@ -48,7 +48,7 @@ export type Product = {
   shortDescription?: string;
   description: string;
   brand: ProductBrand;
-  category: ProductCategory;
+  categories: ProductCategory[];
   images: ProductImage[];
   rating: ProductRating;
   isActive: boolean;

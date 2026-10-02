@@ -4,6 +4,11 @@ import type { FormEvent } from 'react';
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
 
+import ProductRichTextEditor from './ProductRichTextEditor';
+import ProductImageSelector from './ProductImageSelector';
+import ProductVariantForm from '../variants/components/ProductVariantForm';
+import SearchableSelect from '@/components/SearchableSelect';
+
 import type { AdminMedia, MediaFolder } from '@/features/admin/media/types/media.types';
 
 import { useBrandOptions } from '@/features/admin/brands/hooks/useBrands';
@@ -16,12 +21,7 @@ import type {
   UpdateProductPayload,
 } from '../api/product.api';
 
-import ProductImageSelector from './ProductImageSelector';
 import type { ProductImageSelection } from './ProductImageSelector';
-
-import ProductVariantForm from '../variants/components/ProductVariantForm';
-
-import SearchableSelect from '@/components/SearchableSelect';
 
 import type {
   ProductCreationVariantPayload,
@@ -31,9 +31,9 @@ import type {
 import { loadProductDraft, saveProductDraft } from '../utils/productDraftStorage';
 
 /*
- * ----------------------------------------------------------
+ * ==========================================================
  * TYPES
- * ----------------------------------------------------------
+ * ==========================================================
  */
 
 interface ProductFormInitialData {
@@ -53,17 +53,12 @@ interface ProductFormInitialData {
 
 type ProductFormBaseProps = {
   mediaItems?: AdminMedia[];
-
   isMediaLoading?: boolean;
-
   productMediaFolder?: MediaFolder;
-
+  productDescriptionMediaFolder?: MediaFolder;
   variantMediaFolder?: MediaFolder;
-
   isSubmitting?: boolean;
-
   onCancel?: () => void;
-
   draftId?: string;
 };
 
@@ -90,9 +85,9 @@ type ProductFormEditProps = ProductFormBaseProps & {
 type ProductFormProps = ProductFormCreateProps | ProductFormEditProps;
 
 /*
- * ----------------------------------------------------------
+ * ==========================================================
  * HELPERS
- * ----------------------------------------------------------
+ * ==========================================================
  */
 
 interface AttributeEntry {
@@ -100,6 +95,12 @@ interface AttributeEntry {
   key: string;
   value: string;
 }
+
+const getRichTextPlainText = (value: string) =>
+  value
+    .replace(/<[^>]*>/g, '')
+    .replace(/&nbsp;/g, ' ')
+    .trim();
 
 const createAttributeEntry = (): AttributeEntry => ({
   id: crypto.randomUUID(),
@@ -109,10 +110,6 @@ const createAttributeEntry = (): AttributeEntry => ({
 
 const getAttributeEntries = (attributes?: Record<string, string>): AttributeEntry[] => {
   const entries = Object.entries(attributes ?? {});
-
-  if (entries.length === 0) {
-    return [];
-  }
 
   return entries.map(([key, value]) => ({
     id: crypto.randomUUID(),
@@ -218,9 +215,9 @@ const parseNumber = (value: string): number => {
 };
 
 /*
- * ----------------------------------------------------------
+ * ==========================================================
  * LOCAL DRAFT STATE
- * ----------------------------------------------------------
+ * ==========================================================
  */
 
 type ProductDraftInitialState = {
@@ -257,6 +254,7 @@ const getInitialState = (
     attributes: initialData?.attributes ?? {},
     variants: initialData?.variants?.map(toVariantFormValue) ?? [],
   };
+
   const draft = loadProductDraft(draftId);
 
   if (!draft || isEditMode) {
@@ -275,14 +273,14 @@ const getInitialState = (
     videoUrl: draft.videoUrl,
     images: draft.images ?? [],
     attributes: draft.attributes ?? {},
-    variants: isEditMode ? [] : draft.variants?.length ? draft.variants : [createInitialVariant()],
+    variants: draft.variants?.length ? draft.variants : [createInitialVariant()],
   };
 };
 
 /*
- * ----------------------------------------------------------
+ * ==========================================================
  * HYDRATION GATE
- * ----------------------------------------------------------
+ * ==========================================================
  */
 
 const emptySubscribe = () => () => {};
@@ -292,9 +290,9 @@ const getServerHydrationSnapshot = () => false;
 const getClientHydrationSnapshot = () => true;
 
 /*
- * ----------------------------------------------------------
+ * ==========================================================
  * FORM CONTENT
- * ----------------------------------------------------------
+ * ==========================================================
  */
 
 function ProductFormContent({
@@ -303,6 +301,7 @@ function ProductFormContent({
   mediaItems = [],
   isMediaLoading = false,
   productMediaFolder,
+  productDescriptionMediaFolder,
   variantMediaFolder,
   isSubmitting = false,
   onSubmit,
@@ -317,35 +316,30 @@ function ProductFormContent({
   const isDatabaseDraft = isEditMode && initialData?.status === 'draft';
 
   /*
-   * --------------------------------------------------------
+   * ----------------------------------------------------------
    * INITIAL STATE
-   * --------------------------------------------------------
+   * ----------------------------------------------------------
    */
 
   const initialState = getInitialState(initialData, draftId, isEditMode);
 
   /*
-   * --------------------------------------------------------
+   * ----------------------------------------------------------
    * PRODUCT INFORMATION
-   * --------------------------------------------------------
+   * ----------------------------------------------------------
    */
 
   const [name, setName] = useState(initialState.name);
-
   const [slug, setSlug] = useState(initialState.slug);
-
   const [shortDescription, setShortDescription] = useState(initialState.shortDescription);
-
   const [description, setDescription] = useState(initialState.description);
-
   const [brand, setBrand] = useState(initialState.brand);
-
   const [categories, setCategories] = useState<string[]>(initialState.categories);
 
   /*
-   * --------------------------------------------------------
-   * SERVER-SIDE BRAND OPTIONS
-   * --------------------------------------------------------
+   * ----------------------------------------------------------
+   * BRAND OPTIONS
+   * ----------------------------------------------------------
    */
 
   const {
@@ -359,9 +353,9 @@ function ProductFormContent({
   } = useBrandOptions(brand);
 
   /*
-   * --------------------------------------------------------
-   * SERVER-SIDE CATEGORY OPTIONS
-   * --------------------------------------------------------
+   * ----------------------------------------------------------
+   * CATEGORY OPTIONS
+   * ----------------------------------------------------------
    */
 
   const {
@@ -375,9 +369,9 @@ function ProductFormContent({
   } = useCategoryOptions(categories);
 
   /*
-   * --------------------------------------------------------
+   * ----------------------------------------------------------
    * PRODUCT SETTINGS
-   * --------------------------------------------------------
+   * ----------------------------------------------------------
    */
 
   const [condition, setCondition] = useState<'new' | 'box_packed'>(initialState.condition);
@@ -385,17 +379,17 @@ function ProductFormContent({
   const [videoUrl, setVideoUrl] = useState(initialState.videoUrl);
 
   /*
-   * --------------------------------------------------------
+   * ----------------------------------------------------------
    * PRODUCT MEDIA
-   * --------------------------------------------------------
+   * ----------------------------------------------------------
    */
 
   const [images, setImages] = useState<ProductImageSelection[]>(initialState.images);
 
   /*
-   * --------------------------------------------------------
+   * ----------------------------------------------------------
    * PRODUCT ATTRIBUTES
-   * --------------------------------------------------------
+   * ----------------------------------------------------------
    */
 
   const [attributeEntries, setAttributeEntries] = useState<AttributeEntry[]>(() =>
@@ -403,9 +397,9 @@ function ProductFormContent({
   );
 
   /*
-   * --------------------------------------------------------
+   * ----------------------------------------------------------
    * VARIANTS
-   * --------------------------------------------------------
+   * ----------------------------------------------------------
    */
 
   const [variants, setVariants] = useState<ProductVariantFormValue[]>(() => {
@@ -421,17 +415,25 @@ function ProductFormContent({
   });
 
   /*
-   * --------------------------------------------------------
+   * ----------------------------------------------------------
    * VALIDATION
-   * --------------------------------------------------------
+   * ----------------------------------------------------------
    */
 
   const [errors, setErrors] = useState<Record<string, string>>({});
 
   /*
-   * --------------------------------------------------------
-   * MEDIA FILTER
-   * --------------------------------------------------------
+   * ----------------------------------------------------------
+   * PRODUCT IMAGE FILTER
+   * ----------------------------------------------------------
+   *
+   * Product gallery only receives images from the
+   * niirola/products folder.
+   *
+   * Description images are NOT taken from this list.
+   * They are selected directly by ProductRichTextEditor
+   * from descriptionMediaFolder.
+   * ----------------------------------------------------------
    */
 
   const mediaImages = useMemo(
@@ -444,9 +446,9 @@ function ProductFormContent({
   );
 
   /*
-   * --------------------------------------------------------
+   * ----------------------------------------------------------
    * AUTO SAVE LOCAL DRAFT
-   * --------------------------------------------------------
+   * ----------------------------------------------------------
    */
 
   useEffect(() => {
@@ -497,9 +499,9 @@ function ProductFormContent({
   ]);
 
   /*
-   * --------------------------------------------------------
+   * ----------------------------------------------------------
    * PRODUCT NAME
-   * --------------------------------------------------------
+   * ----------------------------------------------------------
    */
 
   const handleNameChange = (value: string) => {
@@ -517,9 +519,9 @@ function ProductFormContent({
   };
 
   /*
-   * --------------------------------------------------------
+   * ----------------------------------------------------------
    * CATEGORY HANDLERS
-   * --------------------------------------------------------
+   * ----------------------------------------------------------
    */
 
   const handleAddCategory = (categoryId: string) => {
@@ -543,12 +545,17 @@ function ProductFormContent({
 
   const handleRemoveCategory = (categoryId: string) => {
     setCategories((current) => current.filter((id) => id !== categoryId));
+
+    setErrors((current) => ({
+      ...current,
+      categories: '',
+    }));
   };
 
   /*
-   * --------------------------------------------------------
-   * PRODUCT ATTRIBUTES
-   * --------------------------------------------------------
+   * ----------------------------------------------------------
+   * ATTRIBUTE HANDLERS
+   * ----------------------------------------------------------
    */
 
   const handleAttributeChange = (id: string, field: 'key' | 'value', value: string) => {
@@ -573,9 +580,9 @@ function ProductFormContent({
   };
 
   /*
-   * --------------------------------------------------------
+   * ----------------------------------------------------------
    * VARIANT HANDLERS
-   * --------------------------------------------------------
+   * ----------------------------------------------------------
    */
 
   const handleVariantChange = (index: number, value: ProductVariantFormValue) => {
@@ -624,9 +631,9 @@ function ProductFormContent({
   };
 
   /*
-   * --------------------------------------------------------
-   * STRICT VALIDATION
-   * --------------------------------------------------------
+   * ----------------------------------------------------------
+   * VALIDATION
+   * ----------------------------------------------------------
    */
 
   const validate = () => {
@@ -644,9 +651,11 @@ function ProductFormContent({
       nextErrors.slug = 'Slug must contain only lowercase letters, numbers, and hyphens';
     }
 
-    if (!description.trim()) {
+    const descriptionText = getRichTextPlainText(description);
+
+    if (!descriptionText) {
       nextErrors.description = 'Description is required';
-    } else if (description.trim().length < 10) {
+    } else if (descriptionText.length < 10) {
       nextErrors.description = 'Description must be at least 10 characters';
     }
 
@@ -669,18 +678,13 @@ function ProductFormContent({
     }
 
     /*
-     * Only complete product creation needs
-     * variant validation.
+     * Variant validation is required only for create.
      */
 
     if (!isEditMode) {
       if (variants.length === 0) {
         nextErrors.variants = 'At least one product variant is required';
       }
-
-      /*
-       * DUPLICATE SKU VALIDATION
-       */
 
       const skuIndexes = new Map<string, number[]>();
 
@@ -705,17 +709,9 @@ function ProductFormContent({
         }
       });
 
-      /*
-       * ACTIVE VARIANT VALIDATION
-       */
-
       if (variants.length > 0 && !variants.some((variant) => variant.isActive)) {
         nextErrors.variants = 'At least one active product variant is required';
       }
-
-      /*
-       * INDIVIDUAL VARIANT VALIDATION
-       */
 
       variants.forEach((variant, index) => {
         if (!variant.sku.trim()) {
@@ -819,9 +815,9 @@ function ProductFormContent({
   };
 
   /*
-   * --------------------------------------------------------
-   * BUILD DRAFT PAYLOAD
-   * --------------------------------------------------------
+   * ==========================================================
+   * DRAFT PAYLOAD
+   * ==========================================================
    */
 
   const buildDraftPayload = (): CreateProductDraftPayload => ({
@@ -845,9 +841,9 @@ function ProductFormContent({
   });
 
   /*
-   * --------------------------------------------------------
+   * ==========================================================
    * SAVE DATABASE DRAFT
-   * --------------------------------------------------------
+   * ==========================================================
    */
 
   const handleSaveDraft = async () => {
@@ -855,40 +851,26 @@ function ProductFormContent({
       return;
     }
 
-    const payload = buildDraftPayload();
-
-    await onSaveDraft(payload);
+    await onSaveDraft(buildDraftPayload());
   };
 
   /*
-   * --------------------------------------------------------
+   * ==========================================================
    * SUBMIT
-   * --------------------------------------------------------
+   * ==========================================================
    */
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-
-    /*
-     * Database draft edit uses the
-     * permissive Update Draft operation.
-     */
 
     if (isDatabaseDraft) {
       await handleSaveDraft();
       return;
     }
 
-    /*
-     * Normal Create / Edit uses
-     * strict validation.
-     */
-
     if (!validate()) {
       return;
     }
-
-    const cleanedAttributes = buildAttributes(attributeEntries);
 
     const basePayload = {
       name: name.trim(),
@@ -907,7 +889,7 @@ function ProductFormContent({
         sortOrder: image.sortOrder,
       })),
 
-      attributes: cleanedAttributes,
+      attributes: buildAttributes(attributeEntries),
     };
 
     if (isEditMode) {
@@ -927,9 +909,9 @@ function ProductFormContent({
   };
 
   /*
-   * --------------------------------------------------------
+   * ==========================================================
    * BUTTON LABELS
-   * --------------------------------------------------------
+   * ==========================================================
    */
 
   const submitLabel = isDatabaseDraft
@@ -945,23 +927,21 @@ function ProductFormContent({
       : 'Creating Product...';
 
   /*
-   * --------------------------------------------------------
+   * ==========================================================
    * SELECT LOADING STATES
-   * --------------------------------------------------------
+   * ==========================================================
    */
 
   const isBrandSelectorLoading = isBrandsLoading;
-
   const isBrandSelectorLoadingMore = isBrandsLoadingMore;
 
   const isCategorySelectorLoading = isCategoryLoading;
-
   const isCategorySelectorLoadingMore = isCategoryLoadingMore;
 
   /*
-   * --------------------------------------------------------
+   * ==========================================================
    * RENDER
-   * --------------------------------------------------------
+   * ==========================================================
    */
 
   return (
@@ -1122,19 +1102,25 @@ function ProductFormContent({
               Short Description
             </label>
 
-            <textarea
-              id="product-short-description"
+            <ProductRichTextEditor
               value={shortDescription}
-              onChange={(event) => setShortDescription(event.target.value)}
+              onChange={(value) => {
+                setShortDescription(value);
+
+                setErrors((current) => ({
+                  ...current,
+                  shortDescription: '',
+                }));
+              }}
               disabled={isSubmitting}
-              maxLength={500}
-              rows={3}
-              placeholder="Short product summary"
-              className="w-full resize-none rounded-xl border border-[#DCE5DF] bg-white px-4 py-3 text-sm text-[#164536] outline-none transition placeholder:text-[#9AA9A1] focus:border-[#1F5C45] focus:ring-2 focus:ring-[#1F5C45]/10 disabled:cursor-not-allowed disabled:bg-[#F6F8F7]"
+              placeholder="Write a short product description"
+              minHeight="120px"
+              variant="short"
             />
 
             <div className="mt-1 flex justify-end text-xs text-[#8A9991]">
-              {shortDescription.length}/500
+              {getRichTextPlainText(shortDescription).length}
+              /500
             </div>
           </div>
 
@@ -1148,11 +1134,10 @@ function ProductFormContent({
               Description
             </label>
 
-            <textarea
-              id="product-description"
+            <ProductRichTextEditor
               value={description}
-              onChange={(event) => {
-                setDescription(event.target.value);
+              onChange={(value) => {
+                setDescription(value);
 
                 setErrors((current) => ({
                   ...current,
@@ -1160,9 +1145,10 @@ function ProductFormContent({
                 }));
               }}
               disabled={isSubmitting}
-              rows={7}
               placeholder="Write the full product description"
-              className="w-full resize-y rounded-xl border border-[#DCE5DF] bg-white px-4 py-3 text-sm text-[#164536] outline-none transition placeholder:text-[#9AA9A1] focus:border-[#1F5C45] focus:ring-2 focus:ring-[#1F5C45]/10 disabled:cursor-not-allowed disabled:bg-[#F6F8F7]"
+              minHeight="220px"
+              variant="full"
+              mediaFolder={productDescriptionMediaFolder}
             />
 
             {errors.description && (
@@ -1186,8 +1172,6 @@ function ProductFormContent({
         </div>
 
         <div className="grid gap-6 md:grid-cols-2">
-          {/* CONDITION */}
-
           <div>
             <label
               htmlFor="product-condition"
@@ -1204,12 +1188,9 @@ function ProductFormContent({
               className="h-11 w-full rounded-xl border border-[#DCE5DF] bg-white px-4 text-sm text-[#164536] outline-none transition focus:border-[#1F5C45] focus:ring-2 focus:ring-[#1F5C45]/10 disabled:cursor-not-allowed disabled:bg-[#F6F8F7]"
             >
               <option value="new">New</option>
-
               <option value="box_packed">Box Packed</option>
             </select>
           </div>
-
-          {/* VIDEO */}
 
           <div className="md:col-span-2">
             <label
@@ -1438,9 +1419,9 @@ function ProductFormContent({
 }
 
 /*
- * ----------------------------------------------------------
+ * ==========================================================
  * PUBLIC PRODUCT FORM
- * ----------------------------------------------------------
+ * ==========================================================
  */
 
 export default function ProductForm(props: ProductFormProps) {
