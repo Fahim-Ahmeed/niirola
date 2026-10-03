@@ -1,9 +1,20 @@
 import { Types } from 'mongoose';
 
 import { Brand, Product } from '../models';
+
 import { Media } from '../models/media.model';
+
 import { getSystemMediaFolderBySlug } from './media-folder.service';
-import { CreateBrandInput, UpdateBrandInput } from '../validators/brand.validators';
+
+import {
+  getActiveAppearance,
+  getActiveAppearanceMap,
+} from './storefront-appearance.service';
+
+import {
+  CreateBrandInput,
+  UpdateBrandInput,
+} from '../validators/brand.validators';
 
 /*
  * ============================================================
@@ -53,18 +64,23 @@ const resolveBrandLogo = async (logo: BrandLogoInput) => {
    * Brand logos must always belong to:
    * MediaFolder.slug = "brands"
    */
-  const brandMediaFolder = await getSystemMediaFolderBySlug('brands');
+
+  const brandMediaFolder =
+    await getSystemMediaFolderBySlug('brands');
 
   /*
    * Media must belong to the Brand system folder
    * and must be an image.
    */
+
   const media = await Media.findOne({
     _id: logo.mediaId,
     folder: brandMediaFolder._id,
     resourceType: 'image',
   })
-    .select('_id publicId secureUrl resourceType format width height bytes folder altText')
+    .select(
+      '_id publicId secureUrl resourceType format width height bytes folder altText',
+    )
     .lean();
 
   if (!media) {
@@ -225,18 +241,48 @@ export const createBrand = async (data: CreateBrandInput) => {
  * Customer-facing.
  *
  * Only active brands are returned.
+ *
+ * Appearance:
+ * - Loaded in one bulk query
+ * - No N+1 query
+ * - Inactive overrides are ignored
  * ============================================================
  */
 
 export const getBrands = async () => {
-  return Brand.find({
+  const brands = await Brand.find({
     isActive: true,
   })
-    .select('_id name slug description logo isActive createdAt updatedAt')
+    .select(
+      '_id name slug description logo isActive createdAt updatedAt',
+    )
     .sort({
       name: 1,
     })
     .lean();
+
+  /*
+   * ----------------------------------------------------------
+   * LOAD ACTIVE BRAND APPEARANCE OVERRIDES
+   * ----------------------------------------------------------
+   */
+
+  const appearanceMap = await getActiveAppearanceMap(
+    'brand',
+    brands.map((brand) => brand._id),
+  );
+
+  /*
+   * ----------------------------------------------------------
+   * ATTACH APPEARANCE
+   * ----------------------------------------------------------
+   */
+
+  return brands.map((brand) => ({
+    ...brand,
+    appearance:
+      appearanceMap.get(brand._id.toString()) ?? null,
+  }));
 };
 
 /*
@@ -259,14 +305,30 @@ export const getBrandById = async (brandId: string) => {
     _id: brandId,
     isActive: true,
   })
-    .select('_id name slug description logo isActive createdAt updatedAt')
+    .select(
+      '_id name slug description logo isActive createdAt updatedAt',
+    )
     .lean();
 
   if (!brand) {
     throw new Error('BRAND_NOT_FOUND');
   }
 
-  return brand;
+  /*
+   * ----------------------------------------------------------
+   * LOAD ACTIVE APPEARANCE
+   * ----------------------------------------------------------
+   */
+
+  const appearance = await getActiveAppearance(
+    'brand',
+    brand._id,
+  );
+
+  return {
+    ...brand,
+    appearance: appearance ?? null,
+  };
 };
 
 /*
@@ -289,14 +351,30 @@ export const getBrandBySlug = async (slug: string) => {
     slug: normalizedSlug,
     isActive: true,
   })
-    .select('_id name slug description logo isActive createdAt updatedAt')
+    .select(
+      '_id name slug description logo isActive createdAt updatedAt',
+    )
     .lean();
 
   if (!brand) {
     throw new Error('BRAND_NOT_FOUND');
   }
 
-  return brand;
+  /*
+   * ----------------------------------------------------------
+   * LOAD ACTIVE APPEARANCE
+   * ----------------------------------------------------------
+   */
+
+  const appearance = await getActiveAppearance(
+    'brand',
+    brand._id,
+  );
+
+  return {
+    ...brand,
+    appearance: appearance ?? null,
+  };
 };
 
 /*
@@ -313,6 +391,9 @@ export const getBrandBySlug = async (slug: string) => {
  * - status filter
  * - pagination
  * - active product count
+ *
+ * Appearance is intentionally NOT included here.
+ * Appearance is managed separately.
  * ============================================================
  */
 
@@ -329,8 +410,10 @@ export const getAdminBrands = async ({
    */
 
   const normalizedPage = Math.max(1, Math.floor(page));
-
-  const normalizedLimit = Math.min(100, Math.max(1, Math.floor(limit)));
+  const normalizedLimit = Math.min(
+    100,
+    Math.max(1, Math.floor(limit)),
+  );
 
   const skip = (normalizedPage - 1) * normalizedLimit;
 
@@ -365,7 +448,14 @@ export const getAdminBrands = async ({
   const normalizedSearch = search?.trim();
 
   if (normalizedSearch) {
-    const searchRegex = new RegExp(normalizedSearch.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
+    const searchRegex = new RegExp(
+      normalizedSearch.replace(
+        /[.*+?^${}()|[\]\\]/g,
+        '\\$&',
+      ),
+      'i',
+    );
+
     match.$or = [
       {
         name: searchRegex,
@@ -410,11 +500,9 @@ export const getAdminBrands = async ({
           {
             $group: {
               _id: null,
-
               totalProducts: {
                 $sum: 1,
               },
-
               activeProducts: {
                 $sum: {
                   $cond: [
@@ -432,12 +520,16 @@ export const getAdminBrands = async ({
         as: 'productStats',
       },
     },
+
     {
       $addFields: {
         totalProducts: {
           $ifNull: [
             {
-              $arrayElemAt: ['$productStats.totalProducts', 0],
+              $arrayElemAt: [
+                '$productStats.totalProducts',
+                0,
+              ],
             },
             0,
           ],
@@ -446,13 +538,17 @@ export const getAdminBrands = async ({
         activeProducts: {
           $ifNull: [
             {
-              $arrayElemAt: ['$productStats.activeProducts', 0],
+              $arrayElemAt: [
+                '$productStats.activeProducts',
+                0,
+              ],
             },
             0,
           ],
         },
       },
     },
+
     {
       $project: {
         productStats: 0,
@@ -499,12 +595,10 @@ export const getAdminBrands = async ({
   ]);
 
   const brands = result?.brands ?? [];
-
   const total = result?.total?.[0]?.count ?? 0;
 
   return {
     brands,
-
     pagination: {
       page: normalizedPage,
       limit: normalizedLimit,
@@ -526,6 +620,8 @@ export const getAdminBrands = async ({
  * - brand information
  * - active product count
  * - total product count
+ *
+ * Appearance is intentionally NOT included here.
  * ============================================================
  */
 
@@ -561,6 +657,7 @@ export const getAdminBrandById = async (brandId: string) => {
               },
             },
           },
+
           {
             $group: {
               _id: null,
@@ -592,7 +689,10 @@ export const getAdminBrandById = async (brandId: string) => {
         totalProducts: {
           $ifNull: [
             {
-              $arrayElemAt: ['$productStats.totalProductCount', 0],
+              $arrayElemAt: [
+                '$productStats.totalProductCount',
+                0,
+              ],
             },
             0,
           ],
@@ -601,7 +701,10 @@ export const getAdminBrandById = async (brandId: string) => {
         activeProducts: {
           $ifNull: [
             {
-              $arrayElemAt: ['$productStats.activeProductCount', 0],
+              $arrayElemAt: [
+                '$productStats.activeProductCount',
+                0,
+              ],
             },
             0,
           ],
@@ -640,7 +743,10 @@ export const getAdminBrandById = async (brandId: string) => {
  * ============================================================
  */
 
-export const updateBrand = async (brandId: string, data: UpdateBrandInput) => {
+export const updateBrand = async (
+  brandId: string,
+  data: UpdateBrandInput,
+) => {
   if (!Types.ObjectId.isValid(brandId)) {
     throw new Error('INVALID_BRAND_ID');
   }
@@ -657,9 +763,15 @@ export const updateBrand = async (brandId: string, data: UpdateBrandInput) => {
    * ----------------------------------------------------------
    */
 
-  const normalizedName = data.name !== undefined ? data.name.trim() : undefined;
+  const normalizedName =
+    data.name !== undefined
+      ? data.name.trim()
+      : undefined;
 
-  const normalizedSlug = data.slug !== undefined ? data.slug.trim().toLowerCase() : undefined;
+  const normalizedSlug =
+    data.slug !== undefined
+      ? data.slug.trim().toLowerCase()
+      : undefined;
 
   /*
    * ----------------------------------------------------------
@@ -667,7 +779,10 @@ export const updateBrand = async (brandId: string, data: UpdateBrandInput) => {
    * ----------------------------------------------------------
    */
 
-  if (normalizedName !== undefined && normalizedName !== brand.name) {
+  if (
+    normalizedName !== undefined &&
+    normalizedName !== brand.name
+  ) {
     const existingName = await Brand.exists({
       name: normalizedName,
       _id: {
@@ -686,7 +801,10 @@ export const updateBrand = async (brandId: string, data: UpdateBrandInput) => {
    * ----------------------------------------------------------
    */
 
-  if (normalizedSlug !== undefined && normalizedSlug !== brand.slug) {
+  if (
+    normalizedSlug !== undefined &&
+    normalizedSlug !== brand.slug
+  ) {
     const existingSlug = await Brand.exists({
       slug: normalizedSlug,
       _id: {
@@ -709,11 +827,15 @@ export const updateBrand = async (brandId: string, data: UpdateBrandInput) => {
    * ----------------------------------------------------------
    */
 
-  if (data.isActive === false && brand.isActive === true) {
-    const activeProductCount = await Product.countDocuments({
-      brand: brandId,
-      status: 'active',
-    });
+  if (
+    data.isActive === false &&
+    brand.isActive === true
+  ) {
+    const activeProductCount =
+      await Product.countDocuments({
+        brand: brandId,
+        status: 'active',
+      });
 
     if (activeProductCount > 0) {
       throw new Error('BRAND_HAS_ACTIVE_PRODUCTS');
@@ -734,7 +856,12 @@ export const updateBrand = async (brandId: string, data: UpdateBrandInput) => {
    * ----------------------------------------------------------
    */
 
-  const { name: _name, slug: _slug, logo: _logo, ...restData } = data;
+  const {
+    name: _name,
+    slug: _slug,
+    logo: _logo,
+    ...restData
+  } = data;
 
   Object.assign(brand, restData);
 
@@ -789,10 +916,11 @@ export const deactivateBrand = async (brandId: string) => {
    * ----------------------------------------------------------
    */
 
-  const activeProductCount = await Product.countDocuments({
-    brand: brandId,
-    status: 'active',
-  });
+  const activeProductCount =
+    await Product.countDocuments({
+      brand: brandId,
+      status: 'active',
+    });
 
   if (activeProductCount > 0) {
     throw new Error('BRAND_HAS_ACTIVE_PRODUCTS');

@@ -900,7 +900,6 @@ function ProductFormContent({
 
     const createPayload: CreateProductPayload = {
       ...basePayload,
-      status: 'active',
       initialSoldCount: 0,
       variants: variants.map(toVariantPayload),
     };

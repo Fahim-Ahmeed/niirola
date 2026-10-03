@@ -30,6 +30,88 @@ const getEditDraftKey = (productId: string) =>
 
 const isBrowser = () => typeof window !== 'undefined';
 
+/*
+ * ============================================================
+ * VARIANT NORMALIZATION
+ * ============================================================
+ *
+ * localStorage data is runtime data, so it may come from an
+ * older version of the form where some fields did not exist.
+ *
+ * Always normalize variants before returning them from storage
+ * so ProductForm can safely use .trim() on string fields.
+ */
+
+const normalizeVariant = (
+  variant: Partial<ProductVariantFormValue> | null | undefined,
+): ProductVariantFormValue => ({
+  sku: typeof variant?.sku === 'string' ? variant.sku : '',
+  price: typeof variant?.price === 'string' ? variant.price : '',
+  discountPrice:
+    typeof variant?.discountPrice === 'string'
+      ? variant.discountPrice
+      : '',
+  buyingPrice:
+    typeof variant?.buyingPrice === 'string'
+      ? variant.buyingPrice
+      : '',
+  stockQuantity:
+    typeof variant?.stockQuantity === 'string'
+      ? variant.stockQuantity
+      : '',
+  lowStockThreshold:
+    typeof variant?.lowStockThreshold === 'string'
+      ? variant.lowStockThreshold
+      : '5',
+  unitName:
+    typeof variant?.unitName === 'string'
+      ? variant.unitName
+      : '',
+  weight:
+    typeof variant?.weight === 'string'
+      ? variant.weight
+      : '',
+  attributes:
+    variant?.attributes &&
+    typeof variant.attributes === 'object' &&
+    !Array.isArray(variant.attributes)
+      ? Object.fromEntries(
+          Object.entries(variant.attributes).filter(
+            ([key, value]) =>
+              typeof key === 'string' &&
+              typeof value === 'string',
+          ),
+        )
+      : {},
+  images: Array.isArray(variant?.images)
+    ? variant.images
+    : [],
+  isActive:
+    typeof variant?.isActive === 'boolean'
+      ? variant.isActive
+      : true,
+});
+
+const normalizeVariants = (
+  variants: unknown,
+): ProductVariantFormValue[] => {
+  if (!Array.isArray(variants)) {
+    return [];
+  }
+
+  return variants.map((variant) =>
+    normalizeVariant(
+      variant as Partial<ProductVariantFormValue>,
+    ),
+  );
+};
+
+/*
+ * ============================================================
+ * SAVE DRAFT
+ * ============================================================
+ */
+
 export const saveProductDraft = (
   draft: ProductDraft,
   productId?: string,
@@ -52,6 +134,12 @@ export const saveProductDraft = (
     // Draft persistence must never break the form.
   }
 };
+
+/*
+ * ============================================================
+ * LOAD DRAFT
+ * ============================================================
+ */
 
 export const loadProductDraft = (
   productId?: string,
@@ -99,6 +187,20 @@ export const loadProductDraft = (
           ? [parsedDraft.category]
           : [];
 
+    /*
+     * --------------------------------------------------------
+     * VARIANT MIGRATION / NORMALIZATION
+     * --------------------------------------------------------
+     *
+     * Old drafts may contain incomplete variant objects.
+     * Normalize every variant so all ProductVariantFormValue
+     * fields always have safe values.
+     */
+
+    const variants = normalizeVariants(
+      parsedDraft.variants,
+    );
+
     return {
       name: parsedDraft.name ?? '',
       slug: parsedDraft.slug ?? '',
@@ -112,13 +214,19 @@ export const loadProductDraft = (
       videoUrl: parsedDraft.videoUrl ?? '',
       images: parsedDraft.images ?? [],
       attributes: parsedDraft.attributes ?? {},
-      variants: parsedDraft.variants ?? [],
+      variants,
       savedAt: parsedDraft.savedAt ?? Date.now(),
     };
   } catch {
     return null;
   }
 };
+
+/*
+ * ============================================================
+ * CLEAR DRAFT
+ * ============================================================
+ */
 
 export const clearProductDraft = (
   productId?: string,

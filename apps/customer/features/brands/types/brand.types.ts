@@ -4,7 +4,7 @@ export type BrandLogo = {
   publicId: string;
   alt?: string;
 };
-
+export interface BrandAppearance { cardBackgroundColor?: string | null; cardBorderColor?: string | null; titleColor?: string | null; descriptionColor?: string | null; logoBackgroundColor?: string | null; }
 export type Brand = {
   _id: string;
   name: string;
@@ -14,4 +14,5 @@ export type Brand = {
   isActive: boolean;
   createdAt?: string;
   updatedAt?: string;
+  appearance?: BrandAppearance | null;
 };

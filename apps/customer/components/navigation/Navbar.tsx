@@ -13,6 +13,7 @@ import { baseApi } from "@/store/api/baseApi";
 import { useWishlist } from "@/features/wishlist/hooks/useWishlist";
 import { useAuth } from "@/features/auth/context/AuthContext";
 import { useCart } from "@/features/cart/hooks/useCart";
+const FALLBACK_LOGO = "/niroola.jpeg";
 
 export default function Navbar() {
   const pathname = usePathname();
@@ -206,8 +207,8 @@ export default function Navbar() {
             aria-label={`${general.storeName} home`}
           >
             <Image
-              src="/niroola.jpeg"
-              alt={general.storeName}
+              src={navbar.logo?.url || FALLBACK_LOGO}
+              alt={navbar.logo?.alt || general.storeName}
               width={140}
               height={40}
               priority
@@ -655,8 +656,8 @@ export default function Navbar() {
             aria-label={`${general.storeName} home`}
           >
             <Image
-              src="/niroola.jpeg"
-              alt={general.storeName}
+              src={navbar.logo?.url || FALLBACK_LOGO}
+              alt={navbar.logo?.alt || general.storeName}
               width={120}
               height={36}
               priority

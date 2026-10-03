@@ -73,7 +73,8 @@ export const createBundleValidator = z
 
     sku: z.string().trim().min(1, 'SKU is required').max(100),
 
-    description: z.string().trim().max(2000).optional(),
+  
+description: z.string().trim().max(10000).optional(),
 
     images: z.array(bundleImageSchema).optional(),
 

@@ -4,6 +4,8 @@ import { useMemo, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 
+import BundleDescriptionAccordion from "./BundleDescriptionAccordion";
+
 import type { Bundle } from "@/features/bundles/types/bundle.types";
 import { useBundleCartAction } from "@/features/bundles/hooks/useBundleCartAction";
 import { useCart } from "@/features/cart/hooks/useCart";
@@ -19,6 +21,24 @@ export default function BundleDetails({ bundle }: BundleDetailsProps) {
 
   const [quantity, setQuantity] = useState(1);
   const [selectedImageIndex, setSelectedImageIndex] = useState(0);
+
+  /* =====================================================
+     APPEARANCE
+  ===================================================== */
+
+  const appearance = bundle.appearance;
+
+  const titleColor = appearance?.titleColor ?? "var(--color-text)";
+
+  const descriptionColor = appearance?.descriptionColor ?? "#6F8075";
+
+  const priceColor = appearance?.priceColor ?? "var(--color-primary)";
+
+  const discountPriceColor = appearance?.discountPriceColor ?? "#6F8075";
+
+  const buttonBackgroundColor = appearance?.buttonBackgroundColor ?? "var(--color-button)";
+
+  const buttonTextColor = appearance?.buttonTextColor ?? "#FFFFFF";
 
   /* =====================================================
      IMAGES
@@ -115,7 +135,18 @@ export default function BundleDetails({ bundle }: BundleDetailsProps) {
                 className="object-cover"
               />
             ) : (
-              <div className="flex h-full items-center justify-center text-sm text-[#64766A]">
+              <div
+                className="
+                  flex
+                  h-full
+                  items-center
+                  justify-center
+                  text-sm
+                "
+                style={{
+                  color: descriptionColor,
+                }}
+              >
                 No image available
               </div>
             )}
@@ -217,9 +248,11 @@ export default function BundleDetails({ bundle }: BundleDetailsProps) {
               text-2xl
               font-semibold
               leading-tight
-              text-[var(--color-text)]
               sm:text-3xl
             "
+            style={{
+              color: titleColor,
+            }}
           >
             {bundle.name}
           </h1>
@@ -228,28 +261,19 @@ export default function BundleDetails({ bundle }: BundleDetailsProps) {
               SKU
           ================================================= */}
 
-          <p className="mt-2 text-xs uppercase tracking-[0.14em] text-[#6F8075]">
+          <p
+            className="
+              mt-2
+              text-xs
+              uppercase
+              tracking-[0.14em]
+            "
+            style={{
+              color: descriptionColor,
+            }}
+          >
             SKU: {bundle.sku}
           </p>
-
-          {/* =================================================
-              DESCRIPTION
-          ================================================= */}
-
-          {bundle.description && (
-            <p
-              className="
-                mt-5
-                max-w-xl
-                text-sm
-                leading-6
-                text-[#64766A]
-                sm:text-[15px]
-              "
-            >
-              {bundle.description}
-            </p>
-          )}
 
           {/* =================================================
               PRICE
@@ -257,22 +281,20 @@ export default function BundleDetails({ bundle }: BundleDetailsProps) {
 
           <div className="mt-6 flex flex-wrap items-center gap-3">
             <span
-              className="
-                text-2xl
-                font-semibold
-                text-[var(--color-primary)]
-              "
+              className="text-2xl font-semibold"
+              style={{
+                color: priceColor,
+              }}
             >
               ৳{bundle.sellingPrice.toLocaleString("en-BD")}
             </span>
 
             {hasDiscount && (
               <span
-                className="
-                  text-sm
-                  text-[#6F8075]
-                  line-through
-                "
+                className="text-sm line-through"
+                style={{
+                  color: discountPriceColor,
+                }}
               >
                 ৳{bundle.regularPrice.toLocaleString("en-BD")}
               </span>
@@ -301,7 +323,13 @@ export default function BundleDetails({ bundle }: BundleDetailsProps) {
 
           <div className="mt-6 border-y border-[#E8ECE8] py-4">
             <div className="flex items-center justify-between gap-4 text-sm">
-              <span className="text-[#6F8075]">Availability</span>
+              <span
+                style={{
+                  color: descriptionColor,
+                }}
+              >
+                Availability
+              </span>
 
               <span
                 className={
@@ -325,8 +353,10 @@ export default function BundleDetails({ bundle }: BundleDetailsProps) {
                 font-['Plus_Jakarta_Sans']
                 text-lg
                 font-semibold
-                text-[var(--color-text)]
               "
+              style={{
+                color: titleColor,
+              }}
             >
               What&apos;s included
             </h2>
@@ -334,6 +364,7 @@ export default function BundleDetails({ bundle }: BundleDetailsProps) {
             <div className="mt-4 divide-y divide-[#E8ECE8] rounded-2xl border border-[#E8ECE8]">
               {bundle.items.map((item) => {
                 const variant = item.productVariant;
+
                 const product = variant?.product;
 
                 if (!variant) {
@@ -354,7 +385,18 @@ export default function BundleDetails({ bundle }: BundleDetailsProps) {
                           className="object-cover"
                         />
                       ) : (
-                        <div className="flex h-full items-center justify-center text-[10px] text-[#7A8A80]">
+                        <div
+                          className="
+                            flex
+                            h-full
+                            items-center
+                            justify-center
+                            text-[10px]
+                          "
+                          style={{
+                            color: descriptionColor,
+                          }}
+                        >
                           No image
                         </div>
                       )}
@@ -370,26 +412,51 @@ export default function BundleDetails({ bundle }: BundleDetailsProps) {
                             line-clamp-2
                             text-sm
                             font-medium
-                            text-[var(--color-text)]
                             transition-colors
-                            hover:text-[var(--color-primary)]
+                            hover:opacity-80
                           "
+                          style={{
+                            color: titleColor,
+                          }}
                         >
                           {product.name}
                         </Link>
                       ) : (
-                        <p className="line-clamp-2 text-sm font-medium text-[var(--color-text)]">
+                        <p
+                          className="
+                            line-clamp-2
+                            text-sm
+                            font-medium
+                          "
+                          style={{
+                            color: titleColor,
+                          }}
+                        >
                           {variant.sku}
                         </p>
                       )}
 
-                      <p className="mt-1 text-xs text-[#6F8075]">{variant.sku}</p>
+                      <p
+                        className="mt-1 text-xs"
+                        style={{
+                          color: descriptionColor,
+                        }}
+                      >
+                        {variant.sku}
+                      </p>
                     </div>
 
                     {/* ITEM QUANTITY */}
 
                     <div className="shrink-0 text-right">
-                      <p className="text-sm font-medium text-[#334139]">× {item.quantity}</p>
+                      <p
+                        className="text-sm font-medium"
+                        style={{
+                          color: titleColor,
+                        }}
+                      >
+                        × {item.quantity}
+                      </p>
                     </div>
                   </div>
                 );
@@ -403,7 +470,14 @@ export default function BundleDetails({ bundle }: BundleDetailsProps) {
 
           {!isOutOfStock && (
             <div className="mt-7">
-              <p className="mb-2 text-sm font-medium text-[#334139]">Quantity</p>
+              <p
+                className="mb-2 text-sm font-medium"
+                style={{
+                  color: titleColor,
+                }}
+              >
+                Quantity
+              </p>
 
               <div className="flex w-fit items-center overflow-hidden rounded-xl border border-[#DDE5DF]">
                 <button
@@ -429,7 +503,23 @@ export default function BundleDetails({ bundle }: BundleDetailsProps) {
                   −
                 </button>
 
-                <span className="flex h-11 min-w-12 items-center justify-center border-x border-[#DDE5DF] px-3 text-sm font-medium text-[var(--color-text)]">
+                <span
+                  className="
+                    flex
+                    h-11
+                    min-w-12
+                    items-center
+                    justify-center
+                    border-x
+                    border-[#DDE5DF]
+                    px-3
+                    text-sm
+                    font-medium
+                  "
+                  style={{
+                    color: titleColor,
+                  }}
+                >
                   {quantity}
                 </span>
 
@@ -476,16 +566,13 @@ export default function BundleDetails({ bundle }: BundleDetailsProps) {
               justify-center
               rounded-xl
               border
-              border-[var(--color-primary)]
-              bg-[var(--color-button)]
               px-4
               py-3
               text-sm
               font-medium
-              text-white
               transition-all
               duration-250
-              hover:bg-[#24543E]
+              hover:opacity-90
               hover:shadow-[0_6px_12px_rgba(15,23,42,0.10)]
               disabled:cursor-not-allowed
               disabled:border-[#D4DCD6]
@@ -493,6 +580,11 @@ export default function BundleDetails({ bundle }: BundleDetailsProps) {
               disabled:text-[#6F8075]
               disabled:shadow-none
             "
+            style={{
+              borderColor: buttonBackgroundColor,
+              backgroundColor: buttonBackgroundColor,
+              color: buttonTextColor,
+            }}
           >
             {isOutOfStock
               ? "Out of Stock"
@@ -504,7 +596,16 @@ export default function BundleDetails({ bundle }: BundleDetailsProps) {
           </button>
 
           {!isOutOfStock && (
-            <p className="mt-3 text-xs leading-5 text-[#7A8A80]">
+            <p
+              className="
+                mt-3
+                text-xs
+                leading-5
+              "
+              style={{
+                color: descriptionColor,
+              }}
+            >
               This bundle contains the products and quantities shown above.
             </p>
           )}
@@ -516,51 +617,11 @@ export default function BundleDetails({ bundle }: BundleDetailsProps) {
       ===================================================== */}
 
       {bundle.description && (
-        <section
-          className="
-            mt-12
-            border-t
-            border-[#E8ECE8]
-            pt-10
-            sm:mt-16
-            sm:pt-12
-          "
-        >
-          <div className="max-w-4xl">
-            <h2
-              className="
-                font-['Plus_Jakarta_Sans']
-                text-xl
-                font-semibold
-                text-[var(--color-text)]
-                sm:text-2xl
-              "
-            >
-              Bundle Details
-            </h2>
-
-            <div
-              className="
-                mt-5
-                text-sm
-                leading-7
-                text-[#64766A]
-                sm:text-[15px]
-                sm:leading-8
-              "
-            >
-              {bundle.description.split(/\r?\n/).map((paragraph, index) =>
-                paragraph.trim() ? (
-                  <p key={index} className="mb-4 last:mb-0">
-                    {paragraph}
-                  </p>
-                ) : (
-                  <div key={index} className="h-2" />
-                )
-              )}
-            </div>
-          </div>
-        </section>
+        <BundleDescriptionAccordion
+          description={bundle.description}
+          titleColor={titleColor}
+          descriptionColor={descriptionColor}
+        />
       )}
     </section>
   );

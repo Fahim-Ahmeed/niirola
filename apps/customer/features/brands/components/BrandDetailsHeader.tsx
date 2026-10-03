@@ -8,6 +8,8 @@ interface BrandDetailsHeaderProps {
 }
 
 export default function BrandDetailsHeader({ brand }: BrandDetailsHeaderProps) {
+  const appearance = brand.appearance;
+
   return (
     <>
       {/* Breadcrumb */}
@@ -28,11 +30,13 @@ export default function BrandDetailsHeader({ brand }: BrandDetailsHeaderProps) {
         className="
           rounded-2xl
           border
-          border-[#E5EAE7]
-          bg-[var(--color-accent)]
           p-5
           sm:p-8
         "
+        style={{
+          backgroundColor: appearance?.cardBackgroundColor ?? "var(--color-accent)",
+          borderColor: appearance?.cardBorderColor ?? "#E5EAE7",
+        }}
       >
         <div
           className="
@@ -55,11 +59,13 @@ export default function BrandDetailsHeader({ brand }: BrandDetailsHeaderProps) {
               justify-center
               overflow-hidden
               rounded-2xl
-              bg-white
               shadow-sm
               sm:h-36
               sm:w-36
             "
+            style={{
+              backgroundColor: appearance?.logoBackgroundColor ?? "#ffffff",
+            }}
           >
             {brand.logo?.url ? (
               <Image
@@ -70,14 +76,26 @@ export default function BrandDetailsHeader({ brand }: BrandDetailsHeaderProps) {
                 className="h-full w-full object-contain p-5"
               />
             ) : (
-              <span className="text-4xl font-semibold text-[var(--color-primary)]">
+              <span
+                className="text-4xl font-semibold"
+                style={{
+                  color: appearance?.titleColor ?? "var(--color-primary)",
+                }}
+              >
                 {brand.name.charAt(0).toUpperCase()}
               </span>
             )}
           </div>
 
           <div>
-            <p className="text-sm font-medium text-[var(--color-primary)]">Brand Collection</p>
+            <p
+              className="text-sm font-medium"
+              style={{
+                color: appearance?.titleColor ?? "var(--color-primary)",
+              }}
+            >
+              Brand Collection
+            </p>
 
             <h1
               className="
@@ -85,15 +103,29 @@ export default function BrandDetailsHeader({ brand }: BrandDetailsHeaderProps) {
                 text-2xl
                 font-semibold
                 tracking-tight
-                text-[var(--color-text)]
                 sm:text-3xl
               "
+              style={{
+                color: appearance?.titleColor ?? "var(--color-text)",
+              }}
             >
               {brand.name}
             </h1>
 
             {brand.description && (
-              <p className="mt-3 max-w-2xl text-sm leading-6 text-[#687970]">{brand.description}</p>
+              <p
+                className="
+                  mt-3
+                  max-w-2xl
+                  text-sm
+                  leading-6
+                "
+                style={{
+                  color: appearance?.descriptionColor ?? "#687970",
+                }}
+              >
+                {brand.description}
+              </p>
             )}
           </div>
         </div>

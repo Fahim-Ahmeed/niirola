@@ -74,6 +74,8 @@ export default function BundleDetailsPageContent({ bundleId }: BundleDetailsPage
   const bundle = data.data;
   const availability = availabilityData?.data;
 
+  const limitingVariant = availability?.limitingVariant;
+
   return (
     <div className="space-y-6">
       {/* Header */}
@@ -188,56 +190,134 @@ export default function BundleDetailsPageContent({ bundleId }: BundleDetailsPage
 
       {/* Availability */}
       <section className="rounded-lg border bg-white p-6">
-        <h2 className="text-lg font-semibold text-gray-900">Availability</h2>
+        <div>
+          <h2 className="text-lg font-semibold text-gray-900">Availability</h2>
+
+          <p className="mt-1 text-sm text-gray-500">
+            Shows how many complete bundles can currently be fulfilled based on component stock.
+          </p>
+        </div>
 
         {isAvailabilityLoading ? (
           <p className="mt-4 text-sm text-gray-500">Checking availability...</p>
         ) : availability ? (
-          <div className="mt-5 grid gap-5 sm:grid-cols-2">
-            <div>
-              <p className="text-xs font-medium uppercase text-gray-400">Available Quantity</p>
+          <div className="mt-5 space-y-5">
+            {/* Availability Summary */}
+            <div className="grid gap-4 sm:grid-cols-2">
+              {/* Available Quantity */}
+              <div className="rounded-xl border border-[#DCE5DF] bg-[#F8FAF9] p-5">
+                <p className="text-xs font-semibold uppercase tracking-wide text-[#64756D]">
+                  Available Quantity
+                </p>
 
-              <p className="mt-1 text-xl font-semibold text-gray-900">
-                {availability.availableQuantity}
-              </p>
+                <p className="mt-2 text-2xl font-bold text-[#164536]">
+                  {availability.availableQuantity}
+                </p>
+
+                <p className="mt-1 text-xs leading-5 text-[#64756D]">
+                  Complete bundles currently available for fulfillment.
+                </p>
+              </div>
+
+              {/* Availability Status */}
+              <div className="rounded-xl border border-[#DCE5DF] bg-[#F8FAF9] p-5">
+                <p className="text-xs font-semibold uppercase tracking-wide text-[#64756D]">
+                  Availability Status
+                </p>
+
+                <div className="mt-2">
+                  {availability.isAvailable ? (
+                    <span className="inline-flex items-center rounded-full bg-[#E8F1EC] px-3 py-1.5 text-sm font-semibold text-[#164536]">
+                      Available
+                    </span>
+                  ) : (
+                    <span className="inline-flex items-center rounded-full bg-[#F6E9E7] px-3 py-1.5 text-sm font-semibold text-[#8F514B]">
+                      Out of Stock
+                    </span>
+                  )}
+                </div>
+
+                <p className="mt-2 text-xs leading-5 text-[#64756D]">
+                  {availability.isAvailable
+                    ? 'The bundle can currently be fulfilled.'
+                    : 'One or more required variants cannot currently fulfill the bundle.'}
+                </p>
+              </div>
             </div>
 
-            <div>
-              <p className="text-xs font-medium uppercase text-gray-400">Availability Status</p>
+            {/* Limiting Variant */}
+            {limitingVariant && (
+              <div className="rounded-xl border border-[#DCE5DF] bg-white p-5">
+                <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
+                  <div>
+                    <p className="text-sm font-semibold text-[#164536]">Limiting Variant</p>
 
-              <p
-                className={`mt-1 text-sm font-medium ${
-                  availability.isAvailable ? 'text-green-600' : 'text-red-600'
-                }`}
-              >
-                {availability.isAvailable ? 'Available' : 'Out of Stock'}
-              </p>
-            </div>
+                    <p className="mt-1 text-xs leading-5 text-[#64756D]">
+                      This component currently determines the maximum number of complete bundles
+                      that can be fulfilled.
+                    </p>
+                  </div>
+
+                  <span className="mt-2 inline-flex w-fit rounded-full bg-[#F1F4F2] px-3 py-1 text-xs font-semibold text-[#43564B] sm:mt-0">
+                    Bottleneck
+                  </span>
+                </div>
+
+                <div className="mt-4 grid gap-3 sm:grid-cols-3">
+                  {/* SKU */}
+                  <div className="rounded-lg bg-[#F8FAF9] p-3">
+                    <p className="text-xs font-medium uppercase tracking-wide text-[#7A8981]">
+                      SKU
+                    </p>
+
+                    <p className="mt-1 break-all text-sm font-semibold text-[#164536]">
+                      {limitingVariant.sku}
+                    </p>
+                  </div>
+
+                  {/* Stock */}
+                  <div className="rounded-lg bg-[#F8FAF9] p-3">
+                    <p className="text-xs font-medium uppercase tracking-wide text-[#7A8981]">
+                      Current Stock
+                    </p>
+
+                    <p className="mt-1 text-sm font-semibold text-[#164536]">
+                      {limitingVariant.stockQuantity}
+                    </p>
+                  </div>
+
+                  {/* Required */}
+                  <div className="rounded-lg bg-[#F8FAF9] p-3">
+                    <p className="text-xs font-medium uppercase tracking-wide text-[#7A8981]">
+                      Required / Bundle
+                    </p>
+
+                    <p className="mt-1 text-sm font-semibold text-[#164536]">
+                      {limitingVariant.requiredQuantity}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="mt-4 rounded-lg border border-[#E4EAE6] bg-[#FAFBFA] px-4 py-3">
+                  <p className="text-xs leading-5 text-[#52665B]">
+                    This variant supports approximately{' '}
+                    <span className="font-semibold text-[#164536]">
+                      {Math.floor(limitingVariant.stockQuantity / limitingVariant.requiredQuantity)}
+                    </span>{' '}
+                    complete bundle
+                    {Math.floor(
+                      limitingVariant.stockQuantity / limitingVariant.requiredQuantity,
+                    ) === 1
+                      ? ''
+                      : 's'}{' '}
+                    at the current stock level.
+                  </p>
+                </div>
+              </div>
+            )}
           </div>
         ) : (
           <p className="mt-4 text-sm text-gray-500">Availability information unavailable.</p>
-        )}
-
-        {availability?.limitingVariant && (
-          <div className="mt-5 rounded-md bg-gray-50 p-4">
-            <p className="text-xs font-medium uppercase text-gray-400">Limiting Variant</p>
-
-            <div className="mt-2 grid gap-2 text-sm sm:grid-cols-3">
-              <p>
-                <span className="text-gray-500">SKU:</span> {availability.limitingVariant.sku}
-              </p>
-
-              <p>
-                <span className="text-gray-500">Stock:</span>{' '}
-                {availability.limitingVariant.stockQuantity}
-              </p>
-
-              <p>
-                <span className="text-gray-500">Required:</span>{' '}
-                {availability.limitingVariant.requiredQuantity}
-              </p>
-            </div>
-          </div>
         )}
       </section>
 
@@ -249,7 +329,7 @@ export default function BundleDetailsPageContent({ bundleId }: BundleDetailsPage
           <p className="mt-4 text-sm text-gray-500">No items found.</p>
         ) : (
           <div className="mt-5 overflow-x-auto">
-            <table className="w-full min-w-[700px] text-left">
+            <table className="w-full min-w-[760px] text-left">
               <thead className="border-b bg-gray-50">
                 <tr>
                   <th className="px-4 py-3 text-sm font-semibold text-gray-700">Variant</th>
@@ -259,6 +339,8 @@ export default function BundleDetailsPageContent({ bundleId }: BundleDetailsPage
                   <th className="px-4 py-3 text-sm font-semibold text-gray-700">Unit Price</th>
 
                   <th className="px-4 py-3 text-sm font-semibold text-gray-700">Quantity</th>
+
+                  <th className="px-4 py-3 text-sm font-semibold text-gray-700">Status</th>
 
                   <th className="px-4 py-3 text-right text-sm font-semibold text-gray-700">
                     Subtotal
@@ -270,6 +352,10 @@ export default function BundleDetailsPageContent({ bundleId }: BundleDetailsPage
                 {bundle.items.map((item, index) => {
                   const variant =
                     typeof item.productVariant === 'string' ? null : item.productVariant;
+
+                  const isInactive = variant ? !variant.isActive : false;
+
+                  const isOutOfStock = variant ? variant.stockQuantity <= 0 : false;
 
                   return (
                     <tr key={`${item.productVariant}-${index}`}>
@@ -292,6 +378,32 @@ export default function BundleDetailsPageContent({ bundleId }: BundleDetailsPage
                       </td>
 
                       <td className="px-4 py-4 text-sm text-gray-600">{item.quantity}</td>
+
+                      <td className="px-4 py-4">
+                        {!variant ? (
+                          <span className="text-xs font-medium text-gray-400">Unknown</span>
+                        ) : (
+                          <div className="flex flex-wrap gap-1.5">
+                            {isInactive && (
+                              <span className="inline-flex rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-700">
+                                Inactive
+                              </span>
+                            )}
+
+                            {isOutOfStock && (
+                              <span className="inline-flex rounded-full bg-[#F6E9E7] px-2.5 py-1 text-xs font-semibold text-[#8F514B]">
+                                Out of Stock
+                              </span>
+                            )}
+
+                            {!isInactive && !isOutOfStock && (
+                              <span className="inline-flex rounded-full bg-[#E8F1EC] px-2.5 py-1 text-xs font-semibold text-[#164536]">
+                                Available
+                              </span>
+                            )}
+                          </div>
+                        )}
+                      </td>
 
                       <td className="px-4 py-4 text-right text-sm font-medium text-gray-900">
                         {variant ? formatPrice(variant.price * item.quantity) : '—'}

@@ -11,6 +11,7 @@ import { FormEvent, useEffect, useState, useSyncExternalStore } from 'react';
 import { toast } from 'sonner';
 import BundleItemSelector from './bundle-item-selector';
 import BundleImageSelector from './bundle-image-selector';
+import ProductRichTextEditor from '@/features/admin/products/components/ProductRichTextEditor';
 import { useCreateBundleMutation, useUpdateBundleMutation } from '../api/bundle.api';
 import type { AdminMedia, MediaFolder } from '@/features/admin/media/types/media.types';
 import { clearBundleDraft, loadBundleDraft, saveBundleDraft } from '../utils/bundleDraftStorage';
@@ -317,22 +318,21 @@ export default function BundleCreateForm({
 
         {/* Description */}
         <div className="mt-5">
-          <label
-            htmlFor="bundle-description"
-            className="mb-2 block text-sm font-medium text-[#43564B]"
-          >
-            Description
-          </label>
+          <label className="mb-2 block text-sm font-medium text-[#43564B]">Description</label>
 
-          <textarea
-            id="bundle-description"
+          <ProductRichTextEditor
             value={description}
-            onChange={(event) => setDescription(event.target.value)}
-            placeholder="Describe what this bundle contains..."
-            maxLength={2000}
-            rows={5}
-            className="w-full rounded-xl border border-[#DCE5DF] bg-white px-3 py-2.5 text-sm text-gray-900 placeholder:text-gray-400 outline-none transition focus:border-[#1F5C45] focus:ring-1 focus:ring-[#1F5C45]"
+            onChange={setDescription}
+            disabled={isLoading}
+            placeholder="Write the full bundle description..."
+            minHeight="220px"
+            variant="full"
+            mediaFolder={bundleMediaFolder}
           />
+
+          <p className="mt-2 text-xs text-[#7A8981]">
+            Use H2 headings to create collapsible sections on the customer bundle page.
+          </p>
         </div>
       </section>
 
@@ -441,7 +441,13 @@ export default function BundleCreateForm({
         </div>
 
         <div className="mt-5">
-          <BundleItemSelector items={items} onChange={setItems} />
+          <BundleItemSelector
+            items={items}
+            onChange={setItems}
+            existingVariants={initialBundle?.items
+              .map((item) => (typeof item.productVariant === 'string' ? null : item.productVariant))
+              .filter((variant): variant is NonNullable<typeof variant> => Boolean(variant))}
+          />
         </div>
       </section>
 

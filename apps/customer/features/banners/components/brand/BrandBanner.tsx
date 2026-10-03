@@ -31,8 +31,10 @@ export default function BrandBanner({ banners }: BrandBannerProps) {
                 sm:aspect-[16/4.5]
               "
             >
+              {/* Image + dynamic overlay */}
               <BannerImage banner={banner} sizes="(max-width: 640px) 100vw, 1200px" />
 
+              {/* Content + dynamic appearance */}
               <BannerContent
                 banner={banner}
                 maxWidth="max-w-xl"
@@ -40,6 +42,7 @@ export default function BrandBanner({ banners }: BrandBannerProps) {
                 buttonSize="px-4 py-2 sm:px-5 sm:py-2.5"
               />
 
+              {/* Banner navigation */}
               {banner.linkType && (
                 <BannerLink banner={banner} className="absolute inset-0 z-10">
                   <span className="sr-only">View {banner.title || "banner"}</span>

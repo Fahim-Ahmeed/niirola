@@ -8,6 +8,8 @@ interface BrandCardProps {
 }
 
 export default function BrandCard({ brand }: BrandCardProps) {
+  const appearance = brand.appearance;
+
   return (
     <Link
       href={`/brands/${brand.slug}`}
@@ -15,16 +17,17 @@ export default function BrandCard({ brand }: BrandCardProps) {
         group
         rounded-2xl
         border
-        border-[#E5EAE7]
-        bg-white
         p-4
         transition
         duration-200
         hover:-translate-y-1
-        hover:border-[var(--color-primary)]/30
         hover:shadow-md
         sm:p-5
       "
+      style={{
+        backgroundColor: appearance?.cardBackgroundColor ?? "#ffffff",
+        borderColor: appearance?.cardBorderColor ?? "#E5EAE7",
+      }}
     >
       <div
         className="
@@ -34,8 +37,10 @@ export default function BrandCard({ brand }: BrandCardProps) {
           justify-center
           overflow-hidden
           rounded-xl
-          bg-[var(--color-accent)]
         "
+        style={{
+          backgroundColor: appearance?.logoBackgroundColor ?? "var(--color-accent)",
+        }}
       >
         {brand.logo?.url ? (
           <Image
@@ -54,7 +59,17 @@ export default function BrandCard({ brand }: BrandCardProps) {
             "
           />
         ) : (
-          <span className="px-4 text-center text-2xl font-semibold text-[var(--color-primary)]">
+          <span
+            className="
+              px-4
+              text-center
+              text-2xl
+              font-semibold
+            "
+            style={{
+              color: appearance?.titleColor ?? "var(--color-primary)",
+            }}
+          >
             {brand.name.charAt(0).toUpperCase()}
           </span>
         )}
@@ -66,16 +81,28 @@ export default function BrandCard({ brand }: BrandCardProps) {
           text-center
           text-base
           font-semibold
-          text-[var(--color-text)]
           transition
-          group-hover:text-[var(--color-primary)]
         "
+        style={{
+          color: appearance?.titleColor ?? "var(--color-text)",
+        }}
       >
         {brand.name}
       </h2>
 
       {brand.description && (
-        <p className="mt-1 line-clamp-2 text-center text-xs leading-5 text-[#7A8A80]">
+        <p
+          className="
+            mt-1
+            line-clamp-2
+            text-center
+            text-xs
+            leading-5
+          "
+          style={{
+            color: appearance?.descriptionColor ?? "#7A8A80",
+          }}
+        >
           {brand.description}
         </p>
       )}

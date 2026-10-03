@@ -13,9 +13,15 @@ export default function ProtectedRoute({ children }: ProtectedRouteProps) {
   const { isAuthenticated, isLoading } = useAuth();
 
   useEffect(() => {
-    if (!isLoading && !isAuthenticated) {
-      router.replace("/login");
+    if (isLoading || isAuthenticated) {
+      return;
     }
+
+    const currentPath = `${window.location.pathname}${window.location.search}`;
+
+    const redirectPath = encodeURIComponent(currentPath);
+
+    router.replace(`/login?redirect=${redirectPath}`);
   }, [isLoading, isAuthenticated, router]);
 
   if (isLoading) {

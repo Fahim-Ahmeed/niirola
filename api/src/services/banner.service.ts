@@ -15,7 +15,10 @@ import { Bundle } from '../models/bundle.model';
 import { ProductVariant } from '../models/product-variant.model';
 import { deleteMedia } from './media.service';
 import { getSystemMediaFolderBySlug } from './media-folder.service';
-
+import {
+  getActiveAppearance,
+  getActiveAppearanceMap,
+} from './storefront-appearance.service';
 /*
  * ============================================================
  * TYPES
@@ -1316,7 +1319,6 @@ export const getBanners = async (
 
   const filter: Record<string, unknown> = {
     isActive: true,
-
     $and: [
       {
         $or: [
@@ -1324,7 +1326,6 @@ export const getBanners = async (
           { startAt: { $lte: now } },
         ],
       },
-
       {
         $or: [
           { endAt: null },
@@ -1338,7 +1339,7 @@ export const getBanners = async (
     filter.placement = placement;
   }
 
-  return Banner.find(filter)
+  const banners = await Banner.find(filter)
     .populate(
       'product',
       'name slug images',
@@ -1375,6 +1376,26 @@ export const getBanners = async (
       sortOrder: 1,
       createdAt: -1,
     });
+
+  const appearanceMap =
+    await getActiveAppearanceMap(
+      'banner',
+      banners.map((banner) => banner._id),
+    );
+
+  return banners.map((banner) => {
+    const bannerData = banner.toObject() as Record<
+      string,
+      unknown
+    >;
+
+    bannerData.appearance =
+      appearanceMap.get(
+        banner._id.toString(),
+      ) ?? null;
+
+    return bannerData;
+  });
 };
 
 
@@ -1701,7 +1722,14 @@ export const getBannerBySlug = async (
   if (hydratedBundles !== undefined) {
     bannerData.bundles = hydratedBundles;
   }
+const appearance =
+  await getActiveAppearance(
+    'banner',
+    banner._id,
+  );
 
+bannerData.appearance =
+  appearance ?? null;
   return bannerData;
 };
 
@@ -1757,13 +1785,27 @@ export const getBannerById = async (
       'name slug logo',
     );
 
-  if (!banner) {
-    throw new Error(
-      'BANNER_NOT_FOUND',
-    );
-  }
+if (!banner) {
+  throw new Error(
+    'BANNER_NOT_FOUND',
+  );
+}
 
-  return banner;
+const bannerData = banner.toObject() as Record<
+  string,
+  unknown
+>;
+
+const appearance =
+  await getActiveAppearance(
+    'banner',
+    banner._id,
+  );
+
+bannerData.appearance =
+  appearance ?? null;
+
+return bannerData;
 };
 
 /*

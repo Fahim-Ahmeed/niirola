@@ -5,5 +5,5 @@ export default function CustomerLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  return <StorefrontShell>{children}</StorefrontShell>;
+  return <StorefrontShell showMiniCart>{children}</StorefrontShell>;
 }

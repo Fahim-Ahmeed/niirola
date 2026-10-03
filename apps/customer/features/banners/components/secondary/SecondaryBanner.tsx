@@ -29,8 +29,10 @@ export default function SecondaryBanner({ banners }: SecondaryBannerProps) {
               key={banner._id}
               className="relative aspect-[16/8] w-full overflow-hidden rounded-2xl"
             >
+              {/* Image + dynamic overlay appearance */}
               <BannerImage banner={banner} sizes="(max-width: 768px) 100vw, 50vw" />
 
+              {/* Content + dynamic text/button appearance */}
               <BannerContent
                 banner={banner}
                 maxWidth="max-w-lg"
@@ -38,6 +40,7 @@ export default function SecondaryBanner({ banners }: SecondaryBannerProps) {
                 buttonSize="px-4 py-2 sm:px-5 sm:py-2.5"
               />
 
+              {/* Full banner navigation */}
               {banner.linkType && (
                 <BannerLink banner={banner} className="absolute inset-0 z-10">
                   <span className="sr-only">View {banner.title || "banner"}</span>

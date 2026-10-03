@@ -47,7 +47,12 @@ export type BodyWeight =
  * NAVBAR
  * ============================================================
  */
-
+export interface StorefrontNavbarLogo {
+  mediaId: string;
+  url: string;
+  publicId: string;
+  alt?: string;
+}
 export interface StorefrontNavbarItem {
   _id?: string;
   label: string;
@@ -65,6 +70,8 @@ export interface StorefrontNavbarSettings {
   activeTextColor: string;
   hoverBackgroundColor: string;
   borderColor: string;
+
+  logo?: StorefrontNavbarLogo;
 
   items: StorefrontNavbarItem[];
 }

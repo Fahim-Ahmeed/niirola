@@ -1,3 +1,4 @@
+
 import { baseApi } from '@/store/api/baseApi';
 
 import type { ProductCreationVariantPayload } from '../variants/types/product-variant.types';
@@ -6,7 +7,6 @@ import type {
   AdminProductsData,
   AdminProductsQuery,
   AdminProductsResponse,
-  ProductStatus,
 } from '../types/product.types';
 
 /*
@@ -27,6 +27,11 @@ export interface ProductImagePayload {
  *
  * This is used when creating a fully valid product together
  * with its initial variants.
+ *
+ * Product status is intentionally excluded.
+ *
+ * The backend create-product flow determines the initial
+ * product lifecycle state.
  */
 export interface CreateProductPayload {
   name: string;
@@ -35,7 +40,6 @@ export interface CreateProductPayload {
   description: string;
   brand: string;
   categories: string[];
-  status: 'active' | 'inactive' | 'draft';
   condition: 'new' | 'box_packed';
   videoUrl?: string;
   images: {
@@ -61,7 +65,9 @@ export interface CreateProductPayload {
  * INACTIVE -> ACTIVE      : reactivateProduct
  * DRAFT -> ACTIVE         : publishProduct
  */
-export type UpdateProductPayload = Partial<Omit<CreateProductPayload, 'variants' | 'status'>>;
+export type UpdateProductPayload = Partial<
+  Omit<CreateProductPayload, 'variants'>
+>;
 
 /*
  * Product DB draft payload.
@@ -72,11 +78,11 @@ export type UpdateProductPayload = Partial<Omit<CreateProductPayload, 'variants'
  * ProductVariant are separate domains.
  */
 export type CreateProductDraftPayload = Partial<
-  Omit<CreateProductPayload, 'status' | 'initialSoldCount' | 'variants'>
+  Omit<CreateProductPayload, 'initialSoldCount' | 'variants'>
 >;
 
 export type UpdateProductDraftPayload = Partial<
-  Omit<CreateProductPayload, 'status' | 'initialSoldCount' | 'variants'>
+  Omit<CreateProductPayload, 'initialSoldCount' | 'variants'>
 >;
 
 /*
@@ -179,7 +185,7 @@ export const productApi = baseApi.injectEndpoints({
      * - Product
      * - Initial ProductVariants
      *
-     * This remains the complete product creation flow.
+     * Product status is determined by the backend.
      */
 
     createProduct: builder.mutation<ProductResponse, CreateProductPayload>({
@@ -208,7 +214,10 @@ export const productApi = baseApi.injectEndpoints({
      * No variants.
      */
 
-    createProductDraft: builder.mutation<ProductResponse, CreateProductDraftPayload>({
+    createProductDraft: builder.mutation<
+      ProductResponse,
+      CreateProductDraftPayload
+    >({
       query: (body) => ({
         url: '/product/drafts',
         method: 'POST',
@@ -376,14 +385,28 @@ export const productApi = baseApi.injectEndpoints({
         },
       ],
     }),
+
+    /*
+     * ============================================================
+     * DELETE PRODUCT DRAFT
+     * ============================================================
+     */
+
     deleteProductDraft: builder.mutation<ProductResponse, string>({
       query: (id) => ({
         url: `/product/${id}/draft`,
         method: 'DELETE',
       }),
+
       invalidatesTags: (_result, _error, id) => [
-        { type: 'Product', id },
-        { type: 'Product', id: 'LIST' },
+        {
+          type: 'Product',
+          id,
+        },
+        {
+          type: 'Product',
+          id: 'LIST',
+        },
       ],
     }),
   }),

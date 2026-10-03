@@ -44,13 +44,16 @@ export default function LoginForm() {
   const getRedirectPath = () => {
     const redirect = new URLSearchParams(window.location.search).get("redirect");
 
-    if (!redirect || !redirect.startsWith("/")) {
+    if (!redirect) {
+      return "/";
+    }
+
+    if (!redirect.startsWith("/") || redirect.startsWith("//")) {
       return "/";
     }
 
     return redirect;
   };
-
   /*
    * =====================================================
    * MERGE GUEST CART

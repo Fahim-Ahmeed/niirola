@@ -9,7 +9,16 @@ export type BundleImage = {
   isPrimary: boolean;
   sortOrder: number;
 };
-
+export interface BundleAppearance {
+  cardBackgroundColor?: string | null;
+  cardBorderColor?: string | null;
+  titleColor?: string | null;
+  descriptionColor?: string | null;
+  priceColor?: string | null;
+  discountPriceColor?: string | null;
+  buttonBackgroundColor?: string | null;
+  buttonTextColor?: string | null;
+}
 export type BundleProduct = {
   _id: string;
   name: string;
@@ -50,6 +59,7 @@ export type Bundle = {
   status: "active" | "inactive" | "draft";
   startAt?: string;
   endAt?: string;
+  appearance?: BundleAppearance | null;
   createdAt?: string;
   updatedAt?: string;
 };

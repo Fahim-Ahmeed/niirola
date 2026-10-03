@@ -3,9 +3,18 @@ import { Types } from 'mongoose';
 import { Category, Product } from '../models';
 import { Media } from '../models/media.model';
 import { getSystemMediaFolderBySlug } from './media-folder.service';
-import { CreateCategoryInput, UpdateCategoryInput } from '../validators/category.validators';
+import {
+  getActiveAppearance,
+  getActiveAppearanceMap,
+} from './storefront-appearance.service';
+import {
+  CreateCategoryInput,
+  UpdateCategoryInput,
+} from '../validators/category.validators';
 
-type CategoryImageInput = CreateCategoryInput['image'] | UpdateCategoryInput['image'];
+type CategoryImageInput =
+  | CreateCategoryInput['image']
+  | UpdateCategoryInput['image'];
 
 type CategoryStatus = 'all' | 'active' | 'inactive';
 
@@ -22,7 +31,9 @@ interface GetAdminCategoriesParams {
  * ============================================================
  */
 
-const resolveCategoryImage = async (image: CategoryImageInput | null) => {
+const resolveCategoryImage = async (
+  image: CategoryImageInput | null,
+) => {
   /*
    * undefined
    * -> Keep existing image
@@ -52,7 +63,8 @@ const resolveCategoryImage = async (image: CategoryImageInput | null) => {
    * Category media must always belong to:
    * MediaFolder.slug = "categories"
    */
-  const categoryMediaFolder = await getSystemMediaFolderBySlug('categories');
+  const categoryMediaFolder =
+    await getSystemMediaFolderBySlug('categories');
 
   /*
    * Media must belong to category folder
@@ -63,7 +75,9 @@ const resolveCategoryImage = async (image: CategoryImageInput | null) => {
     folder: categoryMediaFolder._id,
     resourceType: 'image',
   })
-    .select('_id publicId secureUrl resourceType format width height bytes folder altText')
+    .select(
+      '_id publicId secureUrl resourceType format width height bytes folder altText',
+    )
     .lean();
 
   if (!media) {
@@ -77,13 +91,16 @@ const resolveCategoryImage = async (image: CategoryImageInput | null) => {
     alt: image.alt ?? media.altText,
   };
 };
+
 /*
  * ============================================================
  * CREATE CATEGORY
  * ============================================================
  */
 
-export const createCategory = async (data: CreateCategoryInput) => {
+export const createCategory = async (
+  data: CreateCategoryInput,
+) => {
   const existingCategory = await Category.findOne({
     $or: [{ name: data.name }, { slug: data.slug }],
   });
@@ -114,7 +131,9 @@ export const createCategory = async (data: CreateCategoryInput) => {
      * ----------------------------------------------------------
      */
 
-    const resolvedImage = await resolveCategoryImage(data.image);
+    const resolvedImage = await resolveCategoryImage(
+      data.image,
+    );
 
     existingCategory.name = data.name;
     existingCategory.slug = data.slug;
@@ -137,7 +156,9 @@ export const createCategory = async (data: CreateCategoryInput) => {
    * ------------------------------------------------------------
    */
 
-  const resolvedImage = await resolveCategoryImage(data.image);
+  const resolvedImage = await resolveCategoryImage(
+    data.image,
+  );
 
   const category = await Category.create({
     name: data.name,
@@ -157,16 +178,43 @@ export const createCategory = async (data: CreateCategoryInput) => {
  *
  * Only active categories are visible to customers.
  *
+ * Appearance overrides are loaded in bulk to avoid
+ * N+1 database queries.
+ *
  * Sorted alphabetically by name.
  * ============================================================
  */
 
 export const getCategories = async () => {
-  return Category.find({
+  const categories = await Category.find({
     isActive: true,
   }).sort({
     name: 1,
   });
+
+  /*
+   * ------------------------------------------------------------
+   * LOAD CATEGORY APPEARANCE OVERRIDES IN BULK
+   * ------------------------------------------------------------
+   */
+
+  const appearanceMap = await getActiveAppearanceMap(
+    'category',
+    categories.map((category) => category._id),
+  );
+
+  /*
+   * ------------------------------------------------------------
+   * ATTACH APPEARANCE
+   * ------------------------------------------------------------
+   */
+
+  return categories.map((category) => ({
+    ...category.toObject(),
+
+    appearance:
+      appearanceMap.get(category._id.toString()) ?? null,
+  }));
 };
 
 /*
@@ -175,10 +223,14 @@ export const getCategories = async () => {
  * ============================================================
  *
  * Only active category can be accessed publicly.
+ *
+ * Includes active storefront appearance override.
  * ============================================================
  */
 
-export const getCategoryById = async (categoryId: string) => {
+export const getCategoryById = async (
+  categoryId: string,
+) => {
   if (!Types.ObjectId.isValid(categoryId)) {
     throw new Error('INVALID_CATEGORY_ID');
   }
@@ -192,7 +244,22 @@ export const getCategoryById = async (categoryId: string) => {
     throw new Error('CATEGORY_NOT_FOUND');
   }
 
-  return category;
+  /*
+   * ------------------------------------------------------------
+   * LOAD CATEGORY APPEARANCE
+   * ------------------------------------------------------------
+   */
+
+  const appearance = await getActiveAppearance(
+    'category',
+    category._id,
+  );
+
+  return {
+    ...category.toObject(),
+
+    appearance: appearance ?? null,
+  };
 };
 
 /*
@@ -209,13 +276,21 @@ export const getCategoryById = async (categoryId: string) => {
  *
  * Product active state is determined by:
  * status === 'active'
+ *
+ * Appearance is intentionally not included here.
+ * Admin appearance is managed separately.
  * ============================================================
  */
 
-export const getAdminCategories = async (params: GetAdminCategoriesParams) => {
+export const getAdminCategories = async (
+  params: GetAdminCategoriesParams,
+) => {
   const page = Math.max(1, params.page ?? 1);
 
-  const limit = Math.min(100, Math.max(1, params.limit ?? 10));
+  const limit = Math.min(
+    100,
+    Math.max(1, params.limit ?? 10),
+  );
 
   const skip = (page - 1) * limit;
 
@@ -342,7 +417,10 @@ export const getAdminCategories = async (params: GetAdminCategoriesParams) => {
           totalProducts: {
             $ifNull: [
               {
-                $arrayElemAt: ['$productStats.totalProducts', 0],
+                $arrayElemAt: [
+                  '$productStats.totalProducts',
+                  0,
+                ],
               },
               0,
             ],
@@ -351,7 +429,10 @@ export const getAdminCategories = async (params: GetAdminCategoriesParams) => {
           activeProducts: {
             $ifNull: [
               {
-                $arrayElemAt: ['$productStats.activeProducts', 0],
+                $arrayElemAt: [
+                  '$productStats.activeProducts',
+                  0,
+                ],
               },
               0,
             ],
@@ -417,10 +498,15 @@ export const getAdminCategories = async (params: GetAdminCategoriesParams) => {
  *
  * Product active state is determined by:
  * status === 'active'
+ *
+ * Appearance is intentionally not included here.
+ * Admin appearance is managed separately.
  * ============================================================
  */
 
-export const getAdminCategoryById = async (categoryId: string) => {
+export const getAdminCategoryById = async (
+  categoryId: string,
+) => {
   if (!Types.ObjectId.isValid(categoryId)) {
     throw new Error('INVALID_CATEGORY_ID');
   }
@@ -493,7 +579,10 @@ export const getAdminCategoryById = async (categoryId: string) => {
         totalProducts: {
           $ifNull: [
             {
-              $arrayElemAt: ['$productStats.totalProductCount', 0],
+              $arrayElemAt: [
+                '$productStats.totalProductCount',
+                0,
+              ],
             },
             0,
           ],
@@ -502,7 +591,10 @@ export const getAdminCategoryById = async (categoryId: string) => {
         activeProducts: {
           $ifNull: [
             {
-              $arrayElemAt: ['$productStats.activeProductCount', 0],
+              $arrayElemAt: [
+                '$productStats.activeProductCount',
+                0,
+              ],
             },
             0,
           ],
@@ -546,7 +638,10 @@ export const getAdminCategoryById = async (categoryId: string) => {
  * ============================================================
  */
 
-export const updateCategory = async (categoryId: string, data: UpdateCategoryInput) => {
+export const updateCategory = async (
+  categoryId: string,
+  data: UpdateCategoryInput,
+) => {
   if (!Types.ObjectId.isValid(categoryId)) {
     throw new Error('INVALID_CATEGORY_ID');
   }
@@ -606,7 +701,9 @@ export const updateCategory = async (categoryId: string, data: UpdateCategoryInp
    * ------------------------------------------------------------
    */
 
-  const resolvedImage = await resolveCategoryImage(data.image);
+  const resolvedImage = await resolveCategoryImage(
+    data.image,
+  );
 
   /*
    * Do not assign image directly because
@@ -644,7 +741,9 @@ export const updateCategory = async (categoryId: string, data: UpdateCategoryInp
  * ============================================================
  */
 
-export const deactivateCategory = async (categoryId: string) => {
+export const deactivateCategory = async (
+  categoryId: string,
+) => {
   if (!Types.ObjectId.isValid(categoryId)) {
     throw new Error('INVALID_CATEGORY_ID');
   }
@@ -664,10 +763,11 @@ export const deactivateCategory = async (categoryId: string) => {
    * ------------------------------------------------------------
    */
 
-  const activeProductCount = await Product.countDocuments({
-    category: categoryId,
-    status: 'active',
-  });
+  const activeProductCount =
+    await Product.countDocuments({
+      category: categoryId,
+      status: 'active',
+    });
 
   if (activeProductCount > 0) {
     throw new Error('CATEGORY_HAS_ACTIVE_PRODUCTS');
@@ -692,7 +792,9 @@ export const deactivateCategory = async (categoryId: string) => {
  * ============================================================
  */
 
-export const activateCategory = async (categoryId: string) => {
+export const activateCategory = async (
+  categoryId: string,
+) => {
   if (!Types.ObjectId.isValid(categoryId)) {
     throw new Error('INVALID_CATEGORY_ID');
   }
@@ -740,10 +842,14 @@ export const deleteCategory = deactivateCategory;
  * ============================================================
  *
  * Public API only returns active categories.
+ *
+ * Includes active storefront appearance override.
  * ============================================================
  */
 
-export const getCategoryBySlug = async (slug: string) => {
+export const getCategoryBySlug = async (
+  slug: string,
+) => {
   const category = await Category.findOne({
     slug: slug.toLowerCase(),
     isActive: true,
@@ -753,5 +859,20 @@ export const getCategoryBySlug = async (slug: string) => {
     throw new Error('CATEGORY_NOT_FOUND');
   }
 
-  return category;
+  /*
+   * ------------------------------------------------------------
+   * LOAD CATEGORY APPEARANCE
+   * ------------------------------------------------------------
+   */
+
+  const appearance = await getActiveAppearance(
+    'category',
+    category._id,
+  );
+
+  return {
+    ...category.toObject(),
+
+    appearance: appearance ?? null,
+  };
 };

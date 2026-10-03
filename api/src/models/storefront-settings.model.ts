@@ -582,7 +582,7 @@ const storefrontSettingsSchema = new Schema(
      * ========================================================
      */
 
-    navbar: {
+        navbar: {
       isEnabled: {
         type: Boolean,
         default: true,
@@ -618,6 +618,44 @@ const storefrontSettingsSchema = new Schema(
         trim: true,
       },
 
+      logo: {
+        mediaId: {
+          type: String,
+          trim: true,
+        },
+
+        url: {
+          type: String,
+          trim: true,
+        },
+
+        publicId: {
+          type: String,
+          trim: true,
+        },
+
+        alt: {
+          type: String,
+          trim: true,
+          maxlength: 150,
+        },
+      },
+favicon: {
+  mediaId: {
+    type: String,
+    trim: true,
+  },
+
+  url: {
+    type: String,
+    trim: true,
+  },
+
+  publicId: {
+    type: String,
+    trim: true,
+  },
+},
       items: {
         type: [navbarItemSchema],
         default: [],

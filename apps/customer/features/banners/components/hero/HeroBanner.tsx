@@ -163,7 +163,6 @@ export default function HeroBanner({ banners }: HeroBannerProps) {
         {banners.map((banner, index) => {
           const isActive = index === currentIndex;
 
-          const appearance = banner.appearance;
           return (
             <div
               key={banner._id}
@@ -191,41 +190,35 @@ export default function HeroBanner({ banners }: HeroBannerProps) {
                   banner={banner}
                   priority={index === 0}
                   sizes="
-                    (max-width: 640px) calc(100vw - 2rem),
-                    (max-width: 1280px) calc(100vw - 2rem),
-                    1280px
-                  "
-                  overlayColor={appearance?.overlayColor}
-                  overlayOpacity={appearance?.overlayOpacity}
+    (max-width: 640px) calc(100vw - 2rem),
+    (max-width: 1280px) calc(100vw - 2rem),
+    1280px
+  "
                 />
 
                 <BannerContent
                   banner={banner}
                   maxWidth="
-                    max-w-[78%]
-                    sm:max-w-xl
-                    lg:max-w-2xl
-                  "
+    max-w-[78%]
+    sm:max-w-xl
+    lg:max-w-2xl
+  "
                   titleSize="
-                    text-2xl
-                    leading-[1.08]
-                    sm:text-4xl
-                    lg:text-5xl
-                    xl:text-6xl
-                  "
+    text-2xl
+    leading-[1.08]
+    sm:text-4xl
+    lg:text-5xl
+    xl:text-6xl
+  "
                   buttonSize="
-                    px-4
-                    py-2
-                    text-sm
-                    sm:px-6
-                    sm:py-3
-                    sm:text-base
-                  "
-                  headingColor={appearance?.headingColor}
-                  descriptionColor={appearance?.descriptionColor}
-                  buttonBackgroundColor={appearance?.buttonBackgroundColor}
-                  buttonTextColor={appearance?.buttonTextColor}
-                  buttonBorderColor={appearance?.buttonBorderColor}
+    px-4
+    py-2
+    text-sm
+    sm:px-6
+    sm:py-3
+    sm:text-base
+    
+  "
                 />
 
                 {banner.linkType && (

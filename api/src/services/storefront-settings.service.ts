@@ -268,8 +268,7 @@ const DEFAULT_SETTINGS = {
 
     columns: DEFAULT_FOOTER_COLUMNS,
 
-    copyrightText:
-      '© Niroola. All rights reserved.',
+    copyrightText: '© Niroola. All rights reserved.',
   },
 
   theme: {
@@ -285,8 +284,7 @@ const DEFAULT_SETTINGS = {
 
     buttonColor: '#E86A17',
 
-    componentDefaults:
-      DEFAULT_COMPONENT_DEFAULTS,
+    componentDefaults: DEFAULT_COMPONENT_DEFAULTS,
   },
 };
 
@@ -297,14 +295,10 @@ const DEFAULT_SETTINGS = {
  */
 
 export const getStorefrontSettings = async () => {
-  let settings =
-    await StorefrontSettings.findOne();
+  let settings = await StorefrontSettings.findOne();
 
   if (!settings) {
-    settings =
-      await StorefrontSettings.create(
-        DEFAULT_SETTINGS,
-      );
+    settings = await StorefrontSettings.create(DEFAULT_SETTINGS);
   }
 
   return settings;
@@ -319,13 +313,10 @@ export const getStorefrontSettings = async () => {
 export const createStorefrontSettings = async (
   data: StorefrontSettingsCreateInput,
 ) => {
-  const existingSettings =
-    await StorefrontSettings.findOne();
+  const existingSettings = await StorefrontSettings.findOne();
 
   if (existingSettings) {
-    throw new Error(
-      'STOREFRONT_SETTINGS_ALREADY_EXISTS',
-    );
+    throw new Error('STOREFRONT_SETTINGS_ALREADY_EXISTS');
   }
 
   return StorefrontSettings.create(data);
@@ -340,11 +331,9 @@ export const createStorefrontSettings = async (
 export const updateStorefrontSettings = async (
   data: StorefrontSettingsUpdateInput,
 ) => {
-  const existingSettings =
-    await getStorefrontSettings();
+  const existingSettings = await getStorefrontSettings();
 
-  const currentSettings =
-    existingSettings.toObject();
+  const currentSettings = existingSettings.toObject();
 
   /*
    * ----------------------------------------------------------
@@ -360,10 +349,7 @@ export const updateStorefrontSettings = async (
         ...(data.general.announcementBar
           ? {
               announcementBar: {
-                ...(
-                  currentSettings.general
-                    ?.announcementBar ?? {}
-                ),
+                ...(currentSettings.general?.announcementBar ?? {}),
 
                 ...data.general.announcementBar,
               },
@@ -376,175 +362,185 @@ export const updateStorefrontSettings = async (
    * ----------------------------------------------------------
    * NAVBAR
    * ----------------------------------------------------------
+   *
+   * Logo is stored as:
+   *
+   * navbar.logo = {
+   *   mediaId,
+   *   url,
+   *   publicId,
+   *   alt
+   * }
+   *
+   * Existing navbar settings are preserved.
+   * ----------------------------------------------------------
    */
 
   const navbar = data.navbar
     ? {
         ...currentSettings.navbar,
         ...data.navbar,
+
+        ...(data.navbar.logo
+          ? {
+              logo: {
+                ...(currentSettings.navbar?.logo ?? {}),
+                ...data.navbar.logo,
+              },
+            }
+          : {}),
       }
     : currentSettings.navbar;
-/*
- * ----------------------------------------------------------
- * HOMEPAGE
- * ----------------------------------------------------------
- *
- * Homepage sections contain nested objects:
- *
- * content
- * appearance
- * typography
- *
- * Build a plain object here instead of assigning a plain
- * array to Mongoose's DocumentArray type.
- * ----------------------------------------------------------
- */
 
-const homepage = data.homepage
-  ? {
-      ...currentSettings.homepage,
-      ...data.homepage,
-      ...(data.homepage.sections
-        ? {
-            sections: data.homepage.sections.map(
-              (incomingSection) => {
-                const existingSection =
-                  currentSettings.homepage?.sections?.find(
-                    (currentSection) =>
-                      currentSection.key ===
-                      incomingSection.key,
-                  );
+  /*
+   * ----------------------------------------------------------
+   * HOMEPAGE
+   * ----------------------------------------------------------
+   *
+   * Homepage sections contain nested objects:
+   *
+   * content
+   * appearance
+   * typography
+   *
+   * Build a plain object here instead of assigning a plain
+   * array to Mongoose's DocumentArray type.
+   * ----------------------------------------------------------
+   */
 
-                return {
-                  key: incomingSection.key,
+  const homepage = data.homepage
+    ? {
+        ...currentSettings.homepage,
+        ...data.homepage,
 
-                  isVisible:
-                    incomingSection.isVisible ??
-                    existingSection?.isVisible ??
-                    true,
+        ...(data.homepage.sections
+          ? {
+              sections: data.homepage.sections.map(
+                (incomingSection) => {
+                  const existingSection =
+                    currentSettings.homepage?.sections?.find(
+                      (currentSection) =>
+                        currentSection.key ===
+                        incomingSection.key,
+                    );
 
-                  sortOrder:
-                    incomingSection.sortOrder ??
-                    existingSection?.sortOrder ??
-                    0,
+                  return {
+                    key: incomingSection.key,
 
-                  ...(existingSection?.content ||
-                  incomingSection.content
-                    ? {
-                        content: {
-                          ...(existingSection?.content
-                            ? {
-                                heading:
-                                  existingSection
-                                    .content.heading,
-                                subHeading:
-                                  existingSection
-                                    .content.subHeading,
-                                description:
-                                  existingSection
-                                    .content.description,
-                              }
-                            : {}),
-                          ...(incomingSection.content ??
-                            {}),
-                        },
-                      }
-                    : {}),
+                    isVisible:
+                      incomingSection.isVisible ??
+                      existingSection?.isVisible ??
+                      true,
 
-                  ...(existingSection?.appearance ||
-                  incomingSection.appearance
-                    ? {
-                        appearance: {
-                          ...(existingSection?.appearance
-                            ? {
-                                backgroundColor:
-                                  existingSection
-                                    .appearance
-                                    .backgroundColor,
-                                textColor:
-                                  existingSection
-                                    .appearance
-                                    .textColor,
-                                headingColor:
-                                  existingSection
-                                    .appearance
-                                    .headingColor,
-                                borderColor:
-                                  existingSection
-                                    .appearance
-                                    .borderColor,
-                                borderWidth:
-                                  existingSection
-                                    .appearance
-                                    .borderWidth,
-                                borderRadius:
-                                  existingSection
-                                    .appearance
-                                    .borderRadius,
-                              }
-                            : {}),
-                          ...(incomingSection.appearance ??
-                            {}),
-                        },
-                      }
-                    : {}),
+                    sortOrder:
+                      incomingSection.sortOrder ??
+                      existingSection?.sortOrder ??
+                      0,
 
-                  ...(existingSection?.typography ||
-                  incomingSection.typography
-                    ? {
-                        typography: {
-                          ...(existingSection?.typography
-                            ? {
-                                headingSize:
-                                  existingSection
-                                    .typography
-                                    .headingSize,
-                                headingWeight:
-                                  existingSection
-                                    .typography
-                                    .headingWeight,
-                                headingAlign:
-                                  existingSection
-                                    .typography
-                                    .headingAlign,
-                                subHeadingSize:
-                                  existingSection
-                                    .typography
-                                    .subHeadingSize,
-                                subHeadingWeight:
-                                  existingSection
-                                    .typography
-                                    .subHeadingWeight,
-                                bodySize:
-                                  existingSection
-                                    .typography
-                                    .bodySize,
-                                bodyWeight:
-                                  existingSection
-                                    .typography
-                                    .bodyWeight,
-                                bodyAlign:
-                                  existingSection
-                                    .typography
-                                    .bodyAlign,
-                                lineHeight:
-                                  existingSection
-                                    .typography
-                                    .lineHeight,
-                              }
-                            : {}),
-                          ...(incomingSection.typography ??
-                            {}),
-                        },
-                      }
-                    : {}),
-                };
-              },
-            ),
-          }
-        : {}),
-    }
-  : currentSettings.homepage;
+                    ...(existingSection?.content ||
+                    incomingSection.content
+                      ? {
+                          content: {
+                            ...(existingSection?.content
+                              ? {
+                                  heading:
+                                    existingSection
+                                      .content.heading,
+                                  subHeading:
+                                    existingSection
+                                      .content.subHeading,
+                                  description:
+                                    existingSection
+                                      .content.description,
+                                }
+                              : {}),
+
+                            ...(incomingSection.content ?? {}),
+                          },
+                        }
+                      : {}),
+
+                    ...(existingSection?.appearance ||
+                    incomingSection.appearance
+                      ? {
+                          appearance: {
+                            ...(existingSection?.appearance
+                              ? {
+                                  backgroundColor:
+                                    existingSection
+                                      .appearance
+                                      .backgroundColor,
+                                  textColor:
+                                    existingSection
+                                      .appearance.textColor,
+                                  headingColor:
+                                    existingSection
+                                      .appearance
+                                      .headingColor,
+                                  borderColor:
+                                    existingSection
+                                      .appearance.borderColor,
+                                  borderWidth:
+                                    existingSection
+                                      .appearance.borderWidth,
+                                  borderRadius:
+                                    existingSection
+                                      .appearance.borderRadius,
+                                }
+                              : {}),
+
+                            ...(incomingSection.appearance ?? {}),
+                          },
+                        }
+                      : {}),
+
+                    ...(existingSection?.typography ||
+                    incomingSection.typography
+                      ? {
+                          typography: {
+                            ...(existingSection?.typography
+                              ? {
+                                  headingSize:
+                                    existingSection
+                                      .typography.headingSize,
+                                  headingWeight:
+                                    existingSection
+                                      .typography.headingWeight,
+                                  headingAlign:
+                                    existingSection
+                                      .typography.headingAlign,
+                                  subHeadingSize:
+                                    existingSection
+                                      .typography.subHeadingSize,
+                                  subHeadingWeight:
+                                    existingSection
+                                      .typography.subHeadingWeight,
+                                  bodySize:
+                                    existingSection
+                                      .typography.bodySize,
+                                  bodyWeight:
+                                    existingSection
+                                      .typography.bodyWeight,
+                                  bodyAlign:
+                                    existingSection
+                                      .typography.bodyAlign,
+                                  lineHeight:
+                                    existingSection
+                                      .typography.lineHeight,
+                                }
+                              : {}),
+
+                            ...(incomingSection.typography ?? {}),
+                          },
+                        }
+                      : {}),
+                  };
+                },
+              ),
+            }
+          : {}),
+      }
+    : currentSettings.homepage;
 
   /*
    * ----------------------------------------------------------
@@ -577,77 +573,54 @@ const homepage = data.homepage
         ...(data.theme.componentDefaults
           ? {
               componentDefaults: {
-                ...(
-                  currentSettings.theme
-                    ?.componentDefaults ?? {}
-                ),
+                ...(currentSettings.theme?.componentDefaults ?? {}),
 
                 ...data.theme.componentDefaults,
 
-                ...(data.theme.componentDefaults
-                  .product
+                ...(data.theme.componentDefaults.product
                   ? {
                       product: {
-                        ...(
-                          currentSettings.theme
-                            ?.componentDefaults
-                            ?.product ?? {}
-                        ),
+                        ...(currentSettings.theme
+                          ?.componentDefaults
+                          ?.product ?? {}),
 
-                        ...data.theme
-                          .componentDefaults
-                          .product,
+                        ...data.theme.componentDefaults.product,
                       },
                     }
                   : {}),
 
-                ...(data.theme.componentDefaults
-                  .banner
+                ...(data.theme.componentDefaults.banner
                   ? {
                       banner: {
-                        ...(
-                          currentSettings.theme
-                            ?.componentDefaults
-                            ?.banner ?? {}
-                        ),
+                        ...(currentSettings.theme
+                          ?.componentDefaults
+                          ?.banner ?? {}),
 
-                        ...data.theme
-                          .componentDefaults
-                          .banner,
+                        ...data.theme.componentDefaults.banner,
                       },
                     }
                   : {}),
 
-                ...(data.theme.componentDefaults
-                  .bundle
+                ...(data.theme.componentDefaults.bundle
                   ? {
                       bundle: {
-                        ...(
-                          currentSettings.theme
-                            ?.componentDefaults
-                            ?.bundle ?? {}
-                        ),
+                        ...(currentSettings.theme
+                          ?.componentDefaults
+                          ?.bundle ?? {}),
 
-                        ...data.theme
-                          .componentDefaults
-                          .bundle,
+                        ...data.theme.componentDefaults.bundle,
                       },
                     }
                   : {}),
 
-                ...(data.theme.componentDefaults
-                  .category
+                ...(data.theme.componentDefaults.category
                   ? {
                       category: {
-                        ...(
-                          currentSettings.theme
-                            ?.componentDefaults
-                            ?.category ?? {}
-                        ),
+                        ...(currentSettings.theme
+                          ?.componentDefaults
+                          ?.category ?? {}),
 
-                        ...data.theme
-                          .componentDefaults
-                          .category,
+                        ...data.theme.componentDefaults.category,
                       },
                     }
                   : {}),

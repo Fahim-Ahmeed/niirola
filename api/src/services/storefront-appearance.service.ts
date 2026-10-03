@@ -66,7 +66,6 @@ export const getActiveAppearanceMap = async (
 
   for (const override of overrides) {
     const style = override.styles?.[styleKey];
-
     if (style) {
       appearanceMap.set(override.targetId.toString(), style);
     }

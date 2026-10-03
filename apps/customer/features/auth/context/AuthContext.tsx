@@ -85,7 +85,21 @@ export function AuthProvider({ children }: AuthProviderProps) {
 
       toast.error("Your session has expired. Please log in again.");
 
-      router.push("/login");
+      const currentPath = `${window.location.pathname}${window.location.search}`;
+
+      if (
+        currentPath === "/login" ||
+        currentPath.startsWith("/login?") ||
+        currentPath === "/register" ||
+        currentPath.startsWith("/register?")
+      ) {
+        router.push("/login");
+        return;
+      }
+
+      const redirectPath = encodeURIComponent(currentPath);
+
+      router.push(`/login?redirect=${redirectPath}`);
     };
 
     window.addEventListener("auth:session-expired", handleSessionExpired);

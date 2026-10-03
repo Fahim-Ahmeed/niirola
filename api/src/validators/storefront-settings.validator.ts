@@ -50,25 +50,30 @@ const navbarItemSchema = z.object({
 
   openInNewTab: z.boolean().default(false),
 });
-
+const navbarLogoSchema = z.object({
+  mediaId: z.string().trim().min(1),
+  url: z.string().trim().min(1),
+  publicId: z.string().trim().min(1),
+  alt: z.string().trim().max(150).optional(),
+});
+const faviconSchema = z.object({
+  mediaId: z.string().trim().min(1),
+  url: z.string().trim().min(1),
+  publicId: z.string().trim().min(1),
+});
 const navbarSettingsSchema = z.object({
   isEnabled: z.boolean().default(true),
-
   backgroundColor: hexColorSchema,
-
   textColor: hexColorSchema,
-
   activeTextColor: hexColorSchema,
-
   hoverBackgroundColor: hexColorSchema,
-
   borderColor: hexColorSchema,
 
-  items: z
-    .array(navbarItemSchema)
-    .default([]),
-});
+  logo: navbarLogoSchema.nullable().optional(),
+  favicon: faviconSchema.nullable().optional(),
 
+  items: z.array(navbarItemSchema).default([]),
+});
 /*
  * ============================================================
  * FOOTER

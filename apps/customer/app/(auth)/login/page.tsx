@@ -46,16 +46,6 @@ export default function LoginPage() {
 
         <section className="flex min-h-screen w-full items-center justify-center px-5 py-10 sm:px-8 lg:w-1/2 lg:px-12 xl:px-20">
           <div className="w-full max-w-md">
-            {/* Mobile Brand */}
-
-            <div className="mb-10 text-center lg:hidden">
-              <p className="text-sm font-semibold uppercase tracking-[0.3em] text-[#a17c52]">
-                Niroola
-              </p>
-
-              <h1 className="mt-3 text-2xl font-semibold text-stone-900">Beauty Care</h1>
-            </div>
-
             {/* Heading */}
 
             <div className="mb-8">

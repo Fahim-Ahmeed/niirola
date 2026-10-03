@@ -1,12 +1,15 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
+import { toast } from 'sonner';
 
 import ProductForm from '@/features/admin/products/components/ProductForm';
 import { useProducts } from '@/features/admin/products/hooks/useProducts';
 
 import useMedia from '@/features/admin/media/hooks/useMedia';
 import useMediaFolders from '@/features/admin/media/hooks/useMediaFolders';
+
+import { clearProductDraft } from '@/features/admin/products/utils/productDraftStorage';
 
 import type {
   CreateProductDraftPayload,
@@ -48,9 +51,11 @@ export default function CreateProductPage() {
   const variantMediaFolder = mediaFolders.find(
     (folder) => folder.slug === 'product-variants' && folder.isActive,
   );
+
   const productDescriptionMediaFolder = mediaFolders.find(
     (folder) => folder.slug === 'YOUR_PRODUCT_DESCRIPTION_MEDIA_SLUG' && folder.isActive,
   );
+
   /*
    * ============================================================
    * MEDIA
@@ -79,9 +84,32 @@ export default function CreateProductPage() {
    */
 
   const handleSubmit = async (payload: CreateProductPayload) => {
-    await createProduct(payload);
+    try {
+      await createProduct(payload).unwrap();
 
-    router.push('/products');
+      /*
+       * The product was successfully created.
+       *
+       * Clear the browser-side create draft only AFTER
+       * the API request succeeds.
+       *
+       * If the API fails, the local draft remains available
+       * so the user does not lose their work.
+       */
+      clearProductDraft();
+
+      toast.success('Product added successfully.');
+
+      router.push('/products');
+    } catch {
+      /*
+       * Keep the local draft when creation fails.
+       *
+       * ProductForm / API layer can display the appropriate
+       * error state. We intentionally do not clear the draft.
+       */
+      toast.error('Failed to add product. Please try again.');
+    }
   };
 
   /*
@@ -91,9 +119,24 @@ export default function CreateProductPage() {
    */
 
   const handleSaveDraft = async (payload: CreateProductDraftPayload) => {
-    await createProductDraft(payload);
+    try {
+      await createProductDraft(payload).unwrap();
 
-    router.push('/products');
+      /*
+       * The database draft has been successfully created.
+       * The browser-side create draft is no longer needed.
+       */
+      clearProductDraft();
+
+      toast.success('Product draft saved successfully.');
+
+      router.push('/products');
+    } catch {
+      /*
+       * Keep the local draft if the database draft save fails.
+       */
+      toast.error('Failed to save product draft. Please try again.');
+    }
   };
 
   /*

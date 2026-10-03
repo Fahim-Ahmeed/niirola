@@ -72,6 +72,28 @@ export default function BundleCard({ bundle }: BundleCardProps) {
   const isInCart = isBundleInCart(bundle._id);
 
   /* =====================================================
+     APPEARANCE
+  ===================================================== */
+
+  const appearance = bundle.appearance;
+
+  const cardBackgroundColor = appearance?.cardBackgroundColor ?? "#FFFFFF";
+
+  const cardBorderColor = appearance?.cardBorderColor ?? "#E8ECE8";
+
+  const titleColor = appearance?.titleColor ?? "var(--color-text)";
+
+  const descriptionColor = appearance?.descriptionColor ?? "#6F8075";
+
+  const priceColor = appearance?.priceColor ?? "var(--color-primary)";
+
+  const discountPriceColor = appearance?.discountPriceColor ?? "#8A968F";
+
+  const buttonBackgroundColor = appearance?.buttonBackgroundColor ?? "var(--color-button)";
+
+  const buttonTextColor = appearance?.buttonTextColor ?? "#FFFFFF";
+
+  /* =====================================================
      CART ACTION
   ===================================================== */
 
@@ -103,12 +125,14 @@ export default function BundleCard({ bundle }: BundleCardProps) {
         overflow-hidden
         rounded-2xl
         border
-        border-[#E8ECE8]
-        bg-white
         transition-shadow
         duration-250
         hover:shadow-[0_6px_12px_rgba(15,23,42,0.10)]
       "
+      style={{
+        backgroundColor: cardBackgroundColor,
+        borderColor: cardBorderColor,
+      }}
     >
       {/* =================================================
           BUNDLE IMAGE
@@ -123,7 +147,7 @@ export default function BundleCard({ bundle }: BundleCardProps) {
           bg-[var(--color-background)]
         "
       >
-        <Link href={`/bundle/${bundle.slug}`} className="relative block h-full w-full">
+        <Link href={`/bundles/${bundle.slug}`} className="relative block h-full w-full">
           {primaryImage ? (
             <Image
               src={primaryImage}
@@ -151,8 +175,8 @@ export default function BundleCard({ bundle }: BundleCardProps) {
                 items-center
                 justify-center
                 text-sm
-                text-[#6F8075]
               "
+              style={{ color: descriptionColor }}
             >
               No image
             </div>
@@ -230,18 +254,18 @@ export default function BundleCard({ bundle }: BundleCardProps) {
         ================================================= */}
 
         <Link
-          href={`/bundle/${bundle.slug}`}
+          href={`/bundles/${bundle.slug}`}
           className="
             line-clamp-2
             min-h-[40px]
             text-sm
             font-medium
             leading-5
-            text-[var(--color-text)]
             transition-colors
             duration-200
-            hover:text-[var(--color-primary)]
+            hover:opacity-80
           "
+          style={{ color: titleColor }}
         >
           {bundle.name}
         </Link>
@@ -257,8 +281,8 @@ export default function BundleCard({ bundle }: BundleCardProps) {
             font-medium
             uppercase
             tracking-[0.14em]
-            text-[#6F8075]
           "
+          style={{ color: descriptionColor }}
         >
           {itemCount} {itemCount === 1 ? "item" : "items"} included
         </p>
@@ -268,24 +292,12 @@ export default function BundleCard({ bundle }: BundleCardProps) {
         ================================================= */}
 
         <div className="mt-2 flex items-center justify-center gap-2">
-          <span
-            className="
-              text-base
-              font-semibold
-              text-[var(--color-primary)]
-            "
-          >
+          <span className="text-base font-semibold" style={{ color: priceColor }}>
             ৳{bundle.sellingPrice.toLocaleString()}
           </span>
 
           {hasDiscount && (
-            <span
-              className="
-                text-xs
-                text-[#8A968F]
-                line-through
-              "
-            >
+            <span className="text-xs line-through" style={{ color: discountPriceColor }}>
               ৳{bundle.regularPrice.toLocaleString()}
             </span>
           )}
@@ -296,14 +308,7 @@ export default function BundleCard({ bundle }: BundleCardProps) {
         ================================================= */}
 
         {isOutOfStock && (
-          <p
-            className="
-              mt-2
-              text-xs
-              font-medium
-              text-[#B9827D]
-            "
-          >
+          <p className="mt-2 text-xs font-medium" style={{ color: "#B9827D" }}>
             Out of Stock
           </p>
         )}
@@ -316,7 +321,7 @@ export default function BundleCard({ bundle }: BundleCardProps) {
           type="button"
           disabled={isOutOfStock || isAuthLoading || (isAddingToCart && !isInCart)}
           onClick={handleCartAction}
-          className={`
+          className="
             mt-4
             flex
             w-full
@@ -332,32 +337,19 @@ export default function BundleCard({ bundle }: BundleCardProps) {
             font-medium
             transition-all
             duration-250
-
-            ${
-              isInCart
-                ? `
-                  border-[var(--color-primary)]
-                  bg-white
-                  text-[var(--color-primary)]
-                  hover:bg-[var(--color-primary)]
-                  hover:text-white
-                  hover:shadow-[0_6px_12px_rgba(15,23,42,0.10)]
-                `
-                : `
-                  border-[var(--color-primary)]
-                  bg-[var(--color-button)]
-                  text-white
-                  hover:bg-[#24543E]
-                  hover:shadow-[0_6px_12px_rgba(15,23,42,0.10)]
-                `
-            }
-
+            hover:opacity-90
+            hover:shadow-[0_6px_12px_rgba(15,23,42,0.10)]
             disabled:cursor-not-allowed
             disabled:border-[#D4DCD6]
             disabled:bg-[#E6EBE7]
             disabled:text-[#6F8075]
             disabled:shadow-none
-          `}
+          "
+          style={{
+            borderColor: buttonBackgroundColor,
+            backgroundColor: isInCart ? cardBackgroundColor : buttonBackgroundColor,
+            color: isInCart ? buttonBackgroundColor : buttonTextColor,
+          }}
         >
           {isOutOfStock
             ? "Out of Stock"

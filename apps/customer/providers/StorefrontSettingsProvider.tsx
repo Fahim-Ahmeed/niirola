@@ -11,6 +11,13 @@ interface StorefrontNavbarItem {
   openInNewTab: boolean;
 }
 
+export interface StorefrontNavbarLogo {
+  mediaId: string;
+  url: string;
+  publicId: string;
+  alt?: string;
+}
+
 export type HomepageSectionKey =
   | "hero"
   | "categories"
@@ -49,14 +56,11 @@ export interface HomepageSectionTypography {
   headingSize?: number;
   headingWeight?: HeadingWeight;
   headingAlign?: TextAlign;
-
   subHeadingSize?: number;
   subHeadingWeight?: SubHeadingWeight;
-
   bodySize?: number;
   bodyWeight?: BodyWeight;
   bodyAlign?: TextAlign;
-
   lineHeight?: number;
 }
 
@@ -65,7 +69,6 @@ export interface StorefrontHomepageSection {
   key: HomepageSectionKey;
   isVisible: boolean;
   sortOrder: number;
-
   content?: HomepageSectionContent;
   appearance?: HomepageSectionAppearance;
   typography?: HomepageSectionTypography;
@@ -90,6 +93,7 @@ interface StorefrontSettings {
     activeTextColor: string;
     hoverBackgroundColor: string;
     borderColor: string;
+    logo?: StorefrontNavbarLogo;
     items: StorefrontNavbarItem[];
   };
 
