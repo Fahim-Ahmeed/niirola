@@ -75,7 +75,17 @@ export interface StorefrontNavbarSettings {
 
   items: StorefrontNavbarItem[];
 }
+/*
+ * ============================================================
+ * FAVICON
+ * ============================================================
+ */
 
+export interface StorefrontFavicon {
+  mediaId: string;
+  url: string;
+  publicId: string;
+}
 /*
  * ============================================================
  * HOMEPAGE
@@ -268,7 +278,7 @@ export interface StorefrontSettings {
   general: StorefrontGeneralSettings;
 
   navbar: StorefrontNavbarSettings;
-
+  favicon?: StorefrontFavicon;
   homepage: StorefrontHomepageSettings;
 
   footer: StorefrontFooterSettings;
@@ -300,6 +310,7 @@ export interface UpdateStorefrontSettingsInput {
   general?: Partial<StorefrontGeneralSettings>;
 
   navbar?: Partial<StorefrontNavbarSettings>;
+  favicon?: StorefrontFavicon | null;
 
   homepage?: Partial<StorefrontHomepageSettings>;
 

@@ -1,3 +1,4 @@
+
 "use client";
 
 import BrandCard from "@/features/brands/components/BrandCard";
@@ -10,6 +11,7 @@ import CategoryCard from "@/features/categories/components/CategoryCard";
 import type { Category } from "@/features/categories/types/category.types";
 
 import { useGetBannerBySlugQuery } from "@/features/banners/api/bannerApi";
+import { buildProductCampaignBadgeMap } from "@/features/banners/utils/productCampaignBadge";
 
 import ProductGrid from "@/features/products/components/ProductGrid";
 import type { Product } from "@/features/products/types/product.types";
@@ -44,10 +46,14 @@ interface CollectionPageContentProps {
   initialBanner: CollectionBanner;
 }
 
-export default function CollectionPageContent({ slug, initialBanner }: CollectionPageContentProps) {
-  const { data, isLoading, isError } = useGetBannerBySlugQuery(slug, {
-    skip: true,
-  });
+export default function CollectionPageContent({
+  slug,
+  initialBanner,
+}: CollectionPageContentProps) {
+  const { data, isLoading, isError } =
+    useGetBannerBySlugQuery(slug, {
+      skip: true,
+    });
 
   const banner = data?.data ?? initialBanner;
 
@@ -76,7 +82,10 @@ export default function CollectionPageContent({ slug, initialBanner }: Collectio
           "
         >
           {Array.from({ length: 8 }).map((_, index) => (
-            <div key={index} className="aspect-[3/4] animate-pulse rounded-lg bg-gray-200" />
+            <div
+              key={index}
+              className="aspect-[3/4] animate-pulse rounded-lg bg-gray-200"
+            />
           ))}
         </div>
       </section>
@@ -98,21 +107,60 @@ export default function CollectionPageContent({ slug, initialBanner }: Collectio
     return (
       <section className="container mx-auto px-4 py-16">
         <div className="mx-auto max-w-md text-center">
-          <h1 className="text-2xl font-semibold">Collection unavailable</h1>
+          <h1 className="text-2xl font-semibold">
+            Collection unavailable
+          </h1>
 
           <p className="mt-2 text-sm leading-6 text-gray-500">
-            We couldn&apos;t load this collection right now. Please try again later.
+            We couldn&apos;t load this collection right now.
+            Please try again later.
           </p>
         </div>
       </section>
     );
   }
 
+  /*
+   * ============================================================
+   * PRODUCTS
+   * ============================================================
+   */
+
+  const collectionProducts =
+    banner.linkType === "products"
+      ? banner.products ?? []
+      : [];
+
+  /*
+   * Build contextual campaign badges only for the products
+   * belonging to this collection banner.
+   *
+   * Example:
+   * banner.title = "PUJA SALE"
+   *
+   * Result:
+   * {
+   *   "product-id-1": "PUJA SALE",
+   *   "product-id-2": "PUJA SALE",
+   * }
+   */
+  const campaignBadges =
+    collectionProducts.length > 0
+      ? buildProductCampaignBadgeMap(
+          collectionProducts,
+          [banner],
+        )
+      : {};
+
   const hasItems =
-    (banner.linkType === "products" && Boolean(banner.products?.length)) ||
-    (banner.linkType === "bundles" && Boolean(banner.bundles?.length)) ||
-    (banner.linkType === "categories" && Boolean(banner.categories?.length)) ||
-    (banner.linkType === "brands" && Boolean(banner.brands?.length));
+    (banner.linkType === "products" &&
+      Boolean(banner.products?.length)) ||
+    (banner.linkType === "bundles" &&
+      Boolean(banner.bundles?.length)) ||
+    (banner.linkType === "categories" &&
+      Boolean(banner.categories?.length)) ||
+    (banner.linkType === "brands" &&
+      Boolean(banner.brands?.length));
 
   return (
     <section className="container mx-auto px-4 py-10">
@@ -121,12 +169,20 @@ export default function CollectionPageContent({ slug, initialBanner }: Collectio
       ===================================================== */}
 
       <header className="mb-8">
-        <h1 className="text-3xl font-semibold tracking-tight">{banner.title}</h1>
+        <h1 className="text-3xl font-semibold tracking-tight">
+          {banner.title}
+        </h1>
 
-        {banner.subtitle && <p className="mt-2 text-sm text-gray-600">{banner.subtitle}</p>}
+        {banner.subtitle && (
+          <p className="mt-2 text-sm text-gray-600">
+            {banner.subtitle}
+          </p>
+        )}
 
         {banner.description && (
-          <p className="mt-3 max-w-2xl text-sm leading-6 text-gray-500">{banner.description}</p>
+          <p className="mt-3 max-w-2xl text-sm leading-6 text-gray-500">
+            {banner.description}
+          </p>
         )}
       </header>
 
@@ -134,17 +190,24 @@ export default function CollectionPageContent({ slug, initialBanner }: Collectio
           PRODUCTS
       ===================================================== */}
 
-      {banner.linkType === "products" && banner.products && banner.products.length > 0 && (
-        <ProductGrid products={banner.products} />
-      )}
+      {banner.linkType === "products" &&
+        banner.products &&
+        banner.products.length > 0 && (
+          <ProductGrid
+            products={banner.products}
+            campaignBadges={campaignBadges}
+          />
+        )}
 
       {/* =====================================================
           BUNDLES
       ===================================================== */}
 
-      {banner.linkType === "bundles" && banner.bundles && banner.bundles.length > 0 && (
-        <div
-          className="
+      {banner.linkType === "bundles" &&
+        banner.bundles &&
+        banner.bundles.length > 0 && (
+          <div
+            className="
               grid
               grid-cols-2
               gap-x-4
@@ -152,51 +215,65 @@ export default function CollectionPageContent({ slug, initialBanner }: Collectio
               sm:grid-cols-3
               lg:grid-cols-4
             "
-        >
-          {banner.bundles.map((bundle) => (
-            <BundleCard key={bundle._id} bundle={bundle} />
-          ))}
-        </div>
-      )}
+          >
+            {banner.bundles.map((bundle) => (
+              <BundleCard
+                key={bundle._id}
+                bundle={bundle}
+              />
+            ))}
+          </div>
+        )}
 
       {/* =====================================================
           CATEGORIES
       ===================================================== */}
 
-      {banner.linkType === "categories" && banner.categories && banner.categories.length > 0 && (
-        <div
-          className="
+      {banner.linkType === "categories" &&
+        banner.categories &&
+        banner.categories.length > 0 && (
+          <div
+            className="
               grid
               grid-cols-2
               gap-4
               sm:grid-cols-3
               lg:grid-cols-4
             "
-        >
-          {banner.categories.map((category) => (
-            <CategoryCard key={category._id} category={category} />
-          ))}
-        </div>
-      )}
+          >
+            {banner.categories.map((category) => (
+              <CategoryCard
+                key={category._id}
+                category={category}
+              />
+            ))}
+          </div>
+        )}
 
       {/* =====================================================
           BRANDS
       ===================================================== */}
-      {banner.linkType === "brands" && banner.brands && banner.brands.length > 0 && (
-        <div
-          className="
-        grid
-        grid-cols-2
-        gap-4
-        sm:grid-cols-3
-        lg:grid-cols-4
-      "
-        >
-          {banner.brands.map((brand) => (
-            <BrandCard key={brand._id} brand={brand} />
-          ))}
-        </div>
-      )}
+
+      {banner.linkType === "brands" &&
+        banner.brands &&
+        banner.brands.length > 0 && (
+          <div
+            className="
+              grid
+              grid-cols-2
+              gap-4
+              sm:grid-cols-3
+              lg:grid-cols-4
+            "
+          >
+            {banner.brands.map((brand) => (
+              <BrandCard
+                key={brand._id}
+                brand={brand}
+              />
+            ))}
+          </div>
+        )}
 
       {/* =====================================================
           EMPTY COLLECTION
@@ -204,10 +281,13 @@ export default function CollectionPageContent({ slug, initialBanner }: Collectio
 
       {!hasItems && (
         <div className="py-16 text-center">
-          <h2 className="text-lg font-medium">No items available</h2>
+          <h2 className="text-lg font-medium">
+            No items available
+          </h2>
 
           <p className="mt-2 text-sm text-gray-500">
-            This collection doesn&apos;t have any available items right now.
+            This collection doesn&apos;t have any available
+            items right now.
           </p>
         </div>
       )}

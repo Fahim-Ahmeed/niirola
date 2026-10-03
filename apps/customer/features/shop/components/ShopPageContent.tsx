@@ -13,7 +13,7 @@ import CatalogLoading from "@/features/catalog/components/CatalogLoading";
 import CatalogPagination from "@/features/catalog/components/CatalogPagination";
 import CatalogSearch from "@/features/catalog/components/CatalogSearch";
 import CatalogToolbar from "@/features/catalog/components/CatalogToolbar";
-import ProductGrid from "@/features/catalog/components/ProductGrid";
+import ProductGrid from "@/features/products/components/ProductGrid";
 import { useGetBrandsQuery } from "@/store/api/brandApi";
 
 const PRODUCT_SORT_OPTIONS: ProductSort[] = [

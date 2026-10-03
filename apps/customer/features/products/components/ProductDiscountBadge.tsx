@@ -1,3 +1,4 @@
+
 "use client";
 
 import type { ProductVariant } from "@/features/products/types/product.types";
@@ -14,7 +15,10 @@ export default function ProductDiscountBadge({
   backgroundColor,
   textColor,
 }: ProductDiscountBadgeProps) {
-  const { hasDiscount, discountPercentage } = getProductPricing(variant);
+  const {
+    hasDiscount,
+    discountPercentage,
+  } = getProductPricing(variant);
 
   if (!hasDiscount) {
     return null;
@@ -37,7 +41,8 @@ export default function ProductDiscountBadge({
         text-white
       "
       style={{
-        backgroundColor: backgroundColor ?? undefined,
+        backgroundColor:
+          backgroundColor ?? undefined,
         color: textColor ?? undefined,
       }}
     >
@@ -45,3 +50,4 @@ export default function ProductDiscountBadge({
     </span>
   );
 }
+

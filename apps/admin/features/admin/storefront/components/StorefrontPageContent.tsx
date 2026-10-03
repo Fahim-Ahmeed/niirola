@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { useGetAdminStorefrontSettingsQuery } from '../api/storefrontSettingsApi';
 
 import AppearanceOverrideSettings from './AppearanceOverrideSettings';
+import FaviconSettings from './FaviconSettings';
 import FooterSettings from './FooterSettings';
 import GeneralSettings from './GeneralSettings';
 import HomepageSettings from './HomepageSettings';
@@ -12,19 +13,30 @@ import NavbarSettings from './NavbarSettings';
 import StorefrontTabs from './StorefrontTabs';
 import ThemeSettings from './ThemeSettings';
 
-type StorefrontSection = 'general' | 'navbar' | 'homepage' | 'footer' | 'theme' | 'appearance';
+type StorefrontSection =
+  | 'general'
+  | 'navbar'
+  | 'favicon'
+  | 'homepage'
+  | 'footer'
+  | 'theme'
+  | 'appearance';
 
 export default function StorefrontPageContent() {
-  const [activeSection, setActiveSection] = useState<StorefrontSection>('general');
+  const [activeSection, setActiveSection] =
+    useState<StorefrontSection>('general');
 
-  const { data, isLoading, isError } = useGetAdminStorefrontSettingsQuery();
+  const { data, isLoading, isError } =
+    useGetAdminStorefrontSettingsQuery();
 
   const settings = data?.data;
 
   if (isLoading) {
     return (
       <div className="flex min-h-[400px] items-center justify-center">
-        <div className="text-sm text-[#64748B]">Loading storefront settings...</div>
+        <div className="text-sm text-[#64748B]">
+          Loading storefront settings...
+        </div>
       </div>
     );
   }
@@ -37,7 +49,9 @@ export default function StorefrontPageContent() {
             Failed to load storefront settings.
           </p>
 
-          <p className="mt-1 text-xs text-[#64748B]">Please try again later.</p>
+          <p className="mt-1 text-xs text-[#64748B]">
+            Please try again later.
+          </p>
         </div>
       </div>
     );
@@ -47,7 +61,9 @@ export default function StorefrontPageContent() {
     <div className="space-y-6">
       {/* Page Header */}
       <div>
-        <h1 className="text-2xl font-semibold text-[#164536]">Storefront</h1>
+        <h1 className="text-2xl font-semibold text-[#164536]">
+          Storefront
+        </h1>
 
         <p className="mt-1 text-sm text-[#64748B]">
           Manage your customer storefront appearance and layout.
@@ -55,20 +71,39 @@ export default function StorefrontPageContent() {
       </div>
 
       {/* Tabs */}
-      <StorefrontTabs activeSection={activeSection} onSectionChange={setActiveSection} />
+      <StorefrontTabs
+        activeSection={activeSection}
+        onSectionChange={setActiveSection}
+      />
 
       {/* Content */}
-      {activeSection === 'general' && <GeneralSettings settings={settings} />}
+      {activeSection === 'general' && (
+        <GeneralSettings settings={settings} />
+      )}
 
-      {activeSection === 'navbar' && <NavbarSettings settings={settings} />}
+      {activeSection === 'navbar' && (
+        <NavbarSettings settings={settings} />
+      )}
 
-      {activeSection === 'homepage' && <HomepageSettings settings={settings} />}
+      {activeSection === 'favicon' && (
+        <FaviconSettings settings={settings} />
+      )}
 
-      {activeSection === 'footer' && <FooterSettings settings={settings} />}
+      {activeSection === 'homepage' && (
+        <HomepageSettings settings={settings} />
+      )}
 
-      {activeSection === 'theme' && <ThemeSettings settings={settings} />}
+      {activeSection === 'footer' && (
+        <FooterSettings settings={settings} />
+      )}
 
-      {activeSection === 'appearance' && <AppearanceOverrideSettings />}
+      {activeSection === 'theme' && (
+        <ThemeSettings settings={settings} />
+      )}
+
+      {activeSection === 'appearance' && (
+        <AppearanceOverrideSettings />
+      )}
     </div>
   );
 }
