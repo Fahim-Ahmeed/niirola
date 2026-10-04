@@ -3,80 +3,25 @@ import type { Metadata } from "next";
 import StorefrontSettingsProvider, {
   type HomepageSectionKey,
 } from "@/providers/StorefrontSettingsProvider";
-import GoogleAuthProvider from "@/features/auth/components/GoogleAuthProvider";
 
+import GoogleAuthProvider from "@/features/auth/components/GoogleAuthProvider";
 import AuthProviderWrapper from "@/features/auth/context/AuthProviderWrapper";
 
 import ToastProvider from "@/components/ui/toast/ToastProvider";
-
 import ReduxProvider from "@/providers/ReduxProvider";
-
 import ModalProvider from "@/components/ui/modal/ModalProvider";
 
 import "./globals.css";
 
+/* -------------------------------------------------------------------------- */
+/* Site URL                                                                   */
+/* -------------------------------------------------------------------------- */
+
 const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "https://niroolabd.com").replace(/\/+$/, "");
-export const metadata: Metadata = {
-  metadataBase: new URL(siteUrl),
 
-  title: {
-    default: "Niroola | Beauty & Cosmetics",
-    template: "%s | Niroola",
-  },
-
-  description:
-    "Discover beauty and cosmetics products at Niroola. Explore makeup, skincare, and beauty essentials.",
-
-  alternates: {
-    canonical: "/",
-  },
-
-  robots: {
-    index: true,
-    follow: true,
-
-    googleBot: {
-      index: true,
-      follow: true,
-      "max-image-preview": "large",
-      "max-snippet": -1,
-      "max-video-preview": -1,
-    },
-  },
-
-  openGraph: {
-    type: "website",
-    locale: "en_US",
-    url: siteUrl,
-    siteName: "Niroola",
-    title: "Niroola | Beauty & Cosmetics",
-    description: "Discover makeup, skincare, and beauty essentials at Niroola.",
-
-    images: [
-      {
-        url: "/og-image.jpg",
-        width: 1200,
-        height: 630,
-        alt: "Niroola Beauty & Cosmetics",
-      },
-    ],
-  },
-
-  twitter: {
-    card: "summary_large_image",
-    title: "Niroola | Beauty & Cosmetics",
-    description: "Discover makeup, skincare, and beauty essentials at Niroola.",
-    images: ["/og-image.jpg"],
-  },
-
-  verification: {
-    google: process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION,
-  },
-};
-export const dynamic = "force-dynamic";
-/* ============================================================
-   API RESPONSE TYPES
-============================================================ */
+/* -------------------------------------------------------------------------- */
+/* API RESPONSE TYPES                                                         */
+/* -------------------------------------------------------------------------- */
 
 interface StorefrontSettingsResponse {
   success: boolean;
@@ -93,6 +38,13 @@ interface StorefrontSettingsResponse {
         href?: string;
       };
     };
+
+    favicon?: {
+      mediaId?: string;
+      url?: string;
+      publicId?: string;
+    };
+
     whatsapp?: {
       isEnabled?: boolean;
       phoneNumber?: string;
@@ -100,6 +52,7 @@ interface StorefrontSettingsResponse {
       defaultMessage?: string;
       position?: "bottom-left" | "bottom-right";
     };
+
     navbar?: {
       isEnabled?: boolean;
       backgroundColor?: string;
@@ -107,6 +60,13 @@ interface StorefrontSettingsResponse {
       activeTextColor?: string;
       hoverBackgroundColor?: string;
       borderColor?: string;
+
+      logo?: {
+        mediaId?: string;
+        url?: string;
+        publicId?: string;
+        alt?: string;
+      };
 
       items?: Array<{
         _id?: string;
@@ -123,7 +83,6 @@ interface StorefrontSettingsResponse {
 
       sections?: Array<{
         _id?: string;
-
         key?: string;
         isVisible?: boolean;
         sortOrder?: number;
@@ -147,14 +106,11 @@ interface StorefrontSettingsResponse {
           headingSize?: number;
           headingWeight?: number;
           headingAlign?: "left" | "center" | "right";
-
           subHeadingSize?: number;
           subHeadingWeight?: number;
-
           bodySize?: number;
           bodyWeight?: number;
           bodyAlign?: "left" | "center" | "right";
-
           lineHeight?: number;
         };
       }>;
@@ -191,9 +147,9 @@ interface StorefrontSettingsResponse {
   };
 }
 
-/* ============================================================
-   DEFAULT STOREFRONT SETTINGS
-============================================================ */
+/* -------------------------------------------------------------------------- */
+/* DEFAULT STOREFRONT SETTINGS                                                */
+/* -------------------------------------------------------------------------- */
 
 const defaultStorefrontSettings = {
   general: {
@@ -207,6 +163,13 @@ const defaultStorefrontSettings = {
       href: "",
     },
   },
+
+  favicon: {
+    mediaId: "",
+    url: "/favicon.ico",
+    publicId: "",
+  },
+
   whatsapp: {
     isEnabled: false,
     phoneNumber: "",
@@ -214,6 +177,7 @@ const defaultStorefrontSettings = {
     defaultMessage: "Hi, I need some help.",
     position: "bottom-left" as const,
   },
+
   navbar: {
     isEnabled: true,
     backgroundColor: "#FFFFFF",
@@ -221,6 +185,9 @@ const defaultStorefrontSettings = {
     activeTextColor: "#1F5C45",
     hoverBackgroundColor: "#E8F1EC",
     borderColor: "#E5E7EB",
+
+    logo: undefined,
+
     items: [],
   },
 
@@ -245,6 +212,10 @@ const defaultStorefrontSettings = {
   },
 };
 
+/* -------------------------------------------------------------------------- */
+/* HOMEPAGE SECTION KEYS                                                      */
+/* -------------------------------------------------------------------------- */
+
 const HOMEPAGE_SECTION_KEYS: HomepageSectionKey[] = [
   "hero",
   "categories",
@@ -260,9 +231,10 @@ const HOMEPAGE_SECTION_KEYS: HomepageSectionKey[] = [
 function isHomepageSectionKey(key: string | undefined): key is HomepageSectionKey {
   return !!key && HOMEPAGE_SECTION_KEYS.includes(key as HomepageSectionKey);
 }
-/* ============================================================
-   FETCH STOREFRONT SETTINGS
-============================================================ */
+
+/* -------------------------------------------------------------------------- */
+/* FETCH STOREFRONT SETTINGS                                                  */
+/* -------------------------------------------------------------------------- */
 
 async function getStorefrontSettings() {
   try {
@@ -282,9 +254,9 @@ async function getStorefrontSettings() {
 
     const result = (await response.json()) as StorefrontSettingsResponse;
 
-    /* ----------------------------------------------------------
-       NAVBAR ITEMS
-    ---------------------------------------------------------- */
+    /* ---------------------------------------------------------------------- */
+    /* NAVBAR ITEMS                                                           */
+    /* ---------------------------------------------------------------------- */
 
     const navbarItems =
       result.data?.navbar?.items?.map((item) => ({
@@ -296,12 +268,10 @@ async function getStorefrontSettings() {
         openInNewTab: item.openInNewTab ?? false,
       })) ?? [];
 
-    /* ----------------------------------------------------------
-       HOMEPAGE SECTIONS
+    /* ---------------------------------------------------------------------- */
+    /* HOMEPAGE SECTIONS                                                      */
+    /* ---------------------------------------------------------------------- */
 
-       IMPORTANT:
-       Preserve content, appearance and typography from backend.
-    ---------------------------------------------------------- */
     const homepageSections =
       result.data?.homepage?.sections
         ?.filter((section) => isHomepageSectionKey(section.key))
@@ -325,10 +295,15 @@ async function getStorefrontSettings() {
           appearance: section.appearance
             ? {
                 backgroundColor: section.appearance.backgroundColor,
+
                 textColor: section.appearance.textColor,
+
                 headingColor: section.appearance.headingColor,
+
                 borderColor: section.appearance.borderColor,
+
                 borderWidth: section.appearance.borderWidth,
+
                 borderRadius: section.appearance.borderRadius,
               }
             : undefined,
@@ -358,14 +333,17 @@ async function getStorefrontSettings() {
               }
             : undefined,
         })) ?? [];
-    /* ----------------------------------------------------------
-       FOOTER COLUMNS
-    ---------------------------------------------------------- */
+
+    /* ---------------------------------------------------------------------- */
+    /* FOOTER COLUMNS                                                         */
+    /* ---------------------------------------------------------------------- */
 
     const footerColumns =
       result.data?.footer?.columns?.map((column) => ({
         title: column.title ?? "",
+
         isVisible: column.isVisible ?? true,
+
         sortOrder: column.sortOrder ?? 0,
 
         links:
@@ -378,23 +356,42 @@ async function getStorefrontSettings() {
           })) ?? [],
       })) ?? [];
 
-    /* ----------------------------------------------------------
-       FINAL SETTINGS OBJECT
-    ---------------------------------------------------------- */
+    /* ---------------------------------------------------------------------- */
+    /* FINAL SETTINGS OBJECT                                                   */
+    /* ---------------------------------------------------------------------- */
 
     return {
       general: {
         ...defaultStorefrontSettings.general,
+
         ...result.data?.general,
 
         announcementBar: {
           ...defaultStorefrontSettings.general.announcementBar,
+
           ...result.data?.general?.announcementBar,
         },
       },
 
+      /* -------------------------------------------------------------------- */
+      /* FAVICON                                                               */
+      /* -------------------------------------------------------------------- */
+
+      favicon: {
+        mediaId: result.data?.favicon?.mediaId ?? defaultStorefrontSettings.favicon.mediaId,
+
+        url: result.data?.favicon?.url ?? defaultStorefrontSettings.favicon.url,
+
+        publicId: result.data?.favicon?.publicId ?? defaultStorefrontSettings.favicon.publicId,
+      },
+
+      /* -------------------------------------------------------------------- */
+      /* NAVBAR                                                               */
+      /* -------------------------------------------------------------------- */
+
       navbar: {
         ...defaultStorefrontSettings.navbar,
+
         ...result.data?.navbar,
 
         backgroundColor:
@@ -412,37 +409,76 @@ async function getStorefrontSettings() {
         borderColor:
           result.data?.navbar?.borderColor ?? defaultStorefrontSettings.navbar.borderColor,
 
+        logo: result.data?.navbar?.logo
+          ? {
+              mediaId: result.data.navbar.logo.mediaId ?? "",
+
+              url: result.data.navbar.logo.url ?? "",
+
+              publicId: result.data.navbar.logo.publicId ?? "",
+
+              alt: result.data.navbar.logo.alt,
+            }
+          : undefined,
+
         items: navbarItems,
       },
+
+      /* -------------------------------------------------------------------- */
+      /* WHATSAPP                                                             */
+      /* -------------------------------------------------------------------- */
+
       whatsapp: {
         ...defaultStorefrontSettings.whatsapp,
+
         ...result.data?.whatsapp,
+
         isEnabled: result.data?.whatsapp?.isEnabled ?? defaultStorefrontSettings.whatsapp.isEnabled,
+
         phoneNumber:
           result.data?.whatsapp?.phoneNumber ?? defaultStorefrontSettings.whatsapp.phoneNumber,
+
         defaultLabel:
           result.data?.whatsapp?.defaultLabel ?? defaultStorefrontSettings.whatsapp.defaultLabel,
+
         defaultMessage:
           result.data?.whatsapp?.defaultMessage ??
           defaultStorefrontSettings.whatsapp.defaultMessage,
+
         position: result.data?.whatsapp?.position ?? defaultStorefrontSettings.whatsapp.position,
       },
+
+      /* -------------------------------------------------------------------- */
+      /* HOMEPAGE                                                             */
+      /* -------------------------------------------------------------------- */
+
       homepage: {
         ...defaultStorefrontSettings.homepage,
+
         ...result.data?.homepage,
 
         sections: homepageSections,
       },
 
+      /* -------------------------------------------------------------------- */
+      /* FOOTER                                                               */
+      /* -------------------------------------------------------------------- */
+
       footer: {
         ...defaultStorefrontSettings.footer,
+
         ...result.data?.footer,
 
         columns: footerColumns,
       },
 
+      /* -------------------------------------------------------------------- */
+      /* THEME                                                                */
+      /* -------------------------------------------------------------------- */
+
       theme: {
         ...defaultStorefrontSettings.theme,
+
         ...result.data?.theme,
       },
     };
@@ -453,9 +489,115 @@ async function getStorefrontSettings() {
   }
 }
 
-/* ============================================================
-   ROOT LAYOUT
-============================================================ */
+/* -------------------------------------------------------------------------- */
+/* DYNAMIC METADATA                                                           */
+/* -------------------------------------------------------------------------- */
+
+export async function generateMetadata(): Promise<Metadata> {
+  const settings = await getStorefrontSettings();
+
+  const storeName = settings.general.storeName || "Niroola";
+
+  const tagline = settings.general.tagline || "Discover beauty and cosmetics products at Niroola.";
+
+  const favicon = settings.favicon?.url || "/favicon.ico";
+
+  return {
+    metadataBase: new URL(siteUrl),
+
+    title: {
+      default: `${storeName} | Beauty & Cosmetics`,
+      template: `%s | ${storeName}`,
+    },
+
+    description: tagline,
+
+    alternates: {
+      canonical: "/",
+    },
+
+    robots: {
+      index: true,
+      follow: true,
+
+      googleBot: {
+        index: true,
+        follow: true,
+        "max-image-preview": "large",
+        "max-snippet": -1,
+        "max-video-preview": -1,
+      },
+    },
+
+    /* ---------------------------------------------------------------------- */
+    /* DYNAMIC FAVICON                                                        */
+    /* ---------------------------------------------------------------------- */
+
+    icons: {
+      icon: favicon,
+      shortcut: favicon,
+      apple: favicon,
+    },
+
+    /* ---------------------------------------------------------------------- */
+    /* OPEN GRAPH                                                             */
+    /* ---------------------------------------------------------------------- */
+
+    openGraph: {
+      type: "website",
+      locale: "en_US",
+
+      url: siteUrl,
+
+      siteName: storeName,
+
+      title: `${storeName} | Beauty & Cosmetics`,
+
+      description: "Discover makeup, skincare, and beauty essentials at Niroola.",
+
+      images: [
+        {
+          url: "/og-image.jpg",
+          width: 1200,
+          height: 630,
+          alt: `${storeName} Beauty & Cosmetics`,
+        },
+      ],
+    },
+
+    /* ---------------------------------------------------------------------- */
+    /* TWITTER                                                                */
+    /* ---------------------------------------------------------------------- */
+
+    twitter: {
+      card: "summary_large_image",
+
+      title: `${storeName} | Beauty & Cosmetics`,
+
+      description: "Discover makeup, skincare, and beauty essentials at Niroola.",
+
+      images: ["/og-image.jpg"],
+    },
+
+    /* ---------------------------------------------------------------------- */
+    /* GOOGLE SEARCH CONSOLE                                                  */
+    /* ---------------------------------------------------------------------- */
+
+    verification: {
+      google: process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION,
+    },
+  };
+}
+
+/* -------------------------------------------------------------------------- */
+/* FORCE DYNAMIC                                                             */
+/* -------------------------------------------------------------------------- */
+
+export const dynamic = "force-dynamic";
+
+/* -------------------------------------------------------------------------- */
+/* ROOT LAYOUT                                                               */
+/* -------------------------------------------------------------------------- */
 
 export default async function RootLayout({
   children,

@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { toast } from 'sonner';
 import Image from 'next/image';
+
 import { useUpdateStorefrontSettingsMutation } from '../api/storefrontSettingsApi';
 
 import MediaPickerModal from '@/features/admin/media/components/MediaPickerModal';
@@ -31,11 +32,9 @@ const createNewNavbarItem = (sortOrder: number): StorefrontNavbarItem => ({
 export default function NavbarSettings({ settings }: NavbarSettingsProps) {
   const [updateStorefrontSettings, { isLoading: isSaving }] = useUpdateStorefrontSettingsMutation();
 
-  /*
-   * ============================================================
-   * MEDIA FOLDERS
-   * ============================================================
-   */
+  /* ============================================================ */
+  /* MEDIA FOLDERS */
+  /* ============================================================ */
 
   const { folders: mediaFolders, isLoading: isMediaFoldersLoading } = useMediaFolders();
 
@@ -45,28 +44,23 @@ export default function NavbarSettings({ settings }: NavbarSettingsProps) {
    */
   const logoMediaFolder = mediaFolders.find((folder) => folder.slug === 'logo' && folder.isActive);
 
-  /*
-   * ============================================================
-   * NAVBAR GENERAL
-   * ============================================================
-   */
+  /* ============================================================ */
+  /* NAVBAR GENERAL */
+  /* ============================================================ */
 
   const [isEnabled, setIsEnabled] = useState(settings.navbar.isEnabled);
 
-  /*
-   * ============================================================
-   * NAVBAR LOGO
-   * ============================================================
-   */
+  /* ============================================================ */
+  /* NAVBAR LOGO */
+  /* ============================================================ */
 
   const [logo, setLogo] = useState<StorefrontNavbarLogo | undefined>(settings.navbar.logo);
+
   const [isLogoPickerOpen, setIsLogoPickerOpen] = useState(false);
 
-  /*
-   * ============================================================
-   * NAVBAR APPEARANCE
-   * ============================================================
-   */
+  /* ============================================================ */
+  /* NAVBAR APPEARANCE */
+  /* ============================================================ */
 
   const [backgroundColor, setBackgroundColor] = useState(settings.navbar.backgroundColor);
 
@@ -80,11 +74,9 @@ export default function NavbarSettings({ settings }: NavbarSettingsProps) {
 
   const [borderColor, setBorderColor] = useState(settings.navbar.borderColor);
 
-  /*
-   * ============================================================
-   * NAVBAR ITEMS
-   * ============================================================
-   */
+  /* ============================================================ */
+  /* NAVBAR ITEMS */
+  /* ============================================================ */
 
   const [items, setItems] = useState<StorefrontNavbarItem[]>(
     [...settings.navbar.items].sort((a, b) => a.sortOrder - b.sortOrder),
@@ -92,11 +84,9 @@ export default function NavbarSettings({ settings }: NavbarSettingsProps) {
 
   const [draggedIndex, setDraggedIndex] = useState<number | null>(null);
 
-  /*
-   * ============================================================
-   * LOGO
-   * ============================================================
-   */
+  /* ============================================================ */
+  /* LOGO */
+  /* ============================================================ */
 
   const handleLogoSelect = (mediaIds: string[], selectedMediaItems: AdminMedia[]) => {
     const selectedMedia = selectedMediaItems[0];
@@ -121,11 +111,9 @@ export default function NavbarSettings({ settings }: NavbarSettingsProps) {
     setLogo(undefined);
   };
 
-  /*
-   * ============================================================
-   * ITEM CHANGE
-   * ============================================================
-   */
+  /* ============================================================ */
+  /* ITEM CHANGE */
+  /* ============================================================ */
 
   const handleItemChange = (
     index: number,
@@ -144,11 +132,9 @@ export default function NavbarSettings({ settings }: NavbarSettingsProps) {
     );
   };
 
-  /*
-   * ============================================================
-   * ADD / REMOVE
-   * ============================================================
-   */
+  /* ============================================================ */
+  /* ADD / REMOVE */
+  /* ============================================================ */
 
   const handleAddItem = () => {
     setItems((currentItems) => [...currentItems, createNewNavbarItem(currentItems.length)]);
@@ -158,11 +144,9 @@ export default function NavbarSettings({ settings }: NavbarSettingsProps) {
     setItems((currentItems) => currentItems.filter((_, itemIndex) => itemIndex !== index));
   };
 
-  /*
-   * ============================================================
-   * DRAG & DROP
-   * ============================================================
-   */
+  /* ============================================================ */
+  /* DRAG & DROP */
+  /* ============================================================ */
 
   const handleDragStart = (index: number) => {
     setDraggedIndex(index);
@@ -197,11 +181,9 @@ export default function NavbarSettings({ settings }: NavbarSettingsProps) {
     setDraggedIndex(null);
   };
 
-  /*
-   * ============================================================
-   * SAVE
-   * ============================================================
-   */
+  /* ============================================================ */
+  /* SAVE */
+  /* ============================================================ */
 
   const handleSave = async () => {
     const normalizedItems = items.map((item, index) => ({
@@ -236,9 +218,9 @@ export default function NavbarSettings({ settings }: NavbarSettingsProps) {
   return (
     <>
       <div className="rounded-xl border border-[#DCE9E3] bg-white shadow-sm">
-        {/* ======================================================
-            HEADER
-        ======================================================= */}
+        {/* ====================================================== */
+        /* HEADER */
+        /* ====================================================== */}
 
         <div className="border-b border-[#E8EFEB] px-6 py-5">
           <div className="flex items-center justify-between gap-4">
@@ -269,9 +251,9 @@ export default function NavbarSettings({ settings }: NavbarSettingsProps) {
           </div>
         </div>
 
-        {/* ======================================================
-            NAVBAR LOGO
-        ======================================================= */}
+        {/* ====================================================== */
+        /* NAVBAR LOGO */
+        /* ====================================================== */}
 
         <div className="border-b border-[#E8EFEB] p-6">
           <div className="mb-5">
@@ -280,6 +262,46 @@ export default function NavbarSettings({ settings }: NavbarSettingsProps) {
             <p className="mt-1 text-sm text-[#64748B]">
               Select the logo displayed in your customer storefront navbar.
             </p>
+          </div>
+
+          {/* Recommended Logo Specification */}
+
+          <div className="mb-5 rounded-xl border border-[#DCE9E3] bg-[#F8FAF9] p-4">
+            <div className="flex items-start gap-3">
+              <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#E8F1EC] text-sm font-bold text-[#1F5C45]">
+                i
+              </div>
+
+              <div className="min-w-0">
+                <p className="text-sm font-semibold text-[#164536]">
+                  Recommended Logo Specification
+                </p>
+
+                <div className="mt-2 grid gap-2 text-xs text-[#64748B] sm:grid-cols-2">
+                  <p>
+                    <span className="font-medium text-[#334155]">Size:</span> 1200 × 400 px
+                  </p>
+
+                  <p>
+                    <span className="font-medium text-[#334155]">Ratio:</span> 3:1 horizontal
+                  </p>
+
+                  <p>
+                    <span className="font-medium text-[#334155]">Formats:</span> PNG, WebP, SVG
+                  </p>
+
+                  <p>
+                    <span className="font-medium text-[#334155]">Background:</span> Transparent
+                    preferred
+                  </p>
+                </div>
+
+                <p className="mt-2 text-xs text-[#64748B]">
+                  Use a horizontal/wordmark logo suitable for the storefront navbar. Keep the
+                  important logo content centered with enough spacing around it.
+                </p>
+              </div>
+            </div>
           </div>
 
           {logo ? (
@@ -345,9 +367,9 @@ export default function NavbarSettings({ settings }: NavbarSettingsProps) {
           )}
         </div>
 
-        {/* ======================================================
-            NAVBAR APPEARANCE
-        ======================================================= */}
+        {/* ====================================================== */
+        /* NAVBAR APPEARANCE */
+        /* ====================================================== */}
 
         <div className="border-b border-[#E8EFEB] p-6">
           <div className="mb-5">
@@ -360,6 +382,7 @@ export default function NavbarSettings({ settings }: NavbarSettingsProps) {
 
           <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {/* Background Color */}
+
             <div>
               <label className="mb-2 block text-sm font-medium text-[#334155]">
                 Background Color
@@ -385,6 +408,7 @@ export default function NavbarSettings({ settings }: NavbarSettingsProps) {
             </div>
 
             {/* Text Color */}
+
             <div>
               <label className="mb-2 block text-sm font-medium text-[#334155]">Text Color</label>
 
@@ -408,6 +432,7 @@ export default function NavbarSettings({ settings }: NavbarSettingsProps) {
             </div>
 
             {/* Active Text Color */}
+
             <div>
               <label className="mb-2 block text-sm font-medium text-[#334155]">
                 Active Text Color
@@ -433,6 +458,7 @@ export default function NavbarSettings({ settings }: NavbarSettingsProps) {
             </div>
 
             {/* Hover Background Color */}
+
             <div>
               <label className="mb-2 block text-sm font-medium text-[#334155]">
                 Hover Background Color
@@ -458,6 +484,7 @@ export default function NavbarSettings({ settings }: NavbarSettingsProps) {
             </div>
 
             {/* Border Color */}
+
             <div>
               <label className="mb-2 block text-sm font-medium text-[#334155]">Border Color</label>
 
@@ -482,9 +509,9 @@ export default function NavbarSettings({ settings }: NavbarSettingsProps) {
           </div>
         </div>
 
-        {/* ======================================================
-            NAVBAR ITEMS
-        ======================================================= */}
+        {/* ====================================================== */
+        /* NAVBAR ITEMS */
+        /* ====================================================== */}
 
         <div className="space-y-4 p-6">
           <div className="mb-2">
@@ -517,9 +544,9 @@ export default function NavbarSettings({ settings }: NavbarSettingsProps) {
               ].join(' ')}
             >
               {/* Item Header */}
+
               <div className="mb-5 flex items-center justify-between gap-4">
                 <div className="flex items-center gap-3">
-                  {/* Drag Handle */}
                   <div
                     className="cursor-grab select-none rounded-lg border border-[#D5E2DC] bg-white px-2.5 py-2 text-[#64748B] active:cursor-grabbing"
                     title="Drag to reorder"
@@ -565,8 +592,8 @@ export default function NavbarSettings({ settings }: NavbarSettingsProps) {
               </div>
 
               {/* Fields */}
+
               <div className="grid gap-5 md:grid-cols-2">
-                {/* Label */}
                 <div>
                   <label className="mb-2 block text-sm font-medium text-[#334155]">Label</label>
 
@@ -579,7 +606,6 @@ export default function NavbarSettings({ settings }: NavbarSettingsProps) {
                   />
                 </div>
 
-                {/* URL */}
                 <div>
                   <label className="mb-2 block text-sm font-medium text-[#334155]">URL</label>
 
@@ -592,7 +618,6 @@ export default function NavbarSettings({ settings }: NavbarSettingsProps) {
                   />
                 </div>
 
-                {/* Open in New Tab */}
                 <div className="flex items-center justify-between rounded-lg border border-[#D5E2DC] bg-white px-4 py-3">
                   <div>
                     <p className="text-sm font-medium text-[#334155]">Open in New Tab</p>
@@ -622,6 +647,7 @@ export default function NavbarSettings({ settings }: NavbarSettingsProps) {
           ))}
 
           {/* Add Item */}
+
           <button
             type="button"
             onClick={handleAddItem}
@@ -631,6 +657,7 @@ export default function NavbarSettings({ settings }: NavbarSettingsProps) {
           </button>
 
           {/* Save */}
+
           <div className="flex justify-end border-t border-[#E8EFEB] pt-5">
             <button
               type="button"
@@ -644,9 +671,9 @@ export default function NavbarSettings({ settings }: NavbarSettingsProps) {
         </div>
       </div>
 
-      {/* ======================================================
-          LOGO MEDIA PICKER
-      ======================================================= */}
+      {/* ====================================================== */
+      /* LOGO MEDIA PICKER */
+      /* ====================================================== */}
 
       <MediaPickerModal
         open={isLogoPickerOpen}

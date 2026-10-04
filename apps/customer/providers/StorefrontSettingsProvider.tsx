@@ -2,6 +2,10 @@
 
 import { createContext, useContext } from "react";
 
+/* -------------------------------------------------------------------------- */
+/* Navbar                                                                     */
+/* -------------------------------------------------------------------------- */
+
 interface StorefrontNavbarItem {
   _id?: string;
   label: string;
@@ -17,6 +21,20 @@ export interface StorefrontNavbarLogo {
   publicId: string;
   alt?: string;
 }
+
+/* -------------------------------------------------------------------------- */
+/* Favicon                                                                    */
+/* -------------------------------------------------------------------------- */
+
+export interface StorefrontFavicon {
+  mediaId: string;
+  url: string;
+  publicId: string;
+}
+
+/* -------------------------------------------------------------------------- */
+/* Homepage                                                                   */
+/* -------------------------------------------------------------------------- */
 
 export type HomepageSectionKey =
   | "hero"
@@ -73,6 +91,11 @@ export interface StorefrontHomepageSection {
   appearance?: HomepageSectionAppearance;
   typography?: HomepageSectionTypography;
 }
+
+/* -------------------------------------------------------------------------- */
+/* WhatsApp                                                                   */
+/* -------------------------------------------------------------------------- */
+
 interface StorefrontWhatsAppSettings {
   isEnabled: boolean;
   phoneNumber?: string;
@@ -80,6 +103,11 @@ interface StorefrontWhatsAppSettings {
   defaultMessage: string;
   position: "bottom-left" | "bottom-right";
 }
+
+/* -------------------------------------------------------------------------- */
+/* Storefront Settings                                                        */
+/* -------------------------------------------------------------------------- */
+
 interface StorefrontSettings {
   general: {
     storeName: string;
@@ -102,7 +130,11 @@ interface StorefrontSettings {
     logo?: StorefrontNavbarLogo;
     items: StorefrontNavbarItem[];
   };
+
+  favicon?: StorefrontFavicon;
+
   whatsapp?: StorefrontWhatsAppSettings;
+
   homepage: {
     isEnabled: boolean;
     sections: StorefrontHomepageSection[];
@@ -135,12 +167,24 @@ interface StorefrontSettings {
   };
 }
 
+/* -------------------------------------------------------------------------- */
+/* Context                                                                    */
+/* -------------------------------------------------------------------------- */
+
 const StorefrontSettingsContext = createContext<StorefrontSettings | null>(null);
+
+/* -------------------------------------------------------------------------- */
+/* Provider Props                                                             */
+/* -------------------------------------------------------------------------- */
 
 interface StorefrontSettingsProviderProps {
   settings: StorefrontSettings;
   children: React.ReactNode;
 }
+
+/* -------------------------------------------------------------------------- */
+/* Provider                                                                   */
+/* -------------------------------------------------------------------------- */
 
 export default function StorefrontSettingsProvider({
   settings,
@@ -152,6 +196,10 @@ export default function StorefrontSettingsProvider({
     </StorefrontSettingsContext.Provider>
   );
 }
+
+/* -------------------------------------------------------------------------- */
+/* Hook                                                                       */
+/* -------------------------------------------------------------------------- */
 
 export function useStorefrontSettings() {
   const settings = useContext(StorefrontSettingsContext);

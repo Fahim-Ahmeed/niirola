@@ -84,13 +84,18 @@ export default function ProductQuickView({ product, open, onClose }: ProductQuic
       <div
         className="
           relative
-          max-h-[90vh]
-          w-full
-          max-w-3xl
-          overflow-y-auto
-          rounded-2xl
-          bg-white
-          shadow-2xl
+    w-full
+    max-w-4xl
+    max-h-[78vh]
+    overflow-y-auto
+    rounded-2xl
+    bg-white
+    shadow-2xl
+
+    sm:w-[88vw]
+    md:w-[76vw]
+    lg:w-[68vw]
+    xl:w-[64vw]
         "
       >
         <button
@@ -121,7 +126,7 @@ export default function ProductQuickView({ product, open, onClose }: ProductQuic
         </button>
 
         <div className="grid md:grid-cols-2">
-          <div className="relative aspect-square overflow-hidden bg-[#FAFAFA]">
+          <div className="relative aspect-[4/4] overflow-hidden bg-[#FAFAFA] md:aspect-auto md:min-h-[420px]">
             <Image
               src={primaryImage}
               alt={imageAlt}
