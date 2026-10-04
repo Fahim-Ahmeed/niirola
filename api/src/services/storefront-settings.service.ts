@@ -5,6 +5,15 @@ import type {
   StorefrontSettingsUpdateInput,
 } from '../validators/storefront-settings.validator';
 
+type WhatsAppPosition = 'bottom-left' | 'bottom-right';
+
+interface DefaultWhatsAppSettings {
+  isEnabled: boolean;
+  phoneNumber: string;
+  defaultLabel: string;
+  defaultMessage: string;
+  position: WhatsAppPosition;
+}
 /*
  * ============================================================
  * DEFAULT NAVBAR ITEMS
@@ -220,6 +229,13 @@ const DEFAULT_COMPONENT_DEFAULTS = {
   },
 };
 
+const DEFAULT_WHATSAPP_SETTINGS: DefaultWhatsAppSettings = {
+  isEnabled: false,
+  phoneNumber: '',
+  defaultLabel: 'Chat with us',
+  defaultMessage: 'Hi, I need some help.',
+  position: 'bottom-left',
+};
 /*
  * ============================================================
  * DEFAULT SETTINGS
@@ -257,6 +273,7 @@ const DEFAULT_SETTINGS = {
     items: DEFAULT_NAVBAR_ITEMS,
   },
   favicon: undefined,
+   whatsapp:DEFAULT_WHATSAPP_SETTINGS,
   homepage: {
     isEnabled: true,
 
@@ -414,6 +431,32 @@ export const updateStorefrontSettings = async (
       ...data.favicon,
     }
     : currentSettings.favicon;
+      /*
+   * ----------------------------------------------------------
+   * WHATSAPP
+   * ----------------------------------------------------------
+   *
+   * WhatsApp settings are stored as:
+   *
+   * whatsapp = {
+   *   isEnabled,
+   *   phoneNumber,
+   *   defaultLabel,
+   *   defaultMessage,
+   *   position
+   * }
+   *
+   * Existing WhatsApp settings are preserved when
+   * only part of the settings is updated.
+   * ----------------------------------------------------------
+   */
+
+const whatsapp = data.whatsapp
+  ? {
+      ...(currentSettings.whatsapp ?? {}),
+      ...data.whatsapp,
+    }
+  : currentSettings.whatsapp;
   /*
    * ----------------------------------------------------------
    * HOMEPAGE
@@ -667,6 +710,7 @@ export const updateStorefrontSettings = async (
           navbar,
           favicon,
           homepage,
+           whatsapp,
           footer,
           theme,
         },

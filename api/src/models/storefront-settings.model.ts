@@ -522,7 +522,49 @@ const categoryComponentDefaultSchema = new Schema(
     _id: false,
   },
 );
+/*
+ * ============================================================
+ * WHATSAPP SETTINGS
+ * ============================================================
+ */
 
+const whatsappSettingsSchema = new Schema(
+  {
+    isEnabled: {
+      type: Boolean,
+      default: true,
+    },
+
+    phoneNumber: {
+      type: String,
+      trim: true,
+      maxlength: 20,
+    },
+
+    defaultLabel: {
+      type: String,
+      trim: true,
+      maxlength: 50,
+      default: 'Chat with us',
+    },
+
+    defaultMessage: {
+      type: String,
+      trim: true,
+      maxlength: 500,
+      default: 'Hi, I need some help.',
+    },
+
+    position: {
+      type: String,
+      enum: ['bottom-left', 'bottom-right'],
+      default: 'bottom-left',
+    },
+  },
+  {
+    _id: false,
+  },
+);
 /*
  * ============================================================
  * STOREFRONT SETTINGS
@@ -661,6 +703,16 @@ const storefrontSettingsSchema = new Schema(
         type: String,
         trim: true,
       },
+    },
+   /*
+     * ========================================================
+     * WHATSAPP
+     * ========================================================
+     */
+
+    whatsapp: {
+      type: whatsappSettingsSchema,
+      default: () => ({}),
     },
 
     /*

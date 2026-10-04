@@ -88,6 +88,23 @@ export interface StorefrontFavicon {
 }
 /*
  * ============================================================
+ * WHATSAPP
+ * ============================================================
+ */
+
+export type StorefrontWhatsAppPosition =
+  | 'bottom-left'
+  | 'bottom-right';
+
+export interface StorefrontWhatsAppSettings {
+  isEnabled: boolean;
+  phoneNumber?: string;
+  defaultLabel: string;
+  defaultMessage: string;
+  position: StorefrontWhatsAppPosition;
+}
+/*
+ * ============================================================
  * HOMEPAGE
  * ============================================================
  */
@@ -279,6 +296,7 @@ export interface StorefrontSettings {
 
   navbar: StorefrontNavbarSettings;
   favicon?: StorefrontFavicon;
+  whatsapp?: StorefrontWhatsAppSettings;
   homepage: StorefrontHomepageSettings;
 
   footer: StorefrontFooterSettings;
@@ -311,7 +329,7 @@ export interface UpdateStorefrontSettingsInput {
 
   navbar?: Partial<StorefrontNavbarSettings>;
   favicon?: StorefrontFavicon | null;
-
+whatsapp?: StorefrontWhatsAppSettings;
   homepage?: Partial<StorefrontHomepageSettings>;
 
   footer?: Partial<StorefrontFooterSettings>;

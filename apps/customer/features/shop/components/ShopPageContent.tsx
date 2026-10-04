@@ -9,11 +9,11 @@ import CatalogEmpty from "@/features/catalog/components/CatalogEmpty";
 import CatalogError from "@/features/catalog/components/CatalogError";
 import CatalogFilters from "@/features/catalog/components/CatalogFilters";
 import CatalogHeader from "@/features/catalog/components/CatalogHeader";
-import CatalogLoading from "@/features/catalog/components/CatalogLoading";
 import CatalogPagination from "@/features/catalog/components/CatalogPagination";
 import CatalogSearch from "@/features/catalog/components/CatalogSearch";
 import CatalogToolbar from "@/features/catalog/components/CatalogToolbar";
 import ProductGrid from "@/features/products/components/ProductGrid";
+import ProductGridSkeleton from "@/features/products/components/ProductGridSkeleton";
 import { useGetBrandsQuery } from "@/store/api/brandApi";
 import useProductCampaignBadges from "@/features/banners/hooks/useProductCampaignBadges";
 const PRODUCT_SORT_OPTIONS: ProductSort[] = [
@@ -230,7 +230,7 @@ export default function ShopPageContent() {
           />
 
           <div>
-            {isLoading && <CatalogLoading />}
+            {isLoading && <ProductGridSkeleton count={8} />}
 
             {!isLoading && isError && <CatalogError onRetry={refetch} />}
 

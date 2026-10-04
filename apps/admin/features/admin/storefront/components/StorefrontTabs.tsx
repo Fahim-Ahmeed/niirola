@@ -1,13 +1,7 @@
 'use client';
 
 type StorefrontSection =
-  | 'general'
-  | 'navbar'
-  | 'favicon'
-  | 'homepage'
-  | 'footer'
-  | 'theme'
-  | 'appearance';
+  'general' | 'navbar' | 'favicon' | 'whatsapp' | 'homepage' | 'footer' | 'theme' | 'appearance';
 
 interface StorefrontTabsProps {
   activeSection: StorefrontSection;
@@ -31,6 +25,10 @@ const sections: {
     label: 'Favicon',
   },
   {
+    key: 'whatsapp',
+    label: 'WhatsApp',
+  },
+  {
     key: 'homepage',
     label: 'Homepage',
   },
@@ -48,10 +46,7 @@ const sections: {
   },
 ];
 
-export default function StorefrontTabs({
-  activeSection,
-  onSectionChange,
-}: StorefrontTabsProps) {
+export default function StorefrontTabs({ activeSection, onSectionChange }: StorefrontTabsProps) {
   return (
     <div className="overflow-x-auto rounded-xl border border-[#DCE9E3] bg-white p-1.5 shadow-sm">
       <div className="flex min-w-max gap-1">

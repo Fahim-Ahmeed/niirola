@@ -488,6 +488,54 @@ const faviconSchema = z.object({
 });
 /*
  * ============================================================
+ * WHATSAPP
+ * ============================================================
+ */
+
+const whatsappPositionSchema = z.enum([
+  'bottom-left',
+  'bottom-right',
+]);
+
+const whatsappSettingsSchema = z
+  .object({
+    isEnabled: z.boolean().default(true),
+
+    phoneNumber: z
+      .string()
+      .trim()
+      .max(20)
+      .optional(),
+
+    defaultLabel: z
+      .string()
+      .trim()
+      .min(1)
+      .max(50)
+      .default('Chat with us'),
+
+    defaultMessage: z
+      .string()
+      .trim()
+      .max(500)
+      .default('Hi, I need some help.'),
+
+    position: whatsappPositionSchema.default(
+      'bottom-left',
+    ),
+  })
+  .superRefine((value, ctx) => {
+    if (value.isEnabled && !value.phoneNumber?.trim()) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['phoneNumber'],
+        message:
+          'WhatsApp number is required when WhatsApp is enabled',
+      });
+    }
+  });
+/*
+ * ============================================================
  * CREATE
  * ============================================================
  */
@@ -497,6 +545,7 @@ export const storefrontSettingsCreateValidator =
     general: generalSettingsSchema,
 
     navbar: navbarSettingsSchema,
+     whatsapp: whatsappSettingsSchema.optional(),
     favicon: faviconSchema.nullable().optional(),
     homepage: homepageSettingsSchema,
 

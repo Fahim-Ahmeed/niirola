@@ -73,7 +73,13 @@ export interface StorefrontHomepageSection {
   appearance?: HomepageSectionAppearance;
   typography?: HomepageSectionTypography;
 }
-
+interface StorefrontWhatsAppSettings {
+  isEnabled: boolean;
+  phoneNumber?: string;
+  defaultLabel: string;
+  defaultMessage: string;
+  position: "bottom-left" | "bottom-right";
+}
 interface StorefrontSettings {
   general: {
     storeName: string;
@@ -96,7 +102,7 @@ interface StorefrontSettings {
     logo?: StorefrontNavbarLogo;
     items: StorefrontNavbarItem[];
   };
-
+  whatsapp?: StorefrontWhatsAppSettings;
   homepage: {
     isEnabled: boolean;
     sections: StorefrontHomepageSection[];

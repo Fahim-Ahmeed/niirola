@@ -39,7 +39,7 @@ export default function NewArrivals({ section }: NewArrivalsProps) {
     <section className="py-8 md:py-12">
       <div className="mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="overflow-hidden" style={surfaceStyle}>
-          <div className="px-4 py-8 sm:px-6 md:py-10 lg:px-8">
+          <div className="py-8 md:py-10">
             <HomepageSectionHeader
               eyebrow={eyebrow}
               title={title}
@@ -62,6 +62,7 @@ export default function NewArrivals({ section }: NewArrivalsProps) {
 
             <ProductSection
               title={title}
+              containerized={false}
               products={data?.data ?? []}
               isLoading={isLoading}
               isError={isError}

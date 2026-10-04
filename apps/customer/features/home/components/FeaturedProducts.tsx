@@ -42,7 +42,7 @@ export default function FeaturedProducts({ section }: FeaturedProductsProps) {
             color: appearance?.textColor,
           }}
         >
-          <div className="px-4 py-8 sm:px-6 md:py-10 lg:px-8">
+          <div className="py-8 md:py-10">
             <HomepageSectionHeader
               eyebrow={subHeading}
               title={heading}
@@ -65,6 +65,7 @@ export default function FeaturedProducts({ section }: FeaturedProductsProps) {
 
             <ProductSection
               title={heading}
+              containerized={false}
               products={data?.data ?? []}
               isLoading={isLoading}
               isError={isError}

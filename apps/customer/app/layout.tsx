@@ -93,7 +93,13 @@ interface StorefrontSettingsResponse {
         href?: string;
       };
     };
-
+    whatsapp?: {
+      isEnabled?: boolean;
+      phoneNumber?: string;
+      defaultLabel?: string;
+      defaultMessage?: string;
+      position?: "bottom-left" | "bottom-right";
+    };
     navbar?: {
       isEnabled?: boolean;
       backgroundColor?: string;
@@ -201,7 +207,13 @@ const defaultStorefrontSettings = {
       href: "",
     },
   },
-
+  whatsapp: {
+    isEnabled: false,
+    phoneNumber: "",
+    defaultLabel: "Chat with us",
+    defaultMessage: "Hi, I need some help.",
+    position: "bottom-left" as const,
+  },
   navbar: {
     isEnabled: true,
     backgroundColor: "#FFFFFF",
@@ -402,7 +414,19 @@ async function getStorefrontSettings() {
 
         items: navbarItems,
       },
-
+      whatsapp: {
+        ...defaultStorefrontSettings.whatsapp,
+        ...result.data?.whatsapp,
+        isEnabled: result.data?.whatsapp?.isEnabled ?? defaultStorefrontSettings.whatsapp.isEnabled,
+        phoneNumber:
+          result.data?.whatsapp?.phoneNumber ?? defaultStorefrontSettings.whatsapp.phoneNumber,
+        defaultLabel:
+          result.data?.whatsapp?.defaultLabel ?? defaultStorefrontSettings.whatsapp.defaultLabel,
+        defaultMessage:
+          result.data?.whatsapp?.defaultMessage ??
+          defaultStorefrontSettings.whatsapp.defaultMessage,
+        position: result.data?.whatsapp?.position ?? defaultStorefrontSettings.whatsapp.position,
+      },
       homepage: {
         ...defaultStorefrontSettings.homepage,
         ...result.data?.homepage,
