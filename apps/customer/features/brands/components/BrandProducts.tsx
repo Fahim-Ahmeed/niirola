@@ -2,10 +2,11 @@
 
 import Link from "next/link";
 
+import useProductCampaignBadges from "@/features/banners/hooks/useProductCampaignBadges";
+import ProductGrid from "@/features/products/components/ProductGrid";
+import type { Product, ProductPagination } from "@/features/products/types/product.types";
+
 import CatalogPagination from "@/features/catalog/components/CatalogPagination";
-import ProductCard from "@/features/products/components/ProductCard";
-import type { Product } from "@/features/products/types/product.types";
-import type { ProductPagination } from "@/features/products/types/product.types";
 
 interface BrandProductsProps {
   brandName: string;
@@ -24,6 +25,8 @@ export default function BrandProducts({
   isError,
   onPageChange,
 }: BrandProductsProps) {
+  const campaignBadges = useProductCampaignBadges(products);
+
   return (
     <section className="mt-10">
       <div className="mb-6 flex items-end justify-between gap-4">
@@ -143,22 +146,7 @@ export default function BrandProducts({
       {/* Products */}
       {!isLoading && !isError && products.length > 0 && (
         <>
-          <div
-            className="
-              grid
-              grid-cols-2
-              gap-x-3
-              gap-y-8
-              sm:grid-cols-3
-              sm:gap-x-5
-              lg:grid-cols-4
-              xl:grid-cols-5
-            "
-          >
-            {products.map((product) => (
-              <ProductCard key={product._id} product={product} />
-            ))}
-          </div>
+          <ProductGrid products={products} campaignBadges={campaignBadges} />
 
           {pagination && onPageChange && (
             <CatalogPagination

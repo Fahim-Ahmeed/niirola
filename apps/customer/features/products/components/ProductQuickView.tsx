@@ -1,11 +1,10 @@
-
 "use client";
 
 import Image from "next/image";
 import Link from "next/link";
 import { X } from "lucide-react";
 import { useRouter } from "next/navigation";
-
+import { sanitizeHtml } from "@/utils/sanitizeHtml";
 import type { Product } from "@/features/products/types/product.types";
 
 import ProductPrice from "./ProductPrice";
@@ -14,10 +13,7 @@ import ProductAttributes from "./ProductAttributes";
 import WishlistButton from "@/features/wishlist/components/WishlistButton";
 import { useProductCartAction } from "@/features/cart/hooks/useProductCartAction";
 
-import {
-  getProductImageAlt,
-  getProductImageUrl,
-} from "@/utils/images";
+import { getProductImageAlt, getProductImageUrl } from "@/utils/images";
 
 interface ProductQuickViewProps {
   product: Product;
@@ -25,39 +21,21 @@ interface ProductQuickViewProps {
   onClose: () => void;
 }
 
-export default function ProductQuickView({
-  product,
-  open,
-  onClose,
-}: ProductQuickViewProps) {
+export default function ProductQuickView({ product, open, onClose }: ProductQuickViewProps) {
   const router = useRouter();
 
-  const {
-    handleAddToCart,
-    isProductInCart,
-    isAddingToCart,
-    isAuthLoading,
-  } = useProductCartAction();
+  const { handleAddToCart, isProductInCart, isAddingToCart, isAuthLoading } =
+    useProductCartAction();
 
   const variant = product.representativeVariant;
 
-  const primaryImage = getProductImageUrl(
-    product.images,
-    variant?.images,
-  );
+  const primaryImage = getProductImageUrl(product.images, variant?.images);
 
-  const imageAlt = getProductImageAlt(
-    product.images,
-    variant?.images,
-    product.name,
-  );
+  const imageAlt = getProductImageAlt(product.images, variant?.images, product.name);
 
-  const isOutOfStock =
-    !variant || variant.stockQuantity <= 0;
+  const isOutOfStock = !variant || variant.stockQuantity <= 0;
 
-  const isInCart =
-    variant != null &&
-    isProductInCart(product._id, variant._id);
+  const isInCart = variant != null && isProductInCart(product._id, variant._id);
 
   if (!open) {
     return null;
@@ -176,15 +154,22 @@ export default function ProductQuickView({
             </div>
 
             <div className="mt-3">
-              <ProductAttributes
-                attributes={variant?.attributes ?? {}}
-              />
+              <ProductAttributes attributes={variant?.attributes ?? {}} />
             </div>
 
             {product.shortDescription && (
-              <p className="mt-4 line-clamp-3 text-sm leading-6 text-[#64766A]">
-                {product.shortDescription}
-              </p>
+              <div
+                className="
+      mt-4
+      line-clamp-3
+      text-sm
+      leading-6
+      text-[#64766A]
+    "
+                dangerouslySetInnerHTML={{
+                  __html: sanitizeHtml(product.shortDescription),
+                }}
+              />
             )}
 
             {isOutOfStock && (
@@ -218,11 +203,7 @@ export default function ProductQuickView({
 
               <button
                 type="button"
-                disabled={
-                  isOutOfStock ||
-                  isAuthLoading ||
-                  (isAddingToCart && !isInCart)
-                }
+                disabled={isOutOfStock || isAuthLoading || (isAddingToCart && !isInCart)}
                 onClick={handleCartAction}
                 className="
                   flex
@@ -276,4 +257,3 @@ export default function ProductQuickView({
     </div>
   );
 }
-

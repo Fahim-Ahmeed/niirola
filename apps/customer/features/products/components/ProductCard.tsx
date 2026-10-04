@@ -1,4 +1,3 @@
-
 "use client";
 
 import Image from "next/image";
@@ -36,47 +35,24 @@ export default function ProductCard({
 }: ProductCardProps) {
   const router = useRouter();
 
-  const [isQuickViewOpen, setIsQuickViewOpen] =
-    useState(false);
+  const [isQuickViewOpen, setIsQuickViewOpen] = useState(false);
 
-  const {
-    handleAddToCart,
-    isProductInCart,
-    isAddingToCart,
-    isAuthLoading,
-  } = useProductCartAction();
+  const { handleAddToCart, isProductInCart, isAddingToCart, isAuthLoading } =
+    useProductCartAction();
 
   const variant = product.representativeVariant;
 
-  const primaryImage = getProductImageUrl(
-    product.images,
-    variant?.images,
-  );
+  const primaryImage = getProductImageUrl(product.images, variant?.images);
 
-  const imageAlt = getProductImageAlt(
-    product.images,
-    variant?.images,
-    product.name,
-  );
+  const imageAlt = getProductImageAlt(product.images, variant?.images, product.name);
 
   const secondaryImage =
-    product.images?.find(
-      (image) =>
-        !image.isPrimary &&
-        image.url !== primaryImage,
-    )?.url ??
-    variant?.images?.find(
-      (image) =>
-        !image.isPrimary &&
-        image.url !== primaryImage,
-    )?.url;
+    product.images?.find((image) => !image.isPrimary && image.url !== primaryImage)?.url ??
+    variant?.images?.find((image) => !image.isPrimary && image.url !== primaryImage)?.url;
 
-  const isOutOfStock =
-    !variant || variant.stockQuantity <= 0;
+  const isOutOfStock = !variant || variant.stockQuantity <= 0;
 
-  const isInCart =
-    variant != null &&
-    isProductInCart(product._id, variant._id);
+  const isInCart = variant != null && isProductInCart(product._id, variant._id);
 
   const cardAppearance = product.appearance?.card;
 
@@ -113,12 +89,8 @@ export default function ProductCard({
           hover:shadow-[0_6px_12px_rgba(15,23,42,0.10)]
         "
         style={{
-          backgroundColor:
-            cardAppearance?.cardBackgroundColor ??
-            undefined,
-          borderColor:
-            cardAppearance?.cardBorderColor ??
-            undefined,
+          backgroundColor: cardAppearance?.cardBackgroundColor ?? undefined,
+          borderColor: cardAppearance?.cardBorderColor ?? undefined,
         }}
       >
         {/* ==========================================
@@ -126,10 +98,7 @@ export default function ProductCard({
             ========================================== */}
 
         <div className="relative aspect-square overflow-hidden rounded-2xl bg-white">
-          <Link
-            href={`/product/${product.slug}`}
-            className="relative block h-full w-full"
-          >
+          <Link href={`/product/${product.slug}`} className="relative block h-full w-full">
             <Image
               src={primaryImage}
               alt={imageAlt}
@@ -179,24 +148,16 @@ export default function ProductCard({
           {badgeMode === "default" ? (
             <ProductDiscountBadge
               variant={variant}
-              backgroundColor={
-                cardAppearance?.badgeBackgroundColor
-              }
-              textColor={
-                cardAppearance?.badgeTextColor
-              }
+              backgroundColor={cardAppearance?.badgeBackgroundColor}
+              textColor={cardAppearance?.badgeTextColor}
             />
           ) : (
             <ProductBadge
               variant={variant}
               createdAt={product.createdAt}
               mode={badgeMode}
-              backgroundColor={
-                cardAppearance?.badgeBackgroundColor
-              }
-              textColor={
-                cardAppearance?.badgeTextColor
-              }
+              backgroundColor={cardAppearance?.badgeBackgroundColor}
+              textColor={cardAppearance?.badgeTextColor}
             />
           )}
 
@@ -225,14 +186,7 @@ export default function ProductCard({
                 shadow-sm
                 sm:text-[10px]
               "
-              style={{
-                backgroundColor:
-                  cardAppearance?.badgeBackgroundColor ??
-                  undefined,
-                color:
-                  cardAppearance?.badgeTextColor ??
-                  undefined,
-              }}
+              style={{ backgroundColor: "var(--color-secondary)", color: "#FFFFFF" }}
               title={campaignBadge}
             >
               {campaignBadge}
@@ -350,9 +304,7 @@ export default function ProductCard({
               sm:leading-5
             "
             style={{
-              color:
-                cardAppearance?.titleColor ??
-                undefined,
+              color: cardAppearance?.titleColor ?? undefined,
             }}
           >
             {product.name}
@@ -368,30 +320,20 @@ export default function ProductCard({
           <div className="mt-1.5 sm:mt-2">
             <ProductPrice
               variant={variant}
-              priceColor={
-                cardAppearance?.priceColor
-              }
-              discountPriceColor={
-                cardAppearance?.discountPriceColor
-              }
+              priceColor={cardAppearance?.priceColor}
+              discountPriceColor={cardAppearance?.discountPriceColor}
             />
           </div>
 
           <div className="mt-1.5 sm:mt-2">
-            <ProductAttributes
-              attributes={variant?.attributes ?? {}}
-            />
+            <ProductAttributes attributes={variant?.attributes ?? {}} />
           </div>
 
           {/* CART ACTION */}
 
           <button
             type="button"
-            disabled={
-              isOutOfStock ||
-              isAuthLoading ||
-              (isAddingToCart && !isInCart)
-            }
+            disabled={isOutOfStock || isAuthLoading || (isAddingToCart && !isInCart)}
             onClick={handleCartAction}
             className={`
               mt-3
@@ -441,14 +383,10 @@ export default function ProductCard({
               disabled:shadow-none
             `}
             style={{
-              backgroundColor:
-                isInCart
-                  ? undefined
-                  : cardAppearance?.buttonBackgroundColor ??
-                    undefined,
-              color:
-                cardAppearance?.buttonTextColor ??
-                undefined,
+              backgroundColor: isInCart
+                ? undefined
+                : (cardAppearance?.buttonBackgroundColor ?? undefined),
+              color: cardAppearance?.buttonTextColor ?? undefined,
             }}
           >
             {isOutOfStock
@@ -472,4 +410,3 @@ export default function ProductCard({
     </>
   );
 }
-

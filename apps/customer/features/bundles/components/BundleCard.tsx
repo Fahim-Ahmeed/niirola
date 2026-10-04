@@ -4,8 +4,9 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
-import type { Bundle } from "@/features/bundles/types/bundle.types";
+import useBundleCampaignBadges from "@/features/banners/hooks/useBundleCampaignBadges";
 import { useBundleCartAction } from "@/features/bundles/hooks/useBundleCartAction";
+import type { Bundle } from "@/features/bundles/types/bundle.types";
 
 interface BundleCardProps {
   bundle: Bundle;
@@ -13,6 +14,9 @@ interface BundleCardProps {
 
 export default function BundleCard({ bundle }: BundleCardProps) {
   const router = useRouter();
+
+  const campaignBadges = useBundleCampaignBadges([bundle]);
+  const campaignBadge = campaignBadges[bundle._id];
 
   const { handleAddToCart, isBundleInCart, isAddingToCart, isAuthLoading } = useBundleCartAction();
 
@@ -195,7 +199,6 @@ export default function BundleCard({ bundle }: BundleCardProps) {
               top-3
               z-10
               rounded-full
-              bg-[#B9827D]
               px-2.5
               py-1
               text-[11px]
@@ -203,35 +206,71 @@ export default function BundleCard({ bundle }: BundleCardProps) {
               text-white
               shadow-sm
             "
+            style={{
+              backgroundColor: "var(--color-primary)",
+              color: "#FFFFFF",
+            }}
           >
             {discountPercentage}% OFF
           </span>
         )}
 
         {/* =================================================
-            BUNDLE BADGE
+            CAMPAIGN / BUNDLE BADGE
         ================================================= */}
 
-        <span
-          className="
-            absolute
-            right-3
-            top-3
-            z-10
-            rounded-full
-            bg-[var(--color-primary)]
-            px-2.5
-            py-1
-            text-[10px]
-            font-semibold
-            uppercase
-            tracking-[0.12em]
-            text-white
-            shadow-sm
-          "
-        >
-          Bundle
-        </span>
+        {campaignBadge ? (
+          <span
+            className="
+              absolute
+              right-3
+              top-3
+              z-10
+              max-w-[55%]
+              truncate
+              rounded-full
+              px-2.5
+              py-1
+              text-[10px]
+              font-semibold
+              uppercase
+              tracking-[0.08em]
+              text-white
+              shadow-sm
+            "
+            style={{
+              backgroundColor: "var(--color-secondary)",
+              color: "#FFFFFF",
+            }}
+            title={campaignBadge}
+          >
+            {campaignBadge}
+          </span>
+        ) : (
+          <span
+            className="
+              absolute
+              right-3
+              top-3
+              z-10
+              rounded-full
+              px-2.5
+              py-1
+              text-[10px]
+              font-semibold
+              uppercase
+              tracking-[0.12em]
+              text-white
+              shadow-sm
+            "
+            style={{
+              backgroundColor: "var(--color-primary)",
+              color: "#FFFFFF",
+            }}
+          >
+            Bundle
+          </span>
+        )}
       </div>
 
       {/* =================================================

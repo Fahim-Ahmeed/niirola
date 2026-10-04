@@ -15,7 +15,7 @@ import CatalogSearch from "@/features/catalog/components/CatalogSearch";
 import CatalogToolbar from "@/features/catalog/components/CatalogToolbar";
 import ProductGrid from "@/features/products/components/ProductGrid";
 import { useGetBrandsQuery } from "@/store/api/brandApi";
-
+import useProductCampaignBadges from "@/features/banners/hooks/useProductCampaignBadges";
 const PRODUCT_SORT_OPTIONS: ProductSort[] = [
   "featured",
   "newest",
@@ -123,7 +123,7 @@ export default function ShopPageContent() {
 
   const products = data?.data ?? [];
   const pagination = data?.pagination;
-
+  const campaignBadges = useProductCampaignBadges(products);
   const updateUrl = (updates: Record<string, string | null>) => {
     const params = new URLSearchParams(searchParams.toString());
 
@@ -238,7 +238,7 @@ export default function ShopPageContent() {
 
             {!isLoading && !isError && products.length > 0 && (
               <>
-                <ProductGrid products={products} />
+                <ProductGrid products={products} campaignBadges={campaignBadges} />
 
                 {pagination && (
                   <CatalogPagination

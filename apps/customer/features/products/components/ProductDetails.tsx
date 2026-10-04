@@ -387,14 +387,37 @@ export default function ProductDetails({ product }: ProductDetailsProps) {
         </div>
       </div>
 
-      {/* FULL PRODUCT DESCRIPTION */}
+      {/* PRODUCT DETAILS */}
 
       {product.description && (
-        <ProductDescriptionAccordion
-          description={product.description}
-          titleColor={cardAppearance?.titleColor}
-          descriptionColor={cardAppearance?.descriptionColor}
-        />
+        <section className="mt-12">
+          <div className="mb-2">
+            <h2
+              className="
+          font-['Plus_Jakarta_Sans']
+          text-2xl
+          font-semibold
+          leading-tight
+          tracking-tight
+          text-[var(--color-text)]
+          sm:text-3xl
+        "
+              style={{
+                color: cardAppearance?.titleColor ?? undefined,
+              }}
+            >
+              Product Details
+            </h2>
+
+            <div className="mt-3 h-px w-full bg-[#E8ECE8]" />
+          </div>
+
+          <ProductDescriptionAccordion
+            description={product.description}
+            titleColor={cardAppearance?.titleColor}
+            descriptionColor={cardAppearance?.descriptionColor}
+          />
+        </section>
       )}
     </section>
   );

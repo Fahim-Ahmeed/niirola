@@ -1,7 +1,10 @@
 import type { ReactNode } from "react";
+
+import useProductCampaignBadges from "@/features/banners/hooks/useProductCampaignBadges";
+import type { Product } from "@/features/products/types/product.types";
+
 import ProductGrid from "./ProductGrid";
 import ProductGridSkeleton from "./ProductGridSkeleton";
-import type { Product } from "@/features/products/types/product.types";
 
 interface ProductSectionProps {
   eyebrow?: string;
@@ -26,6 +29,8 @@ export default function ProductSection({
   children,
   showHeader = true,
 }: ProductSectionProps) {
+  const campaignBadges = useProductCampaignBadges(products);
+
   return (
     <section className="px-4 py-10">
       <div className="mx-auto w-full max-w-7xl">
@@ -35,12 +40,12 @@ export default function ProductSection({
             {eyebrow && (
               <p
                 className="
-          text-xs
-          font-medium
-          uppercase
-          tracking-[0.2em]
-          text-[#6F8075]
-        "
+                  text-xs
+                  font-medium
+                  uppercase
+                  tracking-[0.2em]
+                  text-[#6F8075]
+                "
               >
                 {eyebrow}
               </p>
@@ -48,13 +53,13 @@ export default function ProductSection({
 
             <h2
               className="
-        mt-2
-        font-['Plus_Jakarta_Sans']
-        text-2xl
-        font-semibold
-        text-[var(--color-text)]
-        sm:text-3xl
-      "
+                mt-2
+                font-['Plus_Jakarta_Sans']
+                text-2xl
+                font-semibold
+                text-[var(--color-text)]
+                sm:text-3xl
+              "
             >
               {title}
             </h2>
@@ -81,7 +86,9 @@ export default function ProductSection({
         )}
 
         {/* Products */}
-        {!isLoading && !isError && products.length > 0 && <ProductGrid products={products} />}
+        {!isLoading && !isError && products.length > 0 && (
+          <ProductGrid products={products} campaignBadges={campaignBadges} />
+        )}
       </div>
     </section>
   );

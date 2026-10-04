@@ -1,4 +1,7 @@
-import ProductCard from "@/features/products/components/ProductCard";
+"use client";
+
+import useProductCampaignBadges from "@/features/banners/hooks/useProductCampaignBadges";
+import ProductGrid from "@/features/products/components/ProductGrid";
 import type { Product } from "@/features/products/types/product.types";
 
 interface CategoryProductsGridProps {
@@ -6,13 +9,11 @@ interface CategoryProductsGridProps {
 }
 
 export default function CategoryProductsGrid({ products }: CategoryProductsGridProps) {
+  const campaignBadges = useProductCampaignBadges(products);
+
   return (
     <section aria-label="Category products">
-      <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 sm:gap-5 lg:grid-cols-4">
-        {products.map((product) => (
-          <ProductCard key={product._id} product={product} />
-        ))}
-      </div>
+      <ProductGrid products={products} campaignBadges={campaignBadges} />
     </section>
   );
 }

@@ -82,16 +82,7 @@ export default function ProductDescriptionAccordion({
   };
 
   return (
-    <section
-      className="
-        mt-12
-        border-t
-        border-[#E8ECE8]
-        pt-10
-        sm:mt-16
-        sm:pt-12
-      "
-    >
+    <section>
       <div className="max-w-4xl">
         {/* INTRO CONTENT */}
         {intro.trim() && (

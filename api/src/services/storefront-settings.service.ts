@@ -256,7 +256,7 @@ const DEFAULT_SETTINGS = {
 
     items: DEFAULT_NAVBAR_ITEMS,
   },
-
+  favicon: undefined,
   homepage: {
     isEnabled: true,
 
@@ -343,19 +343,19 @@ export const updateStorefrontSettings = async (
 
   const general = data.general
     ? {
-        ...currentSettings.general,
-        ...data.general,
+      ...currentSettings.general,
+      ...data.general,
 
-        ...(data.general.announcementBar
-          ? {
-              announcementBar: {
-                ...(currentSettings.general?.announcementBar ?? {}),
+      ...(data.general.announcementBar
+        ? {
+          announcementBar: {
+            ...(currentSettings.general?.announcementBar ?? {}),
 
-                ...data.general.announcementBar,
-              },
-            }
-          : {}),
-      }
+            ...data.general.announcementBar,
+          },
+        }
+        : {}),
+    }
     : currentSettings.general;
 
   /*
@@ -378,20 +378,42 @@ export const updateStorefrontSettings = async (
 
   const navbar = data.navbar
     ? {
-        ...currentSettings.navbar,
-        ...data.navbar,
+      ...currentSettings.navbar,
+      ...data.navbar,
 
-        ...(data.navbar.logo
-          ? {
-              logo: {
-                ...(currentSettings.navbar?.logo ?? {}),
-                ...data.navbar.logo,
-              },
-            }
-          : {}),
-      }
+      ...(data.navbar.logo
+        ? {
+          logo: {
+            ...(currentSettings.navbar?.logo ?? {}),
+            ...data.navbar.logo,
+          },
+        }
+        : {}),
+    }
     : currentSettings.navbar;
+  /*
+   * ----------------------------------------------------------
+   * FAVICON
+   * ----------------------------------------------------------
+   *
+   * Favicon is stored as:
+   *
+   * favicon = {
+   *   mediaId,
+   *   url,
+   *   publicId
+   * }
+   *
+   * Existing favicon is preserved when no new favicon is sent.
+   * ----------------------------------------------------------
+   */
 
+  const favicon = data.favicon
+    ? {
+      ...(currentSettings.favicon ?? {}),
+      ...data.favicon,
+    }
+    : currentSettings.favicon;
   /*
    * ----------------------------------------------------------
    * HOMEPAGE
@@ -410,136 +432,136 @@ export const updateStorefrontSettings = async (
 
   const homepage = data.homepage
     ? {
-        ...currentSettings.homepage,
-        ...data.homepage,
+      ...currentSettings.homepage,
+      ...data.homepage,
 
-        ...(data.homepage.sections
-          ? {
-              sections: data.homepage.sections.map(
-                (incomingSection) => {
-                  const existingSection =
-                    currentSettings.homepage?.sections?.find(
-                      (currentSection) =>
-                        currentSection.key ===
-                        incomingSection.key,
-                    );
+      ...(data.homepage.sections
+        ? {
+          sections: data.homepage.sections.map(
+            (incomingSection) => {
+              const existingSection =
+                currentSettings.homepage?.sections?.find(
+                  (currentSection) =>
+                    currentSection.key ===
+                    incomingSection.key,
+                );
 
-                  return {
-                    key: incomingSection.key,
+              return {
+                key: incomingSection.key,
 
-                    isVisible:
-                      incomingSection.isVisible ??
-                      existingSection?.isVisible ??
-                      true,
+                isVisible:
+                  incomingSection.isVisible ??
+                  existingSection?.isVisible ??
+                  true,
 
-                    sortOrder:
-                      incomingSection.sortOrder ??
-                      existingSection?.sortOrder ??
-                      0,
+                sortOrder:
+                  incomingSection.sortOrder ??
+                  existingSection?.sortOrder ??
+                  0,
 
-                    ...(existingSection?.content ||
-                    incomingSection.content
-                      ? {
-                          content: {
-                            ...(existingSection?.content
-                              ? {
-                                  heading:
-                                    existingSection
-                                      .content.heading,
-                                  subHeading:
-                                    existingSection
-                                      .content.subHeading,
-                                  description:
-                                    existingSection
-                                      .content.description,
-                                }
-                              : {}),
-
-                            ...(incomingSection.content ?? {}),
-                          },
+                ...(existingSection?.content ||
+                  incomingSection.content
+                  ? {
+                    content: {
+                      ...(existingSection?.content
+                        ? {
+                          heading:
+                            existingSection
+                              .content.heading,
+                          subHeading:
+                            existingSection
+                              .content.subHeading,
+                          description:
+                            existingSection
+                              .content.description,
                         }
-                      : {}),
+                        : {}),
 
-                    ...(existingSection?.appearance ||
-                    incomingSection.appearance
-                      ? {
-                          appearance: {
-                            ...(existingSection?.appearance
-                              ? {
-                                  backgroundColor:
-                                    existingSection
-                                      .appearance
-                                      .backgroundColor,
-                                  textColor:
-                                    existingSection
-                                      .appearance.textColor,
-                                  headingColor:
-                                    existingSection
-                                      .appearance
-                                      .headingColor,
-                                  borderColor:
-                                    existingSection
-                                      .appearance.borderColor,
-                                  borderWidth:
-                                    existingSection
-                                      .appearance.borderWidth,
-                                  borderRadius:
-                                    existingSection
-                                      .appearance.borderRadius,
-                                }
-                              : {}),
+                      ...(incomingSection.content ?? {}),
+                    },
+                  }
+                  : {}),
 
-                            ...(incomingSection.appearance ?? {}),
-                          },
+                ...(existingSection?.appearance ||
+                  incomingSection.appearance
+                  ? {
+                    appearance: {
+                      ...(existingSection?.appearance
+                        ? {
+                          backgroundColor:
+                            existingSection
+                              .appearance
+                              .backgroundColor,
+                          textColor:
+                            existingSection
+                              .appearance.textColor,
+                          headingColor:
+                            existingSection
+                              .appearance
+                              .headingColor,
+                          borderColor:
+                            existingSection
+                              .appearance.borderColor,
+                          borderWidth:
+                            existingSection
+                              .appearance.borderWidth,
+                          borderRadius:
+                            existingSection
+                              .appearance.borderRadius,
                         }
-                      : {}),
+                        : {}),
 
-                    ...(existingSection?.typography ||
-                    incomingSection.typography
-                      ? {
-                          typography: {
-                            ...(existingSection?.typography
-                              ? {
-                                  headingSize:
-                                    existingSection
-                                      .typography.headingSize,
-                                  headingWeight:
-                                    existingSection
-                                      .typography.headingWeight,
-                                  headingAlign:
-                                    existingSection
-                                      .typography.headingAlign,
-                                  subHeadingSize:
-                                    existingSection
-                                      .typography.subHeadingSize,
-                                  subHeadingWeight:
-                                    existingSection
-                                      .typography.subHeadingWeight,
-                                  bodySize:
-                                    existingSection
-                                      .typography.bodySize,
-                                  bodyWeight:
-                                    existingSection
-                                      .typography.bodyWeight,
-                                  bodyAlign:
-                                    existingSection
-                                      .typography.bodyAlign,
-                                  lineHeight:
-                                    existingSection
-                                      .typography.lineHeight,
-                                }
-                              : {}),
+                      ...(incomingSection.appearance ?? {}),
+                    },
+                  }
+                  : {}),
 
-                            ...(incomingSection.typography ?? {}),
-                          },
+                ...(existingSection?.typography ||
+                  incomingSection.typography
+                  ? {
+                    typography: {
+                      ...(existingSection?.typography
+                        ? {
+                          headingSize:
+                            existingSection
+                              .typography.headingSize,
+                          headingWeight:
+                            existingSection
+                              .typography.headingWeight,
+                          headingAlign:
+                            existingSection
+                              .typography.headingAlign,
+                          subHeadingSize:
+                            existingSection
+                              .typography.subHeadingSize,
+                          subHeadingWeight:
+                            existingSection
+                              .typography.subHeadingWeight,
+                          bodySize:
+                            existingSection
+                              .typography.bodySize,
+                          bodyWeight:
+                            existingSection
+                              .typography.bodyWeight,
+                          bodyAlign:
+                            existingSection
+                              .typography.bodyAlign,
+                          lineHeight:
+                            existingSection
+                              .typography.lineHeight,
                         }
-                      : {}),
-                  };
-                },
-              ),
-            }
-          : {}),
-      }
+                        : {}),
+
+                      ...(incomingSection.typography ?? {}),
+                    },
+                  }
+                  : {}),
+              };
+            },
+          ),
+        }
+        : {}),
+    }
     : currentSettings.homepage;
 
   /*
@@ -550,9 +572,9 @@ export const updateStorefrontSettings = async (
 
   const footer = data.footer
     ? {
-        ...currentSettings.footer,
-        ...data.footer,
-      }
+      ...currentSettings.footer,
+      ...data.footer,
+    }
     : currentSettings.footer;
 
   /*
@@ -567,67 +589,67 @@ export const updateStorefrontSettings = async (
 
   const theme = data.theme
     ? {
-        ...currentSettings.theme,
-        ...data.theme,
+      ...currentSettings.theme,
+      ...data.theme,
 
-        ...(data.theme.componentDefaults
-          ? {
-              componentDefaults: {
-                ...(currentSettings.theme?.componentDefaults ?? {}),
+      ...(data.theme.componentDefaults
+        ? {
+          componentDefaults: {
+            ...(currentSettings.theme?.componentDefaults ?? {}),
 
-                ...data.theme.componentDefaults,
+            ...data.theme.componentDefaults,
 
-                ...(data.theme.componentDefaults.product
-                  ? {
-                      product: {
-                        ...(currentSettings.theme
-                          ?.componentDefaults
-                          ?.product ?? {}),
+            ...(data.theme.componentDefaults.product
+              ? {
+                product: {
+                  ...(currentSettings.theme
+                    ?.componentDefaults
+                    ?.product ?? {}),
 
-                        ...data.theme.componentDefaults.product,
-                      },
-                    }
-                  : {}),
+                  ...data.theme.componentDefaults.product,
+                },
+              }
+              : {}),
 
-                ...(data.theme.componentDefaults.banner
-                  ? {
-                      banner: {
-                        ...(currentSettings.theme
-                          ?.componentDefaults
-                          ?.banner ?? {}),
+            ...(data.theme.componentDefaults.banner
+              ? {
+                banner: {
+                  ...(currentSettings.theme
+                    ?.componentDefaults
+                    ?.banner ?? {}),
 
-                        ...data.theme.componentDefaults.banner,
-                      },
-                    }
-                  : {}),
+                  ...data.theme.componentDefaults.banner,
+                },
+              }
+              : {}),
 
-                ...(data.theme.componentDefaults.bundle
-                  ? {
-                      bundle: {
-                        ...(currentSettings.theme
-                          ?.componentDefaults
-                          ?.bundle ?? {}),
+            ...(data.theme.componentDefaults.bundle
+              ? {
+                bundle: {
+                  ...(currentSettings.theme
+                    ?.componentDefaults
+                    ?.bundle ?? {}),
 
-                        ...data.theme.componentDefaults.bundle,
-                      },
-                    }
-                  : {}),
+                  ...data.theme.componentDefaults.bundle,
+                },
+              }
+              : {}),
 
-                ...(data.theme.componentDefaults.category
-                  ? {
-                      category: {
-                        ...(currentSettings.theme
-                          ?.componentDefaults
-                          ?.category ?? {}),
+            ...(data.theme.componentDefaults.category
+              ? {
+                category: {
+                  ...(currentSettings.theme
+                    ?.componentDefaults
+                    ?.category ?? {}),
 
-                        ...data.theme.componentDefaults.category,
-                      },
-                    }
-                  : {}),
-              },
-            }
-          : {}),
-      }
+                  ...data.theme.componentDefaults.category,
+                },
+              }
+              : {}),
+          },
+        }
+        : {}),
+    }
     : currentSettings.theme;
 
   /*
@@ -643,6 +665,7 @@ export const updateStorefrontSettings = async (
         $set: {
           general,
           navbar,
+          favicon,
           homepage,
           footer,
           theme,

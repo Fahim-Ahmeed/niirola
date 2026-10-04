@@ -16,7 +16,9 @@ export default function BannerSection({ placement, categorySlug, brandSlug }: Ba
   const { data, isLoading, isError } = useGetBannersQuery(placement);
 
   const banners: CustomerBanner[] = data?.data ?? [];
-
+  console.log("BannerSection data:", data);
+  console.log("BannerSection banners:", banners);
+  console.log("Banner count:", banners.length);
   const filteredBanners =
     placement === "category" && categorySlug
       ? banners.filter((banner) => banner.category?.slug === categorySlug)

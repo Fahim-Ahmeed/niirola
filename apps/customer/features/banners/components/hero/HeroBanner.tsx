@@ -18,7 +18,7 @@ export default function HeroBanner({ banners }: HeroBannerProps) {
   const [activeIndex, setActiveIndex] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
   const [prefersReducedMotion, setPrefersReducedMotion] = useState(false);
-
+  console.log("Hero banners:", banners);
   const touchStartX = useRef<number | null>(null);
   const touchEndX = useRef<number | null>(null);
 
