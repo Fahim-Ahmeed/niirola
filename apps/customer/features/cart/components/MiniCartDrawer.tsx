@@ -238,20 +238,34 @@ export default function MiniCartDrawer({ isOpen, onClose }: MiniCartDrawerProps)
 
       <aside
         className="
-          fixed
-          right-0
-          top-0
-          z-[80]
-          flex
-          h-dvh
-          w-full
-          max-w-[420px]
-          flex-col
-          border-l
-          border-[#E8F1EC]
-          bg-white
-          shadow-2xl
-        "
+    fixed
+    right-3
+    bottom-3
+    z-[80]
+    flex
+    h-[82dvh]
+    w-[calc(100vw-1.5rem)]
+    max-h-[680px]
+    max-w-[420px]
+    flex-col
+    overflow-hidden
+    rounded-2xl
+    border
+    border-[#E8F1EC]
+    bg-white
+    shadow-2xl
+
+    sm:right-0
+    sm:top-0
+    sm:bottom-auto
+    sm:h-dvh
+    sm:w-full
+    sm:max-h-none
+    sm:rounded-none
+    sm:rounded-l-2xl
+    sm:border-y-0
+    sm:border-r-0
+  "
         role="dialog"
         aria-modal="true"
         aria-label="Shopping cart"
@@ -268,31 +282,36 @@ export default function MiniCartDrawer({ isOpen, onClose }: MiniCartDrawerProps)
             justify-between
             border-b
             border-[#E8F1EC]
-            px-5
-            py-4
+            px-4
+            py-3.5
             sm:px-6
+            sm:py-4
           "
         >
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2.5 sm:gap-3">
             <div
               className="
                 flex
-                h-10
-                w-10
+                h-9
+                w-9
                 items-center
                 justify-center
                 rounded-full
                 bg-[#E8F1EC]
                 text-[var(--color-primary)]
+                sm:h-10
+                sm:w-10
               "
             >
-              <ShoppingBag size={19} strokeWidth={1.8} aria-hidden="true" />
+              <ShoppingBag size={18} strokeWidth={1.8} aria-hidden="true" />
             </div>
 
             <div>
-              <h2 className="text-base font-semibold text-[var(--color-text)]">Your Cart</h2>
+              <h2 className="text-sm font-semibold text-[var(--color-text)] sm:text-base">
+                Your Cart
+              </h2>
 
-              <p className="mt-0.5 text-xs text-[#6F8075]">
+              <p className="mt-0.5 text-[11px] text-[#6F8075] sm:text-xs">
                 {itemCount} {itemCount === 1 ? "item" : "items"}
               </p>
             </div>
@@ -326,27 +345,31 @@ export default function MiniCartDrawer({ isOpen, onClose }: MiniCartDrawerProps)
 
         <div className="min-h-0 flex-1 overflow-y-auto">
           {items.length === 0 ? (
-            <div className="flex h-full flex-col items-center justify-center px-6 text-center">
+            <div className="flex h-full flex-col items-center justify-center px-5 text-center sm:px-6">
               <div
                 className="
                   flex
-                  h-16
-                  w-16
+                  h-14
+                  w-14
                   items-center
                   justify-center
                   rounded-full
                   bg-[#E8F1EC]
                   text-[var(--color-primary)]
+                  sm:h-16
+                  sm:w-16
                 "
               >
-                <ShoppingBag size={27} strokeWidth={1.5} />
+                <ShoppingBag size={25} strokeWidth={1.5} className="sm:hidden" />
+
+                <ShoppingBag size={27} strokeWidth={1.5} className="hidden sm:block" />
               </div>
 
-              <h3 className="mt-4 text-base font-semibold text-[var(--color-text)]">
+              <h3 className="mt-4 text-sm font-semibold text-[var(--color-text)] sm:text-base">
                 Your cart is empty
               </h3>
 
-              <p className="mt-2 max-w-xs text-sm leading-6 text-[#6F8075]">
+              <p className="mt-2 max-w-xs text-xs leading-5 text-[#6F8075] sm:text-sm sm:leading-6">
                 Add some products or bundles to your cart and they will appear here.
               </p>
 
@@ -359,13 +382,15 @@ export default function MiniCartDrawer({ isOpen, onClose }: MiniCartDrawerProps)
                   rounded-xl
                   border
                   border-[var(--color-primary)]
-                  px-5
+                  px-4
                   py-2.5
-                  text-sm
+                  text-xs
                   font-medium
                   text-[var(--color-primary)]
                   transition-colors
                   hover:bg-[#E8F1EC]
+                  sm:px-5
+                  sm:text-sm
                 "
               >
                 Continue Shopping
@@ -393,14 +418,15 @@ export default function MiniCartDrawer({ isOpen, onClose }: MiniCartDrawerProps)
                         : `${item.type}-${item.bundle._id}`
                     }
                     className="
-                      px-5
-                      py-4
+                      px-3.5
+                      py-3.5
                       transition-colors
                       hover:bg-[#FCFDFC]
                       sm:px-6
+                      sm:py-4
                     "
                   >
-                    <div className="flex gap-3.5">
+                    <div className="flex gap-3 sm:gap-3.5">
                       {/* Product / Bundle Image */}
 
                       <Link
@@ -408,12 +434,14 @@ export default function MiniCartDrawer({ isOpen, onClose }: MiniCartDrawerProps)
                         onClick={onClose}
                         className="
                           relative
-                          h-[76px]
-                          w-[76px]
+                          h-[68px]
+                          w-[68px]
                           shrink-0
                           overflow-hidden
                           rounded-xl
                           bg-[var(--color-background)]
+                          sm:h-[76px]
+                          sm:w-[76px]
                         "
                       >
                         {details.image ? (
@@ -421,7 +449,7 @@ export default function MiniCartDrawer({ isOpen, onClose }: MiniCartDrawerProps)
                             src={details.image}
                             alt={details.imageAlt}
                             fill
-                            sizes="76px"
+                            sizes="(max-width: 639px) 68px, 76px"
                             className="object-cover"
                           />
                         ) : (
@@ -434,29 +462,31 @@ export default function MiniCartDrawer({ isOpen, onClose }: MiniCartDrawerProps)
                       {/* Details */}
 
                       <div className="min-w-0 flex-1">
-                        <div className="flex items-start justify-between gap-2">
+                        <div className="flex items-start justify-between gap-1.5 sm:gap-2">
                           <div className="min-w-0">
                             <Link
                               href={details.href}
                               onClick={onClose}
                               className="
                                 line-clamp-2
-                                text-sm
+                                text-[13px]
                                 font-medium
-                                leading-5
+                                leading-[18px]
                                 text-[var(--color-text)]
                                 transition-colors
                                 hover:text-[var(--color-primary)]
+                                sm:text-sm
+                                sm:leading-5
                               "
                             >
                               {details.name}
                             </Link>
 
-                            <p className="mt-1 text-[10px] font-medium uppercase tracking-[0.1em] text-[#8A968F]">
+                            <p className="mt-1 text-[9px] font-medium uppercase tracking-[0.1em] text-[#8A968F] sm:text-[10px]">
                               {details.typeLabel}
                             </p>
 
-                            <p className="mt-0.5 truncate text-xs text-[#6F8075]">
+                            <p className="mt-0.5 truncate text-[11px] text-[#6F8075] sm:text-xs">
                               {details.subtitle}
                             </p>
                           </div>
@@ -489,18 +519,19 @@ export default function MiniCartDrawer({ isOpen, onClose }: MiniCartDrawerProps)
                           </button>
                         </div>
 
-                        <div className="mt-3 flex items-end justify-between gap-3">
+                        <div className="mt-2.5 flex items-end justify-between gap-2 sm:mt-3 sm:gap-3">
                           {/* Quantity */}
 
                           <div
                             className="
                               flex
-                              h-9
+                              h-8
                               items-center
                               overflow-hidden
                               rounded-lg
                               border
                               border-[#DDE5DF]
+                              sm:h-9
                             "
                           >
                             <button
@@ -511,7 +542,7 @@ export default function MiniCartDrawer({ isOpen, onClose }: MiniCartDrawerProps)
                               className="
                                 flex
                                 h-full
-                                w-9
+                                w-8
                                 cursor-pointer
                                 items-center
                                 justify-center
@@ -521,24 +552,28 @@ export default function MiniCartDrawer({ isOpen, onClose }: MiniCartDrawerProps)
                                 hover:text-[var(--color-primary)]
                                 disabled:cursor-not-allowed
                                 disabled:opacity-40
+                                sm:w-9
                               "
                             >
-                              <Minus size={14} strokeWidth={2} />
+                              <Minus size={13} strokeWidth={2} />
                             </button>
 
                             <span
                               className="
                                 flex
                                 h-full
-                                min-w-9
+                                min-w-8
                                 items-center
                                 justify-center
                                 border-x
                                 border-[#DDE5DF]
-                                px-2
-                                text-xs
+                                px-1.5
+                                text-[11px]
                                 font-semibold
                                 text-[var(--color-text)]
+                                sm:min-w-9
+                                sm:px-2
+                                sm:text-xs
                               "
                             >
                               {item.quantity}
@@ -552,7 +587,7 @@ export default function MiniCartDrawer({ isOpen, onClose }: MiniCartDrawerProps)
                               className="
                                 flex
                                 h-full
-                                w-9
+                                w-8
                                 cursor-pointer
                                 items-center
                                 justify-center
@@ -562,18 +597,21 @@ export default function MiniCartDrawer({ isOpen, onClose }: MiniCartDrawerProps)
                                 hover:text-[var(--color-primary)]
                                 disabled:cursor-not-allowed
                                 disabled:opacity-40
+                                sm:w-9
                               "
                             >
-                              <Plus size={14} strokeWidth={2} />
+                              <Plus size={13} strokeWidth={2} />
                             </button>
                           </div>
 
                           {/* Price */}
 
                           <div className="text-right">
-                            <p className="text-xs text-[#7A8A80]">{formatPrice(itemPrice)} each</p>
+                            <p className="text-[10px] text-[#7A8A80] sm:text-xs">
+                              {formatPrice(itemPrice)} each
+                            </p>
 
-                            <p className="mt-0.5 text-sm font-semibold text-[var(--color-primary)]">
+                            <p className="mt-0.5 text-[13px] font-semibold text-[var(--color-primary)] sm:text-sm">
                               {formatPrice(itemTotal)}
                             </p>
                           </div>
@@ -598,35 +636,37 @@ export default function MiniCartDrawer({ isOpen, onClose }: MiniCartDrawerProps)
               border-t
               border-[#E8F1EC]
               bg-white
-              px-5
-              pb-5
-              pt-4
+              px-4
+              pb-4
+              pt-3.5
               sm:px-6
               sm:pb-6
+              sm:pt-4
             "
           >
             {/* Subtotal */}
 
             <div className="flex items-center justify-between">
-              <span className="text-sm text-[#6F8075]">Subtotal</span>
+              <span className="text-xs text-[#6F8075] sm:text-sm">Subtotal</span>
 
-              <span className="text-lg font-semibold text-[var(--color-text)]">
+              <span className="text-base font-semibold text-[var(--color-text)] sm:text-lg">
                 {formatPrice(subtotal)}
               </span>
             </div>
 
-            <p className="mt-1 text-[11px] leading-5 text-[#8A968F]">
+            <p className="mt-1 text-[10px] leading-4 text-[#8A968F] sm:text-[11px] sm:leading-5">
               Shipping charges and applicable discounts are calculated at checkout.
             </p>
 
             {/* Actions */}
 
-            <div className="mt-4 grid gap-2.5">
+            <div className="mt-3 grid gap-2 sm:mt-4 sm:gap-2.5">
               <Link
                 href="/checkout"
                 onClick={onClose}
                 className="
                   flex
+                  min-h-11
                   w-full
                   items-center
                   justify-center
@@ -635,38 +675,43 @@ export default function MiniCartDrawer({ isOpen, onClose }: MiniCartDrawerProps)
                   border-[var(--color-primary)]
                   bg-[var(--color-button)]
                   px-4
-                  py-3
-                  text-sm
+                  py-2.5
+                  text-xs
                   font-medium
                   text-white
                   transition-all
                   duration-200
                   hover:bg-[var(--color-primary)]
                   hover:shadow-md
+                  sm:text-sm
                 "
               >
                 Proceed to Checkout
               </Link>
 
-              <div className="grid grid-cols-2 gap-2.5">
+              <div className="grid grid-cols-2 gap-2 sm:gap-2.5">
                 <Link
                   href="/cart"
                   onClick={onClose}
                   className="
                     flex
+                    min-h-10
                     items-center
                     justify-center
                     rounded-xl
                     border
                     border-[var(--color-primary)]
                     bg-white
-                    px-3
-                    py-3
-                    text-sm
+                    px-2
+                    py-2.5
+                    text-xs
                     font-medium
                     text-[var(--color-primary)]
                     transition-colors
                     hover:bg-[#E8F1EC]
+                    sm:min-h-11
+                    sm:px-3
+                    sm:text-sm
                   "
                 >
                   View Cart
@@ -676,18 +721,22 @@ export default function MiniCartDrawer({ isOpen, onClose }: MiniCartDrawerProps)
                   type="button"
                   onClick={onClose}
                   className="
+                    min-h-10
                     cursor-pointer
                     rounded-xl
                     border
                     border-[#DDE5DF]
                     bg-white
-                    px-3
-                    py-3
-                    text-sm
+                    px-2
+                    py-2.5
+                    text-xs
                     font-medium
                     text-[#52635A]
                     transition-colors
                     hover:bg-[#F5F8F6]
+                    sm:min-h-11
+                    sm:px-3
+                    sm:text-sm
                   "
                 >
                   Continue Shopping
