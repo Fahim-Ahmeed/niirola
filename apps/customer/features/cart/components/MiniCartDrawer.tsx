@@ -243,8 +243,8 @@ export default function MiniCartDrawer({ isOpen, onClose }: MiniCartDrawerProps)
     bottom-3
     z-[80]
     flex
-    h-[82dvh]
-    w-[calc(100vw-1.5rem)]
+    h-[60dvh]
+    w-[70vw]
     max-h-[680px]
     max-w-[420px]
     flex-col

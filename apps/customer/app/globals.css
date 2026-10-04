@@ -37,6 +37,28 @@
 
 html {
   scroll-behavior: smooth;
+
+  /* Themed scrollbar */
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-primary) var(--color-background);
+}
+
+html::-webkit-scrollbar {
+  width: 8px;
+}
+
+html::-webkit-scrollbar-track {
+  background: var(--color-background);
+}
+
+html::-webkit-scrollbar-thumb {
+  border: 2px solid var(--color-background);
+  border-radius: 9999px;
+  background: var(--color-primary);
+}
+
+html::-webkit-scrollbar-thumb:hover {
+  background: var(--color-secondary);
 }
 
 body {
