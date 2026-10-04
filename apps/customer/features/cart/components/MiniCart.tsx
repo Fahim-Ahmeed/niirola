@@ -7,7 +7,7 @@ import { useCart } from "@/features/cart/hooks/useCart";
 import MiniCartDrawer from "./MiniCartDrawer";
 
 export default function MiniCart() {
-  const { itemCount, isLoading } = useCart();
+  const { itemCount, subtotal, isLoading } = useCart();
 
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
 
@@ -25,80 +25,144 @@ export default function MiniCart() {
     return null;
   }
 
+  /*
+   * Format subtotal for display.
+   *
+   * Example:
+   * 1250       -> ৳1,250
+   * 1250.5     -> ৳1,250.50
+   */
+  const formattedSubtotal = new Intl.NumberFormat("en-BD", {
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 2,
+  }).format(subtotal);
+
   return (
     <>
       {/* =====================================================
-          FLOATING MINI CART BUTTON
+          FLOATING MINI CART
       ===================================================== */}
 
-      <div className="fixed right-4 top-[40%] z-50 -translate-y-1/2 sm:right-6">
+      <div
+        className="
+          fixed
+          right-3
+          top-[60%]
+          z-50
+          -translate-y-1/2
+          sm:right-5
+        "
+      >
         <button
           type="button"
           onClick={() => setIsDrawerOpen(true)}
-          aria-label={`View cart with ${itemCount} items`}
+          aria-label={`View cart with ${itemCount} items. Total ৳${formattedSubtotal}`}
           aria-haspopup="dialog"
           aria-expanded={isDrawerOpen}
           className="
-            relative
+            group
             flex
-            h-12
-            w-12
-            cursor-pointer
+            w-[58px]
+            flex-col
             items-center
-            justify-center
-            rounded-full
+            rounded-2xl
             border
             border-[#E8F1EC]
             bg-white
+            px-1.5
+            pb-2
+            pt-2
             text-[var(--color-primary)]
             shadow-lg
             transition-all
             duration-200
             hover:-translate-y-0.5
-            hover:bg-[#E8F1EC]
-            hover:text-[var(--color-secondary)]
             hover:shadow-xl
             active:scale-95
-            sm:h-14
-            sm:w-14
+            sm:w-[68px]
+            sm:rounded-2xl
+            sm:px-2
+            sm:pb-2.5
+            sm:pt-2.5
           "
         >
-          <ShoppingBag
-            size={20}
-            strokeWidth={1.8}
-            aria-hidden="true"
-            className="sm:h-[22px] sm:w-[22px]"
-          />
-
           {/* =================================================
-              CART ITEM COUNT
+              CART ICON
           ================================================= */}
 
           <span
             className="
-              absolute
-              -right-1.5
-              -top-1.5
+              relative
               flex
-              h-5
-              min-w-5
+              h-10
+              w-10
               items-center
               justify-center
               rounded-full
-              px-1
+              transition-colors
+              duration-200
+              group-hover:bg-[#E8F1EC]
+              sm:h-11
+              sm:w-11
+            "
+          >
+            <ShoppingBag
+              size={20}
+              strokeWidth={1.8}
+              aria-hidden="true"
+              className="sm:h-[22px] sm:w-[22px]"
+            />
+
+            {/* ===============================================
+                CART ITEM COUNT
+            =============================================== */}
+
+            <span
+              className="
+                absolute
+                -right-1
+                -top-1
+                flex
+                h-5
+                min-w-5
+                items-center
+                justify-center
+                rounded-full
+                px-1
+                text-[10px]
+                font-bold
+                leading-none
+                text-white
+                shadow-sm
+                sm:h-5.5
+                sm:min-w-5.5
+              "
+              style={{
+                backgroundColor: "var(--color-primary)",
+              }}
+            >
+              {itemCount}
+            </span>
+          </span>
+
+          {/* =================================================
+              CART TOTAL
+          ================================================= */}
+
+          <span
+            className="
+              mt-1
+              max-w-full
+              truncate
               text-[10px]
               font-bold
-              leading-none
-              text-white
-              shadow-sm
-              sm:h-5.5
-              sm:min-w-5.5
+              leading-tight
+              text-[var(--color-secondary)]
+              sm:mt-1.5
+              sm:text-[11px]
             "
-            style={{
-              backgroundColor: "var(--color-primary)",
-            }}
           >
-            {itemCount}
+            ৳{formattedSubtotal}
           </span>
         </button>
       </div>
