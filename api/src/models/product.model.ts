@@ -229,7 +229,28 @@ categories: [
       of: String,
       default: {},
     },
+/* -------------------------------------------------------------------------- */
+/* Merchandising                                                              */
+/* -------------------------------------------------------------------------- */
 
+isFeatured: {
+  type: Boolean,
+  default: false,
+  index: true,
+},
+
+priority: {
+  type: Number,
+  min: 0,
+  default: 0,
+  index: true,
+},
+
+searchBoost: {
+  type: Number,
+  min: 0,
+  default: 0,
+},
     initialSoldCount: {
       type: Number,
       min: 0,
@@ -264,7 +285,12 @@ productSchema.index({ brand: 1 });
 productSchema.index({ category: 1 });
 productSchema.index({ categories: 1 });
 productSchema.index({ status: 1 });
-
+productSchema.index({
+  status: 1,
+  isFeatured: 1,
+  priority: -1,
+  createdAt: -1,
+});
 productSchema.index({
   'images.mediaId': 1,
 });

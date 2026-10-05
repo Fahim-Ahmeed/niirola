@@ -656,12 +656,41 @@ export const getProducts = async (
 ) => {
   return getCatalogProducts(query);
 };
-
-function escapeRegExp(value: string) {
-  return value.replace(
-    /[.*+?^${}()|[\]\\]/g,
-    '\\$&',
+/**
+ * ============================================================
+ * GET FEATURED PRODUCTS
+ * ============================================================
+ *
+ * Public/customer featured product listing.
+ *
+ * Uses the same catalog discovery engine as the
+ * normal product listing, but restricts results to:
+ *
+ * - active products
+ * - isFeatured === true
+ *
+ * Ranking:
+ * - priority DESC
+ * - createdAt DESC
+ * - _id ASC
+ *
+ * Existing product listing behavior remains unchanged.
+ */
+export const getFeaturedProducts = async (
+  query: GetProductsQuery,
+) => {
+  return getCatalogProducts(
+    {
+      ...query,
+      sort: 'featured',
+    },
+    {
+      featuredOnly: true,
+    },
   );
+};
+function escapeRegExp(value: string) {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
 /*

@@ -7,6 +7,7 @@ import {
   createProduct,
   createProductDraft,
   getProducts,
+  getFeaturedProducts,
   getProductById,
   getProductBySlug,
   updateProduct,
@@ -17,7 +18,9 @@ import {
   reactivateProduct,
   publishProduct,
 } from '../services/product.service';
-
+import {
+  getRelatedProducts,
+} from '../services/product/discovery/related.service';
 type ProductIdParams = {
   id: string;
 };
@@ -171,7 +174,97 @@ export const getProductsController = async (
   }
 };
 
+/**
+ * ============================================================
+ * GET FEATURED PRODUCTS
+ * ============================================================
+ *
+ * Public/customer featured product listing.
+ *
+ * Featured status is controlled internally.
+ *
+ * Supported query:
+ * - search
+ * - category
+ * - brand
+ * - minPrice
+ * - maxPrice
+ * - minRating
+ * - inStock
+ * - discount
+ * - condition
+ * - page
+ * - limit
+ * - attribute
+ *
+ * Sorting is always forced to:
+ * featured
+ */
+export const getFeaturedProductsController = async (
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) => {
+  try {
+    const query = {
+      ...req.query,
 
+      minPrice:
+        req.query.minPrice !== undefined
+          ? Number(req.query.minPrice)
+          : undefined,
+
+      maxPrice:
+        req.query.maxPrice !== undefined
+          ? Number(req.query.maxPrice)
+          : undefined,
+
+      minRating:
+        req.query.minRating !== undefined
+          ? Number(req.query.minRating)
+          : undefined,
+
+      inStock:
+        req.query.inStock === 'true'
+          ? true
+          : req.query.inStock === 'false'
+            ? false
+            : undefined,
+
+      discount:
+        req.query.discount === 'true'
+          ? true
+          : req.query.discount === 'false'
+            ? false
+            : undefined,
+
+      page:
+        req.query.page !== undefined
+          ? Number(req.query.page)
+          : undefined,
+
+      limit:
+        req.query.limit !== undefined
+          ? Number(req.query.limit)
+          : undefined,
+
+      attribute:
+        typeof req.query.attribute === 'string'
+          ? JSON.parse(req.query.attribute)
+          : undefined,
+    } as GetProductsQuery;
+
+    const result = await getFeaturedProducts(query);
+
+    res.status(200).json({
+      success: true,
+      data: result.products,
+      pagination: result.pagination,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
 
 /*
  * ============================================================
@@ -383,5 +476,25 @@ export const reactivateProductController = async (req: Request<ProductIdParams>,
     success: true,
     message: 'Product reactivated successfully',
     data: product,
+  });
+};
+export const getRelatedProductsController = async (
+  req: Request<
+    { id: string },
+    unknown,
+    unknown,
+    { limit?: number }
+  >,
+  res: Response,
+) => {
+  const result =
+    await getRelatedProducts(
+      req.params.id,
+      req.query.limit,
+    );
+
+  res.status(200).json({
+    success: true,
+    data: result.products,
   });
 };

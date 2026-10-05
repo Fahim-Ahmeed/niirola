@@ -30,7 +30,14 @@ export interface ResolvedCatalogQuery {
     condition?: 'new' | 'box_packed';
 
     attribute?: Record<string, string>;
-
+ /**
+     * Internal catalog constraint.
+     *
+     * This is NOT exposed as a public query parameter.
+     * It is used by dedicated catalog endpoints such as
+     * /products/featured.
+     */
+    featuredOnly?: boolean;
     sort:
     | 'featured'
     | 'newest'
@@ -63,4 +70,11 @@ export interface CatalogPagination {
 export interface CatalogResult {
     products: Record<string, unknown>[];
     pagination: CatalogPagination;
+}
+export interface RelatedProductsOptions {
+    limit?: number;
+}
+
+export interface RelatedProductResult {
+    products: Record<string, unknown>[];
 }

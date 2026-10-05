@@ -149,6 +149,9 @@ const resolveBrandIds = async (
 
 const resolveCatalogQuery = async (
     query: CatalogQuery,
+    options?: {
+        featuredOnly?: boolean;
+    },
 ): Promise<ResolvedCatalogQuery> => {
     const [
         categoryIds,
@@ -173,13 +176,10 @@ const resolveCatalogQuery = async (
         discount: query.discount,
 
         condition: query.condition,
-
+        featuredOnly: options?.featuredOnly ?? false,
         attribute: query.attribute,
 
-        /*
-         * Keep backward-compatible default behavior.
-         * `featured` currently falls back to newest ranking.
-         */
+
         sort: query.sort ?? 'featured',
 
         page: query.page ?? DEFAULT_PAGE,
@@ -490,9 +490,12 @@ const buildVariantCondition = (
 
 export const getCatalogProducts = async (
     query: CatalogQuery,
+    options?: {
+        featuredOnly?: boolean;
+    },
 ): Promise<CatalogResult> => {
     const resolvedQuery =
-        await resolveCatalogQuery(query);
+        await resolveCatalogQuery(query, options);
 
     const page = Math.max(
         DEFAULT_PAGE,
@@ -523,6 +526,20 @@ export const getCatalogProducts = async (
         buildProductMatchStage(
             resolvedQuery,
         ),
+
+        /* ---------------------------------------------------------------------- */
+        /* Featured products                                                      */
+        /* ---------------------------------------------------------------------- */
+
+        ...(resolvedQuery.featuredOnly
+            ? [
+                {
+                    $match: {
+                        isFeatured: true,
+                    },
+                },
+            ]
+            : []),
 
         /* ---------------------------------------------------------------------- */
         /* Active variants                                                        */
@@ -712,6 +729,14 @@ export const getCatalogProducts = async (
         ...buildRankingStages(
             resolvedQuery,
         ),
+        /* ---------------------------------------------------------------------- */
+        /* Remove internal ranking fields                                         */
+        /* ---------------------------------------------------------------------- */
+
+        {
+            $unset: 'searchRelevanceScore',
+        },
+
 
         /* ---------------------------------------------------------------------- */
         /* Pagination + total                                                     */

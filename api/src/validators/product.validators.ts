@@ -1074,7 +1074,14 @@ export type CreateProductVariantInput =
   z.infer<
     typeof createProductVariantSchema
   >;
-
+export const getRelatedProductsQueryValidator = z.object({
+  limit: z.coerce
+    .number()
+    .int()
+    .min(1)
+    .max(8)
+    .default(6),
+});
 export type CreateProductInput =
   z.infer<
     typeof createProductValidator

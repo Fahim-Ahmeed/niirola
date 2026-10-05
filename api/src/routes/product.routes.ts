@@ -4,8 +4,10 @@ import {
   createProductController,
   createProductDraftController,
   getProductsController,
+  getFeaturedProductsController,
   getProductByIdController,
   getProductBySlugController,
+  getRelatedProductsController,
   updateProductController,
   updateProductDraftController,
   publishProductController,
@@ -25,6 +27,7 @@ import {
   updateProductDraftValidator,
   getAdminProductsQueryValidator,
   getProductsQueryValidator,
+  getRelatedProductsQueryValidator,
 } from '../validators/product.validators';
 
 const router = Router();
@@ -41,8 +44,30 @@ router.get(
   getProductsController,
 );
 
-router.get('/slug/:slug', getProductBySlugController);
+router.get(
+  '/featured',
+  validate(getProductsQueryValidator, 'query'),
+  getFeaturedProductsController,
+);
 
+router.get(
+  '/slug/:slug',
+  getProductBySlugController,
+);
+
+router.get(
+  '/:id/related',
+  validate(
+    getRelatedProductsQueryValidator,
+    'query',
+  ),
+  getRelatedProductsController,
+);
+
+router.get(
+  '/:id',
+  getProductByIdController,
+);
 /*
  * ============================================================
  * ADMIN PRODUCT ROUTES
@@ -146,6 +171,14 @@ router.post('/:id/reactivate', adminAuthMiddleware, reactivateProductController)
  * PUBLIC PRODUCT DETAIL
  * ============================================================
  */
+
+router.get(
+  '/featured',
+  validate(getProductsQueryValidator, 'query'),
+  getFeaturedProductsController,
+);
+
+router.get('/slug/:slug', getProductBySlugController);
 
 router.get('/:id', getProductByIdController);
 
