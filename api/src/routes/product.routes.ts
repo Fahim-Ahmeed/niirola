@@ -14,6 +14,7 @@ import {
   deleteProductController,
   deleteProductDraftController,
   getAdminProductsController,
+  getProductSuggestionsController,
   reactivateProductController,
   updateProductMerchandisingController,
 } from '../controllers/product.controller';
@@ -30,6 +31,7 @@ import {
   getProductsQueryValidator,
   updateProductMerchandisingValidator,
   getRelatedProductsQueryValidator,
+  getProductSuggestionsQueryValidator,
 } from '../validators/product.validators';
 
 const router = Router();
@@ -154,7 +156,15 @@ router.post(
   adminAuthMiddleware,
   reactivateProductController,
 );
-
+// GET PRODUCT SEARCH SUGGESTIONS
+router.get(
+  '/suggestions',
+  validate(
+    getProductSuggestionsQueryValidator,
+    'query',
+  ),
+  getProductSuggestionsController,
+);
 /*
  * ============================================================
  * PUBLIC PRODUCT DETAIL

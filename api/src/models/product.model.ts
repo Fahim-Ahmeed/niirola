@@ -256,7 +256,12 @@ searchBoost: {
       min: 0,
       default: 0,
     },
-
+soldCount: {
+  type: Number,
+  min: 0,
+  default: 0,
+  index: true,
+},
     rating: {
       average: {
         type: Number,

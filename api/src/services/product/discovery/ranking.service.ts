@@ -210,19 +210,40 @@ export const buildRankingStages = (
      * ----------------------------------------------------------
      */
 
-    if (query.sort === 'best_selling') {
-        return [
-            ...buildSearchRelevanceStages(query),
+   if (query.sort === 'best_selling') {
+    return [
+        ...buildSearchRelevanceStages(query),
 
-            {
-                $sort: {
-                    initialSoldCount: -1,
-                    createdAt: -1,
-                    _id: 1,
+        {
+            $set: {
+                totalSoldCount: {
+                    $add: [
+                        {
+                            $ifNull: [
+                                '$initialSoldCount',
+                                0,
+                            ],
+                        },
+                        {
+                            $ifNull: [
+                                '$soldCount',
+                                0,
+                            ],
+                        },
+                    ],
                 },
             },
-        ];
-    }
+        },
+
+        {
+            $sort: {
+                totalSoldCount: -1,
+                createdAt: -1,
+                _id: 1,
+            },
+        },
+    ];
+}
 
     /*
      * ----------------------------------------------------------

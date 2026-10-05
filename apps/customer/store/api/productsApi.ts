@@ -13,7 +13,38 @@ export type ProductSort =
   | "price_desc"
   | "rating"
   | "best_selling";
+export type ProductSuggestion = {
+  type: "product";
+  id: string;
+  name: string;
+  slug: string;
+  image?: string;
+};
 
+export type BrandSuggestion = {
+  type: "brand";
+  id: string;
+  name: string;
+  slug: string;
+  image?: string;
+};
+
+export type CategorySuggestion = {
+  type: "category";
+  id: string;
+  name: string;
+  slug: string;
+  image?: string;
+};
+
+export type ProductSuggestionsResponse = {
+  success: boolean;
+  data: {
+    products: ProductSuggestion[];
+    brands: BrandSuggestion[];
+    categories: CategorySuggestion[];
+  };
+};
 export type ProductFilters = {
   search?: string;
 
@@ -62,6 +93,18 @@ export const productsApi = baseApi.injectEndpoints({
      * })
      * ==========================================
      */
+
+    getProductSuggestions: builder.query<
+  ProductSuggestionsResponse,
+  string
+>({
+  query: (query) => ({
+    url: "/product/suggestions",
+    params: {
+      q: query,
+    },
+  }),
+}),
 
     getProducts: builder.query<
       GetProductsResponse,
@@ -127,6 +170,7 @@ export const productsApi = baseApi.injectEndpoints({
 
       providesTags: ["Product"],
     }),
+
 
     /*
      * ==========================================
@@ -248,4 +292,5 @@ export const {
   useGetFilteredProductsQuery,
   useGetProductByIdQuery,
   useGetProductBySlugQuery,
+  useGetProductSuggestionsQuery,
 } = productsApi;

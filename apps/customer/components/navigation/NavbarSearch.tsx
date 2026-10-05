@@ -1,99 +1,652 @@
 "use client";
 
-import { Search, X } from "lucide-react";
-import type { FormEvent } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+  type KeyboardEvent,
+  type ReactNode,
+} from "react";
+import Image from "next/image";
+import { ArrowRight, FolderSearch, Loader2, Search, Tag, X } from "lucide-react";
+
+import {
+  useGetProductSuggestionsQuery,
+  type BrandSuggestion,
+  type CategorySuggestion,
+  type ProductSuggestion,
+} from "@/store/api/productsApi";
 
 interface NavbarSearchProps {
   value: string;
   onChange: (value: string) => void;
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
+  onSuggestionSelect?: (
+    suggestion: ProductSuggestion | BrandSuggestion | CategorySuggestion
+  ) => void;
   mobile?: boolean;
 }
+
+type SuggestionItem = ProductSuggestion | BrandSuggestion | CategorySuggestion;
+
+const DEBOUNCE_MS = 300;
+const MIN_QUERY_LENGTH = 2;
 
 export default function NavbarSearch({
   value,
   onChange,
   onSubmit,
+  onSuggestionSelect,
   mobile = false,
 }: NavbarSearchProps) {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  const [debouncedValue, setDebouncedValue] = useState("");
+  const [isOpen, setIsOpen] = useState(false);
+  const [activeIndex, setActiveIndex] = useState(-1);
+
+  /*
+   * ------------------------------------------------------------
+   * Debounce search input
+   * ------------------------------------------------------------
+   */
+  useEffect(() => {
+    const query = value.trim();
+
+    const timer = window.setTimeout(() => {
+      setDebouncedValue(query);
+    }, DEBOUNCE_MS);
+
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [value]);
+
+  const shouldSearch = debouncedValue.length >= MIN_QUERY_LENGTH;
+
+  const { data, isFetching, isError } = useGetProductSuggestionsQuery(debouncedValue, {
+    skip: !shouldSearch,
+  });
+
+  const products = data?.data.products ?? [];
+  const brands = data?.data.brands ?? [];
+  const categories = data?.data.categories ?? [];
+
+  const suggestions: SuggestionItem[] = [...products, ...brands, ...categories];
+
+  const hasSuggestions = suggestions.length > 0;
+
+  const showDropdown = isOpen && value.trim().length >= MIN_QUERY_LENGTH;
+
+  const productStartIndex = 0;
+  const brandStartIndex = products.length;
+  const categoryStartIndex = products.length + brands.length;
+
+  const getSuggestionId = (suggestion: SuggestionItem, index: number) =>
+    `navbar-search-suggestion-${suggestion.type}-${suggestion.id}-${index}`;
+
+  /*
+   * ------------------------------------------------------------
+   * Input change
+   * ------------------------------------------------------------
+   */
+  const handleInputChange = (nextValue: string) => {
+    onChange(nextValue);
+
+    const query = nextValue.trim();
+
+    setActiveIndex(-1);
+
+    if (query.length >= MIN_QUERY_LENGTH) {
+      setIsOpen(true);
+    } else {
+      setIsOpen(false);
+    }
+  };
+
+  /*
+   * ------------------------------------------------------------
+   * Input focus
+   * ------------------------------------------------------------
+   */
+  const handleInputFocus = () => {
+    if (value.trim().length >= MIN_QUERY_LENGTH) {
+      setIsOpen(true);
+    }
+  };
+
+  /*
+   * ------------------------------------------------------------
+   * Clear search
+   * ------------------------------------------------------------
+   */
+  const handleClear = () => {
+    onChange("");
+    setDebouncedValue("");
+    setIsOpen(false);
+    setActiveIndex(-1);
+
+    inputRef.current?.focus();
+  };
+
+  /*
+   * ------------------------------------------------------------
+   * Select suggestion
+   * ------------------------------------------------------------
+   */
+  const handleSuggestionClick = (suggestion: SuggestionItem) => {
+    onSuggestionSelect?.(suggestion);
+
+    if (!onSuggestionSelect) {
+      onChange(suggestion.name);
+    }
+
+    setIsOpen(false);
+    setActiveIndex(-1);
+  };
+
+  /*
+   * ------------------------------------------------------------
+   * Keyboard navigation
+   * ------------------------------------------------------------
+   */
+  const handleKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    /*
+     * ESC
+     */
+    if (event.key === "Escape") {
+      if (isOpen) {
+        event.preventDefault();
+        setIsOpen(false);
+        setActiveIndex(-1);
+      }
+
+      return;
+    }
+
+    /*
+     * Arrow Down
+     */
+    if (event.key === "ArrowDown") {
+      if (!hasSuggestions) {
+        return;
+      }
+
+      event.preventDefault();
+
+      setIsOpen(true);
+
+      setActiveIndex((current) => {
+        if (current < 0) {
+          return 0;
+        }
+
+        if (current >= suggestions.length - 1) {
+          return 0;
+        }
+
+        return current + 1;
+      });
+
+      return;
+    }
+
+    /*
+     * Arrow Up
+     */
+    if (event.key === "ArrowUp") {
+      if (!hasSuggestions) {
+        return;
+      }
+
+      event.preventDefault();
+
+      setIsOpen(true);
+
+      setActiveIndex((current) => {
+        if (current <= 0) {
+          return suggestions.length - 1;
+        }
+
+        return current - 1;
+      });
+
+      return;
+    }
+
+    /*
+     * Enter
+     *
+     * If a suggestion is highlighted,
+     * select that suggestion.
+     *
+     * Otherwise allow the normal form submit.
+     */
+    if (event.key === "Enter") {
+      if (isOpen && activeIndex >= 0 && suggestions[activeIndex]) {
+        event.preventDefault();
+
+        handleSuggestionClick(suggestions[activeIndex]);
+      }
+    }
+  };
+
+  /*
+   * ------------------------------------------------------------
+   * Normal search submit
+   * ------------------------------------------------------------
+   */
+  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+    setIsOpen(false);
+    setActiveIndex(-1);
+
+    onSubmit(event);
+  };
+
+  /*
+   * ------------------------------------------------------------
+   * Mouse hover
+   * ------------------------------------------------------------
+   */
+  const handleSuggestionMouseEnter = (index: number) => {
+    setActiveIndex(index);
+  };
+
+  /*
+   * ------------------------------------------------------------
+   * Click outside
+   * ------------------------------------------------------------
+   */
+  useEffect(() => {
+    const handlePointerDown = (event: MouseEvent) => {
+      if (!containerRef.current) {
+        return;
+      }
+
+      if (!containerRef.current.contains(event.target as Node)) {
+        setIsOpen(false);
+        setActiveIndex(-1);
+      }
+    };
+
+    document.addEventListener("mousedown", handlePointerDown);
+
+    return () => {
+      document.removeEventListener("mousedown", handlePointerDown);
+    };
+  }, []);
+
   return (
-    <form
-      onSubmit={onSubmit}
-      className={mobile ? "flex w-full items-center" : "flex min-w-0 flex-1 items-center"}
-    >
-      <div
-        className={`
-          flex
-          w-full
-          items-center
-          rounded-full
-          border
-          transition
-          focus-within:ring-2
-          ${mobile ? "px-3" : "px-4"}
-        `}
-        style={{
-          borderColor: "var(--navbar-border)",
-          backgroundColor: "#FFFFFF",
-        }}
+    <div ref={containerRef} className="relative w-full">
+      <form
+        onSubmit={handleSubmit}
+        className={mobile ? "flex w-full items-center" : "flex min-w-0 w-full items-center"}
       >
-        <Search
-          size={mobile ? 18 : 20}
-          strokeWidth={1.8}
-          className="shrink-0"
+        <div
+          className="
+            flex
+            w-full
+            items-center
+            rounded-full
+            border
+            transition
+            focus-within:ring-2
+          "
           style={{
-            color: "var(--navbar-text)",
+            borderColor: "var(--navbar-border)",
+            backgroundColor: "#FFFFFF",
           }}
-        />
-
-        <input
-          type="search"
-          value={value}
-          onChange={(event) => onChange(event.target.value)}
-          placeholder="Search products, brands..."
-          aria-label="Search products and brands"
-          className={`
-            min-w-0
-            flex-1
-            border-0
-            bg-transparent
-            outline-none
-            placeholder:text-stone-400
-            ${mobile ? "h-9 px-2.5 text-[13px]" : "h-10 px-3 text-sm"}
-          `}
-        />
-
-        {value && (
-          <button
-            type="button"
-            onClick={() => onChange("")}
-            aria-label="Clear search"
-            className="
-              flex
-              h-7
-              w-7
-              shrink-0
-              items-center
-              justify-center
-              rounded-full
-              transition
-            "
+        >
+          <Search
+            size={mobile ? 18 : 20}
+            strokeWidth={1.8}
+            className="ml-3 shrink-0"
             style={{
               color: "var(--navbar-text)",
             }}
-            onMouseEnter={(event) => {
-              event.currentTarget.style.backgroundColor = "var(--navbar-hover)";
-              event.currentTarget.style.color = "var(--navbar-active)";
-            }}
-            onMouseLeave={(event) => {
-              event.currentTarget.style.backgroundColor = "transparent";
-              event.currentTarget.style.color = "var(--navbar-text)";
-            }}
-          >
-            <X size={15} />
-          </button>
-        )}
+          />
+
+          <input
+            ref={inputRef}
+            type="search"
+            value={value}
+            onChange={(event) => handleInputChange(event.target.value)}
+            onFocus={handleInputFocus}
+            onKeyDown={handleKeyDown}
+            placeholder="Search products, brands..."
+            aria-label="Search products and brands"
+            aria-autocomplete="list"
+            aria-controls={showDropdown && hasSuggestions ? "navbar-search-suggestions" : undefined}
+            aria-activedescendant={
+              showDropdown && activeIndex >= 0 && suggestions[activeIndex]
+                ? getSuggestionId(suggestions[activeIndex], activeIndex)
+                : undefined
+            }
+            role="combobox"
+            aria-expanded={showDropdown && hasSuggestions}
+            className={`
+              min-w-0
+              flex-1
+              border-0
+              bg-transparent
+              outline-none
+              placeholder:text-stone-400
+              ${mobile ? "h-9 px-2.5 text-[13px]" : "h-10 px-3 text-sm"}
+            `}
+          />
+
+          {isFetching && shouldSearch && (
+            <Loader2
+              size={16}
+              className="mr-2 shrink-0 animate-spin"
+              style={{
+                color: "var(--navbar-text)",
+              }}
+            />
+          )}
+
+          {value && !isFetching && (
+            <button
+              type="button"
+              onClick={handleClear}
+              aria-label="Clear search"
+              className="
+                mr-1
+                flex
+                h-7
+                w-7
+                shrink-0
+                items-center
+                justify-center
+                rounded-full
+                transition
+              "
+              style={{
+                color: "var(--navbar-text)",
+              }}
+              onMouseEnter={(event) => {
+                event.currentTarget.style.backgroundColor = "var(--navbar-hover)";
+                event.currentTarget.style.color = "var(--navbar-active)";
+              }}
+              onMouseLeave={(event) => {
+                event.currentTarget.style.backgroundColor = "transparent";
+                event.currentTarget.style.color = "var(--navbar-text)";
+              }}
+            >
+              <X size={15} />
+            </button>
+          )}
+        </div>
+      </form>
+
+      {showDropdown && (
+        <div
+          id="navbar-search-suggestions"
+          role="listbox"
+          aria-label="Search suggestions"
+          className="
+            absolute
+            left-0
+            right-0
+            top-[calc(100%+8px)]
+            z-[70]
+            overflow-hidden
+            rounded-2xl
+            border
+            bg-white
+            shadow-lg
+          "
+          style={{
+            borderColor: "var(--navbar-border)",
+          }}
+        >
+          {isFetching && !hasSuggestions ? (
+            <div className="flex items-center gap-2 px-4 py-4 text-sm text-stone-500">
+              <Loader2 size={16} className="animate-spin" />
+
+              <span>Searching...</span>
+            </div>
+          ) : isError ? (
+            <div className="px-4 py-4">
+              <p className="text-sm font-medium text-stone-700">Unable to load suggestions</p>
+
+              <p className="mt-1 text-xs text-stone-500">Press Enter to see search results.</p>
+            </div>
+          ) : !hasSuggestions ? (
+            <div className="px-4 py-4">
+              <p className="text-sm font-medium text-stone-700">No suggestions found</p>
+
+              <p className="mt-1 text-xs text-stone-500">
+                Press Enter to search for “{value.trim()}”.
+              </p>
+            </div>
+          ) : (
+            <div className="max-h-[min(70vh,480px)] overflow-y-auto py-2">
+              {products.length > 0 && (
+                <SuggestionSection title="Products" icon={<Search size={15} strokeWidth={1.8} />}>
+                  {products.map((product, index) => (
+                    <SuggestionRow
+                      key={`product-${product.id}`}
+                      suggestion={product}
+                      active={activeIndex === productStartIndex + index}
+                      suggestionId={getSuggestionId(product, productStartIndex + index)}
+                      onClick={() => handleSuggestionClick(product)}
+                      onMouseEnter={() => handleSuggestionMouseEnter(productStartIndex + index)}
+                    />
+                  ))}
+                </SuggestionSection>
+              )}
+
+              {brands.length > 0 && (
+                <SuggestionSection title="Brands" icon={<Tag size={15} strokeWidth={1.8} />}>
+                  {brands.map((brand, index) => (
+                    <SuggestionRow
+                      key={`brand-${brand.id}`}
+                      suggestion={brand}
+                      active={activeIndex === brandStartIndex + index}
+                      suggestionId={getSuggestionId(brand, brandStartIndex + index)}
+                      onClick={() => handleSuggestionClick(brand)}
+                      onMouseEnter={() => handleSuggestionMouseEnter(brandStartIndex + index)}
+                    />
+                  ))}
+                </SuggestionSection>
+              )}
+
+              {categories.length > 0 && (
+                <SuggestionSection
+                  title="Categories"
+                  icon={<FolderSearch size={15} strokeWidth={1.8} />}
+                >
+                  {categories.map((category, index) => (
+                    <SuggestionRow
+                      key={`category-${category.id}`}
+                      suggestion={category}
+                      active={activeIndex === categoryStartIndex + index}
+                      suggestionId={getSuggestionId(category, categoryStartIndex + index)}
+                      onClick={() => handleSuggestionClick(category)}
+                      onMouseEnter={() => handleSuggestionMouseEnter(categoryStartIndex + index)}
+                    />
+                  ))}
+                </SuggestionSection>
+              )}
+
+              <div
+                className="
+                  mt-1
+                  flex
+                  items-center
+                  gap-2
+                  border-t
+                  px-4
+                  py-2.5
+                  text-xs
+                  text-stone-400
+                "
+                style={{
+                  borderColor: "var(--navbar-border)",
+                }}
+              >
+                <ArrowRight size={13} />
+
+                <span>Press Enter to see all results</span>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function SuggestionSection({
+  title,
+  icon,
+  children,
+}: {
+  title: string;
+  icon: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <section>
+      <div
+        className="
+          flex
+          items-center
+          gap-2
+          px-4
+          pb-1
+          pt-2
+          text-[11px]
+          font-semibold
+          uppercase
+          tracking-wide
+          text-stone-400
+        "
+      >
+        {icon}
+
+        <span>{title}</span>
       </div>
-    </form>
+
+      <div>{children}</div>
+    </section>
+  );
+}
+
+function SuggestionRow({
+  suggestion,
+  active,
+  suggestionId,
+  onClick,
+  onMouseEnter,
+}: {
+  suggestion: SuggestionItem;
+  active: boolean;
+  suggestionId: string;
+  onClick: () => void;
+  onMouseEnter: () => void;
+}) {
+  const isProduct = suggestion.type === "product";
+
+  const isBrand = suggestion.type === "brand";
+
+  const typeLabel = isProduct ? "Product" : isBrand ? "Brand" : "Category";
+
+  /*
+   * Product images are product photos.
+   * Brand/category images are generally logos or
+   * category artwork, so use contain for those.
+   */
+  const imageObjectClass = isProduct ? "object-cover" : "object-contain";
+
+  return (
+    <button
+      id={suggestionId}
+      type="button"
+      role="option"
+      aria-selected={active}
+      onClick={onClick}
+      onMouseEnter={onMouseEnter}
+      className="
+        flex
+        w-full
+        items-center
+        gap-3
+        px-4
+        py-2.5
+        text-left
+        transition
+      "
+      style={{
+        backgroundColor: active ? "var(--navbar-hover)" : "transparent",
+        outline: active
+          ? "1px solid color-mix(in srgb, var(--navbar-active) 18%, transparent)"
+          : "none",
+        outlineOffset: "-1px",
+      }}
+    >
+      {suggestion.image ? (
+        <div
+          className="
+            relative
+            h-10
+            w-10
+            shrink-0
+            overflow-hidden
+            rounded-lg
+            border
+            border-stone-100
+            bg-white
+          "
+        >
+          <Image
+            src={suggestion.image}
+            alt={suggestion.name}
+            fill
+            sizes="40px"
+            className={imageObjectClass}
+          />
+        </div>
+      ) : (
+        <div
+          className="
+            flex
+            h-10
+            w-10
+            shrink-0
+            items-center
+            justify-center
+            rounded-lg
+            bg-stone-50
+          "
+        >
+          {isProduct ? (
+            <Search size={17} className="text-stone-400" />
+          ) : isBrand ? (
+            <Tag size={17} className="text-stone-400" />
+          ) : (
+            <FolderSearch size={17} className="text-stone-400" />
+          )}
+        </div>
+      )}
+
+      <div className="min-w-0 flex-1">
+        <p className="truncate text-sm font-medium text-[#121212]">{suggestion.name}</p>
+
+        <p className="truncate text-xs text-stone-400">{typeLabel}</p>
+      </div>
+
+      <ArrowRight
+        size={14}
+        className={`
+          shrink-0
+          transition-transform
+          ${active ? "translate-x-0.5 text-stone-500" : "text-stone-300"}
+        `}
+      />
+    </button>
   );
 }

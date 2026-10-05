@@ -6,7 +6,11 @@ import { usePathname, useRouter } from "next/navigation";
 import { useStorefrontSettings } from "@/providers/StorefrontSettingsProvider";
 import { useAppDispatch } from "@/store/hooks";
 import { baseApi } from "@/store/api/baseApi";
-
+import type {
+  BrandSuggestion,
+  CategorySuggestion,
+  ProductSuggestion,
+} from "@/store/api/productsApi";
 import { useWishlist } from "@/features/wishlist/hooks/useWishlist";
 import { useAuth } from "@/features/auth/context/AuthContext";
 import { useCart } from "@/features/cart/hooks/useCart";
@@ -67,15 +71,42 @@ export default function Navbar() {
     const query = value.trim();
 
     if (!query) {
-      router.push("/search");
+      router.push("/shop");
       return;
     }
 
-    router.push(`/search?q=${encodeURIComponent(query)}`);
+    router.push(`/shop?search=${encodeURIComponent(query)}`);
 
     setIsMobileMenuOpen(false);
   };
+  const handleSuggestionSelect = (
+    suggestion: ProductSuggestion | BrandSuggestion | CategorySuggestion
+  ) => {
+    setIsMobileMenuOpen(false);
 
+    if (suggestion.type === "product") {
+      setDesktopSearch(suggestion.name);
+      setMobileSearch(suggestion.name);
+
+      router.push(`/shop?search=${encodeURIComponent(suggestion.name)}`);
+
+      return;
+    }
+
+    if (suggestion.type === "brand") {
+      setDesktopSearch(suggestion.name);
+      setMobileSearch(suggestion.name);
+
+      router.push(`/shop?brand=${encodeURIComponent(suggestion.slug)}`);
+
+      return;
+    }
+
+    setDesktopSearch(suggestion.name);
+    setMobileSearch(suggestion.name);
+
+    router.push(`/shop?category=${encodeURIComponent(suggestion.slug)}`);
+  };
   const closeMobileMenu = () => {
     setIsMobileMenuOpen(false);
   };
@@ -136,6 +167,7 @@ export default function Navbar() {
           itemCount={itemCount}
           wishlistItemCount={wishlistItemCount}
           fallbackLogo={FALLBACK_LOGO}
+          onSuggestionSelect={handleSuggestionSelect}
         />
 
         <MobileNavbar
@@ -155,6 +187,7 @@ export default function Navbar() {
           isLoggingOut={isLoggingOut}
           itemCount={itemCount}
           wishlistItemCount={wishlistItemCount}
+          onSuggestionSelect={handleSuggestionSelect}
           fallbackLogo={FALLBACK_LOGO}
         />
       </header>

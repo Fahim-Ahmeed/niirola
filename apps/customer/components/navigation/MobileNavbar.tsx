@@ -4,10 +4,17 @@ import Image from "next/image";
 import Link from "next/link";
 import { Menu, X } from "lucide-react";
 import type { FormEvent } from "react";
-
+import type {
+  BrandSuggestion,
+  CategorySuggestion,
+  ProductSuggestion,
+} from "@/store/api/productsApi";
 import NavbarSearch from "./NavbarSearch";
 
 interface MobileNavbarProps {
+  onSuggestionSelect: (
+    suggestion: ProductSuggestion | BrandSuggestion | CategorySuggestion
+  ) => void;
   general: {
     storeName: string;
   };
@@ -66,6 +73,8 @@ export default function MobileNavbar({
   handleSearch,
   isMobileMenuOpen,
   setIsMobileMenuOpen,
+
+  onSuggestionSelect,
   closeMobileMenu,
   fallbackLogo,
 }: MobileNavbarProps) {
@@ -151,6 +160,7 @@ export default function MobileNavbar({
           value={mobileSearch}
           onChange={setMobileSearch}
           onSubmit={(event) => handleSearch(event, mobileSearch)}
+          onSuggestionSelect={onSuggestionSelect}
           mobile
         />
       </div>

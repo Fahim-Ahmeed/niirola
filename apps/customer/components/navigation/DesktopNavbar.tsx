@@ -4,7 +4,11 @@ import Image from "next/image";
 import Link from "next/link";
 import { ChevronDown, Heart, ShoppingCart, User } from "lucide-react";
 import type { FormEvent } from "react";
-
+import type {
+  BrandSuggestion,
+  CategorySuggestion,
+  ProductSuggestion,
+} from "@/store/api/productsApi";
 import NavbarSearch from "./NavbarSearch";
 
 interface DesktopNavbarProps {
@@ -37,7 +41,9 @@ interface DesktopNavbarProps {
   setDesktopSearch: (value: string) => void;
 
   handleSearch: (event: FormEvent<HTMLFormElement>, value: string) => void;
-
+  onSuggestionSelect: (
+    suggestion: ProductSuggestion | BrandSuggestion | CategorySuggestion
+  ) => void;
   user: {
     name?: string | null;
     email?: string | null;
@@ -70,6 +76,7 @@ export default function DesktopNavbar({
   handleSearch,
   user,
   isLoading,
+  onSuggestionSelect,
   isAccountMenuOpen,
   setIsAccountMenuOpen,
   closeAccountMenu,
@@ -101,6 +108,7 @@ export default function DesktopNavbar({
             value={desktopSearch}
             onChange={setDesktopSearch}
             onSubmit={(event) => handleSearch(event, desktopSearch)}
+            onSuggestionSelect={onSuggestionSelect}
           />
         </div>
 

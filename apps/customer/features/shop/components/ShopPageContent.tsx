@@ -10,7 +10,6 @@ import CatalogError from "@/features/catalog/components/CatalogError";
 import CatalogFilters from "@/features/catalog/components/CatalogFilters";
 import CatalogHeader from "@/features/catalog/components/CatalogHeader";
 import CatalogPagination from "@/features/catalog/components/CatalogPagination";
-import CatalogSearch from "@/features/catalog/components/CatalogSearch";
 import CatalogToolbar from "@/features/catalog/components/CatalogToolbar";
 import ProductGrid from "@/features/products/components/ProductGrid";
 import ProductGridSkeleton from "@/features/products/components/ProductGridSkeleton";
@@ -140,13 +139,6 @@ export default function ShopPageContent() {
     router.push(query ? `/shop?${query}` : "/shop");
   };
 
-  const handleSearch = (value: string) => {
-    updateUrl({
-      search: value || null,
-      page: null,
-    });
-  };
-
   const handleSortChange = (nextSort: ProductSort) => {
     updateUrl({
       sort: nextSort === "featured" ? null : nextSort,
@@ -207,10 +199,6 @@ export default function ShopPageContent() {
       </div>
 
       <section className="mt-10">
-        <div className="mb-6">
-          <CatalogSearch value={search} onSearch={handleSearch} />
-        </div>
-
         {!isLoading && !isError && (
           <CatalogToolbar
             totalProducts={pagination?.total ?? products.length}

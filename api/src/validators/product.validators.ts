@@ -1146,3 +1146,10 @@ export type RichTextContent =
   z.infer<
     typeof richTextContentSchema
   >;
+  export const getProductSuggestionsQueryValidator = z.object({
+  q: z
+    .string()
+    .trim()
+    .min(2, 'Search query must be at least 2 characters')
+    .max(80, 'Search query is too long'),
+});

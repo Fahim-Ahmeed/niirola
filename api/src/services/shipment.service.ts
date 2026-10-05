@@ -9,7 +9,7 @@ import { ShippingRate } from '../models/shipping-rate.model';
 import { selectCourier } from './courier-selection.service';
 import { shippingProviderFactory } from './shipping/shipping-provider.factory';
 import { buildShipmentPayload } from './shipping/providers/shipment-payload.builder';
-
+import { finalizeDeliveredOrderSales } from './order-sales.service';
 import type {
   CreateShipmentInput,
   ShipmentStatus,
@@ -282,7 +282,10 @@ const syncOrderStatusFromShipment = async ({
     throw new Error(ORDER_NOT_FOUND);
   }
 
-  const nextOrderStatus = getOrderStatusFromShipmentStatus(shipmentStatus, order.status);
+  const nextOrderStatus = getOrderStatusFromShipmentStatus(
+    shipmentStatus,
+    order.status,
+  );
 
   if (!nextOrderStatus) {
     return order;
@@ -292,23 +295,36 @@ const syncOrderStatusFromShipment = async ({
     return order;
   }
 
+  /*
+   * Delivered order = finalized sale.
+   *
+   * Sales are counted only when the shipment lifecycle moves
+   * the order into "delivered".
+   *
+   * finalizeDeliveredOrderSales() uses the same transaction
+   * session, so if anything fails, both the product soldCount
+   * update and order status update roll back together.
+   */
+  if (nextOrderStatus === 'delivered') {
+    await finalizeDeliveredOrderSales(order, session);
+  }
+
   order.status = nextOrderStatus;
 
-  const orderTrackingSource = source === 'ADMIN' ? 'ADMIN' : 'SYSTEM';
+  const orderTrackingSource =
+    source === 'ADMIN' ? 'ADMIN' : 'SYSTEM';
 
-  order.trackingHistory.push({
-    status: nextOrderStatus,
+order.trackingHistory.push({
+  status: nextOrderStatus,
+  source: orderTrackingSource,
+  note: `Order status synchronized from shipment status: ${shipmentStatus}`,
+  timestamp: new Date(),
+});
 
-    source: orderTrackingSource,
-
-    note: `Order status synchronized from shipment status: ${shipmentStatus}`,
-
-    timestamp: new Date(),
-  });
-
-  await order.save({
-    session,
-  });
+await order.save({
+  session,
+  validateModifiedOnly: true,
+});
 
   return order;
 };

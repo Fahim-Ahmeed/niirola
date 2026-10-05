@@ -20,6 +20,9 @@ import {
   publishProduct,
 } from '../services/product.service';
 import {
+  getProductSuggestions,
+} from '../services/product/discovery/search-suggestions.service';
+import {
   getRelatedProducts,
 } from '../services/product/discovery/related.service';
 type ProductIdParams = {
@@ -92,6 +95,30 @@ export const createProductDraftController = async (req: Request, res: Response) 
   });
 };
 
+
+
+export const getProductSuggestionsController = async (
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) => {
+  try {
+    const query =
+      typeof req.query.q === 'string'
+        ? req.query.q
+        : '';
+
+    const result =
+      await getProductSuggestions(query);
+
+    res.status(200).json({
+      success: true,
+      data: result,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
 /*
  * ============================================================
  * GET ACTIVE PRODUCTS

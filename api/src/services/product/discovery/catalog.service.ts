@@ -733,9 +733,12 @@ export const getCatalogProducts = async (
         /* Remove internal ranking fields                                         */
         /* ---------------------------------------------------------------------- */
 
-        {
-            $unset: 'searchRelevanceScore',
-        },
+       {
+    $unset: [
+        'searchRelevanceScore',
+        'totalSoldCount',
+    ],
+},
 
 
         /* ---------------------------------------------------------------------- */

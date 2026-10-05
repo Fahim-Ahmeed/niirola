@@ -625,6 +625,20 @@ const orderSchema = new Schema(
       default: 'pending',
       index: true,
     },
+    /* -----------------------------------------------------
+ * SALES FINALIZATION
+ *
+ * Set exactly once when the order becomes delivered.
+ *
+ * This prevents delivered-order sales from being counted
+ * more than once during webhook/reconciliation retries.
+ * ----------------------------------------------------- */
+
+salesFinalizedAt: {
+  type: Date,
+  default: null,
+  index: true,
+},
 
     /* -----------------------------------------------------
      * RISK

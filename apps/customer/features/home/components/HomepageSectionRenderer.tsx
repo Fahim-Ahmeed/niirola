@@ -9,7 +9,6 @@ import FeaturedProducts from "@/features/home/components/FeaturedProducts";
 import NewArrivals from "@/features/home/components/NewArrivals";
 import NewsletterSection from "@/features/home/components/NewsletterSection";
 import { useStorefrontSettings } from "@/providers/StorefrontSettingsProvider";
-
 export default function HomepageSectionRenderer() {
   const { homepage } = useStorefrontSettings();
 
