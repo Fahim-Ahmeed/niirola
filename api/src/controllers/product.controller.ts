@@ -11,6 +11,7 @@ import {
   getProductById,
   getProductBySlug,
   updateProduct,
+  updateProductMerchandising,
   updateProductDraft,
   deleteProduct,
   deleteProductDraft,
@@ -47,6 +48,26 @@ export const createProductController = async (req: Request, res: Response) => {
   });
 };
 
+
+export const updateProductMerchandisingController = async (
+  req: Request<ProductIdParams>,
+  res: Response,
+  next: NextFunction,
+) => {
+  try {
+    const product = await updateProductMerchandising(
+      req.params.id,
+      req.body,
+    );
+
+    res.status(200).json({
+      success: true,
+      data: product,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
 /*
  * ============================================================
  * CREATE PRODUCT DRAFT

@@ -7,6 +7,7 @@ import type {
   AdminProductsData,
   AdminProductsQuery,
   AdminProductsResponse,
+  UpdateProductMerchandisingPayload,
 } from '../types/product.types';
 
 /*
@@ -68,7 +69,6 @@ export interface CreateProductPayload {
 export type UpdateProductPayload = Partial<
   Omit<CreateProductPayload, 'variants'>
 >;
-
 /*
  * Product DB draft payload.
  *
@@ -331,7 +331,46 @@ export const productApi = baseApi.injectEndpoints({
         },
       ],
     }),
+/*
+ * ============================================================
+ * UPDATE PRODUCT MERCHANDISING
+ * ============================================================
+ *
+ * Dedicated merchandising controls.
+ *
+ * Controls:
+ * - Featured
+ * - Priority
+ * - Search Boost
+ *
+ * This intentionally remains separate from normal product
+ * information updates so existing product forms are unaffected.
+ */
 
+updateProductMerchandising: builder.mutation<
+  ProductResponse,
+  {
+    id: string;
+    data: UpdateProductMerchandisingPayload;
+  }
+>({
+  query: ({ id, data }) => ({
+    url: `/product/${id}/merchandising`,
+    method: 'PATCH',
+    body: data,
+  }),
+
+  invalidatesTags: (_result, _error, { id }) => [
+    {
+      type: 'Product',
+      id,
+    },
+    {
+      type: 'Product',
+      id: 'LIST',
+    },
+  ],
+}),
     /*
      * ============================================================
      * DELETE / DEACTIVATE PRODUCT
@@ -427,6 +466,8 @@ export const {
 
   useUpdateProductMutation,
   useUpdateProductDraftMutation,
+  useUpdateProductMerchandisingMutation,
+
   useDeleteProductDraftMutation,
   usePublishProductMutation,
 

@@ -1,20 +1,31 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { Eye, MoreHorizontal, Pencil, RotateCcw, Send, Trash2 } from 'lucide-react';
+import { Eye, MoreHorizontal, Pencil, RotateCcw, Save, Send, Star, Trash2 } from 'lucide-react';
 import Image from 'next/image';
 
-import type { AdminProductListItem } from '../types/product.types';
+import type {
+  AdminProductListItem,
+  UpdateProductMerchandisingPayload,
+} from '../types/product.types';
 
 interface ProductListProps {
   products: AdminProductListItem[];
   isLoading?: boolean;
+
   onView?: (product: AdminProductListItem) => void;
   onEdit?: (product: AdminProductListItem) => void;
   onDelete?: (product: AdminProductListItem) => void;
   onReactivate?: (product: AdminProductListItem) => void;
   onPublish?: (product: AdminProductListItem) => void;
   onDeleteDraft?: (product: AdminProductListItem) => void;
+
+  onUpdateMerchandising?: (
+    productId: string,
+    data: UpdateProductMerchandisingPayload,
+  ) => Promise<void>;
+
+  isUpdatingMerchandising?: boolean;
 }
 
 const STATUS_STYLES = {
@@ -64,6 +75,167 @@ function formatPriceRange(lowestPrice?: number, highestPrice?: number) {
   return `${lowest} – ${highest}`;
 }
 
+/* ==========================================================================
+   MERCHANDISING CONTROLS
+   ========================================================================== */
+
+interface MerchandisingControlsProps {
+  product: AdminProductListItem;
+
+  onSave?: (productId: string, data: UpdateProductMerchandisingPayload) => Promise<void>;
+
+  isSaving?: boolean;
+}
+
+function MerchandisingControls({ product, onSave, isSaving = false }: MerchandisingControlsProps) {
+  const [isFeatured, setIsFeatured] = useState(product.isFeatured);
+
+  const [priority, setPriority] = useState(String(product.priority ?? 0));
+
+  const [searchBoost, setSearchBoost] = useState(String(product.searchBoost ?? 0));
+
+  const parsedPriority = Number(priority);
+  const parsedSearchBoost = Number(searchBoost);
+
+  const isPriorityValid =
+    priority !== '' &&
+    Number.isInteger(parsedPriority) &&
+    parsedPriority >= 0 &&
+    parsedPriority <= 10000;
+
+  const isSearchBoostValid =
+    searchBoost !== '' &&
+    Number.isFinite(parsedSearchBoost) &&
+    parsedSearchBoost >= 0 &&
+    parsedSearchBoost <= 100;
+
+  const hasChanges =
+    isFeatured !== product.isFeatured ||
+    parsedPriority !== product.priority ||
+    parsedSearchBoost !== product.searchBoost;
+
+  const canSave =
+    Boolean(onSave) && hasChanges && isPriorityValid && isSearchBoostValid && !isSaving;
+
+  const handleSave = async () => {
+    if (!onSave || !canSave) {
+      return;
+    }
+
+    await onSave(product._id, {
+      isFeatured,
+      priority: parsedPriority,
+      searchBoost: parsedSearchBoost,
+    });
+  };
+
+  return (
+    <section className="mt-4 rounded-xl border border-[#E1E7E2] bg-[#FAFCFA] p-3">
+      {/* Header */}
+      <div className="flex items-center justify-between">
+        <div>
+          <p className="text-[11px] font-semibold uppercase tracking-wide text-[#7B8A82]">
+            Merchandising
+          </p>
+
+          <p className="mt-0.5 text-xs text-[#9AA79F]">Control storefront ranking</p>
+        </div>
+
+        <Star
+          size={16}
+          className={isFeatured ? 'fill-[#C5A46D] text-[#C5A46D]' : 'text-[#AAB5AE]'}
+          aria-hidden="true"
+        />
+      </div>
+
+      {/* Featured */}
+      <div className="mt-3">
+        <label className="flex cursor-pointer items-center gap-2.5">
+          <input
+            type="checkbox"
+            checked={isFeatured}
+            onChange={(event) => setIsFeatured(event.target.checked)}
+            disabled={isSaving}
+            className="h-4 w-4 rounded border-[#C9D4CD] accent-[#1F5C45]"
+          />
+
+          <span className="text-sm font-medium text-[#52635A]">Featured product</span>
+        </label>
+      </div>
+
+      {/* Priority + Search Boost */}
+      <div className="mt-3 grid grid-cols-2 gap-2">
+        <div>
+          <label
+            htmlFor={`priority-${product._id}`}
+            className="text-[11px] font-medium uppercase tracking-wide text-[#9AA79F]"
+          >
+            Priority
+          </label>
+
+          <input
+            id={`priority-${product._id}`}
+            type="number"
+            min={0}
+            max={10000}
+            step={1}
+            value={priority}
+            onChange={(event) => setPriority(event.target.value)}
+            disabled={isSaving}
+            inputMode="numeric"
+            className="mt-1.5 w-full rounded-lg border border-[#DDE5DF] bg-white px-2.5 py-2 text-sm font-medium text-[#263A31] outline-none transition focus:border-[#1F5C45] focus:ring-2 focus:ring-[#1F5C45]/10 disabled:bg-[#F4F6F4]"
+          />
+        </div>
+
+        <div>
+          <label
+            htmlFor={`search-boost-${product._id}`}
+            className="text-[11px] font-medium uppercase tracking-wide text-[#9AA79F]"
+          >
+            Search Boost
+          </label>
+
+          <input
+            id={`search-boost-${product._id}`}
+            type="number"
+            min={0}
+            max={100}
+            step={1}
+            value={searchBoost}
+            onChange={(event) => setSearchBoost(event.target.value)}
+            disabled={isSaving}
+            inputMode="numeric"
+            className="mt-1.5 w-full rounded-lg border border-[#DDE5DF] bg-white px-2.5 py-2 text-sm font-medium text-[#263A31] outline-none transition focus:border-[#1F5C45] focus:ring-2 focus:ring-[#1F5C45]/10 disabled:bg-[#F4F6F4]"
+          />
+        </div>
+      </div>
+
+      {/* Validation */}
+      {(!isPriorityValid || !isSearchBoostValid) && (
+        <p className="mt-2 text-xs text-[#B9827D]">
+          Priority must be 0–10000 and Search Boost must be 0–100.
+        </p>
+      )}
+
+      {/* Save */}
+      <button
+        type="button"
+        disabled={!canSave}
+        onClick={() => void handleSave()}
+        className="mt-3 flex w-full items-center justify-center gap-2 rounded-lg bg-[#1F5C45] px-3 py-2 text-sm font-semibold text-white transition hover:bg-[#164536] disabled:cursor-not-allowed disabled:bg-[#CBD5CF]"
+      >
+        <Save size={15} aria-hidden="true" />
+
+        {isSaving ? 'Saving...' : 'Save Merchandising'}
+      </button>
+    </section>
+  );
+}
+
+/* ==========================================================================
+   PRODUCT LIST
+   ========================================================================== */
+
 export default function ProductList({
   products,
   isLoading = false,
@@ -73,9 +245,16 @@ export default function ProductList({
   onReactivate,
   onPublish,
   onDeleteDraft,
+  onUpdateMerchandising,
+  isUpdatingMerchandising = false,
 }: ProductListProps) {
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
+
   const menuRef = useRef<HTMLDivElement | null>(null);
+
+  /* ------------------------------------------------------------------------
+     Close menu on outside click / Escape
+     ------------------------------------------------------------------------ */
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
@@ -91,10 +270,12 @@ export default function ProductList({
     };
 
     document.addEventListener('mousedown', handleClickOutside);
+
     document.addEventListener('keydown', handleEscape);
 
     return () => {
       document.removeEventListener('mousedown', handleClickOutside);
+
       document.removeEventListener('keydown', handleEscape);
     };
   }, []);
@@ -265,6 +446,17 @@ export default function ProductList({
                   </p>
                 </div>
               </div>
+
+              {/* ============================================================
+                  MERCHANDISING
+              ============================================================ */}
+
+              <MerchandisingControls
+                key={`${product._id}-${product.isFeatured}-${product.priority}-${product.searchBoost}`}
+                product={product}
+                onSave={onUpdateMerchandising}
+                isSaving={isUpdatingMerchandising}
+              />
 
               {/* ============================================================
                   FOOTER

@@ -56,6 +56,11 @@ export interface AdminProductListItem {
   attributes: Record<string, string>;
   initialSoldCount: number;
   rating: ProductRatingSummary;
+
+  isFeatured: boolean;
+  priority: number;
+  searchBoost: number;
+
   variantSummary: ProductVariantSummary;
   createdAt: string;
   updatedAt: string;
@@ -67,7 +72,11 @@ export interface AdminProductListItem {
 export interface AdminProduct extends Omit<AdminProductListItem, 'variantSummary'> {
   variants: ProductVariant[];
 }
-
+export interface UpdateProductMerchandisingPayload {
+  isFeatured?: boolean;
+  priority?: number;
+  searchBoost?: number;
+}
 export interface AdminProductsPagination {
   page: number;
   limit: number;

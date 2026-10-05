@@ -761,6 +761,41 @@ export const getProductById = async (
   };
 };
 
+
+export const updateProductMerchandising = async (
+    productId: string,
+    data: {
+        isFeatured?: boolean;
+        priority?: number;
+        searchBoost?: number;
+    },
+) => {
+    if (!Types.ObjectId.isValid(productId)) {
+        throw new Error('INVALID_PRODUCT_ID');
+    }
+
+    const product =
+        await Product.findByIdAndUpdate(
+            productId,
+            {
+                $set: data,
+            },
+            {
+                new: true,
+                runValidators: true,
+            },
+        )
+            .select(
+                '_id name slug isFeatured priority searchBoost',
+            )
+            .lean();
+
+    if (!product) {
+        throw new Error('PRODUCT_NOT_FOUND');
+    }
+
+    return product;
+};
 /*
  * ============================================================
  * GET PRODUCT BY SLUG

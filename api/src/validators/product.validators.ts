@@ -1082,6 +1082,31 @@ export const getRelatedProductsQueryValidator = z.object({
     .max(8)
     .default(6),
 });
+export const updateProductMerchandisingValidator = z
+    .object({
+        isFeatured: z.boolean().optional(),
+
+        priority: z.coerce
+            .number()
+            .int()
+            .min(0)
+            .max(10000)
+            .optional(),
+
+        searchBoost: z.coerce
+            .number()
+            .min(0)
+            .max(100)
+            .optional(),
+    })
+    .refine(
+        (data) =>
+            Object.keys(data).length > 0,
+        {
+            message:
+                'At least one merchandising field is required',
+        },
+    );
 export type CreateProductInput =
   z.infer<
     typeof createProductValidator

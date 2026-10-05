@@ -6,7 +6,10 @@ import { toast } from 'sonner';
 
 import { ConfirmationModal } from '@/features/admin/components/ConfirmationModal';
 
-import type { AdminProductListItem } from '../types/product.types';
+import type {
+  AdminProductListItem,
+  UpdateProductMerchandisingPayload,
+} from '../types/product.types';
 import { useProducts } from '../hooks/useProducts';
 
 import ProductEmptyState from './ProductEmptyState';
@@ -55,10 +58,13 @@ export default function ProductsPageContent() {
     publishProduct,
     deleteProductDraft,
 
+    updateProductMerchandising,
+
     isDeleting,
     isReactivating,
     isPublishing,
     isDeletingDraft,
+    isUpdatingMerchandising,
   } = useProducts();
 
   /*
@@ -66,7 +72,17 @@ export default function ProductsPageContent() {
    * NAVIGATION
    * ============================================================
    */
+  const handleUpdateMerchandising = async (
+    productId: string,
+    data: UpdateProductMerchandisingPayload,
+  ) => {
+    await updateProductMerchandising({
+      id: productId,
+      data,
+    }).unwrap();
 
+    toast.success('Merchandising settings updated successfully.');
+  };
   const handleAddProduct = () => {
     router.push('/products/create');
   };
@@ -342,6 +358,8 @@ export default function ProductsPageContent() {
               onReactivate={handleReactivateProduct}
               onPublish={handlePublishProduct}
               onDeleteDraft={handleDeleteDraft}
+              onUpdateMerchandising={handleUpdateMerchandising}
+              isUpdatingMerchandising={isUpdatingMerchandising}
             />
 
             {pagination && pagination.totalPages > 1 && (

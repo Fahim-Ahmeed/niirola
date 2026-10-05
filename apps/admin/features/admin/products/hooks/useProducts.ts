@@ -10,6 +10,7 @@ import {
   useReactivateProductMutation,
   useUpdateProductDraftMutation,
   useUpdateProductMutation,
+  useUpdateProductMerchandisingMutation,
 } from '../api/product.api';
 
 import type {
@@ -119,7 +120,10 @@ export const useProducts = () => {
   const [deleteProductDraft, deleteProductDraftState] = useDeleteProductDraftMutation();
 
   const [reactivateProduct, reactivateProductState] = useReactivateProductMutation();
-
+const [
+  updateProductMerchandising,
+  updateProductMerchandisingState,
+] = useUpdateProductMerchandisingMutation();
   // ---------------------------------------------------------------------------
   // Return
   // ---------------------------------------------------------------------------
@@ -187,5 +191,11 @@ export const useProducts = () => {
     reactivateProduct,
     reactivateProductState,
     isReactivating: reactivateProductState.isLoading,
+
+
+    updateProductMerchandising,
+updateProductMerchandisingState,
+isUpdatingMerchandising:
+  updateProductMerchandisingState.isLoading,
   };
 };
