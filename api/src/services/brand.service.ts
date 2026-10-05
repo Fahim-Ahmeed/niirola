@@ -13,6 +13,7 @@ import {
 
 import {
   CreateBrandInput,
+   ReorderBrandInput,
   UpdateBrandInput,
 } from '../validators/brand.validators';
 
@@ -30,7 +31,29 @@ export type GetAdminBrandsQuery = {
   search?: string;
   status?: 'active' | 'inactive' | 'all';
 };
+/*
+ * ============================================================
+ * GET NEXT BRAND SORT ORDER
+ * ============================================================
+ *
+ * Used only when creating a completely new brand.
+ *
+ * Existing inactive brands keep their previous sortOrder
+ * when reactivated.
+ * ============================================================
+ */
 
+const getNextBrandSortOrder = async () => {
+  const lastBrand = await Brand.findOne()
+    .sort({
+      sortOrder: -1,
+      _id: -1,
+    })
+    .select('sortOrder')
+    .lean();
+
+  return (lastBrand?.sortOrder ?? 0) + 1;
+};
 /*
  * ============================================================
  * RESOLVE BRAND LOGO
@@ -222,14 +245,16 @@ export const createBrand = async (data: CreateBrandInput) => {
    * ----------------------------------------------------------
    */
 
-  const brand = await Brand.create({
-    name: normalizedName,
-    slug: normalizedSlug,
-    description: data.description,
-    logo: resolvedLogo ?? null,
-    isActive: data.isActive,
-  });
+ const sortOrder = await getNextBrandSortOrder();
 
+const brand = await Brand.create({
+  name: normalizedName,
+  slug: normalizedSlug,
+  description: data.description,
+  logo: resolvedLogo ?? null,
+  isActive: data.isActive,
+  sortOrder,
+});
   return brand;
 };
 
@@ -253,12 +278,14 @@ export const getBrands = async () => {
   const brands = await Brand.find({
     isActive: true,
   })
-    .select(
-      '_id name slug description logo isActive createdAt updatedAt',
-    )
-    .sort({
-      name: 1,
-    })
+   .select(
+  '_id name slug description logo isActive sortOrder createdAt updatedAt',
+)
+.sort({
+  sortOrder: 1,
+  name: 1,
+  _id: 1,
+})
     .lean();
 
   /*
@@ -306,8 +333,8 @@ export const getBrandById = async (brandId: string) => {
     isActive: true,
   })
     .select(
-      '_id name slug description logo isActive createdAt updatedAt',
-    )
+  '_id name slug description logo isActive sortOrder createdAt updatedAt',
+)
     .lean();
 
   if (!brand) {
@@ -352,8 +379,8 @@ export const getBrandBySlug = async (slug: string) => {
     isActive: true,
   })
     .select(
-      '_id name slug description logo isActive createdAt updatedAt',
-    )
+  '_id name slug description logo isActive sortOrder createdAt updatedAt',
+)
     .lean();
 
   if (!brand) {
@@ -562,10 +589,11 @@ export const getAdminBrands = async ({
      */
 
     {
-      $sort: {
-        name: 1,
-        _id: 1,
-      },
+       $sort: {
+    sortOrder: 1,
+    name: 1,
+    _id: 1,
+  },
     },
 
     /*
@@ -725,7 +753,135 @@ export const getAdminBrandById = async (brandId: string) => {
 
   return brand;
 };
+/*
+ * ============================================================
+ * REORDER BRANDS
+ * ============================================================
+ *
+ * Rules:
+ *
+ * - Only active brands can be reordered
+ * - Every active brand ID must be included exactly once
+ * - Duplicate IDs are rejected
+ * - Unknown / inactive IDs are rejected
+ * - One bulkWrite operation updates the entire order
+ *
+ * Inactive brands keep their existing sortOrder.
+ * ============================================================
+ */
 
+export const reorderBrands = async (
+  data: ReorderBrandInput,
+) => {
+  const orderedIds = data.orderedIds;
+
+  /*
+   * ----------------------------------------------------------
+   * DUPLICATE CHECK
+   * ----------------------------------------------------------
+   */
+
+  const uniqueIds = new Set(orderedIds);
+
+  if (uniqueIds.size !== orderedIds.length) {
+    throw new Error('DUPLICATE_BRAND_IDS');
+  }
+
+  /*
+   * ----------------------------------------------------------
+   * OBJECT ID VALIDATION
+   * ----------------------------------------------------------
+   */
+
+  if (
+    orderedIds.some(
+      (id) => !Types.ObjectId.isValid(id),
+    )
+  ) {
+    throw new Error('INVALID_BRAND_ID');
+  }
+
+  /*
+   * ----------------------------------------------------------
+   * GET ALL ACTIVE BRANDS
+   * ----------------------------------------------------------
+   */
+
+  const activeBrands = await Brand.find({
+    isActive: true,
+  })
+    .select('_id')
+    .sort({
+      sortOrder: 1,
+      name: 1,
+      _id: 1,
+    })
+    .lean();
+
+  const activeBrandIds = activeBrands.map(
+    (brand) => brand._id.toString(),
+  );
+
+  /*
+   * ----------------------------------------------------------
+   * EXACT COUNT CHECK
+   * ----------------------------------------------------------
+   */
+
+  if (orderedIds.length !== activeBrandIds.length) {
+    throw new Error('BRAND_REORDER_LIST_MISMATCH');
+  }
+
+  /*
+   * ----------------------------------------------------------
+   * UNKNOWN / INACTIVE BRAND CHECK
+   * ----------------------------------------------------------
+   */
+
+  const activeBrandIdSet = new Set(activeBrandIds);
+
+  const containsUnknownBrand = orderedIds.some(
+    (id) => !activeBrandIdSet.has(id),
+  );
+
+  if (containsUnknownBrand) {
+    throw new Error('BRAND_REORDER_LIST_MISMATCH');
+  }
+
+  /*
+   * ----------------------------------------------------------
+   * BULK UPDATE
+   * ----------------------------------------------------------
+   */
+
+  const operations = orderedIds.map(
+    (brandId, index) => ({
+      updateOne: {
+        filter: {
+          _id: new Types.ObjectId(brandId),
+          isActive: true,
+        },
+        update: {
+          $set: {
+            sortOrder: index + 1,
+          },
+        },
+      },
+    }),
+  );
+
+  if (operations.length > 0) {
+    await Brand.bulkWrite(operations);
+  }
+
+  /*
+   * ----------------------------------------------------------
+   * RETURN UPDATED PUBLIC ORDER
+   * ----------------------------------------------------------
+   */
+
+  return getBrands();
+};
 /*
  * ============================================================
  * UPDATE BRAND

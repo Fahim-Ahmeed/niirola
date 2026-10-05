@@ -37,7 +37,19 @@ export const createCategoryValidator = z.object({
 
   isActive: z.boolean().default(true),
 });
+export const reorderCategoryValidator = z.object({
+  orderedIds: z
+    .array(objectIdSchema)
+    .min(1, 'At least one category ID is required')
+    .refine(
+      (ids) => new Set(ids).size === ids.length,
+      'Duplicate category IDs are not allowed',
+    ),
+});
 
+export type ReorderCategoryInput = z.infer<
+  typeof reorderCategoryValidator
+>;
 export const updateCategoryValidator = createCategoryValidator.partial();
 
 export type CreateCategoryInput = z.infer<typeof createCategoryValidator>;

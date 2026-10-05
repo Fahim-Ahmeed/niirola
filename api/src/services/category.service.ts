@@ -9,6 +9,7 @@ import {
 } from './storefront-appearance.service';
 import {
   CreateCategoryInput,
+  ReorderCategoryInput,
   UpdateCategoryInput,
 } from '../validators/category.validators';
 
@@ -94,6 +95,30 @@ const resolveCategoryImage = async (
 
 /*
  * ============================================================
+ * GET NEXT CATEGORY SORT ORDER
+ * ============================================================
+ *
+ * New categories are appended to the end of the current
+ * merchandising order.
+ *
+ * Existing category order is preserved.
+ * ============================================================
+ */
+
+const getNextCategorySortOrder = async () => {
+  const lastCategory = await Category.findOne()
+    .sort({
+      sortOrder: -1,
+      _id: -1,
+    })
+    .select('sortOrder')
+    .lean();
+
+  return (lastCategory?.sortOrder ?? 0) + 1;
+};
+
+/*
+ * ============================================================
  * CREATE CATEGORY
  * ============================================================
  */
@@ -128,6 +153,9 @@ export const createCategory = async (
      * Existing category is inactive.
      *
      * Reactivate instead of creating duplicate data.
+     *
+     * IMPORTANT:
+     * Existing sortOrder is intentionally preserved.
      * ----------------------------------------------------------
      */
 
@@ -160,12 +188,15 @@ export const createCategory = async (
     data.image,
   );
 
+  const nextSortOrder = await getNextCategorySortOrder();
+
   const category = await Category.create({
     name: data.name,
     slug: data.slug,
     description: data.description,
     image: resolvedImage ?? null,
     isActive: data.isActive,
+    sortOrder: nextSortOrder,
   });
 
   return category;
@@ -178,10 +209,14 @@ export const createCategory = async (
  *
  * Only active categories are visible to customers.
  *
+ * Default storefront ordering:
+ *
+ * 1. sortOrder ASC
+ * 2. name ASC
+ * 3. _id ASC
+ *
  * Appearance overrides are loaded in bulk to avoid
  * N+1 database queries.
- *
- * Sorted alphabetically by name.
  * ============================================================
  */
 
@@ -189,7 +224,9 @@ export const getCategories = async () => {
   const categories = await Category.find({
     isActive: true,
   }).sort({
+    sortOrder: 1,
     name: 1,
+    _id: 1,
   });
 
   /*
@@ -274,6 +311,12 @@ export const getCategoryById = async (
  * - Total product count
  * - Active product count
  *
+ * Default admin ordering:
+ *
+ * 1. sortOrder ASC
+ * 2. name ASC
+ * 3. _id ASC
+ *
  * Product active state is determined by:
  * status === 'active'
  *
@@ -352,59 +395,89 @@ export const getAdminCategories = async (
        */
 
       {
-        $lookup: {
-          from: Product.collection.name,
+  $lookup: {
+    from: Product.collection.name,
 
-          let: {
-            categoryId: '$_id',
-          },
+    let: {
+      categoryId: '$_id',
+    },
 
-          pipeline: [
-            {
-              $match: {
-                $expr: {
-                  $eq: ['$category', '$$categoryId'],
-                },
-              },
-            },
-
-            {
-              $group: {
-                _id: null,
-
-                /*
-                 * All products assigned to this category.
-                 *
-                 * Includes:
-                 * - active
-                 * - inactive
-                 * - draft
-                 */
-                totalProducts: {
-                  $sum: 1,
-                },
-
-                /*
-                 * Only products with status === active.
-                 */
-                activeProducts: {
-                  $sum: {
-                    $cond: [
-                      {
-                        $eq: ['$status', 'active'],
-                      },
-                      1,
-                      0,
-                    ],
+    pipeline: [
+      {
+        $match: {
+          $expr: {
+            $or: [
+              /*
+               * Canonical multi-category field.
+               *
+               * Product is counted when this category
+               * exists inside categories[].
+               */
+              {
+                $in: [
+                  '$$categoryId',
+                  {
+                    $ifNull: ['$categories', []],
                   },
-                },
+                ],
               },
-            },
-          ],
 
-          as: 'productStats',
+              /*
+               * Legacy single-category field.
+               *
+               * Kept for backward compatibility.
+               */
+              {
+                $eq: [
+                  '$category',
+                  '$$categoryId',
+                ],
+              },
+            ],
+          },
         },
       },
+
+      {
+        $group: {
+          _id: null,
+
+          /*
+           * All products assigned to this category.
+           *
+           * Includes:
+           * - active
+           * - inactive
+           * - draft
+           */
+          totalProducts: {
+            $sum: 1,
+          },
+
+          /*
+           * Only products with status === active.
+           */
+          activeProducts: {
+            $sum: {
+              $cond: [
+                {
+                  $eq: [
+                    '$status',
+                    'active',
+                  ],
+                },
+                1,
+                0,
+              ],
+            },
+          },
+        },
+      },
+    ],
+
+    as: 'productStats',
+  },
+},
 
       /*
        * --------------------------------------------------------
@@ -450,11 +523,13 @@ export const getAdminCategories = async (
       },
 
       /*
-       * Stable alphabetical ordering.
+       * Merchandising ordering.
        */
       {
         $sort: {
+          sortOrder: 1,
           name: 1,
+          _id: 1,
         },
       },
 
@@ -626,9 +701,10 @@ export const getAdminCategoryById = async (
  *
  * Admin can update only active categories.
  *
- * Inactive categories should be reactivated through:
- * - createCategory()
- * - activateCategory()
+ * sortOrder is intentionally NOT accepted here.
+ *
+ * Merchandising order is controlled exclusively through:
+ * PATCH /category/reorder
  *
  * Image behavior:
  *
@@ -725,6 +801,157 @@ export const updateCategory = async (
 
 /*
  * ============================================================
+ * REORDER CATEGORIES
+ * ============================================================
+ *
+ * Admin-only merchandising operation.
+ *
+ * orderedIds MUST contain every currently active category
+ * exactly once.
+ *
+ * Example:
+ *
+ * {
+ *   orderedIds: [
+ *     "category-3",
+ *     "category-1",
+ *     "category-2"
+ *   ]
+ * }
+ *
+ * Result:
+ *
+ * category-3 -> sortOrder 1
+ * category-1 -> sortOrder 2
+ * category-2 -> sortOrder 3
+ *
+ * Inactive categories are not reordered.
+ * Existing inactive sortOrder values are preserved.
+ * ============================================================
+ */
+
+export const reorderCategories = async (
+  data: ReorderCategoryInput,
+) => {
+  const orderedIds = data.orderedIds;
+
+  /*
+   * ------------------------------------------------------------
+   * DEFENSIVE DUPLICATE CHECK
+   * ------------------------------------------------------------
+   *
+   * Validator already checks this, but service-level validation
+   * protects the business rule even if this function is called
+   * from another internal code path.
+   * ------------------------------------------------------------
+   */
+
+  const uniqueIds = new Set(orderedIds);
+
+  if (uniqueIds.size !== orderedIds.length) {
+    throw new Error('DUPLICATE_CATEGORY_IDS');
+  }
+
+  /*
+   * ------------------------------------------------------------
+   * OBJECT ID VALIDATION
+   * ------------------------------------------------------------
+   */
+
+  if (
+    orderedIds.some(
+      (id) => !Types.ObjectId.isValid(id),
+    )
+  ) {
+    throw new Error('INVALID_CATEGORY_ID');
+  }
+
+  /*
+   * ------------------------------------------------------------
+   * LOAD ALL ACTIVE CATEGORIES
+   * ------------------------------------------------------------
+   *
+   * This is intentionally used instead of only checking the
+   * supplied IDs.
+   *
+   * It prevents accidental partial reordering.
+   * ------------------------------------------------------------
+   */
+
+  const activeCategories = await Category.find({
+    isActive: true,
+  })
+    .select('_id')
+    .sort({
+      sortOrder: 1,
+      name: 1,
+      _id: 1,
+    })
+    .lean();
+
+  const activeCategoryIds = activeCategories.map(
+    (category) => category._id.toString(),
+  );
+
+  /*
+   * ------------------------------------------------------------
+   * EXACT SET VALIDATION
+   * ------------------------------------------------------------
+   *
+   * Reorder request must contain exactly all active categories.
+   * ------------------------------------------------------------
+   */
+
+  if (orderedIds.length !== activeCategoryIds.length) {
+    throw new Error('CATEGORY_REORDER_LIST_MISMATCH');
+  }
+
+  const activeCategoryIdSet = new Set(
+    activeCategoryIds,
+  );
+
+  const containsUnknownCategory = orderedIds.some(
+    (id) => !activeCategoryIdSet.has(id),
+  );
+
+  if (containsUnknownCategory) {
+    throw new Error('CATEGORY_REORDER_LIST_MISMATCH');
+  }
+
+  /*
+   * ------------------------------------------------------------
+   * BULK UPDATE
+   * ------------------------------------------------------------
+   */
+
+  const operations = orderedIds.map(
+    (categoryId, index) => ({
+      updateOne: {
+        filter: {
+          _id: new Types.ObjectId(categoryId),
+          isActive: true,
+        },
+        update: {
+          $set: {
+            sortOrder: index + 1,
+          },
+        },
+      },
+    }),
+  );
+
+  if (operations.length > 0) {
+    await Category.bulkWrite(operations);
+  }
+
+  /*
+   * Return the categories in their new storefront order.
+   */
+  return getCategories();
+};
+
+/*
+ * ============================================================
  * DEACTIVATE CATEGORY
  * ============================================================
  *
@@ -812,6 +1039,17 @@ export const activateCategory = async (
   if (category.isActive) {
     return category;
   }
+
+  /*
+   * IMPORTANT:
+   *
+   * Existing sortOrder is intentionally preserved.
+   *
+   * This means:
+   * deactivate -> activate
+   *
+   * does not unexpectedly move the category to the end.
+   */
 
   category.isActive = true;
 

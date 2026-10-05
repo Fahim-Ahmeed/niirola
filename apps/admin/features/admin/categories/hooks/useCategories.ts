@@ -6,11 +6,13 @@ import {
   useActivateCategoryMutation,
   useDeactivateCategoryMutation,
   useGetAdminCategoriesQuery,
+  useReorderCategoriesMutation,
   useLazyGetAdminCategoriesQuery,
   useLazyGetAdminCategoryByIdQuery,
 } from '../api/categoryApi';
 
 import type {
+  AdminCategory,
   CategoryStatus,
   GetAdminCategoriesParams,
 } from '../types/category.types';
@@ -19,6 +21,8 @@ import type { SearchableSelectOption } from '@/components/SearchableSelect';
 
 const DEFAULT_PAGE = 1;
 const DEFAULT_LIMIT = 10;
+
+const REORDER_LIMIT = 100;
 
 /*
  * ============================================================
@@ -37,6 +41,18 @@ export function useCategories() {
   const [limit, setLimit] = useState(DEFAULT_LIMIT);
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState<CategoryStatus>('all');
+
+  /*
+   * ============================================================
+   * REORDER STATE
+   * ============================================================
+   */
+
+  const [isReorderMode, setIsReorderMode] = useState(false);
+
+  const [reorderItems, setReorderItems] = useState<
+    AdminCategory[]
+  >([]);
 
   /*
    * ============================================================
@@ -62,6 +78,19 @@ export function useCategories() {
 
   /*
    * ============================================================
+   * REORDER QUERY
+   * ============================================================
+   */
+
+  const [
+    triggerReorderCategoriesQuery,
+    {
+      isFetching: isFetchingReorderCategories,
+    },
+  ] = useLazyGetAdminCategoriesQuery();
+
+  /*
+   * ============================================================
    * MUTATIONS
    * ============================================================
    */
@@ -71,6 +100,9 @@ export function useCategories() {
 
   const [deactivateCategory, { isLoading: isDeactivating }] =
     useDeactivateCategoryMutation();
+
+  const [reorderCategories, { isLoading: isReordering }] =
+    useReorderCategoriesMutation();
 
   /*
    * ============================================================
@@ -158,6 +190,122 @@ export function useCategories() {
     return deactivateCategory(categoryId).unwrap();
   };
 
+  /*
+   * ============================================================
+   * OPEN REORDER MODE
+   * ============================================================
+   *
+   * Reordering requires ALL active category IDs because the
+   * backend intentionally validates the complete active list.
+   *
+   * Therefore we never reorder only the current paginated page.
+   * ============================================================
+   */
+
+  const handleOpenReorder = async () => {
+    try {
+      const response = await triggerReorderCategoriesQuery({
+        page: DEFAULT_PAGE,
+        limit: REORDER_LIMIT,
+        status: 'active',
+      }).unwrap();
+
+      const total =
+        response.pagination?.total ??
+        response.data?.length ??
+        0;
+
+      const loadedCount =
+        response.data?.length ?? 0;
+
+      /*
+       * Safety guard:
+       *
+       * Backend requires every active category ID.
+       * Never allow a partial list to be submitted.
+       */
+      if (total > loadedCount) {
+        throw new Error(
+          'REORDER_LIST_INCOMPLETE',
+        );
+      }
+
+      setReorderItems(response.data ?? []);
+      setIsReorderMode(true);
+    } catch {
+      setReorderItems([]);
+      setIsReorderMode(false);
+
+      throw new Error(
+        'Unable to load all active categories for reordering.',
+      );
+    }
+  };
+
+  /*
+   * ============================================================
+   * CLOSE REORDER MODE
+   * ============================================================
+   */
+
+  const handleCloseReorder = () => {
+    setIsReorderMode(false);
+    setReorderItems([]);
+  };
+
+  /*
+   * ============================================================
+   * UPDATE LOCAL REORDER
+   * ============================================================
+   *
+   * Drag & drop UI uses this to update the temporary order.
+   * Nothing is saved to backend here.
+   * ============================================================
+   */
+
+  const handleReorderItemsChange = (
+    nextItems: AdminCategory[],
+  ) => {
+    setReorderItems(nextItems);
+  };
+
+  /*
+   * ============================================================
+   * SAVE REORDER
+   * ============================================================
+   */
+
+  const handleReorder = async (
+    orderedIds?: string[],
+  ) => {
+    const ids =
+      orderedIds ??
+      reorderItems.map(
+        (category) => category._id,
+      );
+
+    const response =
+      await reorderCategories({
+        orderedIds: ids,
+      }).unwrap();
+
+    /*
+     * Refresh the normal paginated list after successful save.
+     */
+    await refetch();
+
+    setIsReorderMode(false);
+    setReorderItems([]);
+
+    return response;
+  };
+
+  /*
+   * ============================================================
+   * RETURN
+   * ============================================================
+   */
+
   return {
     categories,
     pagination,
@@ -174,9 +322,23 @@ export function useCategories() {
 
     isActivating,
     isDeactivating,
+    isReordering,
 
-    isMutating: isActivating || isDeactivating,
+    isMutating:
+      isActivating ||
+      isDeactivating ||
+      isReordering,
 
+    /*
+     * Reorder state.
+     */
+    isReorderMode,
+    reorderItems,
+    isFetchingReorderCategories,
+
+    /*
+     * Normal category actions.
+     */
     handleSearch,
     handleStatusChange,
     handlePageChange,
@@ -184,6 +346,14 @@ export function useCategories() {
 
     handleActivate,
     handleDeactivate,
+
+    /*
+     * Reorder actions.
+     */
+    handleOpenReorder,
+    handleCloseReorder,
+    handleReorderItemsChange,
+    handleReorder,
 
     refetch,
   };
@@ -231,10 +401,6 @@ export function useCategoryOptions(
    * ============================================================
    * REQUEST VERSION
    * ============================================================
-   *
-   * Prevents stale search/load-more requests from updating
-   * state after the search value has already changed.
-   * ============================================================
    */
 
   const requestVersionRef = useRef(0);
@@ -257,10 +423,6 @@ export function useCategoryOptions(
   /*
    * ============================================================
    * SELECTED CATEGORY QUERY
-   * ============================================================
-   *
-   * This is a lazy query so we can dynamically fetch any number
-   * of selected categories.
    * ============================================================
    */
 
@@ -285,10 +447,6 @@ export function useCategoryOptions(
    * ============================================================
    * SELECTED CATEGORY REQUEST VERSION
    * ============================================================
-   *
-   * Prevents an older edit-mode request from overwriting the
-   * latest selected category state.
-   * ============================================================
    */
 
   const selectedRequestVersionRef = useRef(0);
@@ -296,14 +454,6 @@ export function useCategoryOptions(
   /*
    * ============================================================
    * LOAD SELECTED CATEGORIES
-   * ============================================================
-   *
-   * Important:
-   *
-   * The selected category may not exist in the current first
-   * page or search results.
-   *
-   * Therefore each selected category is fetched independently.
    * ============================================================
    */
 
@@ -318,54 +468,59 @@ export function useCategoryOptions(
       }
 
       try {
-       const results: Array<
-  SearchableSelectOption | null
-> = await Promise.all(
-  selectedCategoryIds.map(
-    async (categoryId): Promise<
-      SearchableSelectOption | null
-    > => {
-      try {
-        const category =
-          await triggerCategoryById(
-            categoryId,
-          ).unwrap();
+        const results: Array<
+          SearchableSelectOption | null
+        > = await Promise.all(
+          selectedCategoryIds.map(
+            async (
+              categoryId,
+            ): Promise<SearchableSelectOption | null> => {
+              try {
+                const category =
+                  await triggerCategoryById(
+                    categoryId,
+                  ).unwrap();
 
-        const option: SearchableSelectOption = {
-          value: category._id,
-          label: category.name,
-          ...(category.slug
-            ? {
-                description: category.slug,
+                const option: SearchableSelectOption = {
+                  value: category._id,
+                  label: category.name,
+                  ...(category.slug
+                    ? {
+                        description:
+                          category.slug,
+                      }
+                    : {}),
+                };
+
+                return option;
+              } catch {
+                return null;
               }
-            : {}),
-        };
+            },
+          ),
+        );
 
-        return option;
-      } catch {
-        return null;
-      }
-    },
-  ),
-);
+        if (
+          currentVersion !==
+          selectedRequestVersionRef.current
+        ) {
+          return;
+        }
 
-if (
-  currentVersion !==
-  selectedRequestVersionRef.current
-) {
-  return;
-}
+        const nextSelectedOptions =
+          results.filter(
+            (
+              option,
+            ): option is SearchableSelectOption =>
+              option !== null,
+          );
 
-const nextSelectedOptions =
-  results.filter(
-    (option) => option !== null,
-  ) as SearchableSelectOption[];
-
-setSelectedOptions(nextSelectedOptions);
+        setSelectedOptions(
+          nextSelectedOptions,
+        );
       } catch {
         /*
-         * Keep the existing selected options if the request
-         * fails unexpectedly.
+         * Keep existing selected options if request fails.
          */
       }
     };
@@ -414,18 +569,22 @@ setSelectedOptions(nextSelectedOptions);
           }
 
           const nextOptions: SearchableSelectOption[] =
-            (response.data ?? []).map((category) => ({
-              value: category._id,
-              label: category.name,
-              description:
-                category.slug || undefined,
-            }));
+            (response.data ?? []).map(
+              (category) => ({
+                value: category._id,
+                label: category.name,
+                description:
+                  category.slug ||
+                  undefined,
+              }),
+            );
 
           setOptions(nextOptions);
 
           setHasMore(
             DEFAULT_PAGE <
-              (response.pagination?.totalPages ?? 1),
+              (response.pagination
+                ?.totalPages ?? 1),
           );
         } catch {
           /*
@@ -513,39 +672,47 @@ setSelectedOptions(nextSelectedOptions);
         }
 
         const nextOptions: SearchableSelectOption[] =
-          (response.data ?? []).map((category) => ({
-            value: category._id,
-            label: category.name,
-            description:
-              category.slug || undefined,
-          }));
-
-        setOptions((currentOptions) => {
-          const existingIds = new Set(
-            currentOptions.map(
-              (option) => option.value,
-            ),
+          (response.data ?? []).map(
+            (category) => ({
+              value: category._id,
+              label: category.name,
+              description:
+                category.slug ||
+                undefined,
+            }),
           );
 
-          const uniqueNextOptions =
-            nextOptions.filter(
-              (option) =>
-                !existingIds.has(
-                  option.value,
+        setOptions(
+          (currentOptions) => {
+            const existingIds =
+              new Set(
+                currentOptions.map(
+                  (option) =>
+                    option.value,
                 ),
-            );
+              );
 
-          return [
-            ...currentOptions,
-            ...uniqueNextOptions,
-          ];
-        });
+            const uniqueNextOptions =
+              nextOptions.filter(
+                (option) =>
+                  !existingIds.has(
+                    option.value,
+                  ),
+              );
+
+            return [
+              ...currentOptions,
+              ...uniqueNextOptions,
+            ];
+          },
+        );
 
         setPage(nextPage);
 
         setHasMore(
           nextPage <
-            (response.pagination?.totalPages ??
+            (response.pagination
+              ?.totalPages ??
               nextPage),
         );
       } catch {
@@ -579,16 +746,8 @@ setSelectedOptions(nextSelectedOptions);
    */
 
   return {
-    /*
-     * Searchable category options.
-     */
     options,
 
-    /*
-     * All currently selected category options.
-     *
-     * ProductForm uses this to render selected category chips.
-     */
     selectedOptions,
 
     search,

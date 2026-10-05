@@ -107,6 +107,12 @@ const brandSchema = new Schema(
       type: Boolean,
       default: true,
     },
+    sortOrder: {
+  type: Number,
+  min: 0,
+  default: 0,
+  index: true,
+},
   },
   {
     timestamps: true,
@@ -148,4 +154,5 @@ brandSchema.index({
 brandSchema.index({
   'logo.mediaId': 1,
 });
+brandSchema.index({ isActive: 1, sortOrder: 1 });
 export const Brand = model('Brand', brandSchema);

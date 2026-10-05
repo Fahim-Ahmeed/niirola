@@ -16,7 +16,10 @@ import { z } from 'zod';
  * from the Media document.
  * ============================================================
  */
-
+const objectIdSchema = z
+  .string()
+  .trim()
+  .regex(/^[0-9a-fA-F]{24}$/, 'Invalid ObjectId');
 const brandLogoSchema = z.object({
   mediaId: z.string().trim().min(1, 'Brand logo media ID is required'),
 
@@ -92,3 +95,16 @@ export const updateBrandValidator = createBrandValidator.partial().extend({
 export type CreateBrandInput = z.infer<typeof createBrandValidator>;
 
 export type UpdateBrandInput = z.infer<typeof updateBrandValidator>;
+export const reorderBrandValidator = z.object({
+  orderedIds: z
+    .array(objectIdSchema)
+    .min(1, 'At least one brand ID is required')
+    .refine(
+      (ids) => new Set(ids).size === ids.length,
+      'Duplicate brand IDs are not allowed',
+    ),
+});
+
+export type ReorderBrandInput = z.infer<
+  typeof reorderBrandValidator
+>;

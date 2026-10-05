@@ -9,6 +9,7 @@ import {
   getCategoriesController,
   getCategoryByIdController,
   getCategoryBySlugController,
+  reorderCategoriesController,
   updateCategoryController,
 } from '../controllers/category.controller';
 
@@ -17,6 +18,7 @@ import { validate } from '../middlewares/validate.middleware';
 
 import {
   createCategoryValidator,
+  reorderCategoryValidator,
   updateCategoryValidator,
 } from '../validators/category.validators';
 
@@ -30,15 +32,22 @@ const router = Router();
 
 /*
  * GET ACTIVE CATEGORIES
+ *
+ * GET /categories
  */
 router.get('/', getCategoriesController);
 
 /*
  * GET ACTIVE CATEGORY BY SLUG
  *
- * Must be defined before /:id.
+ * GET /categories/slug/:slug
+ *
+ * Must be before /:id.
  */
-router.get('/slug/:slug', getCategoryBySlugController);
+router.get(
+  '/slug/:slug',
+  getCategoryBySlugController,
+);
 
 /*
  * ============================================================
@@ -49,29 +58,57 @@ router.get('/slug/:slug', getCategoryBySlugController);
 /*
  * GET ADMIN CATEGORIES
  *
- * Supports:
- * - pagination
- * - search
- * - status
- * - product statistics
+ * GET /categories/admin
  */
-router.get('/admin', adminAuthMiddleware, getAdminCategoriesController);
+router.get(
+  '/admin',
+  adminAuthMiddleware,
+  getAdminCategoriesController,
+);
 
 /*
  * GET ADMIN CATEGORY BY ID
  *
- * Must be defined before /:id.
- * Allows both active and inactive categories.
+ * GET /categories/admin/:id
+ *
+ * Must be before /:id.
  */
-router.get('/admin/:id', adminAuthMiddleware, getAdminCategoryByIdController);
+router.get(
+  '/admin/:id',
+  adminAuthMiddleware,
+  getAdminCategoryByIdController,
+);
 
 /*
  * CREATE CATEGORY
+ *
+ * POST /categories
  */
-router.post('/', adminAuthMiddleware, validate(createCategoryValidator), createCategoryController);
+router.post(
+  '/',
+  adminAuthMiddleware,
+  validate(createCategoryValidator),
+  createCategoryController,
+);
+
+/*
+ * REORDER CATEGORIES
+ *
+ * PATCH /categories/reorder
+ *
+ * Must be before /:id.
+ */
+router.patch(
+  '/reorder',
+  adminAuthMiddleware,
+  validate(reorderCategoryValidator),
+  reorderCategoriesController,
+);
 
 /*
  * UPDATE CATEGORY
+ *
+ * PATCH /categories/:id
  */
 router.patch(
   '/:id',
@@ -82,25 +119,38 @@ router.patch(
 
 /*
  * ACTIVATE CATEGORY
+ *
+ * PATCH /categories/:id/activate
  */
-router.patch('/:id/activate', adminAuthMiddleware, activateCategoryController);
+router.patch(
+  '/:id/activate',
+  adminAuthMiddleware,
+  activateCategoryController,
+);
 
 /*
  * DEACTIVATE CATEGORY
  *
- * Service layer prevents deactivation
- * when active products exist.
+ * PATCH /categories/:id/deactivate
  */
-router.patch('/:id/deactivate', adminAuthMiddleware, deactivateCategoryController);
+router.patch(
+  '/:id/deactivate',
+  adminAuthMiddleware,
+  deactivateCategoryController,
+);
 
 /*
  * ============================================================
  * PUBLIC CATEGORY BY ID
  * ============================================================
  *
- * Must remain after /admin/:id and
- * other specific routes.
+ * GET /categories/:id
+ *
+ * Must remain after all specific routes.
  */
-router.get('/:id', getCategoryByIdController);
+router.get(
+  '/:id',
+  getCategoryByIdController,
+);
 
 export default router;

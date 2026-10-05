@@ -343,24 +343,18 @@ export const getRelatedProducts = async (
     {
       $set: {
         categoryMatchScore: {
-          $cond: [
-            {
-              $gt: [
-                {
-                  $size: {
-                    $setIntersection: [
-                      '$candidateCategoryIds',
-                      currentCategoryIds,
-                    ],
-                  },
-                },
-                0,
-              ],
-            },
-            100,
-            0,
-          ],
-        },
+  $multiply: [
+    {
+      $size: {
+        $setIntersection: [
+          '$candidateCategoryIds',
+          currentCategoryIds,
+        ],
+      },
+    },
+    100,
+  ],
+},
 
         brandMatchScore:
           currentBrandId

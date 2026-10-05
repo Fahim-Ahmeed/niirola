@@ -205,7 +205,28 @@ export const brandApi = baseApi.injectEndpoints({
         },
       ],
     }),
+// Reorder active brands
+reorderBrands: builder.mutation<
+  GetAdminBrandsResponse,
+  { orderedIds: string[] }
+>({
+  query: (body) => ({
+    url: '/brands/reorder',
+    method: 'PATCH',
+    body,
+  }),
 
+  invalidatesTags: [
+    {
+      type: 'Brand',
+      id: 'LIST',
+    },
+    {
+      type: 'Brand',
+      id: 'ADMIN_LIST',
+    },
+  ],
+}),
     // Reactivate
     activateBrand: builder.mutation<BrandResponse, string>({
       query: (id) => ({
@@ -242,4 +263,5 @@ export const {
   useUpdateBrandMutation,
   useDeactivateBrandMutation,
   useActivateBrandMutation,
-} = brandApi;
+  useReorderBrandsMutation,
+} = brandApi

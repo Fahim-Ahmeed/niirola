@@ -8,9 +8,11 @@ import {
   useGetAdminBrandByIdQuery,
   useGetAdminBrandsQuery,
   useLazyGetAdminBrandsQuery,
+  useReorderBrandsMutation,
 } from '../api/brandApi';
 
 import type {
+  AdminBrand,
   BrandStatus,
   GetAdminBrandsParams,
 } from '../types/brand.types';
@@ -22,13 +24,15 @@ const SEARCH_DEBOUNCE = 300;
 
 /*
  * ============================================================
- * ADMIN BRANDS HOOK
+ * ADMIN BRAND LIST
  * ============================================================
- *
- * Used by the Brand management/list page.
- *
- * This hook is intentionally independent from
- * ProductForm's server-side selector.
+ */
+
+const REORDER_LIMIT = 100;
+
+/*
+ * ============================================================
+ * ADMIN BRANDS HOOK
  * ============================================================
  */
 
@@ -39,11 +43,29 @@ export function useBrands() {
    * ============================================================
    */
 
-  const [page, setPageState] = useState(DEFAULT_PAGE);
-  const [limit, setLimitState] = useState(DEFAULT_LIMIT);
+  const [page, setPageState] =
+    useState(DEFAULT_PAGE);
+
+  const [limit, setLimitState] =
+    useState(DEFAULT_LIMIT);
+
   const [status, setStatusState] =
     useState<BrandStatus>(DEFAULT_STATUS);
-  const [search, setSearchState] = useState('');
+
+  const [search, setSearchState] =
+    useState('');
+
+  /*
+   * ============================================================
+   * REORDER STATE
+   * ============================================================
+   */
+
+  const [isReorderMode, setIsReorderMode] =
+    useState(false);
+
+  const [reorderItems, setReorderItems] =
+    useState<AdminBrand[]>([]);
 
   /*
    * ============================================================
@@ -66,7 +88,7 @@ export function useBrands() {
 
   /*
    * ============================================================
-   * QUERY
+   * NORMAL ADMIN LIST QUERY
    * ============================================================
    */
 
@@ -88,6 +110,19 @@ export function useBrands() {
 
   /*
    * ============================================================
+   * REORDER QUERY
+   * ============================================================
+   */
+
+  const [
+    triggerReorderBrandsQuery,
+    {
+      isFetching: isFetchingReorderBrands,
+    },
+  ] = useLazyGetAdminBrandsQuery();
+
+  /*
+   * ============================================================
    * MUTATIONS
    * ============================================================
    */
@@ -97,6 +132,9 @@ export function useBrands() {
 
   const [deactivateBrand, deactivateState] =
     useDeactivateBrandMutation();
+
+  const [reorderBrands, reorderState] =
+    useReorderBrandsMutation();
 
   /*
    * ============================================================
@@ -125,7 +163,10 @@ export function useBrands() {
 
     const safePage = Math.min(
       Math.max(value, DEFAULT_PAGE),
-      Math.max(totalPages, DEFAULT_PAGE),
+      Math.max(
+        totalPages,
+        DEFAULT_PAGE,
+      ),
     );
 
     setPageState(safePage);
@@ -151,16 +192,131 @@ export function useBrands() {
 
   /*
    * ============================================================
+   * OPEN REORDER MODE
+   * ============================================================
+   *
+   * Reorder always loads ALL active brands.
+   *
+   * We intentionally do not use the currently paginated
+   * admin list because saving a partial list would overwrite
+   * the order of the remaining active brands.
+   */
+
+  const handleOpenReorder = async () => {
+    try {
+      const response =
+        await triggerReorderBrandsQuery({
+          page: DEFAULT_PAGE,
+          limit: REORDER_LIMIT,
+          status: 'active',
+        }).unwrap();
+
+      const total =
+        response.pagination?.total ??
+        response.data?.length ??
+        0;
+
+      const loadedCount =
+        response.data?.length ?? 0;
+
+      /*
+       * Safety guard:
+       *
+       * Never enter reorder mode if the API did not return
+       * every active brand.
+       */
+      if (total > loadedCount) {
+        throw new Error(
+          'REORDER_LIST_INCOMPLETE',
+        );
+      }
+
+      setReorderItems(
+        response.data ?? [],
+      );
+
+      setIsReorderMode(true);
+    } catch {
+      setReorderItems([]);
+      setIsReorderMode(false);
+
+      throw new Error(
+        'Unable to load all active brands for reordering.',
+      );
+    }
+  };
+
+  /*
+   * ============================================================
+   * CLOSE REORDER MODE
+   * ============================================================
+   */
+
+  const handleCloseReorder = () => {
+    /*
+     * Discard local changes.
+     */
+    setIsReorderMode(false);
+    setReorderItems([]);
+  };
+
+  /*
+   * ============================================================
+   * LOCAL REORDER UPDATE
+   * ============================================================
+   */
+
+  const handleReorderItemsChange = (
+    nextItems: AdminBrand[],
+  ) => {
+    setReorderItems(nextItems);
+  };
+
+  /*
+   * ============================================================
+   * SAVE REORDER
+   * ============================================================
+   */
+
+  const handleReorder = async (
+    orderedIds?: string[],
+  ) => {
+    const ids =
+      orderedIds ??
+      reorderItems.map(
+        (brand) => brand._id,
+      );
+
+    const response =
+      await reorderBrands({
+        orderedIds: ids,
+      }).unwrap();
+
+    /*
+     * Refresh the normal admin list after successful
+     * persistence.
+     */
+    await refetch();
+
+    setIsReorderMode(false);
+    setReorderItems([]);
+
+    return response;
+  };
+
+  /*
+   * ============================================================
    * PAGINATION
    * ============================================================
    */
 
-  const pagination = data?.pagination ?? {
-    page,
-    limit,
-    total: 0,
-    totalPages: 0,
-  };
+  const pagination =
+    data?.pagination ?? {
+      page,
+      limit,
+      total: 0,
+      totalPages: 0,
+    };
 
   /*
    * ============================================================
@@ -169,9 +325,15 @@ export function useBrands() {
    */
 
   return {
+    /*
+     * Normal list
+     */
     brands: data?.data ?? [],
     pagination,
 
+    /*
+     * Filters
+     */
     search,
     status,
     limit,
@@ -182,21 +344,53 @@ export function useBrands() {
     setLimit,
     setPage,
 
+    /*
+     * Query state
+     */
     isLoading,
     isFetching,
     isError,
     error,
     refetch,
 
-    activateBrand: handleActivateBrand,
-    deactivateBrand: handleDeactivateBrand,
+    /*
+     * Activation
+     */
+    activateBrand:
+      handleActivateBrand,
 
-    isActivating: activateState.isLoading,
-    isDeactivating: deactivateState.isLoading,
+    deactivateBrand:
+      handleDeactivateBrand,
 
+    isActivating:
+      activateState.isLoading,
+
+    isDeactivating:
+      deactivateState.isLoading,
+
+    /*
+     * Reorder
+     */
+    isReorderMode,
+    reorderItems,
+
+    isFetchingReorderBrands,
+
+    isReordering:
+      reorderState.isLoading,
+
+    handleOpenReorder,
+    handleCloseReorder,
+    handleReorderItemsChange,
+    handleReorder,
+
+    /*
+     * General mutation state
+     */
     isMutating:
       activateState.isLoading ||
-      deactivateState.isLoading,
+      deactivateState.isLoading ||
+      reorderState.isLoading,
   };
 }
 
@@ -229,7 +423,9 @@ export interface BrandSelectOption {
  * ============================================================
  */
 
-export function useBrandOptions(selectedId?: string) {
+export function useBrandOptions(
+  selectedId?: string,
+) {
   /*
    * ============================================================
    * STATE
@@ -255,12 +451,6 @@ export function useBrandOptions(selectedId?: string) {
    * ============================================================
    * LAZY QUERY
    * ============================================================
-   *
-   * We intentionally use the lazy query here.
-   *
-   * This allows us to append page results directly from the
-   * request callback instead of synchronizing API data into
-   * local state through useEffect.
    */
 
   const [
@@ -276,14 +466,12 @@ export function useBrandOptions(selectedId?: string) {
    * ============================================================
    * SELECTED BRAND
    * ============================================================
-   *
-   * Needed for edit mode when selected brand is not present
-   * in the first page.
    */
 
   const {
     data: selectedBrand,
-    isLoading: isSelectedBrandLoading,
+    isLoading:
+      isSelectedBrandLoading,
   } = useGetAdminBrandByIdQuery(
     selectedId ?? '',
     {
@@ -295,15 +483,13 @@ export function useBrandOptions(selectedId?: string) {
    * ============================================================
    * SEARCH DEBOUNCE
    * ============================================================
-   *
-   * The effect only schedules the debounce callback.
-   *
-   * It does NOT synchronously call setState.
    */
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
-      setDebouncedSearch(search.trim());
+      setDebouncedSearch(
+        search.trim(),
+      );
     }, SEARCH_DEBOUNCE);
 
     return () => {
@@ -315,11 +501,6 @@ export function useBrandOptions(selectedId?: string) {
    * ============================================================
    * FETCH SEARCH RESULT
    * ============================================================
-   *
-   * Runs after the debounce value changes.
-   *
-   * State updates happen inside the async query callback,
-   * not synchronously inside the effect body.
    */
 
   useEffect(() => {
@@ -332,7 +513,8 @@ export function useBrandOptions(selectedId?: string) {
             page: DEFAULT_PAGE,
             limit: DEFAULT_LIMIT,
             search:
-              debouncedSearch || undefined,
+              debouncedSearch ||
+              undefined,
             status: 'all',
           }).unwrap();
 
@@ -341,10 +523,12 @@ export function useBrandOptions(selectedId?: string) {
         }
 
         const nextOptions =
-          (response.data ?? []).map((brand) => ({
-            value: brand._id,
-            label: brand.name,
-          }));
+          (response.data ?? []).map(
+            (brand) => ({
+              value: brand._id,
+              label: brand.name,
+            }),
+          );
 
         setOptions(nextOptions);
 
@@ -352,7 +536,8 @@ export function useBrandOptions(selectedId?: string) {
 
         setHasMore(
           DEFAULT_PAGE <
-            (response.pagination.totalPages ?? 1),
+            (response.pagination
+              .totalPages ?? 1),
         );
       } catch {
         if (cancelled) {
@@ -381,47 +566,50 @@ export function useBrandOptions(selectedId?: string) {
    * ============================================================
    */
 
-  const selectedOption = useMemo<
-    BrandSelectOption | undefined
-  >(() => {
-    if (!selectedBrand) {
-      return undefined;
-    }
+  const selectedOption =
+    useMemo<
+      BrandSelectOption | undefined
+    >(() => {
+      if (!selectedBrand) {
+        return undefined;
+      }
 
-    return {
-      value: selectedBrand._id,
-      label: selectedBrand.name,
-    };
-  }, [selectedBrand]);
+      return {
+        value: selectedBrand._id,
+        label: selectedBrand.name,
+      };
+    }, [selectedBrand]);
 
   /*
    * ============================================================
    * MERGED OPTIONS
    * ============================================================
-   *
-   * The selected brand is included even when it isn't part
-   * of the current paginated result.
    */
 
-  const mergedOptions = useMemo(() => {
-    if (!selectedOption) {
-      return options;
-    }
+  const mergedOptions =
+    useMemo(() => {
+      if (!selectedOption) {
+        return options;
+      }
 
-    const exists = options.some(
-      (option) =>
-        option.value === selectedOption.value,
-    );
+      const exists = options.some(
+        (option) =>
+          option.value ===
+          selectedOption.value,
+      );
 
-    if (exists) {
-      return options;
-    }
+      if (exists) {
+        return options;
+      }
 
-    return [
+      return [
+        selectedOption,
+        ...options,
+      ];
+    }, [
+      options,
       selectedOption,
-      ...options,
-    ];
-  }, [options, selectedOption]);
+    ]);
 
   /*
    * ============================================================
@@ -429,15 +617,16 @@ export function useBrandOptions(selectedId?: string) {
    * ============================================================
    */
 
-  const handleSearch = (value: string) => {
+  const handleSearch = (
+    value: string,
+  ) => {
     setSearch(value);
 
     /*
      * Immediately reset the UI.
      *
-     * The actual API request waits for the debounce.
+     * Actual API request waits for debounce.
      */
-
     setOptions([]);
     setPage(DEFAULT_PAGE);
     setHasMore(false);
@@ -470,50 +659,60 @@ export function useBrandOptions(selectedId?: string) {
           page: nextPage,
           limit: DEFAULT_LIMIT,
           search:
-            debouncedSearch || undefined,
+            debouncedSearch ||
+            undefined,
           status: 'all',
         }).unwrap();
 
       const nextOptions =
-        (response.data ?? []).map((brand) => ({
-          value: brand._id,
-          label: brand.name,
-        }));
+        (response.data ?? []).map(
+          (brand) => ({
+            value: brand._id,
+            label: brand.name,
+          }),
+        );
 
       /*
        * Append and deduplicate.
        */
+      setOptions(
+        (currentOptions) => {
+          const optionMap =
+            new Map(
+              currentOptions.map(
+                (option) => [
+                  option.value,
+                  option,
+                ],
+              ),
+            );
 
-      setOptions((currentOptions) => {
-        const optionMap = new Map(
-          currentOptions.map((option) => [
-            option.value,
-            option,
-          ]),
-        );
-
-        nextOptions.forEach((option) => {
-          optionMap.set(
-            option.value,
-            option,
+          nextOptions.forEach(
+            (option) => {
+              optionMap.set(
+                option.value,
+                option,
+              );
+            },
           );
-        });
 
-        return Array.from(
-          optionMap.values(),
-        );
-      });
+          return Array.from(
+            optionMap.values(),
+          );
+        },
+      );
 
       setPage(nextPage);
 
       setHasMore(
         nextPage <
-          (response.pagination.totalPages ?? 1),
+          (response.pagination
+            .totalPages ?? 1),
       );
     } catch {
       /*
-       * Keep the current options/page intact if the
-       * next-page request fails.
+       * Keep current options/page intact
+       * if next page fails.
        */
     }
   };
@@ -525,12 +724,14 @@ export function useBrandOptions(selectedId?: string) {
    */
 
   const isSearchPending =
-    search.trim() !== debouncedSearch;
+    search.trim() !==
+    debouncedSearch;
 
   const isInitialLoading =
     isSearchPending ||
     isSelectedBrandLoading ||
-    (isFetching && options.length === 0);
+    (isFetching &&
+      options.length === 0);
 
   const isLoadingMore =
     isFetching &&

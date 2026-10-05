@@ -20,7 +20,7 @@ export default function BrandPageHeader({ total = 0 }: BrandPageHeaderProps) {
         </div>
 
         <p className="mt-1 text-sm text-gray-500">
-          Manage your product brands, logos, and brand status.
+          Manage your product brands, logos, status, and display order.
         </p>
       </div>
 

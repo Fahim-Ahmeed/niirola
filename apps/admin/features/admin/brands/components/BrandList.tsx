@@ -1,206 +1,397 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useState } from 'react';
 
-import { Search } from 'lucide-react';
+import {
+  closestCenter,
+  DndContext,
+  KeyboardSensor,
+  PointerSensor,
+  TouchSensor,
+  useSensor,
+  useSensors,
+  type DragEndEvent,
+} from '@dnd-kit/core';
+
+import {
+  arrayMove,
+  SortableContext,
+  sortableKeyboardCoordinates,
+  useSortable,
+  rectSortingStrategy,
+} from '@dnd-kit/sortable';
+
+import { CSS } from '@dnd-kit/utilities';
+
+import { Check, GripVertical, Loader2, X } from 'lucide-react';
+
 import { toast } from 'sonner';
-
-import { useBrands } from '../hooks/useBrands';
-import type { BrandStatus } from '../types/brand.types';
 
 import BrandCard from './BrandCard';
 
+import type { AdminBrand } from '../types/brand.types';
+
 interface BrandListProps {
-  onTotalChange?: (total: number) => void;
+  brands: AdminBrand[];
+
+  isLoading?: boolean;
+  isMutating?: boolean;
+  isActivating?: boolean;
+  isDeactivating?: boolean;
+
+  onActivate: (brandId: string) => Promise<unknown>;
+
+  onDeactivate: (brandId: string) => Promise<unknown>;
+
+  isReorderMode?: boolean;
+
+  reorderItems?: AdminBrand[];
+
+  isReordering?: boolean;
+
+  isFetchingReorderBrands?: boolean;
+
+  onCloseReorder?: () => void;
+
+  onReorderItemsChange?: (brands: AdminBrand[]) => void;
+
+  onReorder?: (orderedIds?: string[]) => Promise<unknown>;
 }
 
-export default function BrandList({ onTotalChange }: BrandListProps) {
-  const {
-    brands,
-    pagination,
-    search,
-    status,
-    limit,
-    isLoading,
-    isFetching,
-    isError,
-    error,
-    isMutating,
-    isActivating,
-    isDeactivating,
-    setSearch,
-    setStatus,
-    setLimit,
-    setPage,
-    activateBrand,
-    deactivateBrand,
-  } = useBrands();
+/* ============================================================
+   SORTABLE BRAND ITEM
+   ============================================================ */
 
-  useEffect(() => {
-    onTotalChange?.(pagination.total ?? 0);
-  }, [pagination.total, onTotalChange]);
+interface SortableBrandItemProps {
+  brand: AdminBrand;
 
-  useEffect(() => {
-    if (!isError) return;
+  isMutating: boolean;
+  isActivating: boolean;
+  isDeactivating: boolean;
 
-    toast.error(getBrandErrorMessage(error));
-  }, [isError, error]);
+  onActivate: (brandId: string) => Promise<unknown>;
 
-  const handleActivate = async (brandId: string) => {
+  onDeactivate: (brandId: string) => Promise<unknown>;
+}
+
+function SortableBrandItem({
+  brand,
+  isMutating,
+  isActivating,
+  isDeactivating,
+  onActivate,
+  onDeactivate,
+}: SortableBrandItemProps) {
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
+    id: brand._id,
+  });
+
+  const style = {
+    transform: CSS.Transform.toString(transform),
+    transition,
+    zIndex: isDragging ? 20 : undefined,
+  };
+
+  return (
+    <div
+      ref={setNodeRef}
+      style={style}
+      className={`relative min-w-0 ${isDragging ? 'z-20 scale-[1.01] opacity-90' : ''}`}
+    >
+      {/* DRAG HANDLE */}
+
+      <button
+        type="button"
+        aria-label={`Drag ${brand.name}`}
+        title="Drag to reorder"
+        {...attributes}
+        {...listeners}
+        className="absolute left-3 top-3 z-30 inline-flex h-9 w-9 touch-none cursor-grab items-center justify-center rounded-lg border border-gray-200 bg-white/95 text-gray-400 shadow-sm transition hover:border-[#1F5C45] hover:bg-[#F7F9F7] hover:text-[#1F5C45] active:cursor-grabbing"
+      >
+        <GripVertical className="h-5 w-5" />
+      </button>
+
+      <BrandCard
+        brand={brand}
+        isMutating={isMutating}
+        isActivating={isActivating}
+        isDeactivating={isDeactivating}
+        onActivate={onActivate}
+        onDeactivate={onDeactivate}
+      />
+    </div>
+  );
+}
+
+/* ============================================================
+   BRAND LIST
+   ============================================================ */
+
+export default function BrandList({
+  brands,
+
+  isLoading = false,
+  isMutating = false,
+  isActivating = false,
+  isDeactivating = false,
+
+  onActivate,
+  onDeactivate,
+
+  isReorderMode = false,
+  reorderItems = [],
+  isReordering = false,
+  isFetchingReorderBrands = false,
+
+  onCloseReorder,
+  onReorderItemsChange,
+  onReorder,
+}: BrandListProps) {
+  const [isSaving, setIsSaving] = useState(false);
+
+  /* ============================================================
+     DND SENSORS
+     ============================================================ */
+
+  const sensors = useSensors(
+    useSensor(PointerSensor, {
+      activationConstraint: {
+        distance: 8,
+      },
+    }),
+
+    useSensor(TouchSensor, {
+      activationConstraint: {
+        delay: 200,
+        tolerance: 5,
+      },
+    }),
+
+    useSensor(KeyboardSensor, {
+      coordinateGetter: sortableKeyboardCoordinates,
+    }),
+  );
+
+  /* ============================================================
+     DRAG END
+     ============================================================ */
+
+  const handleDragEnd = (event: DragEndEvent) => {
+    const { active, over } = event;
+
+    if (!over) {
+      return;
+    }
+
+    if (active.id === over.id) {
+      return;
+    }
+
+    const oldIndex = reorderItems.findIndex((brand) => brand._id === active.id);
+
+    const newIndex = reorderItems.findIndex((brand) => brand._id === over.id);
+
+    if (oldIndex === -1 || newIndex === -1) {
+      return;
+    }
+
+    const nextItems = arrayMove(reorderItems, oldIndex, newIndex);
+
+    onReorderItemsChange?.(nextItems);
+  };
+
+  /* ============================================================
+     SAVE ORDER
+     ============================================================ */
+
+  const handleSaveOrder = async () => {
+    if (reorderItems.length === 0 || isSaving || isReordering) {
+      return;
+    }
+
+    const orderedIds = reorderItems.map((brand) => brand._id);
+
     try {
-      await activateBrand(brandId);
+      setIsSaving(true);
 
-      toast.success('Brand activated successfully.');
+      await onReorder?.(orderedIds);
+
+      toast.success('Brand order saved successfully');
     } catch (error) {
-      toast.error(getBrandErrorMessage(error));
+      console.error('Failed to save brand order:', error);
+
+      toast.error('Failed to save brand order');
+    } finally {
+      setIsSaving(false);
     }
   };
 
-  const handleDeactivate = async (brandId: string) => {
-    try {
-      await deactivateBrand(brandId);
-
-      toast.success('Brand deactivated successfully.');
-    } catch (error) {
-      toast.error(getBrandErrorMessage(error));
-    }
-  };
+  /* ============================================================
+     LOADING
+     ============================================================ */
 
   if (isLoading) {
     return (
-      <div className="rounded-xl border border-gray-200 bg-white p-8">
-        <div className="flex items-center justify-center py-16">
-          <div className="h-8 w-8 animate-spin rounded-full border-2 border-[#1F5C45] border-t-transparent" />
+      <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+        {Array.from({
+          length: 8,
+        }).map((_, index) => (
+          <div key={index} className="overflow-hidden rounded-xl border border-gray-200 bg-white">
+            <div className="h-40 animate-pulse bg-gray-100" />
+
+            <div className="space-y-4 p-5">
+              <div className="h-5 w-2/3 animate-pulse rounded bg-gray-100" />
+
+              <div className="h-4 w-1/2 animate-pulse rounded bg-gray-100" />
+
+              <div className="grid grid-cols-2 gap-3">
+                <div className="h-20 animate-pulse rounded-lg bg-gray-100" />
+
+                <div className="h-20 animate-pulse rounded-lg bg-gray-100" />
+              </div>
+
+              <div className="h-10 animate-pulse rounded-lg bg-gray-100" />
+            </div>
+          </div>
+        ))}
+      </div>
+    );
+  }
+
+  /* ============================================================
+     REORDER LOADING
+     ============================================================ */
+
+  if (isReorderMode && isFetchingReorderBrands) {
+    return (
+      <div className="rounded-xl border border-[#C5A46D]/40 bg-white p-8">
+        <div className="flex min-h-40 flex-col items-center justify-center gap-3">
+          <Loader2 className="h-7 w-7 animate-spin text-[#1F5C45]" />
+
+          <p className="text-sm font-medium text-gray-600">Loading brands for reordering...</p>
         </div>
       </div>
     );
   }
 
-  return (
-    <div className="space-y-5">
-      {/* Filters */}
-      <div className="rounded-xl border border-gray-200 bg-white p-4">
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-          {/* Search */}
-          <div className="relative w-full lg:max-w-md">
-            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
+  /* ============================================================
+     REORDER MODE
+     ============================================================ */
 
-            <input
-              type="text"
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              placeholder="Search brands..."
-              className="h-10 w-full rounded-lg border border-gray-200 bg-white pl-10 pr-4 text-sm text-gray-700 outline-none transition placeholder:text-gray-400 focus:border-[#1F5C45] focus:ring-1 focus:ring-[#1F5C45]"
-            />
+  if (isReorderMode) {
+    if (reorderItems.length === 0) {
+      return (
+        <div className="rounded-xl border border-gray-200 bg-white p-8 text-center">
+          <p className="text-sm text-gray-500">No active brands available for reordering.</p>
+
+          <button
+            type="button"
+            onClick={onCloseReorder}
+            className="mt-4 inline-flex items-center gap-2 rounded-lg border border-gray-200 px-4 py-2 text-sm font-medium text-gray-700 transition hover:border-gray-300 hover:bg-gray-50"
+          >
+            <X className="h-4 w-4" />
+            Cancel
+          </button>
+        </div>
+      );
+    }
+
+    return (
+      <div className="space-y-5">
+        {/* REORDER HEADER */}
+
+        <div className="flex flex-col gap-4 rounded-xl border border-[#C5A46D]/40 bg-white p-4 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h3 className="text-base font-semibold text-[#164536]">Reorder Brands</h3>
+
+            <p className="mt-1 text-sm text-gray-500">
+              Drag and drop brands to change their display order.
+            </p>
           </div>
 
-          {/* Status + Limit */}
-          <div className="flex gap-3">
-            <select
-              value={status}
-              onChange={(event) => setStatus(event.target.value as BrandStatus)}
-              className="h-10 rounded-lg border border-gray-200 bg-white px-3 text-sm text-gray-700 outline-none focus:border-[#1F5C45] focus:ring-1 focus:ring-[#1F5C45]"
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              disabled={isSaving || isReordering}
+              onClick={onCloseReorder}
+              className="inline-flex items-center justify-center gap-2 rounded-lg border border-gray-200 px-4 py-2 text-sm font-medium text-gray-700 transition hover:border-gray-300 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50"
             >
-              <option value="all">All Brands</option>
-              <option value="active">Active</option>
-              <option value="inactive">Inactive</option>
-            </select>
+              <X className="h-4 w-4" />
+              Cancel
+            </button>
 
-            <select
-              value={limit}
-              onChange={(event) => setLimit(Number(event.target.value))}
-              className="h-10 rounded-lg border border-gray-200 bg-white px-3 text-sm text-gray-700 outline-none focus:border-[#1F5C45] focus:ring-1 focus:ring-[#1F5C45]"
+            <button
+              type="button"
+              disabled={isSaving || isReordering || reorderItems.length === 0}
+              onClick={handleSaveOrder}
+              className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#1F5C45] px-4 py-2 text-sm font-medium text-white transition hover:bg-[#164536] disabled:cursor-not-allowed disabled:opacity-50"
             >
-              <option value={10}>10</option>
-              <option value={20}>20</option>
-              <option value={50}>50</option>
-              <option value={100}>100</option>
-            </select>
+              {isSaving || isReordering ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Check className="h-4 w-4" />
+              )}
+
+              {isSaving || isReordering ? 'Saving...' : 'Save Order'}
+            </button>
           </div>
         </div>
-      </div>
 
-      {/* Fetching Indicator */}
-      {isFetching && !isLoading && <div className="text-xs text-gray-400">Updating brands...</div>}
+        {/* SORTABLE GRID */}
 
-      {/* Empty State */}
-      {brands.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-gray-300 bg-white px-6 py-16 text-center">
-          <h3 className="text-base font-semibold text-[#164536]">No brands found</h3>
-
-          <p className="mt-1 text-sm text-gray-500">
-            {search || status !== 'all'
-              ? 'Try changing your search or filter.'
-              : 'Create your first brand to get started.'}
-          </p>
-        </div>
-      ) : (
-        <>
-          {/* Brand Grid */}
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-            {brands.map((brand) => (
-              <BrandCard
-                key={brand._id}
-                brand={brand}
-                isMutating={isMutating}
-                isActivating={isActivating}
-                isDeactivating={isDeactivating}
-                onActivate={handleActivate}
-                onDeactivate={handleDeactivate}
-              />
-            ))}
-          </div>
-
-          {/* Pagination */}
-          {pagination.totalPages > 1 && (
-            <div className="flex flex-col gap-3 rounded-xl border border-gray-200 bg-white p-4 sm:flex-row sm:items-center sm:justify-between">
-              <div className="text-sm text-gray-500">
-                Showing page <span className="font-medium text-[#164536]">{pagination.page}</span>{' '}
-                of <span className="font-medium text-[#164536]">{pagination.totalPages}</span>
-              </div>
-
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  disabled={pagination.page <= 1}
-                  onClick={() => setPage(pagination.page - 1)}
-                  className="rounded-lg border border-gray-200 px-3 py-2 text-sm font-medium text-gray-700 transition hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50"
-                >
-                  Previous
-                </button>
-
-                <span className="min-w-10 text-center text-sm font-medium text-[#164536]">
-                  {pagination.page}
-                </span>
-
-                <button
-                  type="button"
-                  disabled={pagination.page >= pagination.totalPages}
-                  onClick={() => setPage(pagination.page + 1)}
-                  className="rounded-lg border border-gray-200 px-3 py-2 text-sm font-medium text-gray-700 transition hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50"
-                >
-                  Next
-                </button>
-              </div>
+        <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
+          <SortableContext
+            items={reorderItems.map((brand) => brand._id)}
+            strategy={rectSortingStrategy}
+          >
+            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+              {reorderItems.map((brand) => (
+                <SortableBrandItem
+                  key={brand._id}
+                  brand={brand}
+                  isMutating={isMutating || isSaving || isReordering}
+                  isActivating={isActivating}
+                  isDeactivating={isDeactivating}
+                  onActivate={onActivate}
+                  onDeactivate={onDeactivate}
+                />
+              ))}
             </div>
-          )}
-        </>
-      )}
-    </div>
-  );
-}
-
-function getBrandErrorMessage(error: unknown): string {
-  if (!error || typeof error !== 'object') {
-    return 'Something went wrong. Please try again.';
+          </SortableContext>
+        </DndContext>
+      </div>
+    );
   }
 
-  const apiError = error as {
-    data?: {
-      message?: string;
-    };
-    error?: string;
-  };
+  /* ============================================================
+     EMPTY
+     ============================================================ */
 
-  return apiError.data?.message || apiError.error || 'Something went wrong. Please try again.';
+  if (brands.length === 0) {
+    return (
+      <div className="rounded-xl border border-dashed border-gray-300 bg-white p-10 text-center">
+        <p className="text-sm text-gray-500">No brands found.</p>
+      </div>
+    );
+  }
+
+  /* ============================================================
+     NORMAL GRID
+     ============================================================ */
+
+  return (
+    <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+      {brands.map((brand) => (
+        <BrandCard
+          key={brand._id}
+          brand={brand}
+          isMutating={isMutating}
+          isActivating={isActivating}
+          isDeactivating={isDeactivating}
+          onActivate={onActivate}
+          onDeactivate={onDeactivate}
+        />
+      ))}
+    </div>
+  );
 }

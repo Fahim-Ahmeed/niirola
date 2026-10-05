@@ -1,4 +1,5 @@
 'use client';
+
 import Image from 'next/image';
 import Link from 'next/link';
 
@@ -23,7 +24,6 @@ export default function BrandCard({
   onActivate,
   onDeactivate,
 }: BrandCardProps) {
-  console.log(brand.logo?.url);
   const isActive = brand.isActive;
   const hasActiveProducts = brand.activeProducts > 0;
 
@@ -40,7 +40,7 @@ export default function BrandCard({
 
   return (
     <div className="overflow-hidden rounded-xl border border-gray-200 bg-white transition hover:border-[#C5A46D]/60 hover:shadow-sm">
-      {/* Logo */}
+      {/* Brand Logo */}
       <div className="relative flex h-40 items-center justify-center overflow-hidden bg-[#F7F9F7] p-6">
         {brand.logo?.url ? (
           <Image
@@ -78,6 +78,7 @@ export default function BrandCard({
 
         {/* Product Stats */}
         <div className="grid grid-cols-2 gap-3">
+          {/* Total Products */}
           <div className="rounded-lg bg-[#F7F9F7] p-3">
             <div className="flex items-center gap-2">
               <Package className="h-4 w-4 text-[#1F5C45]" />
@@ -88,6 +89,7 @@ export default function BrandCard({
             <p className="mt-1 text-lg font-semibold text-[#164536]">{brand.totalProducts}</p>
           </div>
 
+          {/* Active Products */}
           <div className="rounded-lg bg-[#F7F9F7] p-3">
             <div className="flex items-center gap-2">
               <Package className="h-4 w-4 text-[#C5A46D]" />
@@ -130,7 +132,7 @@ export default function BrandCard({
           </button>
         </div>
 
-        {/* Restriction hint */}
+        {/* Restriction Hint */}
         {isActive && hasActiveProducts && (
           <p className="text-xs leading-5 text-gray-400">
             This brand has {brand.activeProducts} active{' '}

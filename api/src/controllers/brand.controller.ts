@@ -10,6 +10,7 @@ import {
   updateBrand,
   deactivateBrand,
   activateBrand,
+  reorderBrands,
 } from '../services/brand.service';
 
 type BrandIdParams = {
@@ -58,7 +59,10 @@ export const getBrandsController = async (_req: Request, res: Response) => {
  * Get active brand by ID
  * Public
  */
-export const getBrandByIdController = async (req: Request<BrandIdParams>, res: Response) => {
+export const getBrandByIdController = async (
+  req: Request<BrandIdParams>,
+  res: Response,
+) => {
   const brand = await getBrandById(req.params.id);
 
   res.status(200).json({
@@ -74,7 +78,10 @@ export const getBrandByIdController = async (req: Request<BrandIdParams>, res: R
  * Example:
  * GET /brands/slug/maybelline
  */
-export const getBrandBySlugController = async (req: Request<BrandSlugParams>, res: Response) => {
+export const getBrandBySlugController = async (
+  req: Request<BrandSlugParams>,
+  res: Response,
+) => {
   const brand = await getBrandBySlug(req.params.slug);
 
   res.status(200).json({
@@ -101,11 +108,8 @@ export const getAdminBrandsController = async (
 ) => {
   const result = await getAdminBrands({
     page: req.query.page ? Number(req.query.page) : undefined,
-
     limit: req.query.limit ? Number(req.query.limit) : undefined,
-
     search: req.query.search,
-
     status: req.query.status,
   });
 
@@ -125,7 +129,10 @@ export const getAdminBrandsController = async (
  * - total products
  * - active products
  */
-export const getAdminBrandByIdController = async (req: Request<BrandIdParams>, res: Response) => {
+export const getAdminBrandByIdController = async (
+  req: Request<BrandIdParams>,
+  res: Response,
+) => {
   const brand = await getAdminBrandById(req.params.id);
 
   res.status(200).json({
@@ -138,7 +145,10 @@ export const getAdminBrandByIdController = async (req: Request<BrandIdParams>, r
  * Update brand
  * Admin only
  */
-export const updateBrandController = async (req: Request<BrandIdParams>, res: Response) => {
+export const updateBrandController = async (
+  req: Request<BrandIdParams>,
+  res: Response,
+) => {
   const brand = await updateBrand(req.params.id, req.body);
 
   res.status(200).json({
@@ -155,7 +165,10 @@ export const updateBrandController = async (req: Request<BrandIdParams>, res: Re
  * A brand cannot be deactivated if it has
  * active products.
  */
-export const deactivateBrandController = async (req: Request<BrandIdParams>, res: Response) => {
+export const deactivateBrandController = async (
+  req: Request<BrandIdParams>,
+  res: Response,
+) => {
   const brand = await deactivateBrand(req.params.id);
 
   res.status(200).json({
@@ -169,12 +182,34 @@ export const deactivateBrandController = async (req: Request<BrandIdParams>, res
  * Activate brand
  * Admin only
  */
-export const activateBrandController = async (req: Request<BrandIdParams>, res: Response) => {
+export const activateBrandController = async (
+  req: Request<BrandIdParams>,
+  res: Response,
+) => {
   const brand = await activateBrand(req.params.id);
 
   res.status(200).json({
     success: true,
     message: 'Brand activated successfully',
     data: brand,
+  });
+};
+
+/**
+ * Reorder active brands
+ * Admin only
+ *
+ * Updates the sort order of all active brands.
+ */
+export const reorderBrandsController = async (
+  req: Request,
+  res: Response,
+) => {
+  const brands = await reorderBrands(req.body);
+
+  res.status(200).json({
+    success: true,
+    message: 'Brands reordered successfully',
+    data: brands,
   });
 };

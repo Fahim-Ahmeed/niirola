@@ -165,7 +165,35 @@ getAdminCategoryById: builder.query<AdminCategory, string>({
      * UPDATE CATEGORY
      * ============================================================
      */
+/*
+ * ============================================================
+ * REORDER CATEGORIES
+ * ============================================================
+ */
 
+reorderCategories: builder.mutation<
+  GetAdminCategoriesResponse,
+  {
+    orderedIds: string[];
+  }
+>({
+  query: (body) => ({
+    url: '/categories/reorder',
+    method: 'PATCH',
+    body,
+  }),
+
+  invalidatesTags: [
+    {
+      type: 'Category',
+      id: 'LIST',
+    },
+    {
+      type: 'Category',
+      id: 'ADMIN_LIST',
+    },
+  ],
+}),
     updateCategory: builder.mutation<
       CategoryResponse,
       {
@@ -276,4 +304,5 @@ export const {
   useUpdateCategoryMutation,
   useActivateCategoryMutation,
   useDeactivateCategoryMutation,
+  useReorderCategoriesMutation,
 } = categoryApi;
