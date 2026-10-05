@@ -33,6 +33,20 @@ type SuggestionItem = ProductSuggestion | BrandSuggestion | CategorySuggestion;
 const DEBOUNCE_MS = 300;
 const MIN_QUERY_LENGTH = 2;
 
+const PLACEHOLDER_ITEMS = [
+  "Beauty of Joseon",
+  "COSRX",
+  "Sunscreen",
+  "Lip Care",
+  "Moisturizer",
+  "Serum",
+  "Cleanser",
+  "Lip Tint",
+];
+
+const PLACEHOLDER_INTERVAL_MS = 2500;
+const PLACEHOLDER_TRANSITION_MS = 220;
+
 export default function NavbarSearch({
   value,
   onChange,
@@ -43,9 +57,15 @@ export default function NavbarSearch({
   const containerRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
+  // Browser setTimeout returns a number.
+  const placeholderTimeoutRef = useRef<number | null>(null);
+
   const [debouncedValue, setDebouncedValue] = useState("");
   const [isOpen, setIsOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(-1);
+
+  const [placeholderIndex, setPlaceholderIndex] = useState(0);
+  const [isPlaceholderVisible, setIsPlaceholderVisible] = useState(true);
 
   /*
    * ------------------------------------------------------------
@@ -64,6 +84,50 @@ export default function NavbarSearch({
     };
   }, [value]);
 
+  /*
+   * ------------------------------------------------------------
+   * Rotating placeholder
+   * ------------------------------------------------------------
+   */
+  useEffect(() => {
+    if (value.trim()) {
+      if (placeholderTimeoutRef.current !== null) {
+        window.clearTimeout(placeholderTimeoutRef.current);
+
+        placeholderTimeoutRef.current = null;
+      }
+
+      return;
+    }
+
+    const interval = window.setInterval(() => {
+      setIsPlaceholderVisible(false);
+
+      placeholderTimeoutRef.current = window.setTimeout(() => {
+        setPlaceholderIndex((current) => (current + 1) % PLACEHOLDER_ITEMS.length);
+
+        setIsPlaceholderVisible(true);
+
+        placeholderTimeoutRef.current = null;
+      }, PLACEHOLDER_TRANSITION_MS);
+    }, PLACEHOLDER_INTERVAL_MS);
+
+    return () => {
+      window.clearInterval(interval);
+
+      if (placeholderTimeoutRef.current !== null) {
+        window.clearTimeout(placeholderTimeoutRef.current);
+
+        placeholderTimeoutRef.current = null;
+      }
+    };
+  }, [value]);
+
+  /*
+   * ------------------------------------------------------------
+   * Product suggestions
+   * ------------------------------------------------------------
+   */
   const shouldSearch = debouncedValue.length >= MIN_QUERY_LENGTH;
 
   const { data, isFetching, isError } = useGetProductSuggestionsQuery(debouncedValue, {
@@ -79,6 +143,8 @@ export default function NavbarSearch({
   const hasSuggestions = suggestions.length > 0;
 
   const showDropdown = isOpen && value.trim().length >= MIN_QUERY_LENGTH;
+
+  const showRotatingPlaceholder = value.trim().length === 0;
 
   const productStartIndex = 0;
   const brandStartIndex = products.length;
@@ -103,6 +169,9 @@ export default function NavbarSearch({
       setIsOpen(true);
     } else {
       setIsOpen(false);
+
+      // Make sure placeholder becomes visible again.
+      setIsPlaceholderVisible(true);
     }
   };
 
@@ -127,6 +196,7 @@ export default function NavbarSearch({
     setDebouncedValue("");
     setIsOpen(false);
     setActiveIndex(-1);
+    setIsPlaceholderVisible(true);
 
     inputRef.current?.focus();
   };
@@ -218,11 +288,6 @@ export default function NavbarSearch({
 
     /*
      * Enter
-     *
-     * If a suggestion is highlighted,
-     * select that suggestion.
-     *
-     * Otherwise allow the normal form submit.
      */
     if (event.key === "Enter") {
       if (isOpen && activeIndex >= 0 && suggestions[activeIndex]) {
@@ -308,39 +373,100 @@ export default function NavbarSearch({
             }}
           />
 
-          <input
-            ref={inputRef}
-            type="search"
-            value={value}
-            onChange={(event) => handleInputChange(event.target.value)}
-            onFocus={handleInputFocus}
-            onKeyDown={handleKeyDown}
-            placeholder="Search products, brands..."
-            aria-label="Search products and brands"
-            aria-autocomplete="list"
-            aria-controls={showDropdown && hasSuggestions ? "navbar-search-suggestions" : undefined}
-            aria-activedescendant={
-              showDropdown && activeIndex >= 0 && suggestions[activeIndex]
-                ? getSuggestionId(suggestions[activeIndex], activeIndex)
-                : undefined
-            }
-            role="combobox"
-            aria-expanded={showDropdown && hasSuggestions}
-            className={`
-              min-w-0
-              flex-1
-              border-0
-              bg-transparent
-              outline-none
-              placeholder:text-stone-400
-              ${mobile ? "h-9 px-2.5 text-[13px]" : "h-10 px-3 text-sm"}
-            `}
-          />
+          <div className="relative min-w-0 flex-1">
+            <Search
+              size={mobile ? 18 : 20}
+              strokeWidth={1.8}
+              aria-hidden="true"
+              className="
+      pointer-events-none
+      absolute
+      left-3
+      top-1/2
+      z-10
+      -translate-y-1/2
+      shrink-0
+    "
+              style={{
+                color: "var(--navbar-active)",
+              }}
+            />
+
+            {showRotatingPlaceholder && (
+              <div
+                aria-hidden="true"
+                className={`
+        pointer-events-none
+        absolute
+        inset-y-0
+        left-0
+        right-0
+        z-[1]
+        flex
+        items-center
+        overflow-hidden
+        pr-3
+        text-stone-400
+        transition-all
+        duration-200
+        ease-out
+        motion-reduce:transition-none
+        ${isPlaceholderVisible ? "translate-y-0 opacity-100" : "-translate-y-1 opacity-0"}
+        ${mobile ? "h-9 pl-10 text-[13px]" : "h-10 pl-11 text-sm"}
+      `}
+              >
+                <span className="truncate">
+                  <span className="font-medium text-stone-500">
+                    {PLACEHOLDER_ITEMS[placeholderIndex]}
+                  </span>
+                  ...
+                </span>
+              </div>
+            )}
+
+            <input
+              ref={inputRef}
+              type="search"
+              value={value}
+              onChange={(event) => handleInputChange(event.target.value)}
+              onFocus={handleInputFocus}
+              onKeyDown={handleKeyDown}
+              aria-label="Search products and brands"
+              aria-autocomplete="list"
+              aria-controls={
+                showDropdown && hasSuggestions ? "navbar-search-suggestions" : undefined
+              }
+              aria-activedescendant={
+                showDropdown && activeIndex >= 0 && suggestions[activeIndex]
+                  ? getSuggestionId(suggestions[activeIndex], activeIndex)
+                  : undefined
+              }
+              role="combobox"
+              aria-expanded={showDropdown && hasSuggestions}
+              className={`
+      relative
+      z-0
+      min-w-0
+      flex
+      w-full
+      border-0
+      bg-transparent
+      outline-none
+      placeholder:text-transparent
+      ${mobile ? "h-9 pl-10 pr-2.5 text-[13px]" : "h-10 pl-11 pr-3 text-sm"}
+    `}
+            />
+          </div>
 
           {isFetching && shouldSearch && (
             <Loader2
               size={16}
-              className="mr-2 shrink-0 animate-spin"
+              className="
+                mr-2
+                shrink-0
+                animate-spin
+                motion-reduce:animate-none
+              "
               style={{
                 color: "var(--navbar-text)",
               }}
@@ -368,10 +494,12 @@ export default function NavbarSearch({
               }}
               onMouseEnter={(event) => {
                 event.currentTarget.style.backgroundColor = "var(--navbar-hover)";
+
                 event.currentTarget.style.color = "var(--navbar-active)";
               }}
               onMouseLeave={(event) => {
                 event.currentTarget.style.backgroundColor = "transparent";
+
                 event.currentTarget.style.color = "var(--navbar-text)";
               }}
             >
@@ -404,7 +532,13 @@ export default function NavbarSearch({
         >
           {isFetching && !hasSuggestions ? (
             <div className="flex items-center gap-2 px-4 py-4 text-sm text-stone-500">
-              <Loader2 size={16} className="animate-spin" />
+              <Loader2
+                size={16}
+                className="
+                  animate-spin
+                  motion-reduce:animate-none
+                "
+              />
 
               <span>Searching...</span>
             </div>
@@ -527,7 +661,6 @@ function SuggestionSection({
         "
       >
         {icon}
-
         <span>{title}</span>
       </div>
 
@@ -555,11 +688,6 @@ function SuggestionRow({
 
   const typeLabel = isProduct ? "Product" : isBrand ? "Brand" : "Category";
 
-  /*
-   * Product images are product photos.
-   * Brand/category images are generally logos or
-   * category artwork, so use contain for those.
-   */
   const imageObjectClass = isProduct ? "object-cover" : "object-contain";
 
   return (

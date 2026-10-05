@@ -69,8 +69,9 @@ export default function ProductQuickView({ product, open, onClose }: ProductQuic
         items-center
         justify-center
         bg-black/50
-        p-4
+        p-3
         backdrop-blur-sm
+        sm:p-4
       "
       role="dialog"
       aria-modal="true"
@@ -84,20 +85,29 @@ export default function ProductQuickView({ product, open, onClose }: ProductQuic
       <div
         className="
           relative
-    w-full
-    max-w-4xl
-    max-h-[78vh]
-    overflow-y-auto
-    rounded-2xl
-    bg-white
-    shadow-2xl
+          flex
+          h-[65vh]
+          max-h-[65vh]
+          min-h-[360px]
+          w-[65vw]
+          overflow-hidden
+          rounded-2xl
+          bg-white
+          shadow-2xl
 
-    sm:w-[88vw]
-    md:w-[76vw]
-    lg:w-[68vw]
-    xl:w-[64vw]
+          sm:h-auto
+          sm:max-h-[78vh]
+          sm:w-[88vw]
+
+          md:w-[76vw]
+
+          lg:w-[68vw]
+
+          xl:w-[64vw]
+          xl:max-w-4xl
         "
       >
+        {/* Close Button */}
         <button
           type="button"
           onClick={onClose}
@@ -120,30 +130,90 @@ export default function ProductQuickView({ product, open, onClose }: ProductQuic
             shadow-sm
             transition
             hover:scale-105
+            hover:bg-white
+            focus:outline-none
+            focus:ring-2
+            focus:ring-[var(--color-primary)]
+            focus:ring-offset-2
           "
         >
           <X size={18} />
         </button>
 
-        <div className="grid md:grid-cols-2">
-          <div className="relative aspect-[4/4] overflow-hidden bg-[#FAFAFA] md:aspect-auto md:min-h-[420px]">
+        <div
+          className="
+            grid
+            h-full
+            w-full
+            overflow-y-auto
+
+            md:grid-cols-2
+            md:overflow-hidden
+          "
+        >
+          {/* Product Image */}
+          <div
+            className="
+              relative
+              aspect-square
+              w-full
+              shrink-0
+              overflow-hidden
+              bg-[#FAFAFA]
+
+              md:aspect-auto
+              md:min-h-[420px]
+            "
+          >
             <Image
               src={primaryImage}
               alt={imageAlt}
               fill
-              sizes="(max-width: 768px) 100vw, 50vw"
+              sizes="
+                (max-width: 640px) 65vw,
+                (max-width: 768px) 88vw,
+                (max-width: 1024px) 76vw,
+                (max-width: 1280px) 68vw,
+                50vw
+              "
               className="object-cover"
             />
           </div>
 
-          <div className="flex flex-col p-5 sm:p-7">
+          {/* Product Information */}
+          <div
+            className="
+              flex
+              flex-col
+              p-5
+              sm:p-7
+              md:min-h-0
+              md:overflow-y-auto
+            "
+          >
             {product.brand?.name && (
-              <p className="text-[10px] font-medium uppercase tracking-[0.16em] text-[#6F8075]">
+              <p
+                className="
+                  text-[10px]
+                  font-medium
+                  uppercase
+                  tracking-[0.16em]
+                  text-[#6F8075]
+                "
+              >
                 {product.brand.name}
               </p>
             )}
 
-            <h2 className="mt-2 text-xl font-semibold leading-7 text-[var(--color-text)]">
+            <h2
+              className="
+                mt-2
+                text-xl
+                font-semibold
+                leading-7
+                text-[var(--color-text)]
+              "
+            >
               {product.name}
             </h2>
 
@@ -165,12 +235,12 @@ export default function ProductQuickView({ product, open, onClose }: ProductQuic
             {product.shortDescription && (
               <div
                 className="
-      mt-4
-      line-clamp-3
-      text-sm
-      leading-6
-      text-[#64766A]
-    "
+                  mt-4
+                  line-clamp-3
+                  text-sm
+                  leading-6
+                  text-[#64766A]
+                "
                 dangerouslySetInnerHTML={{
                   __html: sanitizeHtml(product.shortDescription),
                 }}
@@ -178,7 +248,19 @@ export default function ProductQuickView({ product, open, onClose }: ProductQuic
             )}
 
             {isOutOfStock && (
-              <p className="mt-4 rounded-lg bg-[#F3F5F3] px-3 py-2 text-center text-sm font-medium text-[#6F8075]">
+              <p
+                className="
+                  mt-4
+                  rounded-lg
+                  bg-[#F3F5F3]
+                  px-3
+                  py-2
+                  text-center
+                  text-sm
+                  font-medium
+                  text-[#6F8075]
+                "
+              >
                 Out of Stock
               </p>
             )}
@@ -202,6 +284,10 @@ export default function ProductQuickView({ product, open, onClose }: ProductQuic
                     text-[#4A5B50]
                     transition
                     hover:bg-[#F6F8F6]
+                    focus:outline-none
+                    focus:ring-2
+                    focus:ring-[var(--color-primary)]
+                    focus:ring-offset-2
                   "
                 />
               )}
@@ -224,6 +310,10 @@ export default function ProductQuickView({ product, open, onClose }: ProductQuic
                   text-white
                   transition
                   hover:opacity-90
+                  focus:outline-none
+                  focus:ring-2
+                  focus:ring-[var(--color-primary)]
+                  focus:ring-offset-2
                   disabled:cursor-not-allowed
                   disabled:bg-[#E6EBE7]
                   disabled:text-[#6F8075]
@@ -252,6 +342,10 @@ export default function ProductQuickView({ product, open, onClose }: ProductQuic
                 text-[var(--color-primary)]
                 transition
                 hover:underline
+                focus:outline-none
+                focus:ring-2
+                focus:ring-[var(--color-primary)]
+                focus:ring-offset-2
               "
             >
               View Full Product Details →
