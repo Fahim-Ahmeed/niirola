@@ -9,6 +9,8 @@
   "migrate:product-sold-count": "tsx src/migrations/backfill-product-sold-count.ts",
   "test:deliver-shipped-order": "tsx src/scripts/test-deliver-shipped-order.ts",
   "repair:test-order-sales": "tsx src/scripts/repair-test-order-sales.ts",
+  "test:inventory": "tsx src/scripts/test-inventory.ts",
+  "test:order-inventory": "tsx src/scripts/test-order-inventory.ts",
   "seed:admin": "tsx src/scripts/seed-admin.ts",
   "seed:media-folders": "tsx src/scripts/seed-media-folders.ts",
   "migrate:media-folders": "tsx src/scripts/migrate-media-folders.ts",

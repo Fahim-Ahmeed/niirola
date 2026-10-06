@@ -1,77 +1,94 @@
-import { Schema, model } from 'mongoose';
+import mongoose, { Document, Schema, Types } from 'mongoose';
 
-export const INVENTORY_TRANSACTION_TYPES = [
-  'RESTOCK',
-  'ADJUSTMENT',
-  'ORDER_DEDUCTION',
-  'ORDER_CANCELLATION',
-  'REFUND',
-] as const;
+export enum InventoryTransactionType {
+  RESTOCK = 'RESTOCK',
+  ORDER_DEDUCTION = 'ORDER_DEDUCTION',
+  ORDER_CANCELLATION = 'ORDER_CANCELLATION',
+  ADJUSTMENT = 'ADJUSTMENT',
+}
 
-export type InventoryTransactionType = (typeof INVENTORY_TRANSACTION_TYPES)[number];
+export interface IInventoryTransaction extends Document {
+  variant: Types.ObjectId;
+  type: InventoryTransactionType;
 
-const inventoryTransactionSchema = new Schema(
-  {
-    variant: {
-      type: Schema.Types.ObjectId,
-      ref: 'ProductVariant',
-      required: true,
-      index: true,
+  quantity: number;
+
+  previousStock: number;
+  newStock: number;
+
+  reason?: string;
+  note?: string;
+
+  performedBy?: Types.ObjectId;
+  order?: Types.ObjectId;
+
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+const inventoryTransactionSchema =
+  new Schema<IInventoryTransaction>(
+    {
+      variant: {
+        type: Schema.Types.ObjectId,
+        ref: 'ProductVariant',
+        required: true,
+        index: true,
+      },
+
+      type: {
+        type: String,
+        enum: Object.values(InventoryTransactionType),
+        required: true,
+        index: true,
+      },
+
+      quantity: {
+        type: Number,
+        required: true,
+        min: 1,
+      },
+
+      previousStock: {
+        type: Number,
+        required: true,
+        min: 0,
+      },
+
+      newStock: {
+        type: Number,
+        required: true,
+        min: 0,
+      },
+
+      reason: {
+        type: String,
+        trim: true,
+        maxlength: 500,
+      },
+
+      note: {
+        type: String,
+        trim: true,
+        maxlength: 1000,
+      },
+
+      performedBy: {
+        type: Schema.Types.ObjectId,
+        ref: 'User',
+        index: true,
+      },
+
+      order: {
+        type: Schema.Types.ObjectId,
+        ref: 'Order',
+        index: true,
+      },
     },
-
-    type: {
-      type: String,
-      enum: INVENTORY_TRANSACTION_TYPES,
-      required: true,
-      index: true,
-    },
-
-    quantity: {
-      type: Number,
-      required: true,
-      min: 1,
-    },
-
-    previousStock: {
-      type: Number,
-      required: true,
-      min: 0,
-    },
-
-    newStock: {
-      type: Number,
-      required: true,
-      min: 0,
-    },
-
-    reason: {
-      type: String,
-      trim: true,
-      maxlength: 500,
-    },
-
-    note: {
-      type: String,
-      trim: true,
-      maxlength: 1000,
-    },
-
-    performedBy: {
-      type: Schema.Types.ObjectId,
-      ref: 'User',
-      index: true,
-    },
-
-    order: {
-      type: Schema.Types.ObjectId,
-      ref: 'Order',
-      index: true,
-    },
-  },
-  {
-    timestamps: true,
-  },
-);
+    {
+      timestamps: true,
+    }
+  );
 
 inventoryTransactionSchema.index({
   variant: 1,
@@ -83,4 +100,8 @@ inventoryTransactionSchema.index({
   createdAt: -1,
 });
 
-export const InventoryTransaction = model('InventoryTransaction', inventoryTransactionSchema);
+export const InventoryTransaction =
+  mongoose.model<IInventoryTransaction>(
+    'InventoryTransaction',
+    inventoryTransactionSchema
+  );

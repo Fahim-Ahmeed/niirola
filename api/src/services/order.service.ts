@@ -1,5 +1,5 @@
 import { Types, type ClientSession, type HydratedDocument } from 'mongoose';
-
+import inventoryService from './inventory.service';
 import type { OrderDocument } from '../models/order.model';
 import { triggerShippingAssignmentAfterOrderConfirmation } from './shipping-assignment-trigger.service';
 import {
@@ -9,7 +9,7 @@ import {
   type AdminOrderQueryInput,
 } from '../validators/order.validators';
 
-import { Order, Payment, User, Cart, ProductVariant } from '../models';
+import { Order, Payment, User, Cart,} from '../models';
 
 import { Shipment } from '../models/shipment.model';
 
@@ -58,7 +58,7 @@ const objectId = (id: string) => new Types.ObjectId(id);
 const confirmOrderDocument = async (
   order: HydratedOrderDocument | null,
   options: {
-    session?: ClientSession;
+    session: ClientSession;
     source: 'SYSTEM' | 'ADMIN';
     updatedBy?: string;
     note?: string;
@@ -81,23 +81,26 @@ const confirmOrderDocument = async (
    *
    * SSLCOMMERZ / BKASH must have a paid Payment with the
    * matching gateway and full order amount.
+   *
+   * Payment validation runs inside the same transaction
+   * session used for order confirmation.
    * ==========================================================
    */
 
-  if (order.paymentMethod === 'SSLCOMMERZ' || order.paymentMethod === 'BKASH') {
-    const expectedGateway = order.paymentMethod === 'SSLCOMMERZ' ? 'sslcommerz' : 'bkash';
+  if (
+    order.paymentMethod === 'SSLCOMMERZ' ||
+    order.paymentMethod === 'BKASH'
+  ) {
+    const expectedGateway =
+      order.paymentMethod === 'SSLCOMMERZ'
+        ? 'sslcommerz'
+        : 'bkash';
 
-    const paymentQuery = Payment.findOne({
+    const payment = await Payment.findOne({
       order: order._id,
       status: 'paid',
       gateway: expectedGateway,
-    });
-
-    if (options.session) {
-      paymentQuery.session(options.session);
-    }
-
-    const payment = await paymentQuery;
+    }).session(options.session);
 
     if (!payment) {
       throw new Error('ORDER_CONFIRMATION_REQUIRES_PAYMENT');
@@ -122,8 +125,16 @@ const confirmOrderDocument = async (
    *
    * Stock is finalized ONLY when the order becomes confirmed.
    *
-   * If any stock update fails, the surrounding MongoDB
-   * transaction rolls back all previous stock updates.
+   * ALL stock mutations must go through InventoryService.
+   *
+   * InventoryService handles:
+   *
+   * - Atomic stock deduction
+   * - Insufficient stock protection
+   * - InventoryTransaction ledger creation
+   *
+   * The same MongoDB session is passed to every inventory
+   * operation so all stock changes remain atomic.
    * ==========================================================
    */
 
@@ -139,26 +150,13 @@ const confirmOrderDocument = async (
         throw new Error('INVALID_PRODUCT_ORDER_ITEM');
       }
 
-      const stockUpdate = await ProductVariant.updateOne(
-        {
-          _id: item.variant,
-          stockQuantity: {
-            $gte: item.quantity,
-          },
-        },
-        {
-          $inc: {
-            stockQuantity: -item.quantity,
-          },
-        },
-        {
-          session: options.session,
-        },
-      );
-
-      if (stockUpdate.modifiedCount !== 1) {
-        throw new Error('INSUFFICIENT_STOCK');
-      }
+      await inventoryService.deductForOrder({
+        variantId: item.variant,
+        quantity: item.quantity,
+        orderId: order._id,
+        session: options.session,
+        reason: 'Order confirmation stock deduction',
+      });
     }
 
     /*
@@ -173,28 +171,16 @@ const confirmOrderDocument = async (
       }
 
       for (const component of item.components) {
-        const requiredQuantity = component.quantity * item.quantity;
+        const requiredQuantity =
+          component.quantity * item.quantity;
 
-        const stockUpdate = await ProductVariant.updateOne(
-          {
-            _id: component.variant,
-            stockQuantity: {
-              $gte: requiredQuantity,
-            },
-          },
-          {
-            $inc: {
-              stockQuantity: -requiredQuantity,
-            },
-          },
-          {
-            session: options.session,
-          },
-        );
-
-        if (stockUpdate.modifiedCount !== 1) {
-          throw new Error('INSUFFICIENT_BUNDLE_STOCK');
-        }
+        await inventoryService.deductForOrder({
+          variantId: component.variant,
+          quantity: requiredQuantity,
+          orderId: order._id,
+          session: options.session,
+          reason: 'Bundle order confirmation stock deduction',
+        });
       }
     }
   }
@@ -213,25 +199,20 @@ const confirmOrderDocument = async (
    * ==========================================================
    */
 
-  const cartQuery = Cart.findOne({
+  const cart = await Cart.findOne({
     user: order.user,
-  });
-
-  if (options.session) {
-    cartQuery.session(options.session);
-  }
-
-  const cart = await cartQuery;
+  }).session(options.session);
 
   if (cart) {
     const orderedProductVariants = new Set<string>();
-
     const orderedBundles = new Set<string>();
 
     for (const item of order.items) {
       if (item.type === 'PRODUCT') {
         if (item.product && item.variant) {
-          orderedProductVariants.add(`${item.product.toString()}:${item.variant.toString()}`);
+          orderedProductVariants.add(
+            `${item.product.toString()}:${item.variant.toString()}`,
+          );
         }
       }
 
@@ -256,7 +237,11 @@ const confirmOrderDocument = async (
       return true;
     });
 
-    cart.items.splice(0, cart.items.length, ...remainingCartItems);
+    cart.items.splice(
+      0,
+      cart.items.length,
+      ...remainingCartItems,
+    );
 
     await cart.save({
       session: options.session,
@@ -287,16 +272,13 @@ const confirmOrderDocument = async (
     source: options.source,
   });
 
-  if (options.session) {
-    await order.save({
-      session: options.session,
-    });
-  } else {
-    await order.save();
-  }
+  await order.save({
+    session: options.session,
+  });
 
   return order;
 };
+
 
 /*
  * ============================================================
@@ -338,18 +320,33 @@ const findOrderForConfirmation = async (
  * ============================================================
  */
 
-export const confirmOrder = async (orderId: string, adminUserId?: string, note?: string) => {
-  const order = await findOrderForConfirmation(orderId);
+export const confirmOrder = async (
+  orderId: string,
+  adminUserId?: string,
+  note?: string,
+) => {
+  const session = await Order.startSession();
 
-  const confirmedOrder = await confirmOrderDocument(order, {
-    source: 'ADMIN',
-    updatedBy: adminUserId,
-    note,
-  });
+  try {
+    const confirmedOrder = await session.withTransaction(async () => {
+      const order = await findOrderForConfirmation(orderId, session);
 
-  void triggerShippingAssignmentAfterOrderConfirmation(confirmedOrder._id.toString());
+      return confirmOrderDocument(order, {
+        session,
+        source: 'ADMIN',
+        updatedBy: adminUserId,
+        note,
+      });
+    });
 
-  return confirmedOrder;
+    void triggerShippingAssignmentAfterOrderConfirmation(
+      confirmedOrder._id.toString(),
+    );
+
+    return confirmedOrder;
+  } finally {
+    await session.endSession();
+  }
 };
 
 /*
@@ -377,6 +374,7 @@ export const confirmOrderWithSession = async (
     note,
   });
 };
+
 
 /*
  * ============================================================
