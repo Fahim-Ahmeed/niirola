@@ -85,8 +85,8 @@ export default function Navbar() {
     setIsMobileMenuOpen(false);
 
     if (suggestion.type === "product") {
-      setDesktopSearch(suggestion.name);
-      setMobileSearch(suggestion.name);
+      setDesktopSearch("");
+      setMobileSearch("");
 
       router.push(`/shop?search=${encodeURIComponent(suggestion.name)}`);
 
@@ -94,18 +94,18 @@ export default function Navbar() {
     }
 
     if (suggestion.type === "brand") {
-      setDesktopSearch(suggestion.name);
-      setMobileSearch(suggestion.name);
+      setDesktopSearch("");
+      setMobileSearch("");
 
-      router.push(`/shop?brand=${encodeURIComponent(suggestion.slug)}`);
+      router.push(`/brands/${encodeURIComponent(suggestion.slug)}`);
 
       return;
     }
 
-    setDesktopSearch(suggestion.name);
-    setMobileSearch(suggestion.name);
+    setDesktopSearch("");
+    setMobileSearch("");
 
-    router.push(`/shop?category=${encodeURIComponent(suggestion.slug)}`);
+    router.push(`/categories/${encodeURIComponent(suggestion.slug)}`);
   };
   const closeMobileMenu = () => {
     setIsMobileMenuOpen(false);

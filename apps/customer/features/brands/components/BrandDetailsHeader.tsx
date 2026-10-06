@@ -13,25 +13,33 @@ export default function BrandDetailsHeader({ brand }: BrandDetailsHeaderProps) {
   return (
     <>
       {/* Breadcrumb */}
-      <nav className="mb-6 text-sm text-[#7A8A80]" aria-label="Breadcrumb">
-        <Link href="/brands" className="transition hover:text-[var(--color-primary)]">
+      <nav className="mb-5 flex items-center text-sm" aria-label="Breadcrumb">
+        <Link
+          href="/brands"
+          className="
+            text-[var(--color-primary)]
+            transition-opacity
+            hover:opacity-80
+          "
+        >
           Brands
         </Link>
 
-        <span className="mx-2" aria-hidden="true">
+        <span className="mx-2 text-[#A3AEA8]" aria-hidden="true">
           /
         </span>
 
-        <span className="text-[var(--color-text)]">{brand.name}</span>
+        <span className="truncate text-[var(--color-text)]" aria-current="page">
+          {brand.name}
+        </span>
       </nav>
 
       {/* Brand Header */}
       <section
         className="
+          overflow-hidden
           rounded-2xl
           border
-          p-5
-          sm:p-8
         "
         style={{
           backgroundColor: appearance?.cardBackgroundColor ?? "var(--color-accent)",
@@ -41,14 +49,18 @@ export default function BrandDetailsHeader({ brand }: BrandDetailsHeaderProps) {
         <div
           className="
             flex
-            flex-col
+            min-h-[190px]
             items-center
             gap-6
-            text-center
-            sm:flex-row
-            sm:text-left
+            p-6
+            sm:min-h-[220px]
+            sm:gap-8
+            sm:p-8
+            lg:gap-10
+            lg:p-10
           "
         >
+          {/* Brand Logo */}
           <div
             className="
               flex
@@ -59,25 +71,37 @@ export default function BrandDetailsHeader({ brand }: BrandDetailsHeaderProps) {
               justify-center
               overflow-hidden
               rounded-2xl
-              shadow-sm
               sm:h-36
               sm:w-36
+              lg:h-40
+              lg:w-40
             "
             style={{
-              backgroundColor: appearance?.logoBackgroundColor ?? "#ffffff",
+              backgroundColor: appearance?.logoBackgroundColor ?? "#FFFFFF",
             }}
           >
             {brand.logo?.url ? (
               <Image
                 src={brand.logo.url}
                 alt={brand.logo.alt || `${brand.name} logo`}
-                width={144}
-                height={144}
-                className="h-full w-full object-contain p-5"
+                width={160}
+                height={160}
+                sizes="160px"
+                className="
+                  h-full
+                  w-full
+                  object-contain
+                  p-5
+                  sm:p-6
+                "
               />
             ) : (
               <span
-                className="text-4xl font-semibold"
+                className="
+                  text-4xl
+                  font-semibold
+                  sm:text-5xl
+                "
                 style={{
                   color: appearance?.titleColor ?? "var(--color-primary)",
                 }}
@@ -87,9 +111,16 @@ export default function BrandDetailsHeader({ brand }: BrandDetailsHeaderProps) {
             )}
           </div>
 
-          <div>
+          {/* Brand Information */}
+          <div className="min-w-0 flex-1">
             <p
-              className="text-sm font-medium"
+              className="
+                text-xs
+                font-semibold
+                uppercase
+                tracking-[0.14em]
+                sm:text-sm
+              "
               style={{
                 color: appearance?.titleColor ?? "var(--color-primary)",
               }}
@@ -102,8 +133,10 @@ export default function BrandDetailsHeader({ brand }: BrandDetailsHeaderProps) {
                 mt-1
                 text-2xl
                 font-semibold
+                leading-tight
                 tracking-tight
                 sm:text-3xl
+                lg:text-4xl
               "
               style={{
                 color: appearance?.titleColor ?? "var(--color-text)",
@@ -116,9 +149,11 @@ export default function BrandDetailsHeader({ brand }: BrandDetailsHeaderProps) {
               <p
                 className="
                   mt-3
-                  max-w-2xl
+                  w-full
                   text-sm
                   leading-6
+                  sm:text-base
+                  sm:leading-7
                 "
                 style={{
                   color: appearance?.descriptionColor ?? "#687970",

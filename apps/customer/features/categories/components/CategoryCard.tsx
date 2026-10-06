@@ -17,24 +17,39 @@ export default function CategoryCard({ category }: CategoryCardProps) {
       href={`/categories/${category.slug}`}
       className="
         group
+        flex
+        h-full
+        flex-col
         overflow-hidden
         rounded-2xl
         border
-        transition-all
-        duration-300
-        hover:-translate-y-1
-        hover:shadow-lg
-        focus:outline-none
-        focus:ring-2
-        focus:ring-[var(--color-primary)]
-        focus:ring-offset-2
+        transition-[transform,box-shadow,border-color]
+        duration-200
+        hover:-translate-y-0.5
+        hover:shadow-md
+        focus-visible:outline-none
+        focus-visible:ring-2
+        focus-visible:ring-[var(--color-primary)]
+        focus-visible:ring-offset-2
       "
       style={{
-        backgroundColor: appearance?.cardBackgroundColor ?? "#ffffff",
+        backgroundColor: appearance?.cardBackgroundColor ?? "#FFFFFF",
         borderColor: appearance?.cardBorderColor ?? "#E5EAE7",
       }}
     >
-      <div className="relative aspect-square overflow-hidden bg-[var(--color-accent)]">
+      {/* Category Image */}
+      <div
+        className="
+          relative
+          aspect-square
+          w-full
+          shrink-0
+          overflow-hidden
+        "
+        style={{
+          backgroundColor: appearance?.cardBackgroundColor ?? "var(--color-accent)",
+        }}
+      >
         {category.image?.url ? (
           <Image
             src={category.image.url}
@@ -49,7 +64,7 @@ export default function CategoryCard({ category }: CategoryCardProps) {
             className="
               object-cover
               transition-transform
-              duration-500
+              duration-300
               ease-out
               group-hover:scale-105
             "
@@ -57,7 +72,11 @@ export default function CategoryCard({ category }: CategoryCardProps) {
         ) : (
           <div className="flex h-full items-center justify-center px-4 text-center">
             <span
-              className="text-3xl font-semibold"
+              className="
+                text-3xl
+                font-semibold
+                leading-tight
+              "
               style={{
                 color: appearance?.titleColor ?? "var(--color-primary)",
               }}
@@ -79,12 +98,17 @@ export default function CategoryCard({ category }: CategoryCardProps) {
         )}
       </div>
 
-      <div className="p-4">
+      {/* Category Information */}
+      <div className="flex flex-1 flex-col p-4 sm:p-5">
+        {/* Category Name */}
         <h2
           className="
-            line-clamp-1
+            flex
+            min-h-[24px]
+            items-center
             text-sm
             font-semibold
+            leading-6
             transition-colors
             duration-200
             sm:text-base
@@ -93,25 +117,27 @@ export default function CategoryCard({ category }: CategoryCardProps) {
             color: appearance?.titleColor ?? "var(--color-text)",
           }}
         >
-          {category.name}
+          <span className="line-clamp-1">{category.name}</span>
         </h2>
 
-        {category.description && (
-          <p
-            className="
-              mt-1
-              line-clamp-2
-              text-xs
-              leading-5
-              sm:text-sm
-            "
-            style={{
-              color: appearance?.descriptionColor ?? "#7A8A80",
-            }}
-          >
-            {category.description}
-          </p>
-        )}
+        {/* Description */}
+        <div className="mt-1 min-h-[40px]">
+          {category.description ? (
+            <p
+              className="
+                line-clamp-2
+                text-xs
+                leading-5
+                sm:text-sm
+              "
+              style={{
+                color: appearance?.descriptionColor ?? "#7A8A80",
+              }}
+            >
+              {category.description}
+            </p>
+          ) : null}
+        </div>
       </div>
     </Link>
   );

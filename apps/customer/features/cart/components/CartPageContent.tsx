@@ -45,34 +45,6 @@ export default function CartPageContent() {
     return `BUNDLE-${item.bundle._id}`;
   };
 
-  const getUpdateItem = (item: CartItemType): UpdateCartItemInput => {
-    if (item.type === "PRODUCT") {
-      return {
-        type: "PRODUCT",
-        variantId: item.variant._id,
-      };
-    }
-
-    return {
-      type: "BUNDLE",
-      bundleId: item.bundle._id,
-    };
-  };
-
-  const getRemoveItem = (item: CartItemType): RemoveCartItemInput => {
-    if (item.type === "PRODUCT") {
-      return {
-        type: "PRODUCT",
-        variantId: item.variant._id,
-      };
-    }
-
-    return {
-      type: "BUNDLE",
-      bundleId: item.bundle._id,
-    };
-  };
-
   const handleUpdateQuantity = async (item: UpdateCartItemInput, quantity: number) => {
     const itemId =
       item.type === "PRODUCT" ? `PRODUCT-${item.variantId}` : `BUNDLE-${item.bundleId}`;

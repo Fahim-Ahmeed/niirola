@@ -9,6 +9,7 @@ import {
   type ReactNode,
 } from "react";
 import Image from "next/image";
+import { useRouter } from "next/navigation";
 import { ArrowRight, FolderSearch, Loader2, Search, Tag, X } from "lucide-react";
 
 import {
@@ -54,10 +55,10 @@ export default function NavbarSearch({
   onSuggestionSelect,
   mobile = false,
 }: NavbarSearchProps) {
+  const router = useRouter();
+
   const containerRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
-
-  // Browser setTimeout returns a number.
   const placeholderTimeoutRef = useRef<number | null>(null);
 
   const [debouncedValue, setDebouncedValue] = useState("");
@@ -93,7 +94,6 @@ export default function NavbarSearch({
     if (value.trim()) {
       if (placeholderTimeoutRef.current !== null) {
         window.clearTimeout(placeholderTimeoutRef.current);
-
         placeholderTimeoutRef.current = null;
       }
 
@@ -107,7 +107,6 @@ export default function NavbarSearch({
         setPlaceholderIndex((current) => (current + 1) % PLACEHOLDER_ITEMS.length);
 
         setIsPlaceholderVisible(true);
-
         placeholderTimeoutRef.current = null;
       }, PLACEHOLDER_TRANSITION_MS);
     }, PLACEHOLDER_INTERVAL_MS);
@@ -117,7 +116,6 @@ export default function NavbarSearch({
 
       if (placeholderTimeoutRef.current !== null) {
         window.clearTimeout(placeholderTimeoutRef.current);
-
         placeholderTimeoutRef.current = null;
       }
     };
@@ -169,8 +167,6 @@ export default function NavbarSearch({
       setIsOpen(true);
     } else {
       setIsOpen(false);
-
-      // Make sure placeholder becomes visible again.
       setIsPlaceholderVisible(true);
     }
   };
@@ -207,14 +203,27 @@ export default function NavbarSearch({
    * ------------------------------------------------------------
    */
   const handleSuggestionClick = (suggestion: SuggestionItem) => {
-    onSuggestionSelect?.(suggestion);
-
-    if (!onSuggestionSelect) {
-      onChange(suggestion.name);
-    }
-
     setIsOpen(false);
     setActiveIndex(-1);
+
+    if (onSuggestionSelect) {
+      onSuggestionSelect(suggestion);
+      return;
+    }
+
+    onChange("");
+
+    if (suggestion.type === "product") {
+      router.push(`/shop?search=${encodeURIComponent(suggestion.name)}`);
+      return;
+    }
+
+    if (suggestion.type === "brand") {
+      router.push(`/brands/${encodeURIComponent(suggestion.slug)}`);
+      return;
+    }
+
+    router.push(`/categories/${encodeURIComponent(suggestion.slug)}`);
   };
 
   /*
@@ -223,9 +232,6 @@ export default function NavbarSearch({
    * ------------------------------------------------------------
    */
   const handleKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
-    /*
-     * ESC
-     */
     if (event.key === "Escape") {
       if (isOpen) {
         event.preventDefault();
@@ -236,9 +242,6 @@ export default function NavbarSearch({
       return;
     }
 
-    /*
-     * Arrow Down
-     */
     if (event.key === "ArrowDown") {
       if (!hasSuggestions) {
         return;
@@ -263,9 +266,6 @@ export default function NavbarSearch({
       return;
     }
 
-    /*
-     * Arrow Up
-     */
     if (event.key === "ArrowUp") {
       if (!hasSuggestions) {
         return;
@@ -286,9 +286,6 @@ export default function NavbarSearch({
       return;
     }
 
-    /*
-     * Enter
-     */
     if (event.key === "Enter") {
       if (isOpen && activeIndex >= 0 && suggestions[activeIndex]) {
         event.preventDefault();
@@ -344,76 +341,70 @@ export default function NavbarSearch({
   }, []);
 
   return (
-    <div ref={containerRef} className="relative w-full">
+    <div ref={containerRef} className="relative z-20 w-full min-w-0">
       <form
         onSubmit={handleSubmit}
         className={mobile ? "flex w-full items-center" : "flex min-w-0 w-full items-center"}
       >
         <div
           className="
+            relative
             flex
             w-full
+            min-w-0
             items-center
             rounded-full
             border
             transition
             focus-within:ring-2
+            focus-within:ring-[color-mix(in_srgb,var(--navbar-active)_20%,transparent)]
           "
           style={{
             borderColor: "var(--navbar-border)",
             backgroundColor: "#FFFFFF",
           }}
         >
+          {/* Search icon */}
           <Search
             size={mobile ? 18 : 20}
             strokeWidth={1.8}
-            className="ml-3 shrink-0"
+            aria-hidden="true"
+            className="
+              pointer-events-none
+              relative
+              z-10
+              ml-3
+              shrink-0
+            "
             style={{
-              color: "var(--navbar-text)",
+              color: "var(--navbar-active)",
             }}
           />
 
           <div className="relative min-w-0 flex-1">
-            <Search
-              size={mobile ? 18 : 20}
-              strokeWidth={1.8}
-              aria-hidden="true"
-              className="
-      pointer-events-none
-      absolute
-      left-3
-      top-1/2
-      z-10
-      -translate-y-1/2
-      shrink-0
-    "
-              style={{
-                color: "var(--navbar-active)",
-              }}
-            />
-
+            {/* Rotating placeholder */}
             {showRotatingPlaceholder && (
               <div
                 aria-hidden="true"
                 className={`
-        pointer-events-none
-        absolute
-        inset-y-0
-        left-0
-        right-0
-        z-[1]
-        flex
-        items-center
-        overflow-hidden
-        pr-3
-        text-stone-400
-        transition-all
-        duration-200
-        ease-out
-        motion-reduce:transition-none
-        ${isPlaceholderVisible ? "translate-y-0 opacity-100" : "-translate-y-1 opacity-0"}
-        ${mobile ? "h-9 pl-10 text-[13px]" : "h-10 pl-11 text-sm"}
-      `}
+                  pointer-events-none
+                  absolute
+                  inset-y-0
+                  left-0
+                  right-0
+                  z-[1]
+                  flex
+                  items-center
+                  overflow-hidden
+                  pr-3
+                  text-stone-400
+                  transition-all
+                  duration-200
+                  ease-out
+                  motion-reduce:transition-none
+                  ${isPlaceholderVisible ? "translate-y-0 opacity-100" : "-translate-y-1 opacity-0"}
+                  ${mobile ? "h-9 pl-2.5 text-[13px]" : "h-10 pl-3 text-sm"}
+                `}
               >
                 <span className="truncate">
                   <span className="font-medium text-stone-500">
@@ -424,6 +415,7 @@ export default function NavbarSearch({
               </div>
             )}
 
+            {/* Search input */}
             <input
               ref={inputRef}
               type="search"
@@ -444,41 +436,48 @@ export default function NavbarSearch({
               role="combobox"
               aria-expanded={showDropdown && hasSuggestions}
               className={`
-      relative
-      z-0
-      min-w-0
-      flex
-      w-full
-      border-0
-      bg-transparent
-      outline-none
-      placeholder:text-transparent
-      ${mobile ? "h-9 pl-10 pr-2.5 text-[13px]" : "h-10 pl-11 pr-3 text-sm"}
-    `}
+                relative
+                z-0
+                min-w-0
+                flex
+                w-full
+                border-0
+                bg-transparent
+                outline-none
+                placeholder:text-transparent
+                ${mobile ? "h-9 px-2.5 text-[13px]" : "h-10 px-3 text-sm"}
+              `}
             />
           </div>
 
+          {/* Loading */}
           {isFetching && shouldSearch && (
             <Loader2
               size={16}
+              aria-hidden="true"
               className="
+                relative
+                z-10
                 mr-2
                 shrink-0
                 animate-spin
                 motion-reduce:animate-none
               "
               style={{
-                color: "var(--navbar-text)",
+                color: "var(--navbar-active)",
               }}
             />
           )}
 
+          {/* Clear */}
           {value && !isFetching && (
             <button
               type="button"
               onClick={handleClear}
               aria-label="Clear search"
               className="
+                relative
+                z-10
                 mr-1
                 flex
                 h-7
@@ -683,7 +682,6 @@ function SuggestionRow({
   onMouseEnter: () => void;
 }) {
   const isProduct = suggestion.type === "product";
-
   const isBrand = suggestion.type === "brand";
 
   const typeLabel = isProduct ? "Product" : isBrand ? "Brand" : "Category";

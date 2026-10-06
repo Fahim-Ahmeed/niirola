@@ -15,24 +15,34 @@ export default function BrandCard({ brand }: BrandCardProps) {
       href={`/brands/${brand.slug}`}
       className="
         group
+        flex
+        h-full
+        flex-col
+        overflow-hidden
         rounded-2xl
         border
         p-4
-        transition
+        transition-[transform,box-shadow,border-color]
         duration-200
-        hover:-translate-y-1
+        hover:-translate-y-0.5
         hover:shadow-md
+        focus-visible:outline-none
+        focus-visible:ring-2
+        focus-visible:ring-offset-2
         sm:p-5
       "
       style={{
-        backgroundColor: appearance?.cardBackgroundColor ?? "#ffffff",
+        backgroundColor: appearance?.cardBackgroundColor ?? "#FFFFFF",
         borderColor: appearance?.cardBorderColor ?? "#E5EAE7",
       }}
     >
+      {/* Logo */}
       <div
         className="
           flex
           aspect-square
+          w-full
+          shrink-0
           items-center
           justify-center
           overflow-hidden
@@ -48,13 +58,15 @@ export default function BrandCard({ brand }: BrandCardProps) {
             alt={brand.logo.alt || `${brand.name} logo`}
             width={180}
             height={180}
+            sizes="(max-width: 640px) 42vw, (max-width: 1024px) 28vw, 180px"
             className="
               h-full
               w-full
               object-contain
               p-6
-              transition
+              transition-transform
               duration-300
+              ease-out
               group-hover:scale-105
             "
           />
@@ -65,6 +77,7 @@ export default function BrandCard({ brand }: BrandCardProps) {
               text-center
               text-2xl
               font-semibold
+              leading-tight
             "
             style={{
               color: appearance?.titleColor ?? "var(--color-primary)",
@@ -75,37 +88,49 @@ export default function BrandCard({ brand }: BrandCardProps) {
         )}
       </div>
 
-      <h2
-        className="
-          mt-4
-          text-center
-          text-base
-          font-semibold
-          transition
-        "
-        style={{
-          color: appearance?.titleColor ?? "var(--color-text)",
-        }}
-      >
-        {brand.name}
-      </h2>
-
-      {brand.description && (
-        <p
+      {/* Brand information */}
+      <div className="flex flex-1 flex-col">
+        {/* Brand name */}
+        <h2
           className="
-            mt-1
-            line-clamp-2
+            mt-4
+            flex
+            min-h-[24px]
+            items-center
+            justify-center
             text-center
-            text-xs
-            leading-5
+            text-base
+            font-semibold
+            leading-6
+            transition-colors
+            duration-200
           "
           style={{
-            color: appearance?.descriptionColor ?? "#7A8A80",
+            color: appearance?.titleColor ?? "var(--color-text)",
           }}
         >
-          {brand.description}
-        </p>
-      )}
+          <span className="line-clamp-1">{brand.name}</span>
+        </h2>
+
+        {/* Description */}
+        <div className="mt-1 min-h-[40px]">
+          {brand.description ? (
+            <p
+              className="
+                line-clamp-2
+                text-center
+                text-xs
+                leading-5
+              "
+              style={{
+                color: appearance?.descriptionColor ?? "#7A8A80",
+              }}
+            >
+              {brand.description}
+            </p>
+          ) : null}
+        </div>
+      </div>
     </Link>
   );
 }

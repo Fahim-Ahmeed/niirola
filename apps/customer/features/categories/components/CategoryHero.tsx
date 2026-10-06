@@ -19,15 +19,27 @@ export default function CategoryHero({ category }: CategoryHeroProps) {
         overflow-hidden
         rounded-2xl
         border
-        p-5
+        p-6
         sm:p-8
+        lg:p-10
       "
       style={{
         backgroundColor: appearance?.cardBackgroundColor ?? "var(--color-light)",
         borderColor: appearance?.cardBorderColor ?? "#E5EAE7",
       }}
     >
-      <div className="flex flex-col items-center gap-6 text-center sm:flex-row sm:text-left">
+      <div
+        className="
+          flex
+          min-h-[190px]
+          items-center
+          gap-6
+          sm:min-h-[220px]
+          sm:gap-8
+          lg:gap-10
+        "
+      >
+        {/* Category Image */}
         <div
           className="
             relative
@@ -42,22 +54,33 @@ export default function CategoryHero({ category }: CategoryHeroProps) {
             shadow-sm
             sm:h-36
             sm:w-36
+            lg:h-40
+            lg:w-40
           "
           style={{
-            backgroundColor: appearance?.cardBackgroundColor ?? "#ffffff",
+            backgroundColor: appearance?.cardBackgroundColor ?? "#FFFFFF",
           }}
         >
           {category.image?.url ? (
             <Image
               src={category.image.url}
               alt={category.image.alt || `${category.name} category`}
-              width={144}
-              height={144}
-              className="h-full w-full object-cover"
+              width={160}
+              height={160}
+              sizes="160px"
+              className="
+                h-full
+                w-full
+                object-cover
+              "
             />
           ) : (
             <span
-              className="text-4xl font-semibold"
+              className="
+                text-4xl
+                font-semibold
+                sm:text-5xl
+              "
               style={{
                 color: appearance?.titleColor ?? "var(--color-primary)",
               }}
@@ -78,9 +101,16 @@ export default function CategoryHero({ category }: CategoryHeroProps) {
           )}
         </div>
 
-        <div>
+        {/* Category Information */}
+        <div className="min-w-0 flex-1">
           <p
-            className="text-sm font-medium"
+            className="
+              text-xs
+              font-semibold
+              uppercase
+              tracking-[0.14em]
+              sm:text-sm
+            "
             style={{
               color: appearance?.titleColor ?? "var(--color-primary)",
             }}
@@ -93,8 +123,10 @@ export default function CategoryHero({ category }: CategoryHeroProps) {
               mt-1
               text-2xl
               font-semibold
+              leading-tight
               tracking-tight
               sm:text-3xl
+              lg:text-4xl
             "
             style={{
               color: appearance?.titleColor ?? "var(--color-text)",
@@ -107,9 +139,11 @@ export default function CategoryHero({ category }: CategoryHeroProps) {
             <p
               className="
                 mt-3
-                max-w-2xl
+                w-full
                 text-sm
                 leading-6
+                sm:text-base
+                sm:leading-7
               "
               style={{
                 color: appearance?.descriptionColor ?? "#687970",
