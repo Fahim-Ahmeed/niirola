@@ -19,7 +19,6 @@ export default function ProductGallery({
   /*
    * ----------------------------------------------------
    * IMAGE SOURCE
-  
    * ----------------------------------------------------
    */
 
@@ -38,7 +37,6 @@ export default function ProductGallery({
   /*
    * ----------------------------------------------------
    * SAFE SELECTED INDEX
-   * No useEffect + setState required.
    * ----------------------------------------------------
    */
 
@@ -57,8 +55,11 @@ export default function ProductGallery({
           flex
           aspect-square
           w-full
+          min-w-0
+          max-w-full
           items-center
           justify-center
+          overflow-hidden
           rounded-2xl
           bg-white
           text-sm
@@ -79,7 +80,7 @@ export default function ProductGallery({
    */
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex w-full min-w-0 max-w-full flex-col gap-4">
       {/* ================================================
           MAIN IMAGE
       ================================================ */}
@@ -89,6 +90,8 @@ export default function ProductGallery({
           relative
           aspect-square
           w-full
+          min-w-0
+          max-w-full
           overflow-hidden
           rounded-2xl
           bg-white
@@ -99,7 +102,7 @@ export default function ProductGallery({
           alt={selectedImage.alt ?? productName}
           fill
           sizes="(max-width: 1024px) 100vw, 50vw"
-          className="object-contain"
+          className="max-w-full object-contain"
           priority
         />
       </div>
@@ -112,8 +115,12 @@ export default function ProductGallery({
         <div
           className="
             flex
+            w-full
+            min-w-0
+            max-w-full
             gap-3
             overflow-x-auto
+            overflow-y-hidden
             pb-1
             scrollbar-thin
           "
@@ -146,7 +153,11 @@ export default function ProductGallery({
                   focus:ring-offset-2
                   sm:h-24
                   sm:w-24
-                  ${isSelected ? "border-[var(--color-primary)]" : "border-transparent hover:border-[#B7C2BA]"}
+                  ${
+                    isSelected
+                      ? "border-[var(--color-primary)]"
+                      : "border-transparent hover:border-[#B7C2BA]"
+                  }
                 `}
               >
                 <Image

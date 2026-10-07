@@ -4,6 +4,7 @@ import { baseApi } from "./baseApi";
 import type {
   GetProductResponse,
   GetProductsResponse,
+  Product,
 } from "@/features/products/types/product.types";
 
 export type ProductSort =
@@ -45,9 +46,13 @@ export type ProductSuggestionsResponse = {
     categories: CategorySuggestion[];
   };
 };
+export type RelatedProductsResponse = {
+  success: boolean;
+  data: Product[];
+};
 export type ProductFilters = {
   search?: string;
-
+  ids?: string[];
   category?: string;
 
   brand?: string;
@@ -117,7 +122,9 @@ export const productsApi = baseApi.injectEndpoints({
           ...(filters?.search
             ? { search: filters.search }
             : {}),
-
+            ...(filters?.ids?.length
+  ? { ids: filters.ids.join(",") }
+  : {}),
           ...(filters?.category
             ? { category: filters.category }
             : {}),
@@ -197,7 +204,9 @@ export const productsApi = baseApi.injectEndpoints({
           ...(filters.search
             ? { search: filters.search }
             : {}),
-
+ ...(filters.ids?.length
+    ? { ids: filters.ids.join(",") }
+    : {}),
           ...(filters.category
             ? { category: filters.category }
             : {}),
@@ -282,7 +291,43 @@ export const productsApi = baseApi.injectEndpoints({
 
       providesTags: ["Product"],
     }),
+        /*
+     * ==========================================
+     * GET RELATED PRODUCTS
+     *
+     * GET /product/:id/related
+     *
+     * Used by Product Details recommendations.
+     * ==========================================
+     */
+
+     /*
+     * ==========================================
+     * GET RELATED PRODUCTS
+     *
+     * GET /product/:id/related
+     *
+     * Used by Product Details recommendations.
+     * ==========================================
+     */
+
+    getRelatedProducts: builder.query<
+      RelatedProductsResponse,
+      {
+        productId: string;
+        limit?: number;
+      }
+    >({
+      query: ({ productId, limit = 6 }) => ({
+        url: `/product/${productId}/related`,
+        params: {
+          limit,
+        },
+      }),
+    }),
   }),
+
+  
 
   overrideExisting: false,
 });
@@ -293,4 +338,5 @@ export const {
   useGetProductByIdQuery,
   useGetProductBySlugQuery,
   useGetProductSuggestionsQuery,
+  useGetRelatedProductsQuery,
 } = productsApi;

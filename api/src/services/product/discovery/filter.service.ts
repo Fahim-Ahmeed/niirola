@@ -26,7 +26,11 @@ export const buildProductMatchStage = (
             $in: query.categoryIds,
         };
     }
-
+if (query.ids?.length) {
+    match._id = {
+        $in: query.ids,
+    };
+}
     if (query.brandIds?.length) {
         match.brand = {
             $in: query.brandIds,

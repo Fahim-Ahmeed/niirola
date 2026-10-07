@@ -964,7 +964,34 @@ export const getProductsQueryValidator =
       .trim()
       .max(180)
       .optional(),
+    ids: z
+      .string()
+      .trim()
+      .optional()
+      .refine(
+        (value) => {
+          if (!value) {
+            return true;
+          }
 
+          const ids = value
+            .split(',')
+            .map((id) => id.trim())
+            .filter(Boolean);
+
+          return (
+            ids.length >= 1 &&
+            ids.length <= 10 &&
+            ids.every((id) =>
+              objectIdSchema.safeParse(id).success,
+            )
+          );
+        },
+        {
+          message:
+            'ids must contain 1 to 10 valid ObjectIds',
+        },
+      ),
     minPrice: z
       .coerce
       .number()

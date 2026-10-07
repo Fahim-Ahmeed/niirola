@@ -18,7 +18,7 @@ export interface ResolvedCatalogQuery {
 
     categoryIds?: Types.ObjectId[];
     brandIds?: Types.ObjectId[];
-
+ids?: Types.ObjectId[];
     minPrice?: number;
     maxPrice?: number;
 

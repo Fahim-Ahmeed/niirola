@@ -1,4 +1,5 @@
-import type { PipelineStage, Types } from 'mongoose';
+import { Types } from 'mongoose';
+import type { PipelineStage } from 'mongoose';
 
 import { Brand, Category, Product } from '../../../models';
 import { getActiveAppearanceMap } from '../../storefront-appearance.service';
@@ -146,27 +147,41 @@ const resolveBrandIds = async (
 /* -------------------------------------------------------------------------- */
 /* Resolve query                                                              */
 /* -------------------------------------------------------------------------- */
+const resolveProductIds = (
+    ids?: string,
+): Types.ObjectId[] | undefined => {
+    const values = normalizeListQuery(ids);
 
+    if (!values.length) {
+        return undefined;
+    }
+
+    return uniqueObjectIds(
+        values.map((id) => new Types.ObjectId(id)),
+    );
+};
 const resolveCatalogQuery = async (
     query: CatalogQuery,
     options?: {
         featuredOnly?: boolean;
     },
 ): Promise<ResolvedCatalogQuery> => {
-    const [
-        categoryIds,
-        brandIds,
-    ] = await Promise.all([
-        resolveCategoryIds(query.category),
-        resolveBrandIds(query.brand),
-    ]);
+   const [
+    categoryIds,
+    brandIds,
+] = await Promise.all([
+    resolveCategoryIds(query.category),
+    resolveBrandIds(query.brand),
+]);
+
+const ids = resolveProductIds(query.ids);
 
     return {
         search: query.search?.trim(),
 
         categoryIds,
         brandIds,
-
+        ids,
         minPrice: query.minPrice,
         maxPrice: query.maxPrice,
 
