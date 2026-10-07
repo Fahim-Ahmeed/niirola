@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback } from 'react';
-import { useRouter } from 'next/navigation';
+
 import { toast } from 'sonner';
 
 import BrandPageHeader from './BrandPageHeader';
@@ -12,8 +12,6 @@ import { useBrands } from '../hooks/useBrands';
 import type { BrandStatus } from '../types/brand.types';
 
 export default function BrandPageContent() {
-  const router = useRouter();
-
   const {
     brands,
     pagination,

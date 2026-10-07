@@ -43,7 +43,12 @@ class AdminInventoryService {
     search?: string;
     stockStatus?: InventoryStockStatus;
     isActive?: 'true' | 'false';
-    sortBy: 'createdAt' | 'updatedAt' | 'stockQuantity' | 'lowStockThreshold' | 'sku';
+    sortBy:
+      | 'createdAt'
+      | 'updatedAt'
+      | 'stockQuantity'
+      | 'lowStockThreshold'
+      | 'sku';
     sortOrder: 'asc' | 'desc';
   }) {
     const filter: Record<string, unknown> = {};
@@ -88,7 +93,13 @@ class AdminInventoryService {
 
     const [variants, total] = await Promise.all([
       ProductVariant.find(filter)
-        .populate('product', '_id name slug')
+        .populate<{
+          product: {
+            _id: Types.ObjectId;
+            name: string;
+            slug: string;
+          } | null;
+        }>('product', '_id name slug')
         .sort(sort)
         .skip(skip)
         .limit(limit)
@@ -97,34 +108,35 @@ class AdminInventoryService {
       ProductVariant.countDocuments(filter),
     ]);
 
-    const items: AdminInventoryListItem[] = variants.map((variant: any) => ({
-      variant: {
-        _id: variant._id.toString(),
-        sku: variant.sku,
-        price: variant.price,
-        discountPrice: variant.discountPrice,
-        buyingPrice: variant.buyingPrice,
-        stockQuantity: variant.stockQuantity,
-        lowStockThreshold: variant.lowStockThreshold,
-        unitName: variant.unitName,
-        isActive: variant.isActive,
-        product: variant.product
-          ? {
-              _id: variant.product._id.toString(),
-              name: variant.product.name,
-              slug: variant.product.slug,
-            }
-          : undefined,
-      },
+    const items: AdminInventoryListItem[] = variants.map((variant) => ({
+  variant: {
+    _id: variant._id.toString(),
+    sku: variant.sku,
+    price: variant.price,
+    discountPrice: variant.discountPrice ?? undefined,
+    buyingPrice: variant.buyingPrice,
+    stockQuantity: variant.stockQuantity,
+    lowStockThreshold: variant.lowStockThreshold,
+    unitName: variant.unitName ?? undefined,
+    isActive: variant.isActive,
 
-      stockStatus: this.getStockStatus(
-        variant.stockQuantity,
-        variant.lowStockThreshold,
-      ),
+    product: variant.product
+      ? {
+          _id: variant.product._id.toString(),
+          name: variant.product.name,
+          slug: variant.product.slug,
+        }
+      : undefined,
+  },
 
-      createdAt: variant.createdAt,
-      updatedAt: variant.updatedAt,
-    }));
+  stockStatus: this.getStockStatus(
+    variant.stockQuantity,
+    variant.lowStockThreshold,
+  ),
+
+  createdAt: variant.createdAt.toISOString(),
+  updatedAt: variant.updatedAt.toISOString(),
+}));
 
     return {
       items,
@@ -276,6 +288,7 @@ class AdminInventoryService {
           note,
         });
       });
+
       return result;
     } finally {
       await session.endSession();

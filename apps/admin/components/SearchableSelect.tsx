@@ -95,27 +95,10 @@ export default function SearchableSelect({
    * SAFE OPTIONS
    * ============================================================
    */
-
-  const safeOptions = options ?? [];
-
-  /*
-   * ============================================================
-   * SELECTED OPTION
-   * ============================================================
-   *
-   * First check the currently loaded options.
-   *
-   * If the selected option is not currently loaded
-   * (for example, edit mode + pagination), fall back
-   * to the explicitly supplied selectedOption.
-   * ============================================================
-   */
-
   const selectedOptionFromOptions = useMemo(
-    () => safeOptions.find((option) => option.value === value),
-    [safeOptions, value],
+    () => options.find((option) => option.value === value),
+    [options, value],
   );
-
   const currentSelectedOption =
     selectedOptionFromOptions ?? (selectedOption?.value === value ? selectedOption : undefined);
 
@@ -132,22 +115,22 @@ export default function SearchableSelect({
 
   const filteredOptions = useMemo(() => {
     if (onSearch) {
-      return safeOptions;
+      return options;
     }
 
     const normalizedSearch = search.trim().toLowerCase();
 
     if (!normalizedSearch) {
-      return safeOptions;
+      return options;
     }
 
-    return safeOptions.filter((option) => {
+    return options.filter((option) => {
       const label = option.label.toLowerCase();
       const description = option.description?.toLowerCase() ?? '';
 
       return label.includes(normalizedSearch) || description.includes(normalizedSearch);
     });
-  }, [safeOptions, search, onSearch]);
+  }, [options, search, onSearch]);
 
   /*
    * ============================================================

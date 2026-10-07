@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import type { CSSProperties, DragEvent } from 'react';
 import { toast } from 'sonner';
 import {
@@ -252,11 +252,11 @@ export default function HomepageSettings({ settings }: HomepageSettingsProps) {
     setEditorTab('content');
   };
 
-  const closeEditor = () => {
+  const closeEditor = useCallback(() => {
     if (isSaving) return;
 
     setEditingSectionKey(null);
-  };
+  }, [isSaving]);
 
   useEffect(() => {
     if (!editingSectionKey) return;
@@ -272,7 +272,7 @@ export default function HomepageSettings({ settings }: HomepageSettingsProps) {
     return () => {
       document.removeEventListener('keydown', handleEscape);
     };
-  }, [editingSectionKey, isSaving]);
+  }, [editingSectionKey, closeEditor]);
 
   const handleDragStart = (index: number) => {
     setDraggedIndex(index);

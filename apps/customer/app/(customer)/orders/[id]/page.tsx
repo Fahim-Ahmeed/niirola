@@ -96,27 +96,6 @@ const formatStatus = (status: OrderStatus | string) => {
  * ============================================================
  */
 
-const formatPaymentStatus = (status?: PaymentTransactionStatus | null) => {
-  switch (status) {
-    case "pending":
-      return "Pending";
-
-    case "paid":
-      return "Paid";
-
-    case "failed":
-      return "Failed";
-
-    case "cancelled":
-      return "Cancelled";
-
-    case "refunded":
-      return "Refunded";
-
-    default:
-      return "Not available";
-  }
-};
 const formatOrderPaymentStatus = (status: PaymentStatus) => {
   switch (status) {
     case "unpaid":

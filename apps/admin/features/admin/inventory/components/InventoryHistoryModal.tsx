@@ -40,15 +40,12 @@ export default function InventoryHistoryModal({
   const [page, setPage] = useState(1);
   const [type, setType] = useState<InventoryTransactionType | undefined>(undefined);
 
-  const { data, isLoading, isFetching, isError, error, refetch } = useInventoryHistory(
-    variantId ?? '',
-    {
-      page,
-      limit: PAGE_LIMIT,
-      ...(type ? { type } : {}),
-      sortOrder: 'desc',
-    },
-  );
+  const { data, isLoading, isFetching, isError, refetch } = useInventoryHistory(variantId ?? '', {
+    page,
+    limit: PAGE_LIMIT,
+    ...(type ? { type } : {}),
+    sortOrder: 'desc',
+  });
 
   if (!isOpen || !variantId) {
     return null;
