@@ -256,7 +256,9 @@ const DEFAULT_SETTINGS = {
 
     isStorefrontEnabled: true,
   },
-
+  orderSettings: {
+    codConfirmationMode: 'AUTO' as const,
+  },
   navbar: {
     isEnabled: true,
 
@@ -374,7 +376,18 @@ export const updateStorefrontSettings = async (
         : {}),
     }
     : currentSettings.general;
+  /*
+   * ----------------------------------------------------------
+   * ORDER SETTINGS
+   * ----------------------------------------------------------
+   */
 
+  const orderSettings = data.orderSettings
+    ? {
+      ...(currentSettings.orderSettings ?? {}),
+      ...data.orderSettings,
+    }
+    : currentSettings.orderSettings;
   /*
    * ----------------------------------------------------------
    * NAVBAR
@@ -707,6 +720,7 @@ const whatsapp = data.whatsapp
       {
         $set: {
           general,
+          orderSettings,
           navbar,
           favicon,
           homepage,
@@ -716,7 +730,7 @@ const whatsapp = data.whatsapp
         },
       },
       {
-        new: true,
+        returnDocument: 'after',
         runValidators: true,
       },
     );

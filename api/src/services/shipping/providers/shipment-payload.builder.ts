@@ -115,46 +115,46 @@ export function buildShipmentPayload(options: BuildShipmentPayloadOptions): Crea
   }
 
   return {
-    orderId: order._id.toString(),
+  orderId: order.orderNumber,
 
-    recipient: {
-      name: recipientName,
+  recipient: {
+    name: recipientName,
 
-      phone: order.shippingAddress.phone,
+    phone: order.shippingAddress.phone,
 
-      division: order.shippingAddress.division.toString(),
+    division: order.shippingAddress.division.toString(),
 
-      divisionName: order.shippingAddress.divisionName,
+    divisionName: order.shippingAddress.divisionName,
 
-      district: order.shippingAddress.district.toString(),
+    district: order.shippingAddress.district.toString(),
 
-      districtName: order.shippingAddress.districtName,
+    districtName: order.shippingAddress.districtName,
 
-      parentLocation: order.shippingAddress.parentLocation.toString(),
+    parentLocation: order.shippingAddress.parentLocation.toString(),
 
-      parentLocationType: order.shippingAddress.parentLocationType,
+    parentLocationType: order.shippingAddress.parentLocationType,
 
-      parentLocationName: order.shippingAddress.parentLocationName,
+    parentLocationName: order.shippingAddress.parentLocationName,
 
-      area: order.shippingAddress.area?.toString(),
+    area: order.shippingAddress.area?.toString(),
 
-      areaName: order.shippingAddress.areaName ?? undefined,
+    areaName: order.shippingAddress.areaName ?? undefined,
 
-      addressLine: order.shippingAddress.addressLine,
+    addressLine: order.shippingAddress.addressLine,
 
-      postalCode: order.shippingAddress.postalCode ?? undefined,
-    },
+    postalCode: order.shippingAddress.postalCode ?? undefined,
+  },
 
-    items,
+  items,
 
-    amount: order.totalAmount,
+  amount: order.totalAmount,
 
-    codAmount: isCOD ? order.codAmount : 0,
+  codAmount: isCOD ? order.codAmount : 0,
 
-    weight,
+  weight,
 
-    isCOD,
+  isCOD,
 
-    reference: order._id.toString(),
-  };
+  reference: order.orderNumber,
+};
 }

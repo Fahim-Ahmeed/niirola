@@ -26,18 +26,57 @@ export type OrderStatus = z.infer<typeof orderStatusSchema>;
 /*                              Payment Method                                */
 /* -------------------------------------------------------------------------- */
 
-export const paymentMethodSchema = z.enum(['PREPAID', 'COD']);
+export const paymentMethodSchema = z.enum([
+  'COD',
+  'SSLCOMMERZ',
+  'BKASH',
+]);
 
 export type PaymentMethod = z.infer<typeof paymentMethodSchema>;
-
 /* -------------------------------------------------------------------------- */
-/*                              Payment Status                                */
+/*                          Order Payment Status                              */
 /* -------------------------------------------------------------------------- */
 
-export const paymentStatusSchema = z.enum(['pending', 'paid', 'failed', 'cancelled', 'refunded']);
+/*
+ * This represents the payment state of the Order.
+ *
+ * It is intentionally separate from Payment.status.
+ *
+ * Order.paymentStatus:
+ * - unpaid
+ * - partially_paid
+ * - paid
+ * - failed
+ * - refunded
+ *
+ * Payment.status remains transaction-level:
+ * - pending
+ * - paid
+ * - failed
+ * - cancelled
+ * - refunded
+ */
+
+export const paymentStatusSchema = z.enum([
+  'unpaid',
+  'partially_paid',
+  'paid',
+  'failed',
+  'refunded',
+]);
 
 export type PaymentStatus = z.infer<typeof paymentStatusSchema>;
+/* -------------------------------------------------------------------------- */
+/*                             Shipping Zone                                  */
+/* -------------------------------------------------------------------------- */
 
+export const shippingZoneSchema = z.enum([
+  'INSIDE_DHAKA',
+  'DHAKA_SUBURBAN',
+  'OUTSIDE_DHAKA',
+]);
+
+export type ShippingZone = z.infer<typeof shippingZoneSchema>;
 /* -------------------------------------------------------------------------- */
 /*                             Shipment Status                                */
 /* -------------------------------------------------------------------------- */
@@ -282,30 +321,46 @@ export type UpdateOrderStatusInput = z.infer<typeof updateOrderStatusValidator>;
 /*                         Admin Order List Query                             */
 /* -------------------------------------------------------------------------- */
 
-export const adminOrderQueryValidator = z.object({
-  page: z.coerce
-    .number()
-    .int('Page must be an integer')
-    .min(1, 'Page must be at least 1')
-    .default(1),
+export const adminOrderQueryValidator = z
+  .object({
+    page: z.coerce
+      .number()
+      .int('Page must be an integer')
+      .min(1, 'Page must be at least 1')
+      .default(1),
 
-  limit: z.coerce
-    .number()
-    .int('Limit must be an integer')
-    .min(1, 'Limit must be at least 1')
-    .max(100, 'Limit cannot exceed 100')
-    .default(20),
+    limit: z.coerce
+      .number()
+      .int('Limit must be an integer')
+      .min(1, 'Limit must be at least 1')
+      .max(100, 'Limit cannot exceed 100')
+      .default(20),
 
-  status: orderStatusSchema.optional(),
+    status: orderStatusSchema.optional(),
 
-  paymentMethod: paymentMethodSchema.optional(),
+    paymentMethod: paymentMethodSchema.optional(),
 
-  paymentStatus: paymentStatusSchema.optional(),
+    paymentStatus: paymentStatusSchema.optional(),
 
-  shipmentStatus: shipmentStatusSchema.optional(),
+    shipmentStatus: shipmentStatusSchema.optional(),
 
-  search: z.string().trim().max(200).optional(),
-});
+    shippingZone: shippingZoneSchema.optional(),
+
+    search: z.string().trim().max(200).optional(),
+
+    dateFrom: z.coerce.date().optional(),
+
+    dateTo: z.coerce.date().optional(),
+  })
+  .superRefine((data, ctx) => {
+    if (data.dateFrom && data.dateTo && data.dateFrom > data.dateTo) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['dateFrom'],
+        message: 'dateFrom cannot be later than dateTo',
+      });
+    }
+  });
 
 export type AdminOrderQueryInput = z.infer<typeof adminOrderQueryValidator>;
 
@@ -318,3 +373,14 @@ export const cancelOrderValidator = z.object({
 });
 
 export type CancelOrderInput = z.infer<typeof cancelOrderValidator>;
+export const adminOrderNoteValidator = z.object({
+  note: z
+    .string()
+    .trim()
+    .min(1, 'Note is required')
+    .max(500, 'Note must be at most 500 characters'),
+});
+
+export type AdminOrderNoteInput = z.infer<
+  typeof adminOrderNoteValidator
+>;

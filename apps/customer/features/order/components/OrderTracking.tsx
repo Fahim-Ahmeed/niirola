@@ -16,19 +16,25 @@ interface OrderTrackingProps {
   compact?: boolean;
 }
 
+interface StatusConfig {
+  label: string;
+  description: string;
+}
+
 /*
  * ============================================================
  * STATUS CONFIG
  * ============================================================
+ *
+ * Customer-facing order statuses only.
+ *
+ * Shipment-specific statuses such as:
+ * created, picked_up, in_transit, failed, returned
+ * are intentionally not represented here.
+ * ============================================================
  */
 
-const statusConfig: Record<
-  OrderStatus,
-  {
-    label: string;
-    description: string;
-  }
-> = {
+const statusConfig: Record<OrderStatus, StatusConfig> = {
   pending: {
     label: "Order Placed",
     description: "Your order has been placed and is awaiting confirmation.",
@@ -67,17 +73,11 @@ const statusConfig: Record<
 
 /*
  * ============================================================
- * STATUS ORDER
+ * CUSTOMER DELIVERY STATUS SEQUENCE
  * ============================================================
- *
- * These are OrderStatus values.
- *
- * Shipment-specific statuses such as:
- * pending, created, picked_up, in_transit, failed, returned
- * are intentionally NOT represented here.
  */
 
-const statusSequence: OrderStatus[] = [
+const statusSequence: readonly OrderStatus[] = [
   "pending",
   "confirmed",
   "processing",
@@ -88,46 +88,87 @@ const statusSequence: OrderStatus[] = [
 
 /*
  * ============================================================
- * DATE FORMAT
+ * STATUS TYPE GUARD
+ * ============================================================
+ *
+ * Defensive protection in case API data is ever wider than
+ * the current TypeScript contract.
  * ============================================================
  */
 
-const formatDateTime = (date?: string) => {
+const isKnownOrderStatus = (value: string | null | undefined): value is OrderStatus => {
+  return (
+    value === "pending" ||
+    value === "confirmed" ||
+    value === "processing" ||
+    value === "shipped" ||
+    value === "out_for_delivery" ||
+    value === "delivered" ||
+    value === "cancelled"
+  );
+};
+
+/*
+ * ============================================================
+ * SAFE STATUS CONFIG
+ * ============================================================
+ */
+
+const getStatusConfig = (status: OrderStatus | string | null | undefined): StatusConfig => {
+  if (isKnownOrderStatus(status)) {
+    return statusConfig[status];
+  }
+
+  return {
+    label: "Order Status",
+    description: "The latest status for this order is currently unavailable.",
+  };
+};
+
+/*
+ * ============================================================
+ * DATE FORMATTERS
+ * ============================================================
+ */
+
+const parseValidDate = (value?: string | null) => {
+  if (!value) {
+    return null;
+  }
+
+  const date = new Date(value);
+
+  return Number.isNaN(date.getTime()) ? null : date;
+};
+
+const formatDateTime = (value?: string | null) => {
+  const date = parseValidDate(value);
+
   if (!date) {
     return "Date unavailable";
   }
 
-  const parsedDate = new Date(date);
-
-  if (Number.isNaN(parsedDate.getTime())) {
-    return "Date unavailable";
-  }
-
-  return parsedDate.toLocaleString("en-BD", {
+  return new Intl.DateTimeFormat("en-BD", {
     year: "numeric",
     month: "short",
     day: "numeric",
     hour: "numeric",
     minute: "2-digit",
-  });
+  }).format(date);
 };
 
-const formatDate = (date?: string) => {
+const formatDate = (value?: string | null) => {
+  const date = parseValidDate(value);
+
   if (!date) {
     return "Date unavailable";
   }
 
-  const parsedDate = new Date(date);
-
-  if (Number.isNaN(parsedDate.getTime())) {
-    return "Date unavailable";
-  }
-
-  return parsedDate.toLocaleDateString("en-BD", {
+  return new Intl.DateTimeFormat("en-BD", {
     year: "numeric",
     month: "short",
     day: "numeric",
-  });
+  }).format(date);
 };
 
 /*
@@ -136,7 +177,7 @@ const formatDate = (date?: string) => {
  * ============================================================
  */
 
-const getSourceLabel = (source: TrackingHistoryItem["source"]) => {
+const getSourceLabel = (source: TrackingHistoryItem["source"] | string | null | undefined) => {
   switch (source) {
     case "SYSTEM":
       return "System";
@@ -148,7 +189,7 @@ const getSourceLabel = (source: TrackingHistoryItem["source"]) => {
       return "Customer update";
 
     default:
-      return "Update";
+      return "Order update";
   }
 };
 
@@ -217,17 +258,20 @@ export default function OrderTracking({ orderId, compact = false }: OrderTrackin
   const { tracking, isLoading, isFetching, isError, refetch } = useOrderTracking(orderId);
 
   /*
-   * ============================================================
+   * ==========================================================
    * INVALID ORDER ID
-   * ============================================================
+   * ==========================================================
    */
 
   if (!orderId) {
     return (
-      <section className="rounded-2xl border border-[#E8ECE8] bg-white p-5 sm:p-6">
+      <section
+        className="rounded-2xl border border-[#E8ECE8] bg-white p-5 sm:p-6"
+        aria-live="polite"
+      >
         <div className="flex items-start gap-3">
           <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#FDF0EF] text-[#B44A43]">
-            <AlertCircle size={19} />
+            <AlertCircle size={19} aria-hidden="true" />
           </div>
 
           <div>
@@ -243,14 +287,18 @@ export default function OrderTracking({ orderId, compact = false }: OrderTrackin
   }
 
   /*
-   * ============================================================
+   * ==========================================================
    * LOADING
-   * ============================================================
+   * ==========================================================
    */
 
   if (isLoading) {
     return (
-      <section className="rounded-2xl border border-[#E8ECE8] bg-white p-5 sm:p-6">
+      <section
+        className="rounded-2xl border border-[#E8ECE8] bg-white p-5 sm:p-6"
+        aria-label="Loading order tracking"
+        aria-busy="true"
+      >
         <div className="animate-pulse">
           <div className="h-5 w-36 rounded bg-[#E8ECE8]" />
 
@@ -272,17 +320,20 @@ export default function OrderTracking({ orderId, compact = false }: OrderTrackin
   }
 
   /*
-   * ============================================================
+   * ==========================================================
    * ERROR
-   * ============================================================
+   * ==========================================================
    */
 
   if (isError || !tracking) {
     return (
-      <section className="rounded-2xl border border-[#E8ECE8] bg-white p-5 sm:p-6">
+      <section
+        className="rounded-2xl border border-[#E8ECE8] bg-white p-5 sm:p-6"
+        aria-live="polite"
+      >
         <div className="flex items-start gap-3">
           <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#FDF0EF] text-[#B44A43]">
-            <AlertCircle size={19} />
+            <AlertCircle size={19} aria-hidden="true" />
           </div>
 
           <div className="min-w-0 flex-1">
@@ -297,7 +348,7 @@ export default function OrderTracking({ orderId, compact = false }: OrderTrackin
             <button
               type="button"
               onClick={() => refetch()}
-              className="mt-4 rounded-lg bg-[var(--color-button)] px-4 py-2 text-xs font-medium text-white transition-colors hover:bg-[#24543E]"
+              className="mt-4 rounded-lg bg-[var(--color-button)] px-4 py-2 text-xs font-medium text-white transition-colors hover:bg-[#24543E] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)] focus-visible:ring-offset-2"
             >
               Try Again
             </button>
@@ -307,64 +358,111 @@ export default function OrderTracking({ orderId, compact = false }: OrderTrackin
     );
   }
 
-  const currentStatus = tracking.status;
+  /*
+   * ==========================================================
+   * CURRENT STATUS
+   * ==========================================================
+   */
+
+  const currentStatus: OrderStatus = isKnownOrderStatus(tracking.status)
+    ? tracking.status
+    : "pending";
+
+  const currentStatusConfig = getStatusConfig(tracking.status);
 
   const currentStatusIndex = getStatusIndex(currentStatus);
 
   const isCancelled = currentStatus === "cancelled";
 
   /*
-   * ============================================================
-   * SHIPMENT ASSIGNMENT
-   * ============================================================
+   * ==========================================================
+   * SHIPMENT INFORMATION
+   * ==========================================================
    *
-   * Shipment fields are optional because an order may be
-   * confirmed/processing before a shipment is assigned.
+   * Shipment data can be partially available.
+   *
+   * Example:
+   * tracking number exists but estimated delivery is not
+   * available yet.
+   * ==========================================================
    */
 
-  const hasShipmentInfo = Boolean(
-    tracking.trackingNumber || tracking.carrier || tracking.estimatedDeliveryDate
-  );
+  const hasTrackingNumber = Boolean(tracking.trackingNumber?.trim());
+
+  const hasCarrier = Boolean(tracking.carrier?.trim());
+
+  const hasEstimatedDelivery = Boolean(tracking.estimatedDeliveryDate);
+
+  const hasShipmentInfo = hasTrackingNumber || hasCarrier || hasEstimatedDelivery;
 
   /*
-   * ============================================================
-   * SORT HISTORY
-   * ============================================================
+   * ==========================================================
+   * TRACKING HISTORY
+   * ==========================================================
    *
-   * Backend should normally return chronological history.
-   * We sort defensively so UI remains reliable.
+   * Backend already filters customer-visible history.
+   *
+   * We defensively:
+   * - clone the array
+   * - remove invalid dates from chronological sorting
+   * - preserve records with missing timestamps
+   *
+   * No permission filtering is performed here.
+   * ==========================================================
    */
 
-  const trackingHistory = [...(tracking.trackingHistory ?? [])].sort(
-    (a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime()
-  );
+  const trackingHistory = [...(tracking.trackingHistory ?? [])].sort((a, b) => {
+    const first = parseValidDate(a.timestamp)?.getTime();
+    const second = parseValidDate(b.timestamp)?.getTime();
+
+    if (first === undefined && second === undefined) {
+      return 0;
+    }
+
+    if (first === undefined) {
+      return 1;
+    }
+
+    if (second === undefined) {
+      return -1;
+    }
+
+    return first - second;
+  });
 
   /*
-   * ============================================================
+   * ==========================================================
    * COMPACT MODE
-   * ============================================================
+   * ==========================================================
    */
 
   if (compact) {
     return (
       <section className="rounded-xl border border-[#E8ECE8] bg-[#F8FBF9] p-4">
         <div className="flex items-center justify-between gap-3">
-          <div>
+          <div className="min-w-0">
             <p className="text-xs text-[#8A968F]">Current Status</p>
 
-            <p className="mt-1 text-sm font-semibold text-[#334139]">
-              {statusConfig[currentStatus].label}
+            <p
+              className={`mt-1 text-sm font-semibold ${
+                isCancelled ? "text-[#B44A43]" : "text-[#334139]"
+              }`}
+            >
+              {currentStatusConfig.label}
             </p>
           </div>
 
           {isFetching && !isLoading && (
-            <span className="h-4 w-4 animate-spin rounded-full border-2 border-[#CFE3D7] border-t-[var(--color-primary)]" />
+            <span
+              className="h-4 w-4 shrink-0 animate-spin rounded-full border-2 border-[#CFE3D7] border-t-[var(--color-primary)]"
+              aria-label="Updating tracking"
+            />
           )}
         </div>
 
-        {tracking.estimatedDeliveryDate && !isCancelled && (
+        {hasEstimatedDelivery && !isCancelled && (
           <div className="mt-3 flex items-center gap-2 text-xs text-[#6F8075]">
-            <MapPin size={14} />
+            <MapPin size={14} aria-hidden="true" />
 
             <span>
               Estimated delivery:{" "}
@@ -377,7 +475,7 @@ export default function OrderTracking({ orderId, compact = false }: OrderTrackin
 
         {!hasShipmentInfo && !isCancelled && (
           <div className="mt-3 flex items-center gap-2 text-xs text-[#8A968F]">
-            <Truck size={14} />
+            <Truck size={14} aria-hidden="true" />
 
             <span>Shipment not assigned yet.</span>
           </div>
@@ -387,19 +485,21 @@ export default function OrderTracking({ orderId, compact = false }: OrderTrackin
   }
 
   /*
-   * ============================================================
+   * ==========================================================
    * FULL TRACKING
-   * ============================================================
+   * ==========================================================
    */
 
   return (
     <section className="rounded-2xl border border-[#E8ECE8] bg-white p-5 sm:p-6">
-      {/* HEADER */}
+      {/* ======================================================
+          HEADER
+          ====================================================== */}
 
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div>
           <div className="flex items-center gap-2">
-            <Truck size={19} className="text-[var(--color-primary)]" />
+            <Truck size={19} className="text-[var(--color-primary)]" aria-hidden="true" />
 
             <h2 className="text-base font-semibold text-[var(--color-text)]">Order Tracking</h2>
           </div>
@@ -410,14 +510,19 @@ export default function OrderTracking({ orderId, compact = false }: OrderTrackin
         </div>
 
         {isFetching && !isLoading && (
-          <div className="flex items-center gap-2 text-xs text-[#7A8A80]">
-            <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-[#CFE3D7] border-t-[var(--color-primary)]" />
+          <div className="flex items-center gap-2 text-xs text-[#7A8A80]" aria-live="polite">
+            <span
+              className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-[#CFE3D7] border-t-[var(--color-primary)]"
+              aria-hidden="true"
+            />
             Updating...
           </div>
         )}
       </div>
 
-      {/* CURRENT STATUS */}
+      {/* ======================================================
+          CURRENT STATUS
+          ====================================================== */}
 
       <div
         className={`mt-6 rounded-xl p-4 ${
@@ -425,6 +530,7 @@ export default function OrderTracking({ orderId, compact = false }: OrderTrackin
             ? "border border-[#E8C9C6] bg-[#FDF0EF]"
             : "border border-[#CFE3D7] bg-[#E8F1EC]"
         }`}
+        aria-live="polite"
       >
         <div className="flex items-start gap-3">
           <div
@@ -432,12 +538,18 @@ export default function OrderTracking({ orderId, compact = false }: OrderTrackin
               isCancelled ? "bg-white text-[#B44A43]" : "bg-white text-[var(--color-primary)]"
             }`}
           >
-            {isCancelled ? <AlertCircle size={19} /> : <CheckCircle2 size={19} />}
+            {isCancelled ? (
+              <AlertCircle size={19} aria-hidden="true" />
+            ) : (
+              <CheckCircle2 size={19} aria-hidden="true" />
+            )}
           </div>
 
           <div className="min-w-0 flex-1">
             <p
-              className={`text-xs font-medium ${isCancelled ? "text-[#B44A43]" : "text-[var(--color-primary)]"}`}
+              className={`text-xs font-medium ${
+                isCancelled ? "text-[#B44A43]" : "text-[var(--color-primary)]"
+              }`}
             >
               Current Status
             </p>
@@ -447,7 +559,7 @@ export default function OrderTracking({ orderId, compact = false }: OrderTrackin
                 isCancelled ? "text-[#963D37]" : "text-[#24543E]"
               }`}
             >
-              {statusConfig[currentStatus].label}
+              {currentStatusConfig.label}
             </h3>
 
             <p
@@ -455,18 +567,20 @@ export default function OrderTracking({ orderId, compact = false }: OrderTrackin
                 isCancelled ? "text-[#8F514C]" : "text-[#6F8075]"
               }`}
             >
-              {statusConfig[currentStatus].description}
+              {currentStatusConfig.description}
             </p>
           </div>
         </div>
       </div>
 
-      {/* SHIPMENT NOT ASSIGNED */}
+      {/* ======================================================
+          SHIPMENT NOT ASSIGNED
+          ====================================================== */}
 
       {!isCancelled && !hasShipmentInfo && (
         <div className="mt-5 flex items-start gap-3 rounded-xl bg-[#F8FBF9] p-4">
           <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white text-[#6F8075]">
-            <Truck size={17} />
+            <Truck size={17} aria-hidden="true" />
           </div>
 
           <div>
@@ -480,7 +594,9 @@ export default function OrderTracking({ orderId, compact = false }: OrderTrackin
         </div>
       )}
 
-      {/* DELIVERY DETAILS */}
+      {/* ======================================================
+          DELIVERY DETAILS
+          ====================================================== */}
 
       {!isCancelled && hasShipmentInfo && (
         <div className="mt-5 grid gap-3 sm:grid-cols-3">
@@ -490,7 +606,7 @@ export default function OrderTracking({ orderId, compact = false }: OrderTrackin
             <p className="text-[11px] text-[#8A968F]">Tracking Number</p>
 
             <p className="mt-1 break-all text-sm font-medium text-[#334139]">
-              {tracking.trackingNumber ?? "Not available yet"}
+              {hasTrackingNumber ? tracking.trackingNumber : "Not available yet"}
             </p>
           </div>
 
@@ -500,7 +616,7 @@ export default function OrderTracking({ orderId, compact = false }: OrderTrackin
             <p className="text-[11px] text-[#8A968F]">Carrier</p>
 
             <p className="mt-1 text-sm font-medium text-[#334139]">
-              {tracking.carrier ?? "Not assigned yet"}
+              {hasCarrier ? tracking.carrier : "Not assigned yet"}
             </p>
           </div>
 
@@ -510,7 +626,7 @@ export default function OrderTracking({ orderId, compact = false }: OrderTrackin
             <p className="text-[11px] text-[#8A968F]">Estimated Delivery</p>
 
             <p className="mt-1 text-sm font-medium text-[#334139]">
-              {tracking.estimatedDeliveryDate
+              {hasEstimatedDelivery
                 ? formatDate(tracking.estimatedDeliveryDate)
                 : "Not available yet"}
             </p>
@@ -518,14 +634,16 @@ export default function OrderTracking({ orderId, compact = false }: OrderTrackin
         </div>
       )}
 
-      {/* PROGRESS */}
+      {/* ======================================================
+          DELIVERY PROGRESS
+          ====================================================== */}
 
-      {!isCancelled && (
+      {!isCancelled && currentStatusIndex >= 0 && (
         <div className="mt-7">
           <div className="mb-5 flex items-center justify-between">
             <h3 className="text-sm font-semibold text-[#334139]">Delivery Progress</h3>
 
-            <span className="text-xs text-[#7A8A80]">{statusConfig[currentStatus].label}</span>
+            <span className="text-xs text-[#7A8A80]">{currentStatusConfig.label}</span>
           </div>
 
           <div className="overflow-x-auto pb-2">
@@ -539,16 +657,18 @@ export default function OrderTracking({ orderId, compact = false }: OrderTrackin
                   <div
                     className="absolute left-[8.33%] top-5 h-0.5 bg-[var(--color-primary)] transition-all duration-500"
                     style={{
-                      width: `calc(${(
+                      width: `${(
                         (currentStatusIndex / (statusSequence.length - 1)) *
-                        100
-                      ).toFixed(2)}% - 0.33%)`,
+                        91.67
+                      ).toFixed(2)}%`,
                     }}
                   />
                 )}
 
                 <div className="relative grid grid-cols-6 gap-2">
-                  {statusSequence.map((status, index) => {
+                  {statusSequence.map((status) => {
+                    const index = getStatusIndex(status);
+
                     const completed = currentStatusIndex > index;
 
                     const active = currentStatus === status;
@@ -584,7 +704,9 @@ export default function OrderTracking({ orderId, compact = false }: OrderTrackin
         </div>
       )}
 
-      {/* HISTORY */}
+      {/* ======================================================
+          TRACKING HISTORY
+          ====================================================== */}
 
       <div className="mt-8">
         <div className="flex items-center justify-between">
@@ -598,7 +720,7 @@ export default function OrderTracking({ orderId, compact = false }: OrderTrackin
 
         {trackingHistory.length === 0 ? (
           <div className="mt-4 rounded-xl bg-[#F8FBF9] p-4 text-center">
-            <Clock3 size={20} className="mx-auto text-[#8A968F]" />
+            <Clock3 size={20} className="mx-auto text-[#8A968F]" aria-hidden="true" />
 
             <p className="mt-2 text-xs text-[#7A8A80]">No tracking updates are available yet.</p>
           </div>
@@ -606,6 +728,10 @@ export default function OrderTracking({ orderId, compact = false }: OrderTrackin
           <div className="mt-5">
             {trackingHistory.map((history, index) => {
               const isLatest = index === trackingHistory.length - 1;
+
+              const historyStatus = isKnownOrderStatus(history.status) ? history.status : null;
+
+              const historyStatusConfig = getStatusConfig(history.status);
 
               return (
                 <div
@@ -623,7 +749,7 @@ export default function OrderTracking({ orderId, compact = false }: OrderTrackin
                       }`}
                     >
                       {isLatest ? (
-                        <CheckCircle2 size={14} />
+                        <CheckCircle2 size={14} aria-hidden="true" />
                       ) : (
                         <div className="h-2 w-2 rounded-full bg-[var(--color-primary)]" />
                       )}
@@ -644,7 +770,7 @@ export default function OrderTracking({ orderId, compact = false }: OrderTrackin
                     <div className="flex flex-col gap-1 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
                       <div>
                         <p className="text-sm font-medium text-[#334139]">
-                          {statusConfig[history.status].label}
+                          {historyStatus ? historyStatusConfig.label : "Order Status Updated"}
                         </p>
 
                         <p className="mt-0.5 text-xs text-[#8A968F]">
@@ -653,7 +779,7 @@ export default function OrderTracking({ orderId, compact = false }: OrderTrackin
                       </div>
 
                       <time
-                        dateTime={history.timestamp}
+                        dateTime={parseValidDate(history.timestamp) ? history.timestamp : undefined}
                         className="shrink-0 text-xs text-[#8A968F]"
                       >
                         {formatDateTime(history.timestamp)}
@@ -671,7 +797,9 @@ export default function OrderTracking({ orderId, compact = false }: OrderTrackin
         )}
       </div>
 
-      {/* ORDER CREATED */}
+      {/* ======================================================
+          ORDER CREATED
+          ====================================================== */}
 
       <div className="mt-6 border-t border-[#E8ECE8] pt-4">
         <p className="text-xs text-[#8A968F]">

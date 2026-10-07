@@ -1,4 +1,6 @@
+
 export type CustomerStatus = 'active' | 'inactive' | 'all';
+
 export interface CustomerProfileImage {
   mediaId?: string;
   url: string;
@@ -23,6 +25,7 @@ export interface Customer {
   createdAt: string;
   updatedAt: string;
 }
+
 export interface GetCustomersParams {
   page?: number;
   limit?: number;
@@ -44,6 +47,8 @@ export interface CustomerListResponse {
 
 export interface CustomerLastOrder {
   id: string;
+  orderNumber: string;
+
   status:
     | 'pending'
     | 'confirmed'
@@ -52,6 +57,7 @@ export interface CustomerLastOrder {
     | 'out_for_delivery'
     | 'delivered'
     | 'cancelled';
+
   totalAmount: number;
   createdAt: string;
 }
@@ -65,21 +71,17 @@ export interface CustomerStatistics {
 export interface CustomerAddress {
   _id: string;
   user: string;
-
   firstName: string;
   lastName: string;
   email: string;
   phone: string;
-
   division: string;
   district: string;
   area: string;
   addressLine: string;
   postalCode?: string;
-
   label: 'Home' | 'Office' | 'Other';
   isDefault: boolean;
-
   createdAt: string;
   updatedAt: string;
 }
@@ -95,6 +97,7 @@ export interface CustomerOrderItem {
 
 export interface CustomerOrder {
   _id: string;
+  orderNumber: string;
 
   items: CustomerOrderItem[];
 
@@ -120,10 +123,8 @@ export interface CustomerOrder {
 
 export interface CustomerDetails {
   customer: Customer;
-
   statistics: CustomerStatistics;
-
   addresses: CustomerAddress[];
-
   orders: CustomerOrder[];
 }
+

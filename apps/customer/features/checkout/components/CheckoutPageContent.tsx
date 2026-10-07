@@ -530,7 +530,7 @@ function AuthenticatedCheckoutContent({
        */
 
       if (order.paymentMethod === "COD" && order.advanceAmount <= 0) {
-        router.push(`/order/${orderId}?created=true`);
+        router.push(`/orders/${orderId}?created=true`);
         return;
       }
 

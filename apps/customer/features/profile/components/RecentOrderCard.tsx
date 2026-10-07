@@ -105,7 +105,7 @@ export default function RecentOrderCard({ order, onViewOrder }: RecentOrderCardP
         <div>
           <h2 className="text-lg font-semibold text-[var(--color-text)]">Recent Order</h2>
 
-          <p className="mt-1 text-sm text-[#64766A]">#{order._id}</p>
+          <p className="mt-1 text-sm text-[#64766A]">##{order.orderNumber}</p>
         </div>
 
         {/* Status */}

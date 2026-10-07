@@ -617,7 +617,19 @@ const storefrontSettingsSchema = new Schema(
         default: true,
       },
     },
+/*
+ * ========================================================
+ * ORDER SETTINGS
+ * ========================================================
+ */
 
+orderSettings: {
+  codConfirmationMode: {
+    type: String,
+    enum: ['AUTO', 'MANUAL'],
+    default: 'AUTO',
+  },
+},
     /*
      * ========================================================
      * NAVBAR

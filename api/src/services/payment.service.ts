@@ -4,6 +4,7 @@ import { Order, Payment } from '../models';
 
 import { confirmOrderWithSession } from './order.service';
 import { triggerShippingAssignmentAfterOrderConfirmation } from './shipping-assignment-trigger.service';
+import { getStorefrontSettings } from './storefront-settings.service';
 import { PaymentGateway, PaymentVerifyResult } from './payment/gateways/payment.gateway';
 
 /*
@@ -404,28 +405,38 @@ export const initiatePayment = async (userId: string, orderId: string, gateway: 
      * Failed or cancelled payment can be retried.
      */
     if (existingPayment.status === 'failed' || existingPayment.status === 'cancelled') {
-      existingPayment.status = 'pending';
+  existingPayment.status = 'pending';
 
-      existingPayment.paymentType = paymentType;
+  existingPayment.paymentType = paymentType;
 
-      existingPayment.gateway = gateway.name;
+  existingPayment.gateway = gateway.name;
 
-      existingPayment.amount = payableAmount;
+  existingPayment.amount = payableAmount;
 
-      existingPayment.currency = 'BDT';
+  existingPayment.currency = 'BDT';
 
-      existingPayment.transactionId = undefined;
+  existingPayment.transactionId = undefined;
 
-      existingPayment.gatewayTransactionId = undefined;
+  existingPayment.gatewayTransactionId = undefined;
 
-      existingPayment.gatewayResponse = undefined;
+  existingPayment.gatewayResponse = undefined;
 
-      existingPayment.paidAt = undefined;
+  existingPayment.paidAt = undefined;
 
-      existingPayment.initiatedAt = new Date();
+  existingPayment.initiatedAt = new Date();
 
-      await existingPayment.save();
-    }
+  /*
+   * New payment attempt started.
+   *
+   * Order-level payment state returns to unpaid until
+   * the new transaction is successfully completed.
+   */
+  order.paymentStatus = 'unpaid';
+
+  await existingPayment.save();
+
+  await order.save();
+}
   }
 
   /*
@@ -728,217 +739,276 @@ const completePaymentTransaction = async (
   const session = await mongoose.startSession();
 
   try {
-    session.startTransaction();
+    const transactionResult = await session.withTransaction(
+      async () => {
+        /*
+         * 1. Re-fetch Payment inside transaction.
+         */
+        const currentPayment = await Payment.findOne({
+          _id: paymentId,
+          user: userId,
+        }).session(session);
+
+        if (!currentPayment) {
+          throw new Error('PAYMENT_NOT_FOUND');
+        }
+
+        /*
+         * 2. Idempotency protection.
+         */
+        if (currentPayment.status === 'paid') {
+          return {
+            orderConfirmed: false,
+            orderId: currentPayment.order,
+          };
+        }
+
+        /*
+         * Payment must still be pending.
+         */
+        if (currentPayment.status !== 'pending') {
+          throw new Error('PAYMENT_STATUS_INVALID');
+        }
+
+        /*
+         * 3. Re-fetch Order inside transaction.
+         */
+        const currentOrder = await Order.findOne({
+          _id: currentPayment.order,
+          user: currentPayment.user,
+        }).session(session);
+
+        if (!currentOrder) {
+          throw new Error('ORDER_NOT_FOUND');
+        }
+
+        /*
+         * 4. Validate Order payment amounts.
+         */
+        validateOrderPaymentAmounts(currentOrder);
+
+        /*
+         * 5. Validate Payment against Order.
+         */
+        validatePaymentAgainstOrder(
+          currentPayment,
+          currentOrder,
+        );
+
+        /*
+         * 6. Validate gateway.
+         */
+        if (currentOrder.paymentMethod !== 'COD') {
+          validateGatewayForOrder(
+            currentOrder.paymentMethod,
+            {
+              name: currentPayment.gateway,
+            } as PaymentGateway,
+          );
+        }
+
+        /*
+         * 7. Order must still be pending.
+         */
+        if (currentOrder.status !== 'pending') {
+          throw new Error('ORDER_NOT_PAYABLE');
+        }
+
+        /*
+         * 8. Determine expected payment amount.
+         */
+        const expectedAmount = getPayableAmount(currentOrder);
+
+        if (currentPayment.amount !== expectedAmount) {
+          throw new Error('PAYMENT_AMOUNT_MISMATCH');
+        }
+
+        /*
+         * 9. Verify gateway amount again
+         *    inside transaction.
+         */
+        if (
+          verification.amount !== undefined &&
+          verification.amount !== currentPayment.amount
+        ) {
+          throw new Error('PAYMENT_AMOUNT_MISMATCH');
+        }
+
+        /*
+         * 10. Verify gateway currency again
+         *     inside transaction.
+         */
+        if (
+          verification.currency &&
+          verification.currency.toUpperCase() !==
+            currentPayment.currency.toUpperCase()
+        ) {
+          throw new Error('PAYMENT_VERIFICATION_FAILED');
+        }
+
+        /*
+         * 11. Verify internal transaction ID.
+         */
+        if (
+          verification.transactionId &&
+          verification.transactionId !==
+            currentPayment.transactionId
+        ) {
+          throw new Error('PAYMENT_VERIFICATION_FAILED');
+        }
+
+        /*
+         * 12. Mark Payment as paid.
+         */
+        currentPayment.status = 'paid';
+
+        currentPayment.gatewayTransactionId =
+          verification.gatewayTransactionId ?? undefined;
+
+        currentPayment.gatewayResponse =
+          verification.rawResponse;
+
+        currentPayment.paidAt = new Date();
+
+        await currentPayment.save({
+          session,
+        });
+
+        /*
+         * 13. Update Order payment amounts.
+         */
+        if (currentOrder.paymentMethod === 'COD') {
+          /*
+           * Only COD_ADVANCE can reach this path.
+           */
+          if (
+            currentPayment.paymentType !==
+            'COD_ADVANCE'
+          ) {
+            throw new Error('PAYMENT_TYPE_MISMATCH');
+          }
+
+          if (
+            currentPayment.amount !==
+            currentOrder.advanceAmount
+          ) {
+            throw new Error('PAYMENT_AMOUNT_MISMATCH');
+          }
+
+          currentOrder.paidAmount =
+            currentPayment.amount;
+
+          currentOrder.codAmount = roundAmount(
+            currentOrder.totalAmount -
+              currentOrder.paidAmount,
+          );
+
+          if (currentOrder.codAmount <= 0) {
+            throw new Error('INVALID_COD_AMOUNT');
+          }
+
+          currentOrder.paymentStatus =
+            'partially_paid';
+        } else {
+          /*
+           * SSLCOMMERZ / BKASH are
+           * full-payment methods.
+           */
+          if (
+            currentPayment.paymentType !==
+            'FULL_PAYMENT'
+          ) {
+            throw new Error('PAYMENT_TYPE_MISMATCH');
+          }
+
+          if (
+            currentPayment.amount !==
+            currentOrder.totalAmount
+          ) {
+            throw new Error('PAYMENT_AMOUNT_MISMATCH');
+          }
+
+          currentOrder.paidAmount =
+            currentPayment.amount;
+
+          currentOrder.codAmount = 0;
+
+          currentOrder.paymentStatus = 'paid';
+        }
+
+        await currentOrder.save({
+          session,
+        });
+
+        /*
+         * ========================================================
+         * 14. ORDER CONFIRMATION POLICY
+         * ========================================================
+         */
+
+        let orderConfirmed = false;
+
+        if (currentOrder.paymentMethod !== 'COD') {
+          /*
+           * Full online payment is fully paid.
+           */
+          await confirmOrderWithSession(
+            currentOrder._id.toString(),
+            session,
+          );
+
+          orderConfirmed = true;
+        } else {
+          /*
+           * COD + advance payment.
+           *
+           * Confirmation depends on the global storefront
+           * order setting.
+           */
+          const storefrontSettings =
+            await getStorefrontSettings();
+
+          const codConfirmationMode =
+            storefrontSettings.orderSettings
+              ?.codConfirmationMode ?? 'AUTO';
+
+          if (codConfirmationMode === 'AUTO') {
+            await confirmOrderWithSession(
+              currentOrder._id.toString(),
+              session,
+            );
+
+            orderConfirmed = true;
+          }
+        }
+
+        return {
+          orderConfirmed,
+          orderId: currentOrder._id,
+        };
+      },
+    );
 
     /*
-     * 1. Re-fetch Payment inside transaction.
-     */
-    const currentPayment = await Payment.findOne({
-      _id: paymentId,
-      user: userId,
-    }).session(session);
-
-    if (!currentPayment) {
-      throw new Error('PAYMENT_NOT_FOUND');
-    }
-
-    /*
-     * 2. Idempotency protection.
-     */
-    if (currentPayment.status === 'paid') {
-      await session.commitTransaction();
-
-      return {
-        success: true,
-
-        transactionId: currentPayment.transactionId ?? undefined,
-
-        gatewayTransactionId: currentPayment.gatewayTransactionId ?? undefined,
-
-        amount: currentPayment.amount,
-
-        currency: currentPayment.currency,
-
-        rawResponse: currentPayment.gatewayResponse,
-      };
-    }
-
-    /*
-     * Payment must still be pending.
-     */
-    if (currentPayment.status !== 'pending') {
-      throw new Error('PAYMENT_STATUS_INVALID');
-    }
-
-    /*
-     * 3. Re-fetch Order inside transaction.
-     */
-    const currentOrder = await Order.findOne({
-      _id: currentPayment.order,
-      user: currentPayment.user,
-    }).session(session);
-
-    if (!currentOrder) {
-      throw new Error('ORDER_NOT_FOUND');
-    }
-
-    /*
-     * 4. Validate Order payment amounts.
-     */
-    validateOrderPaymentAmounts(currentOrder);
-
-    /*
-     * 5. Validate Payment against Order.
-     */
-    validatePaymentAgainstOrder(currentPayment, currentOrder);
-
-    /*
-     * 6. Validate gateway.
-     */
-    if (currentOrder.paymentMethod !== 'COD') {
-      validateGatewayForOrder(currentOrder.paymentMethod, {
-        name: currentPayment.gateway,
-      } as PaymentGateway);
-    }
-
-    /*
-     * 7. Order must still be pending.
-     */
-    if (currentOrder.status !== 'pending') {
-      throw new Error('ORDER_NOT_PAYABLE');
-    }
-
-    /*
-     * 8. Determine expected payment amount.
-     */
-    const expectedAmount = getPayableAmount(currentOrder);
-
-    if (currentPayment.amount !== expectedAmount) {
-      throw new Error('PAYMENT_AMOUNT_MISMATCH');
-    }
-
-    /*
-     * 9. Verify gateway amount again
-     *    inside transaction.
-     */
-    if (verification.amount !== undefined && verification.amount !== currentPayment.amount) {
-      throw new Error('PAYMENT_AMOUNT_MISMATCH');
-    }
-
-    /*
-     * 10. Verify gateway currency again
-     *     inside transaction.
+     * ========================================================
+     * 15. SHIPPING ASSIGNMENT
+     * ========================================================
+     *
+     * This must happen ONLY after the transaction
+     * successfully commits.
+     *
+     * It must NOT run inside withTransaction().
      */
     if (
-      verification.currency &&
-      verification.currency.toUpperCase() !== currentPayment.currency.toUpperCase()
+      transactionResult.orderConfirmed &&
+      transactionResult.orderId
     ) {
-      throw new Error('PAYMENT_VERIFICATION_FAILED');
+      void triggerShippingAssignmentAfterOrderConfirmation(
+        transactionResult.orderId.toString(),
+      );
     }
-
-    /*
-     * 11. Verify internal transaction ID.
-     */
-    if (verification.transactionId && verification.transactionId !== currentPayment.transactionId) {
-      throw new Error('PAYMENT_VERIFICATION_FAILED');
-    }
-
-    /*
-     * 12. Mark Payment as paid.
-     */
-    currentPayment.status = 'paid';
-
-    currentPayment.gatewayTransactionId = verification.gatewayTransactionId ?? undefined;
-
-    currentPayment.gatewayResponse = verification.rawResponse;
-
-    currentPayment.paidAt = new Date();
-
-    await currentPayment.save({
-      session,
-    });
-
-    /*
-     * 13. Update Order payment amounts.
-     *
-     * --------------------------------------------------------
-     * COD advance
-     * --------------------------------------------------------
-     *
-     * paidAmount = advance
-     * codAmount  = remaining amount
-     *
-     * --------------------------------------------------------
-     * Full online payment
-     * --------------------------------------------------------
-     *
-     * paidAmount = total
-     * codAmount  = 0
-     */
-    if (currentOrder.paymentMethod === 'COD') {
-      /*
-       * Only COD_ADVANCE can reach this path.
-       */
-      if (currentPayment.paymentType !== 'COD_ADVANCE') {
-        throw new Error('PAYMENT_TYPE_MISMATCH');
-      }
-
-      if (currentPayment.amount !== currentOrder.advanceAmount) {
-        throw new Error('PAYMENT_AMOUNT_MISMATCH');
-      }
-
-      currentOrder.paidAmount = currentPayment.amount;
-
-      currentOrder.codAmount = roundAmount(currentOrder.totalAmount - currentOrder.paidAmount);
-
-      if (currentOrder.codAmount <= 0) {
-        throw new Error('INVALID_COD_AMOUNT');
-      }
-    } else {
-      /*
-       * SSLCOMMERZ / BKASH are
-       * full-payment methods.
-       */
-      if (currentPayment.paymentType !== 'FULL_PAYMENT') {
-        throw new Error('PAYMENT_TYPE_MISMATCH');
-      }
-
-      if (currentPayment.amount !== currentOrder.totalAmount) {
-        throw new Error('PAYMENT_AMOUNT_MISMATCH');
-      }
-
-      currentOrder.paidAmount = currentPayment.amount;
-
-      currentOrder.codAmount = 0;
-    }
-
-    await currentOrder.save({
-      session,
-    });
-
-    /*
-     * 14. Confirm Order through the
-     *     Order service.
-     *
-     * Payment → paid
-     * Order   → confirmed
-     *
-     * remain atomic.
-     */
-    await confirmOrderWithSession(currentOrder._id.toString(), session);
-
-    /*
-     * 15. Commit transaction.
-     */
-    await session.commitTransaction();
-
-    void triggerShippingAssignmentAfterOrderConfirmation(currentOrder._id.toString());
 
     return verification;
-  } catch (error) {
-    await session.abortTransaction();
-
-    throw error;
   } finally {
     await session.endSession();
   }
@@ -965,21 +1035,44 @@ export const processFailedPayment = async (transactionId: string): Promise<void>
    *
    * pending → failed
    */
-  const result = await Payment.updateOne(
-    {
-      transactionId: normalizedTransactionId,
-      status: 'pending',
+const result = await Payment.updateOne(
+  {
+    transactionId: normalizedTransactionId,
+    status: 'pending',
+  },
+  {
+    $set: {
+      status: 'failed',
     },
-    {
-      $set: {
-        status: 'failed',
-      },
-    },
-  );
+  },
+);
 
-  if (result.modifiedCount === 1) {
-    return;
+if (result.modifiedCount === 1) {
+  /*
+   * Payment transaction failed.
+   *
+   * Reflect the latest payment outcome on the Order.
+   */
+  const payment = await Payment.findOne({
+    transactionId: normalizedTransactionId,
+  }).select('order');
+
+  if (payment) {
+    await Order.updateOne(
+      {
+        _id: payment.order,
+        status: 'pending',
+      },
+      {
+        $set: {
+          paymentStatus: 'failed',
+        },
+      },
+    );
   }
+
+  return;
+}
 
   /*
    * No pending payment was updated.
@@ -1093,32 +1186,46 @@ export const getPaymentByTransactionId = async (userId: string, transactionId: s
     throw new Error('INVALID_TRANSACTION_ID');
   }
 
-  const payment = await Payment.findOne({
-    transactionId: normalizedTransactionId,
-    user: userId,
-  }).lean();
+const payment = await Payment.findOne({
+  transactionId: normalizedTransactionId,
+  user: userId,
+}).lean();
 
+if (!payment) {
+  throw new Error('PAYMENT_NOT_FOUND');
+}
+
+const order = await Order.findOne({
+  _id: payment.order,
+  user: userId,
+})
+  .select('orderNumber')
+  .lean();
+
+if (!order) {
+  throw new Error('ORDER_NOT_FOUND');
+}
   if (!payment) {
     throw new Error('PAYMENT_NOT_FOUND');
   }
 
-  return {
-    status: payment.status,
+ return {
+  status: payment.status,
 
-    paymentType: payment.paymentType,
+  paymentType: payment.paymentType,
 
-    transactionId: payment.transactionId,
+  transactionId: payment.transactionId,
 
-    gatewayTransactionId: payment.gatewayTransactionId,
+  gatewayTransactionId: payment.gatewayTransactionId,
 
-    amount: payment.amount,
+  amount: payment.amount,
 
-    currency: payment.currency,
+  currency: payment.currency,
 
-    gateway: payment.gateway,
+  gateway: payment.gateway,
 
-    orderId: payment.order.toString(),
+  orderNumber: order.orderNumber,
 
-    paidAt: payment.paidAt,
-  };
+  paidAt: payment.paidAt,
+};
 };

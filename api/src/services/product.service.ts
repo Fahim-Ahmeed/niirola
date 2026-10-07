@@ -781,7 +781,7 @@ export const updateProductMerchandising = async (
                 $set: data,
             },
             {
-                new: true,
+                returnDocument: 'after',
                 runValidators: true,
             },
         )

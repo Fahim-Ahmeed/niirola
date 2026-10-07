@@ -10,8 +10,9 @@ import {
   InventoryTransaction,
   InventoryTransactionType,
 } from '../models/inventory-transaction.model';
+import { Shipment } from '../models/shipment.model';
+import { cancelAdminOrder, confirmOrderWithSession } from '../services/order.service';
 
-import { confirmOrderWithSession } from '../services/order.service';
 
 const TEST_PREFIX = 'ORDER_INVENTORY_TEST';
 
@@ -1092,7 +1093,399 @@ const run = async () => {
     console.log('✓ Inventory ledger rolled back');
     console.log('✓ Order status rolled back');
     console.log('');
+/* ================================================================ */
+/* 10. FAILED SHIPMENT → ADMIN CANCEL → INVENTORY RESTORE         */
+/* ================================================================ */
 
+console.log(
+  '9/9 Testing failed shipment → admin cancellation → inventory restore...',
+);
+
+/*
+ * Use a completely separate product/variant so this regression
+ * test is isolated from the stock state of the previous tests.
+ */
+const cancellationProduct = await Product.create({
+  name: `${TEST_PREFIX} Cancellation Product`,
+  slug: `${TEST_PREFIX.toLowerCase()}-cancellation-${Date.now()}`,
+  status: 'active',
+  condition: 'new',
+});
+
+productIds.push(cancellationProduct._id);
+
+const cancellationVariant = await ProductVariant.create({
+  product: cancellationProduct._id,
+  sku: `${TEST_PREFIX}-CANCELLATION-${Date.now()}`,
+  price: 1000,
+  buyingPrice: 500,
+  stockQuantity: 20,
+  lowStockThreshold: 5,
+  unitName: 'pcs',
+  weight: 100,
+  isActive: true,
+});
+
+variantIds.push(cancellationVariant._id);
+
+const cancellationOrder = await Order.create(
+  buildOrderBase({
+    userId,
+    item: {
+      type: 'PRODUCT',
+      product: cancellationProduct._id,
+      variant: cancellationVariant._id,
+      name: `${TEST_PREFIX} Cancellation Product`,
+      sku: cancellationVariant.sku,
+      price: 1000,
+      quantity: 2,
+      weight: 100,
+      components: [],
+    },
+    paymentMethod: 'COD',
+    totalAmount: 2000,
+  }),
+);
+
+orderIds.push(cancellationOrder._id);
+
+/*
+ * Step 1:
+ * Confirm the order.
+ *
+ * Expected:
+ * stock 20 → 18
+ * one ORDER_DEDUCTION ledger entry
+ */
+const cancellationConfirmSession =
+  await mongoose.startSession();
+
+try {
+  await cancellationConfirmSession.withTransaction(
+    async () => {
+      await confirmOrderWithSession(
+        cancellationOrder._id.toString(),
+        cancellationConfirmSession,
+        `${TEST_PREFIX}: cancellation regression confirmation`,
+      );
+    },
+  );
+} finally {
+  await cancellationConfirmSession.endSession();
+}
+
+const confirmedCancellationOrder = await Order.findById(
+  cancellationOrder._id,
+)
+  .select('_id status')
+  .lean();
+
+assert(
+  !!confirmedCancellationOrder,
+  'Cancellation regression order should exist after confirmation',
+);
+
+assert(
+  confirmedCancellationOrder!.status === 'confirmed',
+  'Cancellation regression order should be confirmed',
+);
+
+const stockAfterConfirmation =
+  await ProductVariant.findById(cancellationVariant._id)
+    .select('_id stockQuantity')
+    .lean();
+
+assert(
+  !!stockAfterConfirmation,
+  'Cancellation regression variant should exist after confirmation',
+);
+
+assert(
+  stockAfterConfirmation!.stockQuantity === 18,
+  `Expected cancellation regression stock 18 after confirmation, received ${stockAfterConfirmation!.stockQuantity}`,
+);
+
+const deductionTransactions =
+  await InventoryTransaction.find({
+    variant: cancellationVariant._id,
+    order: cancellationOrder._id,
+    type: InventoryTransactionType.ORDER_DEDUCTION,
+  }).lean();
+
+assert(
+  deductionTransactions.length === 1,
+  `Expected exactly 1 ORDER_DEDUCTION transaction, received ${deductionTransactions.length}`,
+);
+
+assert(
+  deductionTransactions[0].quantity === 2,
+  `Expected ORDER_DEDUCTION quantity 2, received ${deductionTransactions[0].quantity}`,
+);
+
+assert(
+  deductionTransactions[0].previousStock === 20 &&
+    deductionTransactions[0].newStock === 18,
+  'Initial cancellation regression ledger should record 20 → 18',
+);
+
+console.log('✓ Order confirmed');
+console.log('✓ Inventory deducted: 20 → 18');
+console.log('✓ ORDER_DEDUCTION ledger verified');
+
+/*
+ * Step 2:
+ * Create a failed shipment for the confirmed order.
+ *
+ * The shipment itself does not restore inventory.
+ */
+await Shipment.create({
+  order: cancellationOrder._id,
+  courierProvider: createObjectId(),
+  shippingRate: createObjectId(),
+  status: 'failed',
+  packageWeight: 100,
+  packageCount: 1,
+  failureReason: `${TEST_PREFIX}: simulated courier booking failure`,
+  trackingHistory: [
+    {
+      status: 'pending',
+      source: 'SYSTEM',
+      note: `${TEST_PREFIX}: shipment created for cancellation regression`,
+      occurredAt: new Date(),
+    },
+    {
+      status: 'failed',
+      source: 'SYSTEM',
+      note: `${TEST_PREFIX}: simulated courier booking failure`,
+      occurredAt: new Date(),
+    },
+  ],
+});
+
+const failedShipment = await Shipment.findOne({
+  order: cancellationOrder._id,
+})
+  .select('_id status')
+  .lean();
+
+assert(
+  !!failedShipment,
+  'Failed shipment should exist for cancellation regression',
+);
+
+assert(
+  failedShipment!.status === 'failed',
+  'Shipment should be failed before admin cancellation',
+);
+
+const stockBeforeAdminCancellation =
+  await ProductVariant.findById(cancellationVariant._id)
+    .select('_id stockQuantity')
+    .lean();
+
+assert(
+  !!stockBeforeAdminCancellation,
+  'Variant should exist before admin cancellation',
+);
+
+assert(
+  stockBeforeAdminCancellation!.stockQuantity === 18,
+  `Failed shipment must not restore inventory. Expected 18, received ${stockBeforeAdminCancellation!.stockQuantity}`,
+);
+
+console.log('✓ Failed shipment created');
+console.log('✓ Failed shipment did not restore inventory');
+
+/*
+ * Step 3:
+ * Admin cancels the confirmed order.
+ *
+ * Expected:
+ * stock 18 → 20
+ * one ORDER_CANCELLATION ledger entry
+ * order confirmed → cancelled
+ */
+const adminUserId = createObjectId();
+
+const cancelledOrder = await cancelAdminOrder(
+  cancellationOrder._id.toString(),
+  adminUserId.toString(),
+  `${TEST_PREFIX}: failed shipment cancellation regression`,
+);
+
+assert(
+  cancelledOrder.status === 'cancelled',
+  'Admin cancellation should change order status to cancelled',
+);
+
+const stockAfterAdminCancellation =
+  await ProductVariant.findById(cancellationVariant._id)
+    .select('_id stockQuantity')
+    .lean();
+
+assert(
+  !!stockAfterAdminCancellation,
+  'Variant should exist after admin cancellation',
+);
+
+assert(
+  stockAfterAdminCancellation!.stockQuantity === 20,
+  `Expected inventory restore 18 → 20, received ${stockAfterAdminCancellation!.stockQuantity}`,
+);
+
+const cancellationTransactions =
+  await InventoryTransaction.find({
+    variant: cancellationVariant._id,
+    order: cancellationOrder._id,
+  })
+    .sort({ createdAt: 1 })
+    .lean();
+
+assert(
+  cancellationTransactions.length === 2,
+  `Expected exactly 2 inventory transactions after cancellation, received ${cancellationTransactions.length}`,
+);
+
+const deductionTransaction = cancellationTransactions.find(
+  (transaction) =>
+    transaction.type ===
+    InventoryTransactionType.ORDER_DEDUCTION,
+);
+
+const cancellationTransaction = cancellationTransactions.find(
+  (transaction) =>
+    transaction.type ===
+    InventoryTransactionType.ORDER_CANCELLATION,
+);
+
+assert(
+  !!deductionTransaction,
+  'ORDER_DEDUCTION transaction should exist',
+);
+
+assert(
+  !!cancellationTransaction,
+  'ORDER_CANCELLATION transaction should exist',
+);
+
+assert(
+  cancellationTransaction!.quantity === 2,
+  `Expected ORDER_CANCELLATION quantity 2, received ${cancellationTransaction!.quantity}`,
+);
+
+assert(
+  cancellationTransaction!.previousStock === 18 &&
+    cancellationTransaction!.newStock === 20,
+  'ORDER_CANCELLATION ledger should record 18 → 20',
+);
+
+console.log('✓ Admin cancellation succeeded');
+console.log('✓ Inventory restored exactly once: 18 → 20');
+console.log('✓ ORDER_CANCELLATION ledger verified');
+
+/*
+ * Step 4:
+ * Verify the failed shipment remains failed and does not
+ * cause any additional inventory mutation.
+ */
+const failedShipmentAfterCancellation =
+  await Shipment.findOne({
+    order: cancellationOrder._id,
+  })
+    .select('_id status')
+    .lean();
+
+assert(
+  !!failedShipmentAfterCancellation,
+  'Failed shipment should still exist after order cancellation',
+);
+
+assert(
+  failedShipmentAfterCancellation!.status === 'failed',
+  'Failed shipment should remain failed after order cancellation',
+);
+
+/*
+ * Step 5:
+ * Attempt to cancel the already-cancelled order again.
+ *
+ * Expected:
+ * cancellation rejected
+ * stock remains 20
+ * no additional ORDER_CANCELLATION transaction
+ */
+let duplicateCancellationFailed = false;
+
+try {
+  await cancelAdminOrder(
+    cancellationOrder._id.toString(),
+    adminUserId.toString(),
+    `${TEST_PREFIX}: duplicate cancellation attempt`,
+  );
+} catch (error) {
+  if (
+    error instanceof Error &&
+    error.message === 'ORDER_ALREADY_CANCELLED'
+  ) {
+    duplicateCancellationFailed = true;
+  } else {
+    throw error;
+  }
+}
+
+assert(
+  duplicateCancellationFailed,
+  'Already cancelled order must reject duplicate cancellation',
+);
+
+const stockAfterDuplicateCancellation =
+  await ProductVariant.findById(cancellationVariant._id)
+    .select('_id stockQuantity')
+    .lean();
+
+assert(
+  !!stockAfterDuplicateCancellation,
+  'Variant should exist after duplicate cancellation attempt',
+);
+
+assert(
+  stockAfterDuplicateCancellation!.stockQuantity === 20,
+  `Duplicate cancellation must not change stock. Expected 20, received ${stockAfterDuplicateCancellation!.stockQuantity}`,
+);
+
+const finalCancellationTransactions =
+  await InventoryTransaction.find({
+    variant: cancellationVariant._id,
+    order: cancellationOrder._id,
+    type: InventoryTransactionType.ORDER_CANCELLATION,
+  }).lean();
+
+assert(
+  finalCancellationTransactions.length === 1,
+  `Expected exactly 1 ORDER_CANCELLATION transaction after duplicate cancellation attempt, received ${finalCancellationTransactions.length}`,
+);
+
+const finalCancellationOrder = await Order.findById(
+  cancellationOrder._id,
+)
+  .select('_id status')
+  .lean();
+
+assert(
+  !!finalCancellationOrder,
+  'Cancellation regression order should still exist',
+);
+
+assert(
+  finalCancellationOrder!.status === 'cancelled',
+  'Cancellation regression order should remain cancelled',
+);
+
+console.log('✓ Duplicate cancellation rejected');
+console.log('✓ Stock remained 20');
+console.log('✓ No duplicate ORDER_CANCELLATION ledger entry');
+console.log('✓ Failed shipment remained failed');
+console.log('');
     /* ================================================================ */
     /* SUCCESS                                                          */
     /* ================================================================ */
@@ -1109,6 +1502,7 @@ const run = async () => {
     console.log('✓ BUNDLE_STOCK_DEDUCTION');
     console.log('✓ BUNDLE_PARTIAL_FAILURE_ROLLBACK');
     console.log('✓ TRANSACTION_ROLLBACK');
+    console.log('✓ FAILED_SHIPMENT_ADMIN_CANCELLATION_RESTORE');
     console.log('');
     console.log('✓ ALL ORDER ↔ INVENTORY TESTS PASSED');
   } finally {
@@ -1116,21 +1510,19 @@ const run = async () => {
     /* CLEANUP                                                          */
     /* ================================================================ */
 
-    if (paymentIds.length > 0) {
-      await Payment.deleteMany({
-        _id: { $in: paymentIds },
-      });
-    }
+  if (orderIds.length > 0) {
+  await Shipment.deleteMany({
+    order: { $in: orderIds },
+  });
 
-    if (orderIds.length > 0) {
-      await InventoryTransaction.deleteMany({
-        order: { $in: orderIds },
-      });
+  await InventoryTransaction.deleteMany({
+    order: { $in: orderIds },
+  });
 
-      await Order.deleteMany({
-        _id: { $in: orderIds },
-      });
-    }
+  await Order.deleteMany({
+    _id: { $in: orderIds },
+  });
+}
 
     if (variantIds.length > 0) {
       await InventoryTransaction.deleteMany({

@@ -40,3 +40,4 @@ export { ShippingRate } from './shipping-rate.model';
 
 export { ShippingZone } from './shipping-zone.model';
 export { ShippingZoneLocationRule } from './shipping-zone-location-rule.model';
+export { OrderNumberCounter } from './order-number-counter.model';

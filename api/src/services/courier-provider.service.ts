@@ -315,7 +315,7 @@ export const toggleCourierProviderStatus = async (id: string, isActive: boolean)
     id,
     { isActive },
     {
-      new: true,
+      returnDocument: 'after',
       runValidators: true,
     },
   );

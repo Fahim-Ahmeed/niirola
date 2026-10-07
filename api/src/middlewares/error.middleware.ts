@@ -99,19 +99,23 @@ const errorStatusMap: Record<string, number> = {
   // ============================================================
   CART_EMPTY: 400,
 
-  // ============================================================
-  // Order
-  // ============================================================
-  INVALID_ORDER_ID: 400,
-  ORDER_NOT_FOUND: 404,
-  ORDER_NOT_PAYABLE: 409,
-  ORDER_NOT_BELONG_TO_USER: 403,
-  ORDER_ALREADY_PAID: 409,
-  ORDER_NOT_CANCELLABLE: 409,
-  INVALID_ORDER_STATUS: 400,
-  INVALID_ORDER_STATUS_TRANSITION: 409,
-  DELIVERY_CARRIER_REQUIRED: 400,
-  TRACKING_NUMBER_REQUIRED: 400,
+ // ============================================================
+// Order
+// ============================================================
+INVALID_ORDER_ID: 400,
+ORDER_NOT_FOUND: 404,
+ORDER_NOT_PAYABLE: 409,
+ORDER_NOT_BELONG_TO_USER: 403,
+ORDER_ALREADY_PAID: 409,
+ORDER_NOT_CANCELLABLE: 409,
+ORDER_NOT_CONFIRMABLE: 409,
+USE_ORDER_CONFIRMATION_FLOW: 409,
+ORDER_STATUS_MANAGED_BY_SHIPMENT: 409,
+ORDER_HAS_ACTIVE_SHIPMENT: 409,
+INVALID_ORDER_STATUS: 400,
+INVALID_ORDER_STATUS_TRANSITION: 409,
+DELIVERY_CARRIER_REQUIRED: 400,
+TRACKING_NUMBER_REQUIRED: 400,
 
   // ============================================================
   // Payment

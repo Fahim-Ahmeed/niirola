@@ -5,11 +5,29 @@ import type { ShippingProvider, ShippingProviderConfig } from './shipping-provid
 import { PathaoAdapter } from './providers/pathao/pathao.adapter';
 
 class ShippingProviderFactory {
-  private readonly registeredProviders = new Set<CourierProviderCode>(['PATHAO']);
+  private readonly registeredProviders = new Set<CourierProviderCode>([
+    'PATHAO',
+  ]);
 
-  getProvider(providerCode: CourierProviderCode, config: ShippingProviderConfig): ShippingProvider {
+  private testProviderOverrides = new Map<
+    CourierProviderCode,
+    ShippingProvider
+  >();
+
+  getProvider(
+    providerCode: CourierProviderCode,
+    config: ShippingProviderConfig,
+  ): ShippingProvider {
+    const testProvider = this.testProviderOverrides.get(providerCode);
+
+    if (testProvider) {
+      return testProvider;
+    }
+
     if (!this.registeredProviders.has(providerCode)) {
-      throw new Error(`Shipping provider adapter not found for ${providerCode}`);
+      throw new Error(
+        `Shipping provider adapter not found for ${providerCode}`,
+      );
     }
 
     switch (providerCode) {
@@ -17,7 +35,9 @@ class ShippingProviderFactory {
         return new PathaoAdapter(config);
 
       default:
-        throw new Error(`Shipping provider adapter not found for ${providerCode}`);
+        throw new Error(
+          `Shipping provider adapter not found for ${providerCode}`,
+        );
     }
   }
 
@@ -27,6 +47,34 @@ class ShippingProviderFactory {
 
   getProviderCodes(): CourierProviderCode[] {
     return Array.from(this.registeredProviders);
+  }
+
+  /**
+   * Test-only adapter override.
+   *
+   * This does not register a new production courier provider.
+   * It only allows runtime tests to replace an existing provider
+   * adapter without calling the external courier API.
+   */
+  setTestProviderOverride(
+    providerCode: CourierProviderCode,
+    provider: ShippingProvider,
+  ): void {
+    this.testProviderOverrides.set(providerCode, provider);
+  }
+
+  /**
+   * Clears a test-only provider override.
+   */
+  clearTestProviderOverride(providerCode: CourierProviderCode): void {
+    this.testProviderOverrides.delete(providerCode);
+  }
+
+  /**
+   * Clears all test-only provider overrides.
+   */
+  clearAllTestProviderOverrides(): void {
+    this.testProviderOverrides.clear();
   }
 }
 

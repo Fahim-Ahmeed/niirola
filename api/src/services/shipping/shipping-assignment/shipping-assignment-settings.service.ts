@@ -38,7 +38,7 @@ export const updateShippingAssignmentSettings = async (data: UpdateShippingAssig
       },
     },
     {
-      new: true,
+      returnDocument: 'after',
       upsert: true,
       setDefaultsOnInsert: true,
       runValidators: true,

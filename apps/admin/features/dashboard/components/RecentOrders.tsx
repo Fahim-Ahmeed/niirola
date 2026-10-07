@@ -188,6 +188,10 @@ export default function RecentOrders({ orders }: RecentOrdersProps) {
                             {customerName}
                           </p>
 
+                          <p className="mt-0.5 text-xs font-semibold text-[#1F5C45]">
+                            #{order.orderNumber}
+                          </p>
+
                           <p
                             className="mt-0.5 max-w-48 truncate text-xs text-[#8A9990]"
                             title={customerEmail}
@@ -261,6 +265,10 @@ export default function RecentOrders({ orders }: RecentOrdersProps) {
                     <div className="min-w-0">
                       <p className="truncate text-sm font-semibold text-[#263A31]">
                         {customerName}
+                      </p>
+
+                      <p className="mt-0.5 text-xs font-semibold text-[#1F5C45]">
+                        #{order.orderNumber}
                       </p>
 
                       <p className="mt-0.5 truncate text-xs text-[#8A9990]">{customerEmail}</p>

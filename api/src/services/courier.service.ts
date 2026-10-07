@@ -160,7 +160,7 @@ class CourierService {
         },
       },
       {
-        new: true,
+        returnDocument: 'after',
         runValidators: true,
       },
     ).lean();
@@ -188,7 +188,7 @@ class CourierService {
         },
       },
       {
-        new: true,
+        returnDocument: 'after',
         runValidators: true,
       },
     ).lean();
@@ -218,7 +218,7 @@ class CourierService {
         },
       },
       {
-        new: true,
+        returnDocument: 'after',
         runValidators: true,
       },
     ).lean();

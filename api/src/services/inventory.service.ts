@@ -1,11 +1,10 @@
 import mongoose, { ClientSession, Types } from 'mongoose';
 
-import { InventoryTransaction } from '../models/inventory-transaction.model';
-import { ProductVariant } from '../models/product-variant.model';
-
 import {
+  InventoryTransaction,
   InventoryTransactionType,
 } from '../models/inventory-transaction.model';
+import { ProductVariant } from '../models/product-variant.model';
 
 interface DeductForOrderInput {
   variantId: Types.ObjectId | string;
@@ -70,9 +69,9 @@ class InventoryService {
         },
       },
       {
-        new: false,
+        returnDocument: 'before',
         session,
-      }
+      },
     );
 
     if (!variant) {
@@ -95,7 +94,7 @@ class InventoryService {
           note,
         },
       ],
-      { session }
+      { session },
     );
 
     return {
@@ -115,7 +114,9 @@ class InventoryService {
     note,
   }: RestoreForOrderInput) {
     if (quantity <= 0) {
-      throw new Error('Inventory restoration quantity must be greater than 0');
+      throw new Error(
+        'Inventory restoration quantity must be greater than 0',
+      );
     }
 
     const variantObjectId = new mongoose.Types.ObjectId(variantId);
@@ -129,9 +130,9 @@ class InventoryService {
         },
       },
       {
-        new: false,
+        returnDocument: 'before',
         session,
-      }
+      },
     );
 
     if (!variant) {
@@ -154,7 +155,7 @@ class InventoryService {
           note,
         },
       ],
-      { session }
+      { session },
     );
 
     return {
@@ -187,9 +188,9 @@ class InventoryService {
         },
       },
       {
-        new: false,
+        returnDocument: 'before',
         session,
-      }
+      },
     );
 
     if (!variant) {
@@ -214,7 +215,7 @@ class InventoryService {
           note,
         },
       ],
-      { session }
+      { session },
     );
 
     return {
@@ -235,14 +236,14 @@ class InventoryService {
   }: AdjustInput) {
     if (!Number.isInteger(quantity) || quantity === 0) {
       throw new Error(
-        'Adjustment quantity must be a non-zero integer'
+        'Adjustment quantity must be a non-zero integer',
       );
     }
 
     const variantObjectId = new mongoose.Types.ObjectId(variantId);
 
     const variant = await ProductVariant.findById(variantObjectId).session(
-      session ?? null
+      session ?? null,
     );
 
     if (!variant) {
@@ -277,7 +278,7 @@ class InventoryService {
           note,
         },
       ],
-      { session }
+      { session },
     );
 
     return {

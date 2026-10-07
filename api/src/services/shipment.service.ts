@@ -118,6 +118,10 @@ const validateShippingRate = async ({
 }) => {
   validateObjectId(shippingRateId, 'shipping rate ID');
 
+  if (!Number.isFinite(packageWeight) || packageWeight <= 0) {
+    throw new Error('Package weight must be greater than 0');
+  }
+
   const shippingRate = await ShippingRate.findById(shippingRateId);
 
   if (!shippingRate) {
@@ -137,10 +141,10 @@ const validateShippingRate = async ({
   }
 
   const isDirectMatch =
-    shippingRate.minWeight <= packageWeight && shippingRate.maxWeight >= packageWeight;
+    shippingRate.minWeight <= packageWeight &&
+    shippingRate.maxWeight >= packageWeight;
 
   const additionalWeightStep = shippingRate.additionalWeightStep;
-
   const additionalWeightCost = shippingRate.additionalWeightCost;
 
   const hasAdditionalWeightPricing =
@@ -167,7 +171,9 @@ const validateShippingRate = async ({
     }
 
     if (additionalWeightCost < 0) {
-      throw new Error('Additional weight cost must be greater than or equal to 0');
+      throw new Error(
+        'Additional weight cost must be greater than or equal to 0',
+      );
     }
   }
 
@@ -740,7 +746,7 @@ export const createShipmentForOrder = async (
 
   const courierProvider = await CourierProvider.findById(selectedCourier.courierProvider.id)
     .select(
-      '_id name code supportsCOD supportsTracking supportsWebhook priority ' +
+      '_id name code isActive supportsCOD supportsTracking supportsWebhook priority ' +
         '+apiConfig.baseUrl ' +
         '+apiConfig.apiKey ' +
         '+apiConfig.apiSecret ' +
@@ -753,7 +759,6 @@ export const createShipmentForOrder = async (
         '+apiConfig.environment',
     )
     .lean();
-
   if (!courierProvider) {
     throw new Error(COURIER_PROVIDER_NOT_FOUND);
   }
@@ -841,16 +846,17 @@ export const createShipmentForOrder = async (
    * External API call intentionally happens outside
    * MongoDB transaction.
    */
-
+let providerBookingSucceeded = false;
   try {
     const providerResult = await provider.createShipment(shipmentPayload);
 
-    if (!providerResult.success) {
-      throw new Error(
-        providerResult.message ?? `${providerResult.providerCode} shipment creation failed`,
-      );
-    }
+ if (!providerResult.success) {
+  throw new Error(
+    providerResult.message ?? `${providerResult.providerCode} shipment creation failed`,
+  );
+}
 
+providerBookingSucceeded = true;
     /*
      * ========================================================
      * SAVE PROVIDER RESPONSE
@@ -926,35 +932,36 @@ export const createShipmentForOrder = async (
     }
 
     return shipment;
-  } catch (error) {
-    /*
-     * ========================================================
-     * COURIER FAILURE
-     * ========================================================
-     *
-     * Remove pending reservation so the shipment
-     * can be retried.
-     *
-     * Provider-side idempotency/reconciliation should
-     * later use merchant_order_id/reference to handle
-     * the rare case where the courier accepted the
-     * request but the response was lost.
-     */
+} catch (error) {
+  /*
+   * ========================================================
+   * FAILURE HANDLING
+   * ========================================================
+   *
+   * If courier booking definitely succeeded, the remote
+   * shipment may already exist. Therefore the local
+   * pending
+   * reservation MUST NOT be deleted.
+   *
+   * The local shipment is intentionally preserved so it can
+   * be reconciled/recovered.
+   */
 
+  if (!providerBookingSucceeded) {
     try {
       await Shipment.deleteOne({
         _id: shipment._id,
-
         status: 'pending',
       });
     } catch {
       /*
-       * Never hide the original courier error.
+       * Never hide the original error.
        */
     }
-
-    throw error;
   }
+
+  throw error;
+}
 };
 
 /*
@@ -973,9 +980,9 @@ export const getShipmentById = async (shipmentId: string) => {
       'shippingZone minWeight maxWeight baseCost additionalWeightStep additionalWeightCost codFeePercent',
     )
     .populate(
-      'order',
-      'subtotal discountAmount totalAmount paymentMethod status shippingZone customerShippingCharge codAmount advanceAmount',
-    );
+  'order',
+  'orderNumber subtotal discountAmount totalAmount paymentMethod status shippingZone customerShippingCharge codAmount advanceAmount',
+);
 
   if (!shipment) {
     throw new Error(SHIPMENT_NOT_FOUND);
@@ -1043,9 +1050,9 @@ export const getAllShipments = async (filters?: {
     })
     .populate('courierProvider', 'name code supportsCOD supportsTracking supportsWebhook priority')
     .populate(
-      'order',
-      'subtotal discountAmount totalAmount paymentMethod status shippingZone customerShippingCharge codAmount advanceAmount',
-    );
+  'order',
+  'orderNumber subtotal discountAmount totalAmount paymentMethod status shippingZone customerShippingCharge codAmount advanceAmount',
+);
 };
 
 /*
@@ -1089,6 +1096,37 @@ export const updateShipment = async (shipmentId: string, data: UpdateShipmentInp
       const currentCourierProviderId = shipment.courierProvider.toString();
 
       const nextCourierProviderId = data.courierProviderId ?? currentCourierProviderId;
+
+const isCourierProviderChanging =
+  data.courierProviderId !== undefined &&
+  data.courierProviderId !== currentCourierProviderId;
+
+const currentShippingRateId = shipment.shippingRate
+  ? shipment.shippingRate.toString()
+  : null;
+
+const isShippingRateChanging =
+  data.shippingRateId !== undefined &&
+  data.shippingRateId !== currentShippingRateId;
+
+const shipmentHasStarted =
+  shipment.status === 'picked_up' ||
+  shipment.status === 'in_transit' ||
+  shipment.status === 'out_for_delivery' ||
+  shipment.status === 'delivered' ||
+  shipment.status === 'returned' ||
+  shipment.status === 'cancelled' ||
+  shipment.status === 'failed';
+
+if (
+  shipmentHasStarted &&
+  (isCourierProviderChanging || isShippingRateChanging)
+) {
+  throw new Error(
+    'Courier provider or shipping rate cannot be changed after shipment pickup',
+  );
+}
+
 
       const courierProvider = await validateCourierProvider(nextCourierProviderId);
 
@@ -1620,13 +1658,11 @@ export const prepareFailedShipmentForRetry = async ({
         throw new Error('Courier provider does not support tracking');
       }
 
-      /*
-       * Shipping-rate validation currently uses normal queries.
-       *
-       * The retry operation is still wrapped in a transaction
-       * for the shipment/order state mutation.
-       */
-      const shippingRate = await ShippingRate.findById(shippingRateId);
+   /*
+ * Shipping-rate validation runs inside the same transaction
+ * session as the shipment/order state mutation.
+ */
+      const shippingRate = await ShippingRate.findById(shippingRateId).session(session);
 
       if (!shippingRate) {
         throw new Error(SHIPPING_RATE_NOT_FOUND);
@@ -1787,8 +1823,17 @@ export const updateShipmentStatus = async (shipmentId: string, data: UpdateShipm
  * ============================================================
  */
 
-export const updateShipmentTrackingNumber = async (shipmentId: string, trackingNumber: string) => {
+export const updateShipmentTrackingNumber = async (
+  shipmentId: string,
+  trackingNumber: string,
+) => {
   validateObjectId(shipmentId, 'shipment ID');
+
+  const normalizedTrackingNumber = trackingNumber.trim();
+
+  if (!normalizedTrackingNumber) {
+    throw new Error('Tracking number is required');
+  }
 
   const shipment = await Shipment.findById(shipmentId);
 
@@ -1796,7 +1841,24 @@ export const updateShipmentTrackingNumber = async (shipmentId: string, trackingN
     throw new Error(SHIPMENT_NOT_FOUND);
   }
 
-  shipment.set('trackingNumber', trackingNumber);
+  const terminalStatuses: ShipmentStatus[] = [
+    'delivered',
+    'returned',
+    'cancelled',
+    'failed',
+  ];
+
+  if (terminalStatuses.includes(shipment.status as ShipmentStatus)) {
+    throw new Error(
+      'Tracking number cannot be changed after shipment reaches a terminal status',
+    );
+  }
+
+  if (shipment.trackingNumber === normalizedTrackingNumber) {
+    return shipment;
+  }
+
+  shipment.set('trackingNumber', normalizedTrackingNumber);
 
   await shipment.save();
 

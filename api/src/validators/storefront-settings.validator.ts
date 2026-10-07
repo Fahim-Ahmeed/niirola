@@ -310,7 +310,15 @@ const generalSettingsSchema = z.object({
     .boolean()
     .default(true),
 });
+ /*
+  * ============================================================
+  * ORDER SETTINGS
+  * ============================================================
+  */
 
+const orderSettingsSchema = z.object({
+  codConfirmationMode: z.enum(['AUTO', 'MANUAL']).default('AUTO'),
+});
 /*
  * ============================================================
  * FOOTER SETTINGS
@@ -544,8 +552,10 @@ export const storefrontSettingsCreateValidator =
   z.object({
     general: generalSettingsSchema,
 
+    orderSettings: orderSettingsSchema,
+
     navbar: navbarSettingsSchema,
-     whatsapp: whatsappSettingsSchema.optional(),
+    whatsapp: whatsappSettingsSchema.optional(),
     favicon: faviconSchema.nullable().optional(),
     homepage: homepageSettingsSchema,
 
@@ -553,7 +563,6 @@ export const storefrontSettingsCreateValidator =
 
     theme: themeSettingsSchema,
   });
-
 /*
  * ============================================================
  * UPDATE

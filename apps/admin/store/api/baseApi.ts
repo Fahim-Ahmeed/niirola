@@ -18,8 +18,18 @@ const baseQueryWithReauth: BaseQueryFn<string | FetchArgs, unknown, FetchBaseQue
   api,
   extraOptions,
 ) => {
-  let result = await rawBaseQuery(args, api, extraOptions);
 
+  //temp
+    console.log('BASE QUERY CALLED:', args);
+  let result = await rawBaseQuery(args, api, extraOptions);
+console.log('BASE QUERY RESULT:', {
+  args,
+  result,
+});
+
+if (result.error?.status !== 401) {
+  return result;
+}
   /*
    * If the request did not fail with 401,
    * return the result normally.

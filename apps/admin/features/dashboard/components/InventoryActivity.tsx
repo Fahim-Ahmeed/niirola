@@ -61,6 +61,10 @@ function formatDate(date: string) {
 }
 
 function getProductName(activity: DashboardInventoryActivity) {
+  if (!activity.variant) {
+    return 'Unknown product';
+  }
+
   if (typeof activity.variant.product === 'string') {
     return activity.variant.product;
   }
@@ -124,7 +128,7 @@ export default function InventoryActivity({ activities }: InventoryActivityProps
                     <p className="text-sm font-semibold text-[#263A31]">{config.label}</p>
 
                     <span className="rounded-md bg-[#F5F7F5] px-2 py-0.5 font-mono text-[10px] font-medium text-[#6F8075]">
-                      {activity.variant.sku}
+                      {activity.variant?.sku ?? 'Unknown SKU'}
                     </span>
                   </div>
 

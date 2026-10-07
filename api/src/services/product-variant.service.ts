@@ -415,7 +415,7 @@ export const updateProductVariant = async (variantId: string, data: UpdateProduc
       },
       {
         session,
-        new: true,
+        returnDocument: 'after',
       },
     );
 
@@ -676,7 +676,7 @@ export const deleteProductVariant = async (variantId: string) => {
       },
       {
         session,
-        new: true,
+        returnDocument: 'after',
       },
     );
 

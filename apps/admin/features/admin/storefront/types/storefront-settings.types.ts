@@ -1,4 +1,3 @@
-
 /*
  * ============================================================
  * HOMEPAGE
@@ -47,12 +46,14 @@ export type BodyWeight =
  * NAVBAR
  * ============================================================
  */
+
 export interface StorefrontNavbarLogo {
   mediaId: string;
   url: string;
   publicId: string;
   alt?: string;
 }
+
 export interface StorefrontNavbarItem {
   _id?: string;
   label: string;
@@ -75,6 +76,7 @@ export interface StorefrontNavbarSettings {
 
   items: StorefrontNavbarItem[];
 }
+
 /*
  * ============================================================
  * FAVICON
@@ -86,6 +88,7 @@ export interface StorefrontFavicon {
   url: string;
   publicId: string;
 }
+
 /*
  * ============================================================
  * WHATSAPP
@@ -103,6 +106,7 @@ export interface StorefrontWhatsAppSettings {
   defaultMessage: string;
   position: StorefrontWhatsAppPosition;
 }
+
 /*
  * ============================================================
  * HOMEPAGE
@@ -179,6 +183,18 @@ export interface StorefrontGeneralSettings {
   announcementBar?: StorefrontAnnouncementBar;
 
   isStorefrontEnabled: boolean;
+}
+
+/*
+ * ============================================================
+ * ORDER SETTINGS
+ * ============================================================
+ */
+
+export type CODConfirmationMode = 'AUTO' | 'MANUAL';
+
+export interface StorefrontOrderSettings {
+  codConfirmationMode: CODConfirmationMode;
 }
 
 /*
@@ -294,6 +310,8 @@ export interface StorefrontSettings {
 
   general: StorefrontGeneralSettings;
 
+  orderSettings: StorefrontOrderSettings;
+
   navbar: StorefrontNavbarSettings;
   favicon?: StorefrontFavicon;
   whatsapp?: StorefrontWhatsAppSettings;
@@ -327,9 +345,11 @@ export interface StorefrontSettingsResponse {
 export interface UpdateStorefrontSettingsInput {
   general?: Partial<StorefrontGeneralSettings>;
 
+  orderSettings?: Partial<StorefrontOrderSettings>;
+
   navbar?: Partial<StorefrontNavbarSettings>;
   favicon?: StorefrontFavicon | null;
-whatsapp?: StorefrontWhatsAppSettings;
+  whatsapp?: StorefrontWhatsAppSettings;
   homepage?: Partial<StorefrontHomepageSettings>;
 
   footer?: Partial<StorefrontFooterSettings>;

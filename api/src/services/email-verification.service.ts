@@ -10,29 +10,24 @@ const hashToken = (token: string) => {
 
 export const createEmailVerificationToken = async (userId: string) => {
   // Remove any previous verification token
-  console.log('CREATE VERIFICATION TOKEN STARTED:', userId);
   await EmailVerificationToken.deleteMany({
     userId,
   });
 
   // Generate secure random token
   const rawToken = crypto.randomBytes(32).toString('hex');
-  console.log('RAW TOKEN GENERATED');
+ 
   // Hash token before storing it
   const tokenHash = hashToken(rawToken);
 
   // Calculate expiration time
   const expiresAt = new Date(Date.now() + env.emailVerificationExpiresMinutes * 60 * 1000);
-  console.log('ABOUT TO CREATE TOKEN IN DATABASE');
   await EmailVerificationToken.create({
     userId,
     tokenHash,
     expiresAt,
   });
-  console.log('EMAIL VERIFICATION TOKEN CREATED:', {
-    userId,
-    expiresAt,
-  });
+ 
 
   return rawToken;
 };
@@ -43,12 +38,10 @@ export const deleteEmailVerificationToken = async (userId: string) => {
 };
 export const verifyEmailVerificationToken = async (rawToken: string) => {
   const tokenHash = hashToken(rawToken);
-  console.log('RAW TOKEN FROM URL:', rawToken);
-  console.log('HASH GENERATED DURING VERIFY:', tokenHash);
+
   const verificationToken = await EmailVerificationToken.findOne({
     tokenHash,
   });
-  console.log('TOKEN FOUND IN DATABASE:', verificationToken ? 'YES' : 'NO');
 
   if (!verificationToken) {
     throw new Error('INVALID_VERIFICATION_TOKEN');

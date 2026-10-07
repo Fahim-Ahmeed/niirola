@@ -1,3 +1,4 @@
+
 /*
  * ============================================================
  * ORDER STATUS
@@ -15,11 +16,35 @@ export type OrderStatus =
 
 /*
  * ============================================================
- * PAYMENT
+ * ORDER PAYMENT
+ * ============================================================
+ *
+ * This represents the payment state of the ORDER itself.
  * ============================================================
  */
 
-export type PaymentStatus = "pending" | "paid" | "failed" | "cancelled" | "refunded";
+export type PaymentStatus =
+  | "unpaid"
+  | "partially_paid"
+  | "paid"
+  | "failed"
+  | "refunded";
+
+/*
+ * ============================================================
+ * PAYMENT TRANSACTION
+ * ============================================================
+ *
+ * This represents the state of an individual Payment document.
+ * ============================================================
+ */
+
+export type PaymentTransactionStatus =
+  | "pending"
+  | "paid"
+  | "failed"
+  | "cancelled"
+  | "refunded";
 
 export type PaymentGateway = "sslcommerz" | "bkash";
 
@@ -31,9 +56,15 @@ export type PaymentMethod = "COD" | "SSLCOMMERZ" | "BKASH";
  * ============================================================
  */
 
-export type ShippingZone = "INSIDE_DHAKA" | "OUTSIDE_DHAKA";
+export type ShippingZone =
+  | "INSIDE_DHAKA"
+  | "DHAKA_SUBURBAN"
+  | "OUTSIDE_DHAKA";
 
-export type TrackingUpdateSource = "SYSTEM" | "ADMIN" | "CUSTOMER";
+export type TrackingUpdateSource =
+  | "SYSTEM"
+  | "ADMIN"
+  | "CUSTOMER";
 
 /*
  * ============================================================
@@ -41,10 +72,31 @@ export type TrackingUpdateSource = "SYSTEM" | "ADMIN" | "CUSTOMER";
  * ============================================================
  */
 
-export interface OrderItem {
-  product: string;
-  variant: string;
+export type OrderItemType = "PRODUCT" | "BUNDLE";
 
+export interface OrderItemComponent {
+  variant: string;
+  quantity: number;
+}
+
+export interface OrderItem {
+  type: OrderItemType;
+
+  /*
+   * Product order fields.
+   */
+  product?: string;
+  variant?: string;
+
+  /*
+   * Bundle order fields.
+   */
+  bundle?: string;
+  components?: OrderItemComponent[];
+
+  /*
+   * Snapshot fields.
+   */
   name: string;
   sku: string;
 
@@ -58,7 +110,6 @@ export interface OrderItem {
  * ============================================================
  *
  * Order stores both location IDs and immutable display names.
- * IDs are useful for reference while names are used for display.
  * ============================================================
  */
 
@@ -101,6 +152,8 @@ export interface TrackingHistoryItem {
   updatedBy?: string | null;
 
   source: TrackingUpdateSource;
+
+  customerVisible?: boolean;
 }
 
 /*
@@ -110,19 +163,31 @@ export interface TrackingHistoryItem {
  *
  * Order contains order/payment/financial snapshots.
  *
+ * Business/customer-facing identifier:
+ * - orderNumber
+ *
+ * Internal database identifier:
+ * - _id
+ *
  * Shipment-specific information such as:
  * - trackingNumber
  * - carrier
  * - estimatedDeliveryDate
- * - estimatedDeliveryDays
  *
- * comes from the order tracking endpoint and is therefore
- * intentionally NOT part of this interface.
+ * comes from the order tracking endpoint.
  * ============================================================
  */
 
 export interface Order {
   _id: string;
+
+  /*
+   * Official business/customer-facing order identifier.
+   *
+   * Example:
+   * NR-20261007-000009
+   */
+  orderNumber: string;
 
   user: string;
 
@@ -153,6 +218,8 @@ export interface Order {
    */
 
   paymentMethod: PaymentMethod;
+
+  paymentStatus: PaymentStatus;
 
   advanceAmount: number;
 
@@ -185,11 +252,20 @@ export interface Order {
  * ============================================================
  * PAYMENT
  * ============================================================
+ *
+ * Payment represents an individual payment transaction.
+ * ============================================================
  */
 
 export interface Payment {
   _id?: string;
 
+  /*
+   * Internal Order MongoDB identifier.
+   *
+   * Do not replace this with orderNumber because this field
+   * represents the database relationship.
+   */
   order?: string;
 
   user?: string;
@@ -200,7 +276,7 @@ export interface Payment {
 
   gateway: PaymentGateway;
 
-  status: PaymentStatus;
+  status: PaymentTransactionStatus;
 
   transactionId?: string;
 
@@ -272,13 +348,17 @@ export interface OrderDetailsResponse {
  * ORDER TRACKING
  * ============================================================
  *
- * Shipment/tracking-specific information belongs here rather
- * than directly on the Order interface.
+ * Shipment/tracking-specific information belongs here.
+ *
+ * Customer-facing order identifier:
+ * - orderNumber
+ *
+ * Internal MongoDB _id is intentionally not exposed here.
  * ============================================================
  */
 
 export interface OrderTrackingResponse {
-  orderId: string;
+  orderNumber: string;
 
   /*
    * Order domain status.
@@ -289,7 +369,9 @@ export interface OrderTrackingResponse {
    * Shipment information.
    */
   trackingNumber?: string | null;
+
   carrier?: string | null;
+
   estimatedDeliveryDate?: string | null;
 
   /*
@@ -298,5 +380,6 @@ export interface OrderTrackingResponse {
   trackingHistory: TrackingHistoryItem[];
 
   createdAt: string;
+
   updatedAt: string;
 }

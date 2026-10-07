@@ -287,7 +287,7 @@ export const createAppearanceOverride = async (
         },
       },
       {
-        new: true,
+        returnDocument: 'after',
         upsert: true,
         runValidators: true,
       },
@@ -395,7 +395,7 @@ export const updateAppearanceOverride = async (
         $set: updateData,
       },
       {
-        new: true,
+         returnDocument: 'after',
         runValidators: true,
       },
     ).lean();

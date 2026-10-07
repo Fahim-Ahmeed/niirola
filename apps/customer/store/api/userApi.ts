@@ -47,8 +47,10 @@ export interface RecentOrderItem {
   quantity: number;
 }
 
+
 export interface RecentOrder {
   _id: string;
+  orderNumber: string;
   user: string;
 
   items: RecentOrderItem[];
@@ -82,6 +84,7 @@ export interface RecentOrder {
   createdAt: string;
   updatedAt: string;
 }
+
 
 export interface ProfileOverview {
   user: UserProfile;

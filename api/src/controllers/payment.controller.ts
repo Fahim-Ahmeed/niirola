@@ -94,8 +94,6 @@ export const initiatePaymentController = async (req: AuthenticatedRequest, res: 
  * Then customer is redirected to the frontend.
  */
 export const successPaymentController: RequestHandler = async (req, res) => {
-  console.log('SSLCommerz SUCCESS callback');
-  console.log(req.body);
 
   const { tran_id, val_id } = req.body;
 
@@ -132,8 +130,6 @@ export const successPaymentController: RequestHandler = async (req, res) => {
  * ============================================================
  */
 export const failPaymentController: RequestHandler = async (req, res) => {
-  console.log('SSLCommerz FAIL callback');
-  console.log(req.body);
 
   const { tran_id } = req.body;
 
@@ -161,8 +157,6 @@ export const failPaymentController: RequestHandler = async (req, res) => {
  * ============================================================
  */
 export const cancelPaymentController: RequestHandler = async (req, res) => {
-  console.log('SSLCommerz CANCEL callback');
-  console.log(req.body);
 
   const { tran_id } = req.body;
 
@@ -198,9 +192,6 @@ export const cancelPaymentController: RequestHandler = async (req, res) => {
  * order/payment completion rules.
  */
 export const ipnPaymentController: RequestHandler = async (req, res) => {
-  console.log('SSLCommerz IPN callback');
-  console.log(req.body);
-
   const { tran_id, val_id } = req.body;
 
   if (!tran_id || !val_id) {

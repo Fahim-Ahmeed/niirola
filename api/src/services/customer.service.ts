@@ -48,13 +48,13 @@ export const getCustomerDetails = async (customerId: string) => {
    * 3. Get customer orders
    */
   const orders = await Order.find({
-    user: customerObjectId,
-  })
-    .select(
-      '_id items subtotal deliveryCharge totalAmount status trackingNumber carrier createdAt updatedAt',
-    )
-    .sort({ createdAt: -1 })
-    .lean();
+  user: customerObjectId,
+})
+  .select(
+    '_id orderNumber items subtotal deliveryCharge totalAmount status trackingNumber carrier createdAt updatedAt',
+  )
+  .sort({ createdAt: -1 })
+  .lean();
 
   /*
    * 4. Calculate order statistics
@@ -117,14 +117,15 @@ export const getCustomerDetails = async (customerId: string) => {
     statistics: {
       totalOrders,
       totalSpent,
-      lastOrder: lastOrder
-        ? {
-            id: lastOrder._id,
-            status: lastOrder.status,
-            totalAmount: lastOrder.totalAmount,
-            createdAt: lastOrder.createdAt,
-          }
-        : null,
+   lastOrder: lastOrder
+  ? {
+      id: lastOrder._id,
+      orderNumber: lastOrder.orderNumber,
+      status: lastOrder.status,
+      totalAmount: lastOrder.totalAmount,
+      createdAt: lastOrder.createdAt,
+    }
+  : null,
     },
 
     addresses,

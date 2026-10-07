@@ -10,6 +10,9 @@ import {
   getAdminOrder,
   updateOrderStatus,
   getMyOrderTracking,
+  confirmOrder,
+  cancelAdminOrder,
+  addAdminOrderNote,
 } from '../services/order.service';
 
 type OrderIdParams = {
@@ -93,6 +96,77 @@ export const cancelMyOrderController = async (
  *
  * GET /admin/orders
  */
+
+/*
+ * Confirm order
+ *
+ * POST /admin/orders/:orderId/confirm
+ */
+export const confirmOrderController = async (
+  req: AuthenticatedRequest & Request<OrderIdParams>,
+  res: Response,
+) => {
+  const adminUserId = req.user!.userId;
+
+  const order = await confirmOrder(
+    req.params.orderId,
+    adminUserId,
+    req.body?.note,
+  );
+
+  return res.status(200).json({
+    success: true,
+    message: 'Order confirmed successfully',
+    data: order,
+  });
+};
+
+/*
+ * Cancel order
+ *
+ * POST /admin/orders/:orderId/cancel
+ */
+export const cancelAdminOrderController = async (
+  req: AuthenticatedRequest & Request<OrderIdParams>,
+  res: Response,
+) => {
+  const adminUserId = req.user!.userId;
+
+  const order = await cancelAdminOrder(
+    req.params.orderId,
+    adminUserId,
+    req.body?.note,
+  );
+
+  return res.status(200).json({
+    success: true,
+    message: 'Order cancelled successfully',
+    data: order,
+  });
+};
+/*
+ * Add internal admin note
+ *
+ * POST /admin/orders/:orderId/notes
+ */
+export const addAdminOrderNoteController = async (
+  req: AuthenticatedRequest & Request<OrderIdParams>,
+  res: Response,
+) => {
+  const adminUserId = req.user!.userId;
+
+  const order = await addAdminOrderNote(
+    req.params.orderId,
+    adminUserId,
+    req.body.note,
+  );
+
+  return res.status(201).json({
+    success: true,
+    message: 'Order note added successfully',
+    data: order,
+  });
+};
 export const getAllOrdersController = async (req: AuthenticatedRequest, res: Response) => {
   const parsed = adminOrderQueryValidator.safeParse(req.query);
 

@@ -72,13 +72,14 @@ export const getUserProfileOverview = async (userId: string) => {
         createdAt: -1,
       })
       .select(
-        '_id user items shippingAddress shippingZone customerShippingCharge estimatedDelivery subtotal totalAmount status createdAt updatedAt',
-      ),
+  '_id orderNumber user items shippingAddress shippingZone customerShippingCharge estimatedDelivery subtotal totalAmount status createdAt updatedAt',
+),
   ]);
 
   const normalizedRecentOrder = recentOrder
     ? {
         _id: recentOrder._id,
+         orderNumber: recentOrder.orderNumber,
         user: recentOrder.user,
 
         items: recentOrder.items,

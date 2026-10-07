@@ -1,6 +1,13 @@
 import mongoose, { ClientSession, Types } from 'mongoose';
 import { Bundle } from '../models/bundle.model';
-import { Address, Cart, Order, Product, ProductVariant } from '../models';
+import {
+  Address,
+  Cart,
+  Order,
+  OrderNumberCounter,
+  Product,
+  ProductVariant,
+} from '../models';
 
 import type { CheckoutInput } from '../validators/checkout.validators';
 
@@ -16,6 +23,72 @@ import {
   createShippingPolicySnapshot,
   getActiveShippingPolicy,
 } from './shipping-policy.service';
+import { getStorefrontSettings } from './storefront-settings.service';
+import { triggerShippingAssignmentAfterOrderConfirmation } from './shipping-assignment-trigger.service';
+/*
+ * ============================================================
+ * ORDER NUMBER GENERATOR
+ * ============================================================
+ *
+ * Format:
+ *
+ * NR-YYYYMMDD-000001
+ *
+ * Example:
+ *
+ * NR-20261007-000123
+ *
+ * The sequence is maintained by MongoDB using an atomic
+ * findOneAndUpdate operation.
+ *
+ * This prevents duplicate order numbers when multiple
+ * customers place orders simultaneously.
+ * ============================================================
+ */
+
+const generateOrderNumber = async (
+  session: ClientSession,
+): Promise<string> => {
+const getDhakaDateKey = (date: Date) => {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Dhaka',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  })
+    .format(date)
+    .replace(/-/g, '');
+};
+const dateKey = getDhakaDateKey(new Date());
+  const counter = await OrderNumberCounter.findOneAndUpdate(
+    {
+      date: dateKey,
+    },
+    {
+      $inc: {
+        sequence: 1,
+      },
+    },
+    {
+      new: true,
+      upsert: true,
+      setDefaultsOnInsert: true,
+      session,
+    },
+  );
+
+  if (!counter) {
+    throw new Error('ORDER_NUMBER_GENERATION_FAILED');
+  }
+
+  if (counter.sequence > 999999) {
+    throw new Error('ORDER_NUMBER_DAILY_LIMIT_REACHED');
+  }
+
+  const sequence = String(counter.sequence).padStart(6, '0');
+
+  return `NR-${dateKey}-${sequence}`;
+};
 
 /*
  * ============================================================
@@ -1120,6 +1193,8 @@ export const checkout = async (
         ? calculation.codAdvance.codAmount
         : 0;
 
+
+        const orderNumber = await generateOrderNumber(session);
     /*
      * ========================================================
      * 7. CREATE PENDING ORDER
@@ -1127,9 +1202,11 @@ export const checkout = async (
      */
 
     const order = new Order({
-      user: new Types.ObjectId(userId),
+  user: new Types.ObjectId(userId),
 
-      items: orderItems,
+  orderNumber,
+
+  items: orderItems,
 
       /*
        * Immutable total shipment weight snapshot.
@@ -1274,7 +1351,11 @@ export const checkout = async (
        */
 
       codAmount,
+/*
+ * No payment has been completed at order creation time.
+ */
 
+paymentStatus: 'unpaid',
       status: 'pending',
 
       risk: {
@@ -1317,27 +1398,65 @@ export const checkout = async (
      * Full online payment also remains pending.
      */
 
-    let finalOrder = order;
+   let finalOrder = order;
+   let orderConfirmed = false;
 
-    if (
-      calculation.paymentMethod === 'COD' &&
-      !calculation.codAdvance.required
-    ) {
-      finalOrder = await confirmOrderWithSession(
-        order._id.toString(),
-        session,
-      );
-    }
+/*
+ * ========================================================
+ * NORMAL COD CONFIRMATION POLICY
+ * ========================================================
+ *
+ * Normal COD has no upfront payment.
+ *
+ * Confirmation behavior is controlled globally by:
+ *
+ * storefrontSettings.orderSettings.codConfirmationMode
+ *
+ * AUTO:
+ *   pending → confirmed
+ *
+ * MANUAL:
+ *   remains pending until admin confirmation
+ *
+ * COD + advance is intentionally excluded here.
+ * It must wait for successful advance payment first.
+ */
 
+if (
+  calculation.paymentMethod === 'COD' &&
+  !calculation.codAdvance.required
+) {
+  const storefrontSettings =
+    await getStorefrontSettings();
+
+  const codConfirmationMode =
+    storefrontSettings.orderSettings?.codConfirmationMode ??
+    'AUTO';
+
+ if (codConfirmationMode === 'AUTO') {
+  finalOrder = await confirmOrderWithSession(
+    order._id.toString(),
+    session,
+  );
+
+  orderConfirmed = true;
+}
+}
     /*
      * ========================================================
      * 9. COMMIT
      * ========================================================
      */
 
-    await session.commitTransaction();
+  await session.commitTransaction();
 
-    return finalOrder;
+if (orderConfirmed) {
+  void triggerShippingAssignmentAfterOrderConfirmation(
+    finalOrder._id.toString(),
+  );
+}
+
+return finalOrder;
   } catch (error) {
     await session.abortTransaction();
 

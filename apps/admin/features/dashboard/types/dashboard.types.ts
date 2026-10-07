@@ -70,7 +70,7 @@ export interface DashboardOrderItem {
 
 export interface DashboardRecentOrder {
   _id: string;
-
+orderNumber: string;
   user: DashboardOrderUser;
 
   items: DashboardOrderItem[];

@@ -488,9 +488,7 @@ export const CustomerDetailsPageContent = ({ customerId }: CustomerDetailsPageCo
                 {orders.map((order) => (
                   <tr key={order._id} className="transition-colors hover:bg-[#F8FAF9]">
                     <td className="px-6 py-4">
-                      <p className="text-sm font-semibold text-[#101828]">
-                        #{order._id.slice(-8).toUpperCase()}
-                      </p>
+                      <p className="text-sm font-semibold text-[#101828]">#{order.orderNumber}</p>
                     </td>
 
                     <td className="px-6 py-4">

@@ -10,12 +10,21 @@ import FooterSettings from './FooterSettings';
 import GeneralSettings from './GeneralSettings';
 import HomepageSettings from './HomepageSettings';
 import NavbarSettings from './NavbarSettings';
+import OrderSettings from './OrderSettings';
 import StorefrontTabs from './StorefrontTabs';
 import ThemeSettings from './ThemeSettings';
 import WhatsAppSettings from './WhatsAppSettings';
 
 type StorefrontSection =
-  'general' | 'navbar' | 'favicon' | 'whatsapp' | 'homepage' | 'footer' | 'theme' | 'appearance';
+  | 'general'
+  | 'order'
+  | 'navbar'
+  | 'favicon'
+  | 'whatsapp'
+  | 'homepage'
+  | 'footer'
+  | 'theme'
+  | 'appearance';
 
 export default function StorefrontPageContent() {
   const [activeSection, setActiveSection] = useState<StorefrontSection>('general');
@@ -62,6 +71,8 @@ export default function StorefrontPageContent() {
 
       {/* Content */}
       {activeSection === 'general' && <GeneralSettings settings={settings} />}
+
+      {activeSection === 'order' && <OrderSettings settings={settings} />}
 
       {activeSection === 'navbar' && <NavbarSettings settings={settings} />}
 

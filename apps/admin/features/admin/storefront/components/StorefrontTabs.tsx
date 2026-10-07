@@ -1,7 +1,15 @@
 'use client';
 
 type StorefrontSection =
-  'general' | 'navbar' | 'favicon' | 'whatsapp' | 'homepage' | 'footer' | 'theme' | 'appearance';
+  | 'general'
+  | 'order'
+  | 'navbar'
+  | 'favicon'
+  | 'whatsapp'
+  | 'homepage'
+  | 'footer'
+  | 'theme'
+  | 'appearance';
 
 interface StorefrontTabsProps {
   activeSection: StorefrontSection;
@@ -15,6 +23,10 @@ const sections: {
   {
     key: 'general',
     label: 'General',
+  },
+  {
+    key: 'order',
+    label: 'Order Settings',
   },
   {
     key: 'navbar',

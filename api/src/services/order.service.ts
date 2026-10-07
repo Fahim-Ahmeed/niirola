@@ -9,7 +9,7 @@ import {
   type AdminOrderQueryInput,
 } from '../validators/order.validators';
 
-import { Order, Payment, User, Cart,} from '../models';
+import { Order, Payment, User, Cart, } from '../models';
 
 import { Shipment } from '../models/shipment.model';
 
@@ -77,20 +77,76 @@ const confirmOrderDocument = async (
    * 1. VALIDATE PAYMENT
    * ==========================================================
    *
-   * COD does not require a Payment document.
+   * Payment validation depends on the order payment flow.
    *
-   * SSLCOMMERZ / BKASH must have a paid Payment with the
-   * matching gateway and full order amount.
+   * NORMAL COD
+   *   → No Payment document is required.
+   *
+   * COD ADVANCE
+   *   → Requires a paid COD_ADVANCE Payment.
+   *   → Payment amount must equal order.advanceAmount.
+   *
+   * FULL ONLINE PAYMENT
+   *   → Requires a paid FULL_PAYMENT Payment.
+   *   → Payment amount must equal order.totalAmount.
    *
    * Payment validation runs inside the same transaction
    * session used for order confirmation.
    * ==========================================================
    */
 
-  if (
-    order.paymentMethod === 'SSLCOMMERZ' ||
-    order.paymentMethod === 'BKASH'
-  ) {
+  if (order.paymentMethod === 'COD') {
+    /*
+     * --------------------------------------------------------
+     * NORMAL COD
+     * --------------------------------------------------------
+     *
+     * No advance payment means no Payment document is
+     * required for confirmation.
+     */
+
+    if (order.advanceAmount > 0) {
+      /*
+       * ------------------------------------------------------
+       * COD ADVANCE
+       * ------------------------------------------------------
+       */
+
+      const payment = await Payment.findOne({
+        order: order._id,
+        status: 'paid',
+      }).session(options.session);
+
+      if (!payment) {
+        throw new Error('ORDER_CONFIRMATION_REQUIRES_PAYMENT');
+      }
+
+      /*
+       * COD advance must use the COD_ADVANCE payment type.
+       */
+      if (payment.paymentType !== 'COD_ADVANCE') {
+        throw new Error('INVALID_PAYMENT_TYPE');
+      }
+
+      /*
+       * Advance payment must equal the configured
+       * order advance amount.
+       */
+      if (payment.amount !== order.advanceAmount) {
+        throw new Error('PAYMENT_AMOUNT_MISMATCH');
+      }
+
+      if (payment.currency.toUpperCase() !== 'BDT') {
+        throw new Error('PAYMENT_CURRENCY_MISMATCH');
+      }
+    }
+  } else {
+    /*
+     * --------------------------------------------------------
+     * FULL ONLINE PAYMENT
+     * --------------------------------------------------------
+     */
+
     const expectedGateway =
       order.paymentMethod === 'SSLCOMMERZ'
         ? 'sslcommerz'
@@ -107,6 +163,13 @@ const confirmOrderDocument = async (
     }
 
     /*
+     * Online payment must be a FULL_PAYMENT transaction.
+     */
+    if (payment.paymentType !== 'FULL_PAYMENT') {
+      throw new Error('INVALID_PAYMENT_TYPE');
+    }
+
+    /*
      * Full online payment must equal the order total.
      */
     if (payment.amount !== order.totalAmount) {
@@ -117,7 +180,6 @@ const confirmOrderDocument = async (
       throw new Error('PAYMENT_CURRENCY_MISMATCH');
     }
   }
-
   /*
    * ==========================================================
    * 2. DEDUCT PRODUCT / BUNDLE STOCK
@@ -266,8 +328,8 @@ const confirmOrderDocument = async (
     timestamp: new Date(),
     ...(options.updatedBy
       ? {
-          updatedBy: objectId(options.updatedBy),
-        }
+        updatedBy: objectId(options.updatedBy),
+      }
       : {}),
     source: options.source,
   });
@@ -348,7 +410,168 @@ export const confirmOrder = async (
     await session.endSession();
   }
 };
+export const cancelAdminOrder = async (
+  orderId: string,
+  adminUserId: string,
+  note?: string,
+) => {
+  validateObjectId(orderId, 'order');
+  validateObjectId(adminUserId, 'admin user');
 
+  const session = await Order.startSession();
+
+  try {
+    const cancelledOrder = await session.withTransaction(async () => {
+      const order = await Order.findById(orderId).session(session);
+
+      if (!order) {
+        throw new Error('ORDER_NOT_FOUND');
+      }
+
+      if (order.status === 'cancelled') {
+        throw new Error('ORDER_ALREADY_CANCELLED');
+      }
+
+      /*
+       * Only pending and confirmed orders can be
+       * cancelled directly from Admin Order Management.
+       */
+      if (
+        order.status !== 'pending' &&
+        order.status !== 'confirmed'
+      ) {
+        throw new Error('ORDER_NOT_CANCELLABLE');
+      }
+
+      /*
+       * Pending orders have not deducted inventory.
+       * Therefore, no stock restoration is required.
+       */
+      if (order.status === 'confirmed') {
+        /*
+         * A confirmed order may already have a shipment.
+         *
+         * Do not restore inventory while an active shipment
+         * exists. Shipment lifecycle must be resolved first.
+         */
+        const shipment = await Shipment.findOne({
+          order: order._id,
+        }).session(session);
+
+        if (
+          shipment &&
+          !['cancelled', 'failed', 'returned'].includes(
+            shipment.status,
+          )
+        ) {
+          throw new Error('ORDER_HAS_ACTIVE_SHIPMENT');
+        }
+
+        /*
+         * Restore inventory for confirmed PRODUCT items.
+         */
+        for (const item of order.items) {
+          if (item.type === 'PRODUCT') {
+            if (!item.variant) {
+              throw new Error('INVALID_PRODUCT_ORDER_ITEM');
+            }
+
+            await inventoryService.restoreForOrder({
+              variantId: item.variant,
+              quantity: item.quantity,
+              orderId: order._id,
+              session,
+              reason: 'Admin cancelled confirmed order',
+              note,
+            });
+          }
+
+          /*
+           * Restore inventory for BUNDLE components.
+           *
+           * Required quantity:
+           * component.quantity × orderItem.quantity
+           */
+          if (item.type === 'BUNDLE') {
+            if (
+              !item.components ||
+              item.components.length === 0
+            ) {
+              throw new Error('INVALID_BUNDLE_ORDER_ITEM');
+            }
+
+            for (const component of item.components) {
+              const restoreQuantity =
+                component.quantity * item.quantity;
+
+              await inventoryService.restoreForOrder({
+                variantId: component.variant,
+                quantity: restoreQuantity,
+                orderId: order._id,
+                session,
+                reason: 'Admin cancelled confirmed bundle order',
+                note,
+              });
+            }
+          }
+        }
+      }
+
+      order.status = 'cancelled';
+
+      order.trackingHistory.push({
+        status: 'cancelled',
+        source: 'ADMIN',
+        note: note ?? 'Order cancelled by admin.',
+        customerVisible: true,
+        timestamp: new Date(),
+        updatedBy: objectId(adminUserId),
+      });
+
+      await order.save({ session });
+
+      return order;
+    });
+
+    return cancelledOrder;
+  } finally {
+    await session.endSession();
+  }
+};
+
+export const addAdminOrderNote = async (
+  orderId: string,
+  adminUserId: string,
+  note: string,
+) => {
+  validateObjectId(orderId, 'order');
+  validateObjectId(adminUserId, 'admin user');
+
+  const trimmedNote = note.trim();
+
+  if (!trimmedNote) {
+    throw new Error('ORDER_NOTE_REQUIRED');
+  }
+
+  const order = await Order.findById(orderId);
+
+  if (!order) {
+    throw new Error('ORDER_NOT_FOUND');
+  }
+
+  order.trackingHistory.push({
+    status: order.status,
+    source: 'ADMIN',
+    note: trimmedNote,
+    customerVisible: false,
+    timestamp: new Date(),
+    updatedBy: objectId(adminUserId),
+  });
+
+  await order.save();
+
+  return order;
+};
 /*
  * ============================================================
  * TRANSACTION-AWARE ORDER CONFIRMATION
@@ -568,7 +791,9 @@ export const cancelMyOrder = async (userId: string, orderId: string) => {
  * ============================================================
  */
 
-export const getAllOrders = async (queryParams: AdminOrderQueryInput) => {
+export const getAllOrders = async (
+  queryParams: AdminOrderQueryInput,
+) => {
   const {
     page = 1,
     limit = 20,
@@ -587,25 +812,8 @@ export const getAllOrders = async (queryParams: AdminOrderQueryInput) => {
    * ==========================================================
    */
 
-  let paymentOrderIds: Types.ObjectId[] | undefined;
-
   let shipmentOrderIds: Types.ObjectId[] | undefined;
-
   let userIds: Types.ObjectId[] | undefined;
-
-  /*
-   * ==========================================================
-   * PAYMENT FILTER
-   * ==========================================================
-   */
-
-  if (paymentStatus) {
-    const payments = await Payment.find({
-      status: paymentStatus,
-    }).select('order');
-
-    paymentOrderIds = payments.map((payment) => payment.order as Types.ObjectId).filter(Boolean);
-  }
 
   /*
    * ==========================================================
@@ -623,125 +831,312 @@ export const getAllOrders = async (queryParams: AdminOrderQueryInput) => {
       .filter(Boolean);
   }
 
+
+/*
+ * ==========================================================
+ * SEARCH NORMALIZATION
+ * ==========================================================
+ *
+ * Supports:
+ * - #NR-20261007-000001
+ * - NR-20261007-000001
+ * - 20261007-000001
+ * - 20261007000001
+ * - 000001
+ *
+ * Also supports customer name/email/phone and
+ * shipping phone search.
+ * ==========================================================
+ */
+
+const normalizedSearch = search
+  ?.trim()
+  .replace(/^#/, '')
+  .trim();
+
+let searchRegex: RegExp | undefined;
+
+if (normalizedSearch) {
   /*
-   * ==========================================================
+   * --------------------------------------------------------
+   * SAFE REGEX
+   * --------------------------------------------------------
+   */
+
+  const escapedSearch = normalizedSearch.replace(
+    /[.*+?^${}()|[\]\\]/g,
+    '\\$&',
+  );
+
+  searchRegex = new RegExp(escapedSearch, 'i');
+
+  /*
+   * --------------------------------------------------------
    * CUSTOMER SEARCH
-   * ==========================================================
+   * --------------------------------------------------------
+   *
+   * Searches:
+   * - name
+   * - email
+   * - phone
+   * --------------------------------------------------------
    */
 
-  const normalizedSearch = search?.trim();
+  const users = await User.find({
+    $or: [
+      {
+        name: searchRegex,
+      },
+      {
+        email: searchRegex,
+      },
+      {
+        phone: searchRegex,
+      },
+    ],
+  }).select('_id');
 
-  if (normalizedSearch) {
-    const escapedSearch = normalizedSearch.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  userIds = users.map(
+    (user) => user._id as Types.ObjectId,
+  );
+}
 
-    const searchRegex = new RegExp(escapedSearch, 'i');
+/*
+ * ==========================================================
+ * BUILD ORDER QUERY
+ * ==========================================================
+ */
 
-    const users = await User.find({
-      $or: [
-        {
-          name: searchRegex,
-        },
-        {
-          email: searchRegex,
-        },
-      ],
-    }).select('_id');
+const andConditions: Record<string, unknown>[] = [];
 
-    userIds = users.map((user) => user._id as Types.ObjectId);
-  }
+/*
+ * ==========================================================
+ * ORDER STATUS FILTER
+ * ==========================================================
+ */
+
+if (status) {
+  andConditions.push({
+    status,
+  });
+}
+
+/*
+ * ==========================================================
+ * PAYMENT METHOD FILTER
+ * ==========================================================
+ */
+
+if (paymentMethod) {
+  andConditions.push({
+    paymentMethod,
+  });
+}
+
+/*
+ * ==========================================================
+ * PAYMENT STATUS FILTER
+ * ==========================================================
+ *
+ * IMPORTANT:
+ * Admin payment-status filter uses Order.paymentStatus,
+ * not Payment.status.
+ * ==========================================================
+ */
+
+if (paymentStatus) {
+  andConditions.push({
+    paymentStatus,
+  });
+}
+
+/*
+ * ==========================================================
+ * SEARCH
+ * ==========================================================
+ *
+ * Supports:
+ *
+ * 1. Full Mongo ObjectId
+ *    68f123456789abcdef123456
+ *
+ * 2. Full Order Number
+ *    NR-20261007-000001
+ *
+ * 3. Order Number without "#"
+ *    #NR-20261007-000001
+ *
+ * 4. Order Number without "NR-"
+ *    20261007-000001
+ *
+ * 5. Order Number without separators
+ *    20261007000001
+ *
+ * 6. Sequence
+ *    000001
+ *
+ * 7. Customer name
+ *
+ * 8. Customer email
+ *
+ * 9. Customer account phone
+ *
+ * 10. Order shipping phone
+ * ==========================================================
+ */
+
+if (normalizedSearch && searchRegex) {
+  const searchConditions: Record<string, unknown>[] = [];
 
   /*
-   * ==========================================================
-   * BUILD ORDER QUERY
-   * ==========================================================
+   * --------------------------------------------------------
+   * 1. FULL MONGO OBJECT ID
+   * --------------------------------------------------------
    */
 
-  const andConditions: Record<string, unknown>[] = [];
-
-  if (status) {
-    andConditions.push({
-      status,
+  if (Types.ObjectId.isValid(normalizedSearch)) {
+    searchConditions.push({
+      _id: new Types.ObjectId(normalizedSearch),
     });
   }
 
-  if (paymentMethod) {
-    andConditions.push({
-      paymentMethod,
-    });
-  }
-
   /*
-   * ==========================================================
-   * SEARCH
-   * ==========================================================
+   * --------------------------------------------------------
+   * 2. NORMAL ORDER NUMBER SEARCH
+   * --------------------------------------------------------
+   *
+   * Example:
+   * NR-20261007-000001
    */
 
-  if (normalizedSearch) {
-    const searchConditions: Record<string, unknown>[] = [];
-
-    /*
-     * Direct Order ID search.
-     */
-    if (Types.ObjectId.isValid(normalizedSearch)) {
-      searchConditions.push({
-        _id: new Types.ObjectId(normalizedSearch),
-      });
-    }
-
-    /*
-     * Customer search.
-     */
-    if (userIds && userIds.length > 0) {
-      searchConditions.push({
-        user: {
-          $in: userIds,
-        },
-      });
-    }
-
-    /*
-     * Nothing matched.
-     */
-    if (searchConditions.length === 0) {
-      andConditions.push({
-        _id: {
-          $in: [],
-        },
-      });
-    } else {
-      andConditions.push({
-        $or: searchConditions,
-      });
-    }
-  }
+  searchConditions.push({
+    orderNumber: searchRegex,
+  });
 
   /*
-   * ==========================================================
-   * PAYMENT STATUS FILTER
-   * ==========================================================
+   * --------------------------------------------------------
+   * 3. NORMALIZED ORDER NUMBER SEARCH
+   * --------------------------------------------------------
+   *
+   * Convert:
+   *
+   * NR-20261007-000001
+   *        ↓
+   * 20261007000001
+   *
+   * 20261007-000001
+   *        ↓
+   * 20261007000001
+   *
+   * 20261007000001
+   *        ↓
+   * 20261007000001
+   *
+   * This allows users to search with or without
+   * the NR- prefix and hyphen.
+   * --------------------------------------------------------
    */
 
-  if (paymentOrderIds) {
-    andConditions.push({
-      _id: {
-        $in: paymentOrderIds,
+  const normalizedOrderSearch = normalizedSearch
+    .replace(/^NR-/i, '')
+    .replace(/-/g, '');
+
+  if (normalizedOrderSearch) {
+    const escapedNormalizedOrderSearch =
+      normalizedOrderSearch.replace(
+        /[.*+?^${}()|[\]\\]/g,
+        '\\$&',
+      );
+
+    /*
+     * MongoDB expression:
+     *
+     * Remove "NR-" and "-" from stored orderNumber,
+     * then perform case-insensitive regex matching.
+     *
+     * Example stored:
+     * NR-20261007-000001
+     *
+     * becomes:
+     * 20261007000001
+     */
+
+    searchConditions.push({
+      $expr: {
+        $regexMatch: {
+          input: {
+            $replaceAll: {
+              input: {
+                $replaceAll: {
+                  input: '$orderNumber',
+                  find: '-',
+                  replacement: '',
+                },
+              },
+              find: 'NR',
+              replacement: '',
+            },
+          },
+          regex: escapedNormalizedOrderSearch,
+          options: 'i',
+        },
       },
     });
   }
 
   /*
-   * ==========================================================
-   * SHIPMENT STATUS FILTER
-   * ==========================================================
+   * --------------------------------------------------------
+   * 4. CUSTOMER ACCOUNT SEARCH
+   * --------------------------------------------------------
    */
 
-  if (shipmentOrderIds) {
-    andConditions.push({
-      _id: {
-        $in: shipmentOrderIds,
+  if (userIds && userIds.length > 0) {
+    searchConditions.push({
+      user: {
+        $in: userIds,
       },
     });
   }
+
+  /*
+   * --------------------------------------------------------
+   * 5. ORDER SHIPPING PHONE SEARCH
+   * --------------------------------------------------------
+   *
+   * Order contains immutable shipping-address snapshot.
+   * Therefore search directly inside the order.
+   * --------------------------------------------------------
+   */
+
+  searchConditions.push({
+    'shippingAddress.phone': searchRegex,
+  });
+
+  /*
+   * --------------------------------------------------------
+   * FINAL SEARCH CONDITION
+   * --------------------------------------------------------
+   */
+
+  andConditions.push({
+    $or: searchConditions,
+  });
+}
+
+/*
+ * ==========================================================
+ * SHIPMENT STATUS FILTER
+ * ==========================================================
+ */
+
+if (shipmentOrderIds) {
+  andConditions.push({
+    _id: {
+      $in: shipmentOrderIds,
+    },
+  });
+}
+
 
   /*
    * ==========================================================
@@ -764,7 +1159,7 @@ export const getAllOrders = async (queryParams: AdminOrderQueryInput) => {
 
   const [orders, totalOrders] = await Promise.all([
     Order.find(orderQuery)
-      .populate('user', 'name email role')
+      .populate('user', 'name email phone role')
       .sort({
         createdAt: -1,
       })
@@ -796,7 +1191,10 @@ export const getAllOrders = async (queryParams: AdminOrderQueryInput) => {
         $in: orderIds,
       },
     })
-      .populate('courierProvider', 'name code logo supportsCOD supportsTracking priority')
+      .populate(
+        'courierProvider',
+        'name code logo supportsCOD supportsTracking priority',
+      )
       .select(
         'order courierProvider shippingRate trackingNumber status packageWeight packageCount pickupAt deliveredAt estimatedDeliveryDate courierReference lastSyncedAt failureReason createdAt updatedAt',
       ),
@@ -808,9 +1206,19 @@ export const getAllOrders = async (queryParams: AdminOrderQueryInput) => {
    * ==========================================================
    */
 
-  const paymentMap = new Map(payments.map((payment) => [payment.order.toString(), payment]));
+  const paymentMap = new Map(
+    payments.map((payment) => [
+      payment.order.toString(),
+      payment,
+    ]),
+  );
 
-  const shipmentMap = new Map(shipments.map((shipment) => [shipment.order.toString(), shipment]));
+  const shipmentMap = new Map(
+    shipments.map((shipment) => [
+      shipment.order.toString(),
+      shipment,
+    ]),
+  );
 
   /*
    * ==========================================================
@@ -820,8 +1228,12 @@ export const getAllOrders = async (queryParams: AdminOrderQueryInput) => {
 
   const enrichedOrders = orders.map((order) => ({
     order,
-    payment: paymentMap.get(order._id.toString()) ?? null,
-    shipment: shipmentMap.get(order._id.toString()) ?? null,
+
+    payment:
+      paymentMap.get(order._id.toString()) ?? null,
+
+    shipment:
+      shipmentMap.get(order._id.toString()) ?? null,
   }));
 
   return {
@@ -960,8 +1372,8 @@ export const updateOrderStatus = async (
     timestamp: new Date(),
     ...(adminUserId
       ? {
-          updatedBy: objectId(adminUserId),
-        }
+        updatedBy: objectId(adminUserId),
+      }
       : {}),
     source: 'ADMIN',
   });
@@ -994,7 +1406,7 @@ export const getMyOrderTracking = async (userId: string, orderId: string) => {
   const order = await Order.findOne({
     _id: objectId(orderId),
     user: objectId(userId),
-  }).select('_id status trackingHistory createdAt updatedAt');
+  }).select('_id orderNumber status trackingHistory createdAt updatedAt');
 
   if (!order) {
     throw new Error('ORDER_NOT_FOUND');
@@ -1004,7 +1416,9 @@ export const getMyOrderTracking = async (userId: string, orderId: string) => {
     order: order._id,
   })
     .populate('courierProvider', 'name code')
-    .select('trackingNumber status estimatedDeliveryDate courierProvider createdAt updatedAt');
+    .select(
+      'trackingNumber status estimatedDeliveryDate courierProvider createdAt updatedAt',
+    );
 
   /*
    * ----------------------------------------------------------
@@ -1014,11 +1428,28 @@ export const getMyOrderTracking = async (userId: string, orderId: string) => {
 
   const courierProvider = shipment?.courierProvider as
     | {
-        name?: string;
-        code?: string;
-      }
+      name?: string;
+      code?: string;
+    }
     | null
     | undefined;
+
+  /*
+   * ----------------------------------------------------------
+   * CUSTOMER-VISIBLE TRACKING HISTORY
+   * ----------------------------------------------------------
+   *
+   * Admin internal notes are stored with:
+   * customerVisible: false
+   *
+   * Legacy tracking entries without customerVisible remain
+   * visible for backward compatibility.
+   * ----------------------------------------------------------
+   */
+
+  const customerTrackingHistory = order.trackingHistory.filter(
+    (entry) => entry.customerVisible !== false,
+  );
 
   /*
    * ----------------------------------------------------------
@@ -1032,7 +1463,7 @@ export const getMyOrderTracking = async (userId: string, orderId: string) => {
    */
 
   return {
-    orderId: order._id.toString(),
+    orderNumber: order.orderNumber,
 
     /*
      * Order domain status.
@@ -1049,9 +1480,9 @@ export const getMyOrderTracking = async (userId: string, orderId: string) => {
     estimatedDeliveryDate: shipment?.estimatedDeliveryDate ?? null,
 
     /*
-     * Order lifecycle history.
+     * Customer-visible order lifecycle history only.
      */
-    trackingHistory: order.trackingHistory,
+    trackingHistory: customerTrackingHistory,
 
     createdAt: order.createdAt,
 

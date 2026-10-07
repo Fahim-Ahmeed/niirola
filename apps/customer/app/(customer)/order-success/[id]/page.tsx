@@ -14,7 +14,10 @@ export default async function OrderSuccessPage({ params }: OrderSuccessPageProps
     <main className="flex min-h-[70vh] items-center justify-center px-4 py-12">
       <div className="w-full max-w-md text-center">
         {/* SUCCESS ICON */}
-        <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-[#E8F1EC] text-[var(--color-primary)]">
+        <div
+          className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-[#E8F1EC] text-[var(--color-primary)]"
+          aria-hidden="true"
+        >
           <CheckCircle2 size={34} strokeWidth={1.8} />
         </div>
 
@@ -38,47 +41,17 @@ export default async function OrderSuccessPage({ params }: OrderSuccessPageProps
         {/* ACTIONS */}
         <div className="mt-6 grid gap-3 sm:grid-cols-2">
           <Link
-            href={`/order/${id}`}
-            className="
-              inline-flex
-              items-center
-              justify-center
-              gap-2
-              rounded-xl
-              border
-              border-[var(--color-primary)]
-              bg-white
-              px-5
-              py-3
-              text-sm
-              font-medium
-              text-[var(--color-primary)]
-              transition-colors
-              hover:bg-[#E8F1EC]
-            "
+            href={`/orders/${id}`}
+            className="inline-flex items-center justify-center gap-2 rounded-xl border border-[var(--color-primary)] bg-white px-5 py-3 text-sm font-medium text-[var(--color-primary)] transition-colors hover:bg-[#E8F1EC] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)] focus-visible:ring-offset-2"
           >
-            View Orders
+            View Order
           </Link>
 
           <Link
             href="/shop"
-            className="
-              inline-flex
-              items-center
-              justify-center
-              gap-2
-              rounded-xl
-              bg-[var(--color-primary)]
-              px-5
-              py-3
-              text-sm
-              font-medium
-              text-white
-              transition-colors
-              hover:bg-[#24543E]
-            "
+            className="inline-flex items-center justify-center gap-2 rounded-xl bg-[var(--color-primary)] px-5 py-3 text-sm font-medium text-white transition-colors hover:bg-[#24543E] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)] focus-visible:ring-offset-2"
           >
-            <ShoppingBag size={17} strokeWidth={1.8} />
+            <ShoppingBag size={17} strokeWidth={1.8} aria-hidden="true" />
             Continue Shopping
           </Link>
         </div>

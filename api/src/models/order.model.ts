@@ -1,5 +1,4 @@
 import { model, Schema, Types, type InferSchemaType } from 'mongoose';
-
 /* =========================================================
  * ORDER ITEM COMPONENT
  * Used only for BUNDLE order items.
@@ -459,6 +458,12 @@ const trackingHistorySchema = new Schema(
       maxlength: 500,
     },
 
+    customerVisible: {
+      type: Boolean,
+      default: true,
+      required: true,
+    },
+
     timestamp: {
       type: Date,
       default: Date.now,
@@ -491,6 +496,14 @@ const orderSchema = new Schema(
       required: true,
       index: true,
     },
+orderNumber: {
+  type: String,
+  required: true,
+  unique: true,
+  index: true,
+  trim: true,
+  immutable: true,
+},
 
     /* -----------------------------------------------------
      * ORDER ITEMS
@@ -578,13 +591,24 @@ const orderSchema = new Schema(
     /* -----------------------------------------------------
      * PAYMENT
      * ----------------------------------------------------- */
-
-    paymentMethod: {
+  paymentMethod: {
       type: String,
       enum: ['COD', 'SSLCOMMERZ', 'BKASH'],
       required: true,
     },
-
+paymentStatus: {
+  type: String,
+  enum: [
+    'unpaid',
+    'partially_paid',
+    'paid',
+    'failed',
+    'refunded',
+  ],
+  required: true,
+  default: 'unpaid',
+  index: true,
+},
     advanceAmount: {
       type: Number,
       required: true,
@@ -697,7 +721,6 @@ export const Order = model('Order', orderSchema);
 /* =========================================================
  * TYPES
  * ========================================================= */
-
 export type OrderDocument = InferSchemaType<typeof orderSchema> & {
   _id: Types.ObjectId;
 };
