@@ -18,6 +18,11 @@ import {
 } from '../controllers/inventory.controller';
 
 import {
+  getAdminPaymentsController,
+  getAdminPaymentController,
+} from '../controllers/admin-payment.controller';
+
+import {
   getAllOrdersController,
   getAdminOrderController,
   confirmOrderController,
@@ -33,6 +38,7 @@ import {
 } from '../validators/inventory.validators';
 
 import { adminAuthMiddleware } from '../middlewares/admin-auth.middleware';
+import { asyncHandler } from '../middlewares/async-handler';
 import { validate } from '../middlewares/validate.middleware';
 
 import { getAdminDashboardController } from '../controllers/dashboard.controller';
@@ -170,6 +176,26 @@ router.patch(
   adminAuthMiddleware,
   validate(updateOrderStatusValidator),
   updateOrderStatusController,
+);
+
+/*
+ * ============================================================
+ * ADMIN PAYMENT MANAGEMENT
+ * ============================================================
+ */
+
+// Get payment list
+router.get(
+  '/payments',
+  adminAuthMiddleware,
+  asyncHandler(getAdminPaymentsController),
+);
+
+// Get single payment
+router.get(
+  '/payments/:paymentId',
+  adminAuthMiddleware,
+  asyncHandler(getAdminPaymentController),
 );
 
 /*

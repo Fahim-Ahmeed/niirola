@@ -81,12 +81,13 @@ export interface AdminInventoryTransaction {
   note?: string;
 
   performedBy?:
-    | string
-    | {
-        _id: string;
-        name?: string;
-        email?: string;
-      };
+  | string
+  | {
+      _id: string;
+      name?: string;
+      email?: string;
+      role?: string;
+    };
 
   order?:
     | string

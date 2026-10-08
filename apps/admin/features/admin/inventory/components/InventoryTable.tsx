@@ -5,6 +5,7 @@ import { useState } from 'react';
 import InventoryActionModal from './InventoryActionModal';
 import InventoryStatusBadge from './InventoryStatusBadge';
 import InventoryHistoryModal from './InventoryHistoryModal';
+
 import type { AdminInventoryListItem } from '../types/inventory.types';
 
 type InventoryActionType = 'RESTOCK' | 'ADJUST';
@@ -29,9 +30,11 @@ export default function InventoryTable({
   const [action, setAction] = useState<InventoryActionType>('RESTOCK');
 
   const [isActionModalOpen, setIsActionModalOpen] = useState(false);
+
   const [isHistoryModalOpen, setIsHistoryModalOpen] = useState(false);
 
   const [historyItem, setHistoryItem] = useState<AdminInventoryListItem | null>(null);
+
   const openActionModal = (item: AdminInventoryListItem, nextAction: InventoryActionType) => {
     setSelectedItem(item);
     setAction(nextAction);
@@ -42,6 +45,7 @@ export default function InventoryTable({
     setIsActionModalOpen(false);
     setSelectedItem(null);
   };
+
   const openHistoryModal = (item: AdminInventoryListItem) => {
     setHistoryItem(item);
     setIsHistoryModalOpen(true);
@@ -51,6 +55,7 @@ export default function InventoryTable({
     setIsHistoryModalOpen(false);
     setHistoryItem(null);
   };
+
   return (
     <>
       <div className="overflow-hidden rounded-xl border border-gray-200 bg-white">
@@ -178,14 +183,16 @@ export default function InventoryTable({
         item={selectedItem}
         onClose={closeActionModal}
       />
-      <InventoryHistoryModal
-        key={historyItem?.variant._id ?? 'history-none'}
-        isOpen={isHistoryModalOpen}
-        variantId={historyItem?.variant._id ?? null}
-        productName={historyItem?.variant.product?.name}
-        sku={historyItem?.variant.sku}
-        onClose={closeHistoryModal}
-      />
+
+      {historyItem && (
+        <InventoryHistoryModal
+          key={historyItem.variant._id}
+          isOpen={isHistoryModalOpen}
+          variantId={historyItem.variant._id}
+          variantSku={historyItem.variant.sku}
+          onClose={closeHistoryModal}
+        />
+      )}
     </>
   );
 }

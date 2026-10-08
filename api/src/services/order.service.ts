@@ -212,13 +212,17 @@ const confirmOrderDocument = async (
         throw new Error('INVALID_PRODUCT_ORDER_ITEM');
       }
 
-      await inventoryService.deductForOrder({
-        variantId: item.variant,
-        quantity: item.quantity,
-        orderId: order._id,
-        session: options.session,
-        reason: 'Order confirmation stock deduction',
-      });
+     
+await inventoryService.deductForOrder({
+  variantId: item.variant,
+  quantity: item.quantity,
+  orderId: order._id,
+  session: options.session,
+  performedBy: options.updatedBy,
+  reason: 'Order confirmation stock deduction',
+});
+
+
     }
 
     /*
@@ -236,13 +240,7 @@ const confirmOrderDocument = async (
         const requiredQuantity =
           component.quantity * item.quantity;
 
-        await inventoryService.deductForOrder({
-          variantId: component.variant,
-          quantity: requiredQuantity,
-          orderId: order._id,
-          session: options.session,
-          reason: 'Bundle order confirmation stock deduction',
-        });
+        await inventoryService.deductForOrder({ variantId: component.variant, quantity: requiredQuantity, orderId: order._id, session: options.session, performedBy: options.updatedBy, reason: 'Bundle order confirmation stock deduction', });
       }
     }
   }
@@ -476,14 +474,7 @@ export const cancelAdminOrder = async (
               throw new Error('INVALID_PRODUCT_ORDER_ITEM');
             }
 
-            await inventoryService.restoreForOrder({
-              variantId: item.variant,
-              quantity: item.quantity,
-              orderId: order._id,
-              session,
-              reason: 'Admin cancelled confirmed order',
-              note,
-            });
+            await inventoryService.restoreForOrder({ variantId: item.variant, quantity: item.quantity, orderId: order._id, session, performedBy: adminUserId, reason: 'Admin cancelled confirmed order', note, });
           }
 
           /*
@@ -504,14 +495,7 @@ export const cancelAdminOrder = async (
               const restoreQuantity =
                 component.quantity * item.quantity;
 
-              await inventoryService.restoreForOrder({
-                variantId: component.variant,
-                quantity: restoreQuantity,
-                orderId: order._id,
-                session,
-                reason: 'Admin cancelled confirmed bundle order',
-                note,
-              });
+              await inventoryService.restoreForOrder({ variantId: component.variant, quantity: restoreQuantity, orderId: order._id, session, performedBy: adminUserId, reason: 'Admin cancelled confirmed bundle order', note, });
             }
           }
         }
@@ -1260,8 +1244,9 @@ export const getAdminOrder = async (orderId: string) => {
 
   const objectIdValue = objectId(orderId);
 
-  const order = await Order.findById(objectIdValue).populate('user', 'name email role');
-
+const order = await Order.findById(objectIdValue)
+  .populate('user', 'name email role')
+  .populate('trackingHistory.updatedBy', 'name email role');
   if (!order) {
     throw new Error('ORDER_NOT_FOUND');
   }

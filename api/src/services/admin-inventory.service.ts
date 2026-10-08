@@ -1,3 +1,4 @@
+
 import mongoose, { Types } from 'mongoose';
 
 import { ProductVariant } from '../models/product-variant.model';
@@ -109,34 +110,34 @@ class AdminInventoryService {
     ]);
 
     const items: AdminInventoryListItem[] = variants.map((variant) => ({
-  variant: {
-    _id: variant._id.toString(),
-    sku: variant.sku,
-    price: variant.price,
-    discountPrice: variant.discountPrice ?? undefined,
-    buyingPrice: variant.buyingPrice,
-    stockQuantity: variant.stockQuantity,
-    lowStockThreshold: variant.lowStockThreshold,
-    unitName: variant.unitName ?? undefined,
-    isActive: variant.isActive,
+      variant: {
+        _id: variant._id.toString(),
+        sku: variant.sku,
+        price: variant.price,
+        discountPrice: variant.discountPrice ?? undefined,
+        buyingPrice: variant.buyingPrice,
+        stockQuantity: variant.stockQuantity,
+        lowStockThreshold: variant.lowStockThreshold,
+        unitName: variant.unitName ?? undefined,
+        isActive: variant.isActive,
 
-    product: variant.product
-      ? {
-          _id: variant.product._id.toString(),
-          name: variant.product.name,
-          slug: variant.product.slug,
-        }
-      : undefined,
-  },
+        product: variant.product
+          ? {
+              _id: variant.product._id.toString(),
+              name: variant.product.name,
+              slug: variant.product.slug,
+            }
+          : undefined,
+      },
 
-  stockStatus: this.getStockStatus(
-    variant.stockQuantity,
-    variant.lowStockThreshold,
-  ),
+      stockStatus: this.getStockStatus(
+        variant.stockQuantity,
+        variant.lowStockThreshold,
+      ),
 
-  createdAt: variant.createdAt.toISOString(),
-  updatedAt: variant.updatedAt.toISOString(),
-}));
+      createdAt: variant.createdAt.toISOString(),
+      updatedAt: variant.updatedAt.toISOString(),
+    }));
 
     return {
       items,
@@ -203,8 +204,14 @@ class AdminInventoryService {
 
     const [transactions, total] = await Promise.all([
       InventoryTransaction.find(filter)
-        .populate('performedBy', '_id name email')
-        .populate('order', '_id')
+        .populate(
+          'performedBy',
+          '_id name email role',
+        )
+        .populate(
+          'order',
+          '_id orderNumber',
+        )
         .sort({ createdAt: sortDirection })
         .skip(skip)
         .limit(limit)
@@ -297,3 +304,4 @@ class AdminInventoryService {
 }
 
 export default new AdminInventoryService();
+

@@ -1,283 +1,274 @@
 'use client';
 
-import { useState } from 'react';
+import { useMemo } from 'react';
+
+import { X } from 'lucide-react';
 
 import { useInventoryHistory } from '../hooks/useInventory';
 
-import type { InventoryTransactionType } from '../types/inventory.types';
+import type { AdminInventoryTransaction } from '../types/inventory.types';
 
 interface InventoryHistoryModalProps {
   isOpen: boolean;
-  variantId: string | null;
-  productName?: string;
-  sku?: string;
   onClose: () => void;
+  variantId: string;
+  variantSku?: string;
 }
 
-const TRANSACTION_LABELS: Record<InventoryTransactionType, string> = {
-  RESTOCK: 'Restock',
-  ORDER_DEDUCTION: 'Order deduction',
-  ORDER_CANCELLATION: 'Order cancellation',
-  ADJUSTMENT: 'Adjustment',
+const formatDateTime = (value: string) => {
+  return new Intl.DateTimeFormat('en-US', {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+  }).format(new Date(value));
 };
 
-const TRANSACTION_CLASSES: Record<InventoryTransactionType, string> = {
-  RESTOCK: 'bg-green-50 text-green-700 ring-1 ring-inset ring-green-600/20',
-  ORDER_DEDUCTION: 'bg-red-50 text-red-700 ring-1 ring-inset ring-red-600/20',
-  ORDER_CANCELLATION: 'bg-blue-50 text-blue-700 ring-1 ring-inset ring-blue-600/20',
-  ADJUSTMENT: 'bg-amber-50 text-amber-700 ring-1 ring-inset ring-amber-600/20',
+const getInventoryTransactionTypeLabel = (type: AdminInventoryTransaction['type']) => {
+  switch (type) {
+    case 'RESTOCK':
+      return 'Restock';
+
+    case 'ORDER_DEDUCTION':
+      return 'Order Deduction';
+
+    case 'ORDER_CANCELLATION':
+      return 'Order Cancellation';
+
+    case 'ADJUSTMENT':
+      return 'Adjustment';
+
+    default:
+      return type;
+  }
 };
 
-const PAGE_LIMIT = 10;
+const getTransactionTypeClassName = (type: AdminInventoryTransaction['type']) => {
+  switch (type) {
+    case 'RESTOCK':
+      return 'bg-green-100 text-green-700';
+
+    case 'ORDER_DEDUCTION':
+      return 'bg-red-100 text-red-700';
+
+    case 'ORDER_CANCELLATION':
+      return 'bg-blue-100 text-blue-700';
+
+    case 'ADJUSTMENT':
+      return 'bg-yellow-100 text-yellow-700';
+
+    default:
+      return 'bg-gray-100 text-gray-700';
+  }
+};
 
 export default function InventoryHistoryModal({
   isOpen,
-  variantId,
-  productName,
-  sku,
   onClose,
+  variantId,
+  variantSku,
 }: InventoryHistoryModalProps) {
-  const [page, setPage] = useState(1);
-  const [type, setType] = useState<InventoryTransactionType | undefined>(undefined);
-
-  const { data, isLoading, isFetching, isError, refetch } = useInventoryHistory(variantId ?? '', {
-    page,
-    limit: PAGE_LIMIT,
-    ...(type ? { type } : {}),
+  const { data, isLoading, isFetching, isError } = useInventoryHistory(variantId, {
+    page: 1,
+    limit: 50,
     sortOrder: 'desc',
   });
 
-  if (!isOpen || !variantId) {
+  const transactions = useMemo(() => {
+    return data?.data?.transactions ?? [];
+  }, [data]);
+
+  if (!isOpen) {
     return null;
   }
 
-  const historyData = data?.data;
-  const items = historyData?.transactions ?? [];
-  const pagination = historyData?.pagination;
-
-  const handleTypeChange = (value: InventoryTransactionType | 'ALL') => {
-    setType(value === 'ALL' ? undefined : value);
-    setPage(1);
-  };
-
-  const handlePreviousPage = () => {
-    setPage((currentPage) => Math.max(1, currentPage - 1));
-  };
-
-  const handleNextPage = () => {
-    if (!pagination) return;
-
-    setPage((currentPage) => Math.min(pagination.totalPages, currentPage + 1));
-  };
-
-  const formatDate = (value: string) => {
-    const date = new Date(value);
-
-    if (Number.isNaN(date.getTime())) {
-      return '—';
-    }
-
-    return new Intl.DateTimeFormat('en-BD', {
-      dateStyle: 'medium',
-      timeStyle: 'short',
-    }).format(date);
-  };
-
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4 py-6"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="inventory-history-modal-title"
-    >
-      <div className="flex max-h-[90vh] w-full max-w-5xl flex-col overflow-hidden rounded-xl bg-white shadow-xl">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+      <div className="flex max-h-[90vh] w-full max-w-6xl flex-col overflow-hidden rounded-xl bg-white shadow-xl">
         {/* Header */}
-        <div className="flex items-start justify-between gap-4 border-b border-gray-200 px-6 py-4">
+        <div className="flex items-center justify-between border-b px-6 py-4">
           <div>
-            <h2 id="inventory-history-modal-title" className="text-lg font-semibold text-gray-900">
-              Inventory history
-            </h2>
+            <h2 className="text-lg font-semibold text-gray-900">Inventory History</h2>
 
-            <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-sm text-gray-500">
-              {productName && <span>{productName}</span>}
-
-              {sku && <span>SKU: {sku}</span>}
-            </div>
+            {variantSku && <p className="mt-1 text-sm text-gray-500">Variant: {variantSku}</p>}
           </div>
 
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close history"
-            className="rounded-lg p-1.5 text-gray-400 transition hover:bg-gray-100 hover:text-gray-600"
+            className="rounded-lg p-2 text-gray-500 transition hover:bg-gray-100 hover:text-gray-700"
+            aria-label="Close inventory history"
           >
-            ✕
+            <X className="h-5 w-5" />
           </button>
-        </div>
-
-        {/* Filter */}
-        <div className="border-b border-gray-200 bg-gray-50 px-6 py-3">
-          <div className="flex flex-wrap items-end justify-between gap-4">
-            <div>
-              <label
-                htmlFor="inventory-history-type"
-                className="mb-1.5 block text-xs font-medium text-gray-600"
-              >
-                Transaction type
-              </label>
-
-              <select
-                id="inventory-history-type"
-                value={type ?? 'ALL'}
-                onChange={(event) =>
-                  handleTypeChange(event.target.value as InventoryTransactionType | 'ALL')
-                }
-                className="rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 outline-none focus:border-[#1F5C45] focus:ring-1 focus:ring-[#1F5C45]"
-              >
-                <option value="ALL">All transactions</option>
-                <option value="RESTOCK">Restock</option>
-                <option value="ORDER_DEDUCTION">Order deduction</option>
-                <option value="ORDER_CANCELLATION">Order cancellation</option>
-                <option value="ADJUSTMENT">Adjustment</option>
-              </select>
-            </div>
-
-            {isFetching && !isLoading && <span className="text-xs text-gray-500">Updating...</span>}
-          </div>
         </div>
 
         {/* Content */}
         <div className="min-h-0 flex-1 overflow-auto">
-          {isLoading && (
-            <div className="p-10 text-center text-sm text-gray-500">
-              Loading inventory history...
+          {isLoading || isFetching ? (
+            <div className="flex min-h-64 items-center justify-center">
+              <p className="text-sm text-gray-500">Loading inventory history...</p>
             </div>
-          )}
-
-          {!isLoading && isError && (
-            <div className="p-10 text-center">
-              <p className="text-sm font-medium text-red-700">Failed to load inventory history.</p>
-
-              <button
-                type="button"
-                onClick={() => refetch()}
-                className="mt-3 rounded-lg border border-red-300 bg-white px-4 py-2 text-sm font-medium text-red-700 transition hover:bg-red-50"
-              >
-                Try again
-              </button>
+          ) : isError ? (
+            <div className="flex min-h-64 items-center justify-center px-6">
+              <p className="text-sm text-red-600">Failed to load inventory history.</p>
             </div>
-          )}
-
-          {!isLoading && !isError && items.length === 0 && (
-            <div className="p-10 text-center text-sm text-gray-500">
-              No inventory history found.
+          ) : transactions.length === 0 ? (
+            <div className="flex min-h-64 items-center justify-center px-6">
+              <p className="text-sm text-gray-500">No inventory transactions found.</p>
             </div>
-          )}
+          ) : (
+            <table className="min-w-full divide-y divide-gray-200">
+              <thead className="sticky top-0 z-10 bg-gray-50">
+                <tr>
+                  <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-500">
+                    Date
+                  </th>
 
-          {!isLoading && !isError && items.length > 0 && (
-            <div className="min-w-[900px]">
-              <table className="min-w-full text-left text-sm">
-                <thead className="sticky top-0 border-b border-gray-200 bg-white">
-                  <tr>
-                    <th className="px-6 py-3 font-semibold text-gray-700">Type</th>
+                  <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-500">
+                    Type
+                  </th>
 
-                    <th className="px-4 py-3 font-semibold text-gray-700">Stock change</th>
+                  <th className="px-4 py-3 text-right text-xs font-semibold uppercase tracking-wide text-gray-500">
+                    Quantity
+                  </th>
 
-                    <th className="px-4 py-3 font-semibold text-gray-700">Reason</th>
+                  <th className="px-4 py-3 text-right text-xs font-semibold uppercase tracking-wide text-gray-500">
+                    Stock
+                  </th>
 
-                    <th className="px-4 py-3 font-semibold text-gray-700">Note</th>
+                  <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-500">
+                    Performed By
+                  </th>
 
-                    <th className="px-4 py-3 font-semibold text-gray-700">Performed by</th>
+                  <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-500">
+                    Order
+                  </th>
 
-                    <th className="px-4 py-3 font-semibold text-gray-700">Date</th>
-                  </tr>
-                </thead>
+                  <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-500">
+                    Reason
+                  </th>
+                </tr>
+              </thead>
 
-                <tbody className="divide-y divide-gray-100">
-                  {items.map((transaction) => {
-                    const performer =
-                      typeof transaction.performedBy === 'object' ? transaction.performedBy : null;
+              <tbody className="divide-y divide-gray-100 bg-white">
+                {transactions.map((transaction) => {
+                  const performer =
+                    typeof transaction.performedBy === 'object' ? transaction.performedBy : null;
 
-                    const order = typeof transaction.order === 'object' ? transaction.order : null;
+                  const order = typeof transaction.order === 'object' ? transaction.order : null;
 
-                    return (
-                      <tr key={transaction._id} className="transition hover:bg-gray-50">
-                        <td className="px-6 py-4">
-                          <span
-                            className={`inline-flex rounded-full px-2.5 py-1 text-xs font-medium ${TRANSACTION_CLASSES[transaction.type]}`}
-                          >
-                            {TRANSACTION_LABELS[transaction.type]}
+                  return (
+                    <tr key={transaction._id} className="transition hover:bg-gray-50">
+                      {/* Date */}
+                      <td className="whitespace-nowrap px-4 py-4 align-top">
+                        <p className="text-sm font-medium text-gray-900">
+                          {formatDateTime(transaction.createdAt)}
+                        </p>
+                      </td>
+
+                      {/* Type */}
+                      <td className="px-4 py-4 align-top">
+                        <span
+                          className={`inline-flex rounded-full px-2.5 py-1 text-xs font-medium ${getTransactionTypeClassName(
+                            transaction.type,
+                          )}`}
+                        >
+                          {getInventoryTransactionTypeLabel(transaction.type)}
+                        </span>
+                      </td>
+
+                      {/* Quantity */}
+                      <td className="px-4 py-4 text-right align-top">
+                        <span className="text-sm font-semibold text-gray-900">
+                          {transaction.type === 'ORDER_DEDUCTION'
+                            ? `-${transaction.quantity}`
+                            : transaction.type === 'ORDER_CANCELLATION'
+                              ? `+${transaction.quantity}`
+                              : transaction.quantity}
+                        </span>
+                      </td>
+
+                      {/* Stock */}
+                      <td className="px-4 py-4 text-right align-top">
+                        <div className="text-sm">
+                          <span className="text-gray-500">{transaction.previousStock}</span>
+
+                          <span className="mx-1 text-gray-400">→</span>
+
+                          <span className="font-semibold text-gray-900">
+                            {transaction.newStock}
                           </span>
+                        </div>
+                      </td>
 
-                          {order && (
-                            <div className="mt-1 text-xs text-gray-500">
-                              Order: #{order.orderNumber}
-                            </div>
-                          )}
-                        </td>
+                      {/* Performed By */}
+                      <td className="px-4 py-4 align-top">
+                        {performer ? (
+                          <div>
+                            <p className="font-medium text-gray-900">{performer.name || 'Admin'}</p>
 
-                        <td className="px-4 py-4">
-                          <div className="font-medium text-gray-900">
-                            {transaction.previousStock} → {transaction.newStock}
+                            {performer.email && (
+                              <p className="mt-0.5 text-xs text-gray-500">{performer.email}</p>
+                            )}
+
+                            {performer.role && (
+                              <p className="mt-1 text-xs capitalize text-gray-400">
+                                {performer.role.replace(/_/g, ' ')}
+                              </p>
+                            )}
                           </div>
+                        ) : (
+                          <div>
+                            <p className="font-medium text-gray-700">System</p>
 
-                          <div className="mt-0.5 text-xs text-gray-500">
-                            Quantity: {transaction.quantity}
+                            <p className="mt-0.5 text-xs text-gray-500">Automatic operation</p>
                           </div>
-                        </td>
+                        )}
+                      </td>
 
-                        <td className="max-w-[180px] px-4 py-4 text-gray-700">
-                          {transaction.reason || '—'}
-                        </td>
+                      {/* Order */}
+                      <td className="px-4 py-4 align-top">
+                        {order ? (
+                          <div>
+                            <p className="font-medium text-gray-900">#{order.orderNumber}</p>
 
-                        <td className="max-w-[220px] px-4 py-4 text-gray-600">
-                          {transaction.note || '—'}
-                        </td>
+                            <p className="mt-0.5 text-xs text-gray-500">Order</p>
+                          </div>
+                        ) : (
+                          <span className="text-sm text-gray-400">—</span>
+                        )}
+                      </td>
 
-                        <td className="px-4 py-4 text-gray-700">
-                          {performer?.name || performer?.email || 'System'}
-                        </td>
+                      {/* Reason */}
+                      <td className="max-w-xs px-4 py-4 align-top">
+                        <p className="text-sm text-gray-700">{transaction.reason || '—'}</p>
 
-                        <td className="whitespace-nowrap px-4 py-4 text-gray-600">
-                          {formatDate(transaction.createdAt)}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
+                        {transaction.note && (
+                          <p className="mt-1 text-xs text-gray-500">{transaction.note}</p>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
           )}
         </div>
 
-        {/* Pagination */}
-        {!isLoading && !isError && pagination && pagination.totalPages > 1 && (
-          <div className="flex items-center justify-between border-t border-gray-200 px-6 py-3">
-            <span className="text-sm text-gray-500">
-              Page {pagination.page} of {pagination.totalPages}
-            </span>
+        {/* Footer */}
+        <div className="flex items-center justify-between border-t bg-gray-50 px-6 py-3">
+          <p className="text-xs text-gray-500">
+            Showing {transactions.length} transaction
+            {transactions.length === 1 ? '' : 's'}
+          </p>
 
-            <div className="flex gap-2">
-              <button
-                type="button"
-                onClick={handlePreviousPage}
-                disabled={pagination.page <= 1}
-                className="rounded-lg border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 transition hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                Previous
-              </button>
-
-              <button
-                type="button"
-                onClick={handleNextPage}
-                disabled={pagination.page >= pagination.totalPages}
-                className="rounded-lg border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 transition hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                Next
-              </button>
-            </div>
-          </div>
-        )}
+          <button
+            type="button"
+            onClick={onClose}
+            className="rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 transition hover:bg-gray-50"
+          >
+            Close
+          </button>
+        </div>
       </div>
     </div>
   );

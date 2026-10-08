@@ -114,14 +114,7 @@ export interface AdminOrderShippingPolicy {
   description?: string;
 }
 
-export interface AdminOrderTrackingHistory {
-  status: string;
-  note?: string;
-  source?: AdminOrderTrackingSource | string;
-  customerVisible?: boolean;
-  timestamp?: string;
-  updatedBy?: string;
-}
+export interface AdminOrderTrackingHistory { status: string; note?: string; source?: AdminOrderTrackingSource | string; customerVisible?: boolean; timestamp?: string; updatedBy?: | string | { _id: string; name?: string; email?: string; role?: string; }; }
 
 export interface AdminOrder {
   _id: string;

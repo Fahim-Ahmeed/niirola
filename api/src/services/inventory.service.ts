@@ -1,3 +1,4 @@
+
 import mongoose, { ClientSession, Types } from 'mongoose';
 
 import {
@@ -11,6 +12,7 @@ interface DeductForOrderInput {
   quantity: number;
   orderId: Types.ObjectId | string;
   session: ClientSession;
+  performedBy?: Types.ObjectId | string;
   reason?: string;
   note?: string;
 }
@@ -20,6 +22,7 @@ interface RestoreForOrderInput {
   quantity: number;
   orderId: Types.ObjectId | string;
   session: ClientSession;
+  performedBy?: Types.ObjectId | string;
   reason?: string;
   note?: string;
 }
@@ -48,11 +51,14 @@ class InventoryService {
     quantity,
     orderId,
     session,
+    performedBy,
     reason = 'Order confirmation',
     note,
   }: DeductForOrderInput) {
     if (quantity <= 0) {
-      throw new Error('Inventory deduction quantity must be greater than 0');
+      throw new Error(
+        'Inventory deduction quantity must be greater than 0',
+      );
     }
 
     const variantObjectId = new mongoose.Types.ObjectId(variantId);
@@ -90,6 +96,9 @@ class InventoryService {
           previousStock,
           newStock,
           order: orderObjectId,
+          performedBy: performedBy
+            ? new mongoose.Types.ObjectId(performedBy)
+            : undefined,
           reason,
           note,
         },
@@ -110,6 +119,7 @@ class InventoryService {
     quantity,
     orderId,
     session,
+    performedBy,
     reason = 'Order cancellation',
     note,
   }: RestoreForOrderInput) {
@@ -151,6 +161,9 @@ class InventoryService {
           previousStock,
           newStock,
           order: orderObjectId,
+          performedBy: performedBy
+            ? new mongoose.Types.ObjectId(performedBy)
+            : undefined,
           reason,
           note,
         },
@@ -291,3 +304,4 @@ class InventoryService {
 }
 
 export default new InventoryService();
+

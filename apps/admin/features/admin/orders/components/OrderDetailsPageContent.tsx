@@ -585,7 +585,13 @@ export default function OrderDetailsPageContent({ orderId }: OrderDetailsPageCon
                   {entry.note && <p className="mt-1 text-sm text-[#6F8075]">{entry.note}</p>}
 
                   {entry.updatedBy && (
-                    <p className="mt-1 text-xs text-[#8A988F]">Updated by: {entry.updatedBy}</p>
+                    <p className="mt-1 text-xs text-[#8A988F]">
+                      {' '}
+                      Updated by:{' '}
+                      {typeof entry.updatedBy === 'object'
+                        ? entry.updatedBy.name || entry.updatedBy.email || 'Admin'
+                        : entry.updatedBy}{' '}
+                    </p>
                   )}
                 </div>
               </div>
