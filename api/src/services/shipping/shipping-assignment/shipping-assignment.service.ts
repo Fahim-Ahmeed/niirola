@@ -10,12 +10,12 @@ import { getEligibleCouriers, type SelectedCourier } from '../../courier-selecti
 import { getShippingAssignmentSettings } from './shipping-assignment-settings.service';
 
 import {
+  completeShipmentBooking,
   createPendingShipment,
   getShipmentByOrderId,
   markShipmentBookingFailed,
   prepareFailedShipmentForRetry,
   recoverPendingShipmentFromReconciliation,
-  updateShipment,
 } from '../../shipment.service';
 
 import { buildShipmentPayload } from '../providers/shipment-payload.builder';
@@ -110,11 +110,8 @@ export interface ManualShipmentAssignmentInput {
 
 export interface ShippingAssignmentResult {
   order: InstanceType<typeof Order>;
-
-  shipment: Awaited<ReturnType<typeof updateShipment>>;
-
+  shipment: Awaited<ReturnType<typeof completeShipmentBooking>>;
   courier: SelectedCourier;
-
   providerResponse: CreateShipmentResult;
 }
 
@@ -821,15 +818,15 @@ const assignSelectedCourier = async ({
    * ==========================================================
    */
 
-  const updatedShipment = await updateShipment(shipmentId, {
-    status: 'created',
+ const updatedShipment = await completeShipmentBooking({
+  shipmentId,
 
-    trackingNumber: providerResponse.trackingNumber,
+  trackingNumber: providerResponse.trackingNumber,
 
-    courierReference: providerResponse.consignmentId ?? providerResponse.shipmentId,
+  courierReference: providerResponse.consignmentId ?? providerResponse.shipmentId,
 
-    courierResponse: providerResponse.rawResponse,
-  });
+  courierResponse: providerResponse.rawResponse,
+});
 
   if (!updatedShipment) {
     /*

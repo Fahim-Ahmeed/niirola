@@ -14,9 +14,15 @@ import type {
   CreateShipmentInput,
   ShipmentStatus,
   UpdateShipmentInput,
-  UpdateShipmentStatusInput,
 } from '../validators/shipment.validators';
+type ShipmentStatusUpdateSource = 'SYSTEM' | 'ADMIN' | 'COURIER' | 'WEBHOOK';
 
+type ShipmentStatusUpdateData = UpdateShipmentInput & {
+  status: ShipmentStatus;
+  note?: string;
+  failureReason?: string;
+  source: ShipmentStatusUpdateSource;
+};
 const SHIPMENT_NOT_FOUND = 'Shipment not found';
 const ORDER_NOT_FOUND = 'Order not found';
 const COURIER_PROVIDER_NOT_FOUND = 'Courier provider not found';
@@ -190,7 +196,7 @@ const appendTrackingHistory = (
   shipment: InstanceType<typeof Shipment>,
   data: {
     status: ShipmentStatus;
-    source: UpdateShipmentStatusInput['source'];
+    source: ShipmentStatusUpdateSource;
     note?: string;
     failureReason?: string;
   },
@@ -278,7 +284,7 @@ const syncOrderStatusFromShipment = async ({
 
   shipmentStatus: ShipmentStatus;
 
-  source: UpdateShipmentStatusInput['source'];
+  source: ShipmentStatusUpdateSource;
 
   session: ClientSession;
 }) => {
@@ -1109,24 +1115,22 @@ const isShippingRateChanging =
   data.shippingRateId !== undefined &&
   data.shippingRateId !== currentShippingRateId;
 
-const shipmentHasStarted =
-  shipment.status === 'picked_up' ||
-  shipment.status === 'in_transit' ||
-  shipment.status === 'out_for_delivery' ||
-  shipment.status === 'delivered' ||
-  shipment.status === 'returned' ||
-  shipment.status === 'cancelled' ||
-  shipment.status === 'failed';
+const shipmentHasRemoteBooking =
+  shipment.status !== 'pending';
 
 if (
-  shipmentHasStarted &&
-  (isCourierProviderChanging || isShippingRateChanging)
+  shipmentHasRemoteBooking &&
+  (
+    isCourierProviderChanging ||
+    isShippingRateChanging ||
+    data.packageWeight !== undefined ||
+    data.packageCount !== undefined
+  )
 ) {
   throw new Error(
-    'Courier provider or shipping rate cannot be changed after shipment pickup',
+    'Courier provider, shipping rate, package weight, or package count cannot be changed after courier booking',
   );
 }
-
 
       const courierProvider = await validateCourierProvider(nextCourierProviderId);
 
@@ -1184,49 +1188,85 @@ if (
         shipment.set('courierReference', data.courierReference);
       }
 
-      if (data.courierResponse !== undefined) {
-        shipment.set('courierResponse', data.courierResponse);
-      }
-
       if (data.failureReason !== undefined) {
         shipment.set('failureReason', data.failureReason);
       }
-
-      if (data.status !== undefined) {
-        const previousStatus = shipment.status as ShipmentStatus;
-
-        validateStatusTransition(previousStatus, data.status);
-
-        if (data.status !== previousStatus) {
-          shipment.set('status', data.status);
-
-          applyStatusTimestamps(shipment, data.status);
-
-          appendTrackingHistory(
-            shipment,
-            {
-              status: data.status,
-
-              source: 'ADMIN',
-            },
-            previousStatus,
-          );
-
-          await syncOrderStatusFromShipment({
-            shipment,
-
-            shipmentStatus: data.status,
-
-            source: 'ADMIN',
-
-            session,
-          });
-        }
-      }
-
       await shipment.save({
         session,
       });
+
+      updatedShipment = shipment;
+    });
+
+    return updatedShipment;
+  } finally {
+    await session.endSession();
+  }
+};
+
+export const completeShipmentBooking = async ({
+  shipmentId,
+  trackingNumber,
+  courierReference,
+  courierResponse,
+}: {
+  shipmentId: string;
+  trackingNumber?: string;
+  courierReference?: string;
+  courierResponse?: unknown;
+}) => {
+  validateObjectId(shipmentId, 'shipment ID');
+
+  const session = await startSession();
+
+  try {
+    let updatedShipment: InstanceType<typeof Shipment> | null = null;
+
+    await session.withTransaction(async () => {
+      const shipment = await Shipment.findById(shipmentId).session(session);
+
+      if (!shipment) {
+        throw new Error(SHIPMENT_NOT_FOUND);
+      }
+
+      if (shipment.status !== 'pending') {
+        throw new Error(`Shipment cannot be completed from ${shipment.status} status`);
+      }
+
+      const previousStatus = shipment.status as ShipmentStatus;
+
+      shipment.set('status', 'created');
+
+      if (trackingNumber !== undefined) {
+        shipment.set('trackingNumber', trackingNumber);
+      }
+
+      if (courierReference !== undefined) {
+        shipment.set('courierReference', courierReference);
+      }
+
+      if (courierResponse !== undefined) {
+        shipment.set('courierResponse', courierResponse);
+      }
+
+      appendTrackingHistory(
+        shipment,
+        {
+          status: 'created',
+          source: 'SYSTEM',
+          note: 'Shipment created successfully with courier provider',
+        },
+        previousStatus,
+      );
+
+      await syncOrderStatusFromShipment({
+        shipment,
+        shipmentStatus: 'created',
+        source: 'SYSTEM',
+        session,
+      });
+
+      await shipment.save({ session });
 
       updatedShipment = shipment;
     });
@@ -1761,7 +1801,7 @@ export const prepareFailedShipmentForRetry = async ({
  * ============================================================
  */
 
-export const updateShipmentStatus = async (shipmentId: string, data: UpdateShipmentStatusInput) => {
+export const updateShipmentStatus = async (shipmentId: string, data: ShipmentStatusUpdateData,) => {
   validateObjectId(shipmentId, 'shipment ID');
 
   const session = await startSession();

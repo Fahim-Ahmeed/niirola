@@ -47,36 +47,28 @@ export type CreateShipmentInput = z.infer<typeof createShipmentValidator>;
  */
 export const updateShipmentValidator = z.object({
   courierProviderId: objectIdSchema.optional(),
-
   shippingRateId: objectIdSchema.nullable().optional(),
-
-  trackingNumber: z.string().trim().min(1, 'Tracking number cannot be empty').max(150).optional(),
-
-  status: shipmentStatusSchema.optional(),
-
- packageWeight: z.number().positive('Package weight must be greater than 0').optional(),
-
+  trackingNumber: z
+    .string()
+    .trim()
+    .min(1, 'Tracking number cannot be empty')
+    .max(150)
+    .optional(),
+  packageWeight: z.number().positive('Package weight must be greater than 0').optional(),
   packageCount: z
     .number()
     .int('Package count must be an integer')
     .positive('Package count must be greater than 0')
     .optional(),
-
   estimatedDeliveryDate: z.coerce.date().nullable().optional(),
-
   pickupAt: z.coerce.date().nullable().optional(),
-
   deliveredAt: z.coerce.date().nullable().optional(),
-
   courierReference: z
     .string()
     .trim()
     .min(1, 'Courier reference cannot be empty')
     .max(150)
     .optional(),
-
-  courierResponse: z.unknown().optional(),
-
   failureReason: z.string().trim().max(500).nullable().optional(),
 });
 
@@ -89,8 +81,6 @@ export const updateShipmentStatusValidator = z.object({
   status: shipmentStatusSchema,
 
   note: z.string().trim().max(500).optional(),
-
-  source: shipmentTrackingSourceSchema.default('ADMIN'),
 
   failureReason: z.string().trim().max(500).optional(),
 });

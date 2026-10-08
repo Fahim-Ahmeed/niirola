@@ -115,7 +115,10 @@ export const updateShipmentStatusController = async (req: Request, res: Response
 
   const data = updateShipmentStatusValidator.parse(req.body);
 
-  const shipment = await updateShipmentStatus(id, data);
+  const shipment = await updateShipmentStatus(id, {
+    ...data,
+    source: 'ADMIN',
+  });
 
   res.status(200).json({
     success: true,
