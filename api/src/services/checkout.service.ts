@@ -1,10 +1,10 @@
 import mongoose, { ClientSession, Types } from 'mongoose';
 import { Bundle } from '../models/bundle.model';
+
 import {
   Address,
   Cart,
   Order,
-  OrderNumberCounter,
   Product,
   ProductVariant,
 } from '../models';
@@ -14,6 +14,7 @@ import type { CheckoutInput } from '../validators/checkout.validators';
 import { confirmOrderWithSession } from './order.service';
 
 import { resolveShippingZone } from './shipping.service';
+import { generateOrderNumber } from './order-number.service';
 
 import { resolveShippingZoneByAddressLocation } from './shipping-zone-location-rule.service';
 
@@ -25,70 +26,7 @@ import {
 } from './shipping-policy.service';
 import { getStorefrontSettings } from './storefront-settings.service';
 import { triggerShippingAssignmentAfterOrderConfirmation } from './shipping-assignment-trigger.service';
-/*
- * ============================================================
- * ORDER NUMBER GENERATOR
- * ============================================================
- *
- * Format:
- *
- * NR-YYYYMMDD-000001
- *
- * Example:
- *
- * NR-20261007-000123
- *
- * The sequence is maintained by MongoDB using an atomic
- * findOneAndUpdate operation.
- *
- * This prevents duplicate order numbers when multiple
- * customers place orders simultaneously.
- * ============================================================
- */
 
-const generateOrderNumber = async (
-  session: ClientSession,
-): Promise<string> => {
-const getDhakaDateKey = (date: Date) => {
-  return new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Asia/Dhaka',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  })
-    .format(date)
-    .replace(/-/g, '');
-};
-const dateKey = getDhakaDateKey(new Date());
-  const counter = await OrderNumberCounter.findOneAndUpdate(
-    {
-      date: dateKey,
-    },
-    {
-      $inc: {
-        sequence: 1,
-      },
-    },
-    {
-      new: true,
-      upsert: true,
-      setDefaultsOnInsert: true,
-      session,
-    },
-  );
-
-  if (!counter) {
-    throw new Error('ORDER_NUMBER_GENERATION_FAILED');
-  }
-
-  if (counter.sequence > 999999) {
-    throw new Error('ORDER_NUMBER_DAILY_LIMIT_REACHED');
-  }
-
-  const sequence = String(counter.sequence).padStart(6, '0');
-
-  return `NR-${dateKey}-${sequence}`;
-};
 
 /*
  * ============================================================

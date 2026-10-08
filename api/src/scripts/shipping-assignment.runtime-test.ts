@@ -121,7 +121,7 @@ const createFakeShippingProvider = (): ShippingProvider => {
 
         providerCode: 'PATHAO',
 
-        status: 'CREATED',
+        status: 'created',
 
         providerStatus: 'Test',
 
@@ -174,7 +174,7 @@ const createFakeShippingProvider = (): ShippingProvider => {
     },
 
     normalizeStatus: (_providerStatus: string): ShipmentStatus => {
-      return 'CREATED';
+      return 'created';
     },
 
     verifyWebhook: async (
@@ -184,7 +184,7 @@ const createFakeShippingProvider = (): ShippingProvider => {
       return {
         providerCode: 'PATHAO',
 
-        status: 'CREATED',
+        status: 'created',
 
         providerStatus: 'Test',
 
