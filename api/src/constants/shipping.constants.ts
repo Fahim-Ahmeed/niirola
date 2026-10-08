@@ -14,15 +14,16 @@ export const COURIER_PROVIDER_CODES: readonly CourierProviderCode[] = [
 ] as const;
 
 export const SHIPMENT_STATUSES: readonly ShipmentStatus[] = [
-  'CREATED',
-  'PICKED_UP',
-  'IN_TRANSIT',
-  'OUT_FOR_DELIVERY',
-  'DELIVERED',
-  'CANCELLED',
-  'RETURNED',
-  'FAILED',
-] as const;
+  'pending',
+  'created',
+  'picked_up',
+  'in_transit',
+  'out_for_delivery',
+  'delivered',
+  'cancelled',
+  'returned',
+  'failed',
+];
 
 export const SHIPMENT_SELECTION_MODES: readonly ShipmentSelectionMode[] = [
   'AUTO',
@@ -61,19 +62,13 @@ export const COURIER_SELECTION_WEIGHT_TOTAL = 100 as const;
 export const SHIPMENT_STATUS_TRANSITIONS: Readonly<
   Record<ShipmentStatus, readonly ShipmentStatus[]>
 > = {
-  CREATED: ['PICKED_UP', 'CANCELLED', 'FAILED'],
-
-  PICKED_UP: ['IN_TRANSIT', 'OUT_FOR_DELIVERY', 'DELIVERED', 'FAILED'],
-
-  IN_TRANSIT: ['OUT_FOR_DELIVERY', 'DELIVERED', 'FAILED'],
-
-  OUT_FOR_DELIVERY: ['DELIVERED', 'FAILED'],
-
-  DELIVERED: ['RETURNED'],
-
-  CANCELLED: [],
-
-  RETURNED: [],
-
-  FAILED: ['CREATED', 'CANCELLED'],
-} as const;
+  pending: ['created', 'cancelled', 'failed'],
+  created: ['picked_up', 'cancelled', 'failed'],
+  picked_up: ['in_transit', 'failed', 'returned'],
+  in_transit: ['out_for_delivery', 'failed', 'returned'],
+  out_for_delivery: ['delivered', 'failed', 'returned'],
+  delivered: [],
+  cancelled: [],
+  returned: [],
+  failed: [],
+};

@@ -1,14 +1,15 @@
 export type CourierProviderCode = 'PATHAO' | 'STEADFAST' | 'REDX' | 'PAPERFLY';
 
 export type ShipmentStatus =
-  | 'CREATED'
-  | 'PICKED_UP'
-  | 'IN_TRANSIT'
-  | 'OUT_FOR_DELIVERY'
-  | 'DELIVERED'
-  | 'CANCELLED'
-  | 'RETURNED'
-  | 'FAILED';
+  | 'pending'
+  | 'created'
+  | 'picked_up'
+  | 'in_transit'
+  | 'out_for_delivery'
+  | 'delivered'
+  | 'cancelled'
+  | 'returned'
+  | 'failed';
 
 export type ShipmentSelectionMode = 'AUTO' | 'MANUAL';
 

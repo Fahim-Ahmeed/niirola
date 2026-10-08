@@ -47,7 +47,7 @@ class FakePathaoAdapter implements ShippingProvider {
       shipmentId: identifier,
       consignmentId: identifier,
       trackingNumber: identifier,
-      status: 'CREATED',
+      status: 'created',
       providerStatus: 'Created',
       timestamp: new Date(),
       trackingUrl: `https://test.pathao.local/track/${identifier}`,
@@ -127,7 +127,7 @@ class FakePathaoAdapter implements ShippingProvider {
         payload.consignmentId ?? `TEST-CONSIGNMENT-${payload.orderId}`,
       trackingNumber:
         payload.trackingNumber ?? `TEST-TRACK-${payload.orderId}`,
-      status: 'CREATED',
+      status: 'created',
       providerStatus: 'Created',
       rawResponse: {
         test: true,
@@ -143,35 +143,35 @@ class FakePathaoAdapter implements ShippingProvider {
     switch (normalized) {
       case 'created':
       case 'pickup requested':
-        return 'CREATED';
+        return 'created';
 
       case 'picked up':
       case 'picked_up':
-        return 'PICKED_UP';
+        return 'picked_up';
 
       case 'in transit':
       case 'in_transit':
-        return 'IN_TRANSIT';
+        return 'in_transit';
 
       case 'out for delivery':
       case 'out_for_delivery':
-        return 'OUT_FOR_DELIVERY';
+        return 'out_for_delivery';
 
       case 'delivered':
-        return 'DELIVERED';
+        return 'delivered';
 
       case 'cancelled':
       case 'canceled':
-        return 'CANCELLED';
+        return 'cancelled';
 
       case 'returned':
-        return 'RETURNED';
+        return 'returned';
 
       case 'failed':
-        return 'FAILED';
+        return 'failed';
 
       default:
-        return 'CREATED';
+        return 'created';
     }
   }
 
@@ -181,7 +181,7 @@ class FakePathaoAdapter implements ShippingProvider {
   ): Promise<NormalizedWebhookEvent> {
     return {
       providerCode: 'PATHAO',
-      status: 'CREATED',
+      status: 'created',
       providerStatus: 'Created',
       timestamp: new Date(),
       rawPayload: payload,

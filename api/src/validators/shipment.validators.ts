@@ -54,7 +54,7 @@ export const updateShipmentValidator = z.object({
 
   status: shipmentStatusSchema.optional(),
 
-  packageWeight: z.number().nonnegative('Package weight cannot be negative').optional(),
+ packageWeight: z.number().positive('Package weight must be greater than 0').optional(),
 
   packageCount: z
     .number()

@@ -161,22 +161,43 @@ export const deleteCourierProviderController = async (req: Request, res: Respons
 };
 
 /**
- * Get Courier Provider Credentials
+ * Get Courier Provider Credential Status
  *
- * Internal/admin operation.
- *
- * This endpoint should be restricted carefully
- * because it intentionally returns sensitive
- * configuration.
+ * Never returns raw credential values to the browser.
  */
 export const getCourierProviderCredentialsController = async (req: Request, res: Response) => {
   const { id } = courierProviderIdValidator.parse(req.params);
 
   const courierProvider = await getCourierProviderCredentials(id);
 
+  const apiConfig = courierProvider.get('apiConfig') as {
+    baseUrl?: string;
+    environment?: string;
+    apiKey?: string;
+    apiSecret?: string;
+    username?: string;
+    password?: string;
+    clientId?: string;
+    clientSecret?: string;
+    accessToken?: string;
+    storeId?: string | number;
+  };
+
   res.status(200).json({
     success: true,
-    message: 'Courier provider credentials fetched successfully',
-    data: courierProvider,
+    message: 'Courier provider credential status fetched successfully',
+    data: {
+      baseUrl: apiConfig.baseUrl,
+      environment: apiConfig.environment,
+
+      hasApiKey: Boolean(apiConfig.apiKey),
+      hasApiSecret: Boolean(apiConfig.apiSecret),
+      hasUsername: Boolean(apiConfig.username),
+      hasPassword: Boolean(apiConfig.password),
+      hasClientId: Boolean(apiConfig.clientId),
+      hasClientSecret: Boolean(apiConfig.clientSecret),
+      hasAccessToken: Boolean(apiConfig.accessToken),
+      hasStoreId: Boolean(apiConfig.storeId),
+    },
   });
 };

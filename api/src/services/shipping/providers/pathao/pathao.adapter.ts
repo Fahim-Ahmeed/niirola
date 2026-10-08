@@ -216,45 +216,45 @@ class PathaoAdapter implements ShippingProvider {
       case 'picked':
       case 'picked_up':
       case 'pickup':
-        return 'PICKED_UP';
+        return 'picked_up';
 
       case 'in_transit':
       case 'transit':
       case 'at_the_sorting_hub':
       case 'received_at_last_mile_hub':
-        return 'IN_TRANSIT';
+        return 'in_transit';
 
       case 'out_for_delivery':
       case 'out_delivery':
       case 'assigned_for_delivery':
-        return 'OUT_FOR_DELIVERY';
+        return 'out_for_delivery';
 
       case 'delivered':
-        return 'DELIVERED';
+        return 'delivered';
 
       case 'cancelled':
       case 'canceled':
       case 'pickup_cancelled':
-        return 'CANCELLED';
+        return 'cancelled';
 
       case 'returned':
       case 'return':
       case 'paid_return':
       case 'returned_to_merchant':
       case 'return_in_transit':
-        return 'RETURNED';
+        return 'returned';
 
       case 'failed':
       case 'pickup_failed':
       case 'delivery_failed':
       case 'on_hold':
-        return 'FAILED';
+        return 'failed';
 
       case 'pending':
       case 'created':
       case 'assigned_for_pickup':
       case 'pickup_assigned':
-        return 'CREATED';
+        return 'created';
 
       default:
         /**
@@ -264,7 +264,7 @@ class PathaoAdapter implements ShippingProvider {
          * CREATED is the safest non-terminal fallback
          * until an explicit provider mapping is added.
          */
-        return 'CREATED';
+        return 'created';
     }
   }
 

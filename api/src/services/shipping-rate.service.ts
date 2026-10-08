@@ -431,6 +431,15 @@ export const findMatchingShippingRate = async (
     throw new Error('Weight must be greater than 0');
   }
 
+ const hasActiveCourierProvider = await CourierProvider.exists({
+  _id: courierProviderId,
+  isActive: true,
+});
+
+if (!hasActiveCourierProvider) {
+  throw new Error(COURIER_PROVIDER_NOT_FOUND);
+}
+
   /* =======================================================
    * 1. DIRECT RANGE MATCH
    * ======================================================= */
@@ -535,22 +544,6 @@ export const calculateShippingRate = async (data: CalculateShippingRateInput) =>
  * GET AVAILABLE SHIPPING RATES
  * =========================================================
  *
- * Returns:
- *
- * 1. Directly matching active rates.
- *
- * If none exist:
- *
- * 2. Additional-weight fallback rates.
- *
- * This keeps courier selection consistent with
- * findMatchingShippingRate().
- * ========================================================= */
-
-/* =========================================================
- * GET AVAILABLE SHIPPING RATES
- * =========================================================
- *
  * For each courier provider:
  *
  * 1. Prefer a direct weight-range match.
@@ -584,7 +577,11 @@ export const getAvailableShippingRates = async (shippingZoneId: string, weight: 
     shippingZone: shippingZoneId,
     isActive: true,
   })
-    .populate('courierProvider', 'name code isActive')
+    .populate({
+      path: 'courierProvider',
+      select: 'name code isActive',
+      match: { isActive: true },
+    })
     .sort({
       courierProvider: 1,
       minWeight: -1,
@@ -606,6 +603,10 @@ export const getAvailableShippingRates = async (shippingZoneId: string, weight: 
    */
 
   for (const rate of activeRates) {
+    if (!rate.courierProvider) {
+      continue;
+    }
+
     const courierProviderId = rate.courierProvider._id.toString();
 
     const isDirectMatch = rate.minWeight <= weight && rate.maxWeight >= weight;
@@ -625,12 +626,17 @@ export const getAvailableShippingRates = async (shippingZoneId: string, weight: 
    * ======================================================= */
 
   for (const rate of activeRates) {
+    if (!rate.courierProvider) {
+      continue;
+    }
+
     const courierProviderId = rate.courierProvider._id.toString();
 
     /*
      * A direct rate already exists for this courier,
      * so its fallback rate must not replace it.
      */
+
     if (selectedRates.has(courierProviderId)) {
       continue;
     }
@@ -649,6 +655,7 @@ export const getAvailableShippingRates = async (shippingZoneId: string, weight: 
      * The rate can act as a fallback when the shipment
      * weight is at or above its minimum weight.
      */
+
     if (rate.minWeight <= weight) {
       selectedRates.set(courierProviderId, rate);
     }

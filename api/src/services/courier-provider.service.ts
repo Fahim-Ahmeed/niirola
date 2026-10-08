@@ -250,17 +250,7 @@ export const updateCourierProviderCredentials = async (
       '+apiConfig.accessToken ' +
       '+apiConfig.storeId',
   );
-  if (data.clientId !== undefined) {
-    courierProvider.set('apiConfig.clientId', data.clientId);
-  }
 
-  if (data.clientSecret !== undefined) {
-    courierProvider.set('apiConfig.clientSecret', data.clientSecret);
-  }
-
-  if (data.accessToken !== undefined) {
-    courierProvider.set('apiConfig.accessToken', data.accessToken);
-  }
   if (!courierProvider) {
     throw new Error(COURIER_PROVIDER_NOT_FOUND);
   }
@@ -289,6 +279,18 @@ export const updateCourierProviderCredentials = async (
     courierProvider.set('apiConfig.password', data.password);
   }
 
+  if (data.clientId !== undefined) {
+    courierProvider.set('apiConfig.clientId', data.clientId);
+  }
+
+  if (data.clientSecret !== undefined) {
+    courierProvider.set('apiConfig.clientSecret', data.clientSecret);
+  }
+
+  if (data.accessToken !== undefined) {
+    courierProvider.set('apiConfig.accessToken', data.accessToken);
+  }
+
   if (data.storeId !== undefined) {
     courierProvider.set('apiConfig.storeId', data.storeId);
   }
@@ -296,7 +298,8 @@ export const updateCourierProviderCredentials = async (
   await courierProvider.save();
 
   /**
-   * Never return the credential-loaded document.
+   * Return normal provider document.
+   * Credential fields remain hidden because of select:false.
    */
   return CourierProvider.findById(id);
 };

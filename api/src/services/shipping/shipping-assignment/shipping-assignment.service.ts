@@ -550,13 +550,13 @@ const recoverReconciledShipment = async ({
   reconciliationResult: ReconcileShipmentResult;
 }): Promise<ShippingAssignmentResult> => {
   const recoveredStatus =
-    reconciliationResult.status === 'DELIVERED'
+    reconciliationResult.status === 'delivered'
       ? 'delivered'
-      : reconciliationResult.status === 'PICKED_UP'
+      : reconciliationResult.status === 'picked_up'
         ? 'picked_up'
-        : reconciliationResult.status === 'IN_TRANSIT'
+        : reconciliationResult.status === 'in_transit'
           ? 'in_transit'
-          : reconciliationResult.status === 'OUT_FOR_DELIVERY'
+          : reconciliationResult.status === 'out_for_delivery'
             ? 'out_for_delivery'
             : 'created';
 

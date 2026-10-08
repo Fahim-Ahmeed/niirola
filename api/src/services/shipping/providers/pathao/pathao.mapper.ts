@@ -226,18 +226,22 @@ export const mapPathaoCreateOrderResponse = (
   if (!data) {
     throw new Error('Pathao returned an invalid create shipment response');
   }
+const consignmentId = data.consignment_id?.trim();
+const trackingNumber = data.tracking_code?.trim();
 
+if (!consignmentId && !trackingNumber) {
+  throw new Error('Pathao returned no shipment identifier');
+}
   return {
-    shipmentId: data.merchant_order_id ?? orderId,
-
-    consignmentId: data.consignment_id,
-
-    trackingNumber: data.tracking_code ?? data.consignment_id,
-
-    shippingCost: typeof data.delivery_fee === 'number' ? data.delivery_fee : undefined,
-
-    message: response.message ?? 'Pathao shipment created successfully',
-  };
+  shipmentId: data.merchant_order_id ?? orderId,
+  consignmentId,
+  trackingNumber: trackingNumber ?? consignmentId,
+  shippingCost:
+    typeof data.delivery_fee === 'number'
+      ? data.delivery_fee
+      : undefined,
+  message: response.message ?? 'Pathao shipment created successfully',
+};
 };
 
 /* -------------------------------------------------------------------------- */
