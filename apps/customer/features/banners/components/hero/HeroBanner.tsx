@@ -18,6 +18,7 @@ export default function HeroBanner({ banners }: HeroBannerProps) {
   const [activeIndex, setActiveIndex] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
   const [prefersReducedMotion, setPrefersReducedMotion] = useState(false);
+
   const touchStartX = useRef<number | null>(null);
   const touchEndX = useRef<number | null>(null);
 
@@ -97,6 +98,7 @@ export default function HeroBanner({ banners }: HeroBannerProps) {
 
   const handleTouchStart = (event: React.TouchEvent<HTMLDivElement>) => {
     touchStartX.current = event.touches[0]?.clientX ?? null;
+
     touchEndX.current = null;
   };
 
@@ -110,6 +112,7 @@ export default function HeroBanner({ banners }: HeroBannerProps) {
     }
 
     const distance = touchStartX.current - touchEndX.current;
+
     const minimumSwipeDistance = 50;
 
     if (Math.abs(distance) < minimumSwipeDistance) {
@@ -173,51 +176,49 @@ export default function HeroBanner({ banners }: HeroBannerProps) {
               `}
               aria-hidden={!isActive}
             >
+              {/* 
+                Image controls the banner height naturally.
+                No aspect-ratio or fixed height here.
+              */}
               <div
                 className="
                   relative
                   w-full
                   overflow-hidden
-                  aspect-[16/9]
-                  sm:aspect-[16/8]
-                  md:aspect-[16/7]
-                  lg:aspect-[16/6]
-                  xl:aspect-[16/5.5]
                 "
               >
                 <BannerImage
                   banner={banner}
                   priority={index === 0}
                   sizes="
-    (max-width: 640px) calc(100vw - 2rem),
-    (max-width: 1280px) calc(100vw - 2rem),
-    1280px
-  "
+                    (max-width: 640px) 100vw,
+                    (max-width: 1280px) 100vw,
+                    1280px
+                  "
                 />
 
                 <BannerContent
                   banner={banner}
                   maxWidth="
-    max-w-[78%]
-    sm:max-w-xl
-    lg:max-w-2xl
-  "
+                    max-w-[78%]
+                    sm:max-w-xl
+                    lg:max-w-2xl
+                  "
                   titleSize="
-    text-2xl
-    leading-[1.08]
-    sm:text-4xl
-    lg:text-5xl
-    xl:text-6xl
-  "
+                    text-2xl
+                    leading-[1.08]
+                    sm:text-4xl
+                    lg:text-5xl
+                    xl:text-6xl
+                  "
                   buttonSize="
-    px-4
-    py-2
-    text-sm
-    sm:px-6
-    sm:py-3
-    sm:text-base
-    
-  "
+                    px-4
+                    py-2
+                    text-sm
+                    sm:px-6
+                    sm:py-3
+                    sm:text-base
+                  "
                 />
 
                 {banner.linkType && (

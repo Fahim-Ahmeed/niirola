@@ -12,7 +12,7 @@ interface BannerContentProps {
 export default function BannerContent({
   banner,
   maxWidth = "max-w-xl",
-  titleSize = "text-2xl sm:text-4xl lg:text-5xl",
+  titleSize = "text-[28px] sm:text-4xl lg:text-5xl xl:text-[56px]",
   buttonSize = "px-5 py-2.5 sm:px-6 sm:py-3",
 }: BannerContentProps) {
   const hasContent =
@@ -43,13 +43,14 @@ export default function BannerContent({
           lg:py-10
         `}
       >
+        {/* TITLE */}
         {banner.title && (
           <h2
             className={`
               ${titleSize}
               font-bold
-              leading-[1.08]
-              tracking-tight
+              leading-[1.12]
+              tracking-[-0.02em]
               text-white
               drop-shadow-[0_2px_8px_rgba(0,0,0,0.35)]
             `}
@@ -61,19 +62,21 @@ export default function BannerContent({
           </h2>
         )}
 
+        {/* SUBTITLE */}
         {banner.subtitle && (
           <p
             className="
-              mt-2
+              mt-3
               max-w-lg
-              text-sm
+              text-base
               font-medium
-              leading-6
+              leading-[1.5]
               text-white
               drop-shadow-[0_2px_6px_rgba(0,0,0,0.35)]
-              sm:mt-3
-              sm:text-base
-              lg:text-lg
+              sm:mt-4
+              sm:text-lg
+              lg:text-xl
+              lg:leading-[1.55]
             "
             style={{
               color: appearance?.descriptionColor ?? undefined,
@@ -83,18 +86,21 @@ export default function BannerContent({
           </p>
         )}
 
+        {/* DESCRIPTION */}
         {banner.description && (
           <p
             className="
-              mt-2
-              hidden
+              mt-3
               max-w-lg
-              text-sm
-              leading-6
+              text-[15px]
+              font-normal
+              leading-[1.55]
               text-white/90
               drop-shadow-[0_2px_6px_rgba(0,0,0,0.35)]
-              sm:mt-3
-              sm:block
+              sm:mt-4
+              sm:text-base
+              lg:text-lg
+              lg:leading-[1.6]
             "
             style={{
               color: appearance?.descriptionColor ?? undefined,
@@ -104,22 +110,30 @@ export default function BannerContent({
           </p>
         )}
 
+        {/* BUTTON */}
         {banner.buttonText && (
           <span
             className={`
-              mt-4
+              mt-5
               inline-flex
+              min-h-10
               items-center
               justify-center
               rounded-full
               ${buttonSize}
               text-sm
               font-semibold
+              leading-none
               shadow-lg
               transition-opacity
               duration-200
               hover:opacity-90
-              sm:mt-5
+              sm:mt-6
+              sm:min-h-11
+              sm:text-[15px]
+              lg:mt-7
+              lg:min-h-12
+              lg:text-base
               ${hasButtonBorder ? "border" : ""}
             `}
             style={{

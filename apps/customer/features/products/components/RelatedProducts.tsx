@@ -1,7 +1,8 @@
 "use client";
 
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 
 import { useGetRelatedProductsQuery } from "@/store/api/productsApi";
 
@@ -14,7 +15,13 @@ interface RelatedProductsProps {
 const MOBILE_PRODUCTS_PER_VIEW = 2;
 
 export default function RelatedProducts({ productId }: RelatedProductsProps) {
+  const router = useRouter();
+
+  const sectionRef = useRef<HTMLElement | null>(null);
+
   const [currentIndex, setCurrentIndex] = useState(0);
+  const [shouldAnimateNext, setShouldAnimateNext] = useState(false);
+  const [hasInteracted, setHasInteracted] = useState(false);
 
   const { data, isLoading, isError } = useGetRelatedProductsQuery(
     {
@@ -32,12 +39,65 @@ export default function RelatedProducts({ productId }: RelatedProductsProps) {
 
   const hasNext = currentIndex + MOBILE_PRODUCTS_PER_VIEW < products.length;
 
+  const isAtEnd = products.length > MOBILE_PRODUCTS_PER_VIEW && !hasNext;
+
   const visibleMobileProducts = products.slice(
     currentIndex,
     currentIndex + MOBILE_PRODUCTS_PER_VIEW
   );
 
+  /*
+   * =====================================================
+   * ATTENTION ANIMATION
+   * =====================================================
+   *
+   * Runs once when the section enters the viewport.
+   * Stops permanently after user interaction.
+   */
+
+  useEffect(() => {
+    const section = sectionRef.current;
+
+    if (!section || hasInteracted || products.length <= MOBILE_PRODUCTS_PER_VIEW) {
+      return;
+    }
+
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry.isIntersecting) {
+          return;
+        }
+
+        setShouldAnimateNext(true);
+
+        window.setTimeout(() => {
+          setShouldAnimateNext(false);
+        }, 1800);
+
+        observer.disconnect();
+      },
+      {
+        threshold: 0.25,
+      }
+    );
+
+    observer.observe(section);
+
+    return () => {
+      observer.disconnect();
+    };
+  }, [hasInteracted, products.length]);
+
+  /*
+   * =====================================================
+   * PREVIOUS
+   * =====================================================
+   */
+
   const handlePrevious = () => {
+    setHasInteracted(true);
+    setShouldAnimateNext(false);
+
     if (!hasPrevious) {
       return;
     }
@@ -45,17 +105,45 @@ export default function RelatedProducts({ productId }: RelatedProductsProps) {
     setCurrentIndex((previous) => Math.max(previous - MOBILE_PRODUCTS_PER_VIEW, 0));
   };
 
+  /*
+   * =====================================================
+   * NEXT
+   * =====================================================
+   */
+
   const handleNext = () => {
-    if (!hasNext) {
+    setHasInteracted(true);
+    setShouldAnimateNext(false);
+
+    if (hasNext) {
+      setCurrentIndex((previous) =>
+        Math.min(
+          previous + MOBILE_PRODUCTS_PER_VIEW,
+          Math.max(products.length - MOBILE_PRODUCTS_PER_VIEW, 0)
+        )
+      );
+
       return;
     }
 
-    setCurrentIndex((previous) =>
-      Math.min(
-        previous + MOBILE_PRODUCTS_PER_VIEW,
-        Math.max(products.length - MOBILE_PRODUCTS_PER_VIEW, 0)
-      )
-    );
+    /*
+     * -----------------------------------------------------
+     * LAST SLIDE → DISCOVERY
+     * -----------------------------------------------------
+     *
+     * Once the customer reaches the end of related
+     * products, take them to the relevant category.
+     */
+
+    if (isAtEnd) {
+      const categorySlug = products[0]?.categories?.[0]?.slug;
+
+      if (categorySlug) {
+        router.push(`/categories/${categorySlug}`);
+      } else {
+        router.push("/shop");
+      }
+    }
   };
 
   if (isError || (!isLoading && products.length === 0)) {
@@ -63,7 +151,7 @@ export default function RelatedProducts({ productId }: RelatedProductsProps) {
   }
 
   return (
-    <section className="min-w-0 border-t border-[#E8ECE8] pt-6">
+    <section ref={sectionRef} className="min-w-0 max-w-full border-t border-[#E8ECE8] pt-6">
       {/* =====================================================
           HEADER
           ===================================================== */}
@@ -71,16 +159,16 @@ export default function RelatedProducts({ productId }: RelatedProductsProps) {
       <div className="mb-5">
         <h2
           className="
-    text-center
-    font-['Plus_Jakarta_Sans']
-    text-xl
-    font-semibold
-    leading-tight
-    tracking-tight
-    text-[var(--color-text)]
-    sm:text-2xl
-    lg:text-left
-  "
+            text-center
+            font-['Plus_Jakarta_Sans']
+            text-xl
+            font-semibold
+            leading-tight
+            tracking-tight
+            text-[var(--color-text)]
+            sm:text-2xl
+            lg:text-left
+          "
         >
           Related Products
         </h2>
@@ -88,7 +176,7 @@ export default function RelatedProducts({ productId }: RelatedProductsProps) {
 
       {/* =====================================================
           MOBILE / TABLET
-          2 PRODUCTS + CENTER ARROWS
+          2 PRODUCTS + OUTER EDGE ARROWS
           ===================================================== */}
 
       <div className="lg:hidden">
@@ -107,10 +195,10 @@ export default function RelatedProducts({ productId }: RelatedProductsProps) {
             ))}
           </div>
         ) : (
-          <div className="relative">
-            <div className="grid grid-cols-2 gap-3">
+          <div className="relative min-w-0 max-w-full">
+            <div className="grid min-w-0 max-w-full grid-cols-2 gap-3">
               {visibleMobileProducts.map((product) => (
-                <div key={product._id} className="min-w-0">
+                <div key={product._id} className="min-w-0 max-w-full">
                   <ProductGrid
                     products={[product]}
                     mobileColumns={1}
@@ -121,7 +209,9 @@ export default function RelatedProducts({ productId }: RelatedProductsProps) {
               ))}
             </div>
 
-            {/* CENTER CAROUSEL CONTROLS */}
+            {/* =================================================
+                PREVIOUS
+                ================================================= */}
 
             {products.length > MOBILE_PRODUCTS_PER_VIEW && (
               <>
@@ -132,13 +222,13 @@ export default function RelatedProducts({ productId }: RelatedProductsProps) {
                   aria-label="Previous related products"
                   className="
                     absolute
-                    left-1/2
+                    left-0
                     top-1/2
                     z-10
                     flex
                     h-8
                     w-8
-                    -translate-x-[calc(50%+50%+6px)]
+                    -translate-x-1/2
                     -translate-y-1/2
                     items-center
                     justify-center
@@ -148,8 +238,10 @@ export default function RelatedProducts({ productId }: RelatedProductsProps) {
                     bg-white
                     text-[var(--color-text)]
                     shadow-[0_2px_8px_rgba(15,23,42,0.08)]
-                    transition
+                    transition-all
+                    duration-200
                     hover:bg-[#F4F6F4]
+                    hover:shadow-[0_4px_12px_rgba(15,23,42,0.12)]
                     disabled:cursor-not-allowed
                     disabled:opacity-40
                   "
@@ -157,20 +249,23 @@ export default function RelatedProducts({ productId }: RelatedProductsProps) {
                   <ChevronLeft size={16} strokeWidth={1.8} />
                 </button>
 
+                {/* =================================================
+                    NEXT
+                    ================================================= */}
+
                 <button
                   type="button"
                   onClick={handleNext}
-                  disabled={!hasNext}
-                  aria-label="Next related products"
-                  className="
+                  aria-label={isAtEnd ? "View more related products" : "Next related products"}
+                  className={`
                     absolute
-                    right-1/2
+                    right-0
                     top-1/2
                     z-10
                     flex
                     h-8
                     w-8
-                    translate-x-[calc(50%+50%+6px)]
+                    translate-x-1/2
                     -translate-y-1/2
                     items-center
                     justify-center
@@ -180,11 +275,12 @@ export default function RelatedProducts({ productId }: RelatedProductsProps) {
                     bg-white
                     text-[var(--color-text)]
                     shadow-[0_2px_8px_rgba(15,23,42,0.08)]
-                    transition
+                    transition-all
+                    duration-200
                     hover:bg-[#F4F6F4]
-                    disabled:cursor-not-allowed
-                    disabled:opacity-40
-                  "
+                    hover:shadow-[0_4px_12px_rgba(15,23,42,0.12)]
+                    ${shouldAnimateNext ? "related-carousel-next-attention" : ""}
+                  `}
                 >
                   <ChevronRight size={16} strokeWidth={1.8} />
                 </button>

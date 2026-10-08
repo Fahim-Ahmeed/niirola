@@ -1252,7 +1252,9 @@ export default function BannerForm({
                           : 'Select Desktop Image'}
                     </span>
 
-                    <span className="text-xs text-gray-400">Wide banner recommended</span>
+                    <span className="text-xs text-gray-400">
+                      Recommended: 1920 × 840 px · 16:7 ratio
+                    </span>
                   </button>
                 )}
               </div>
@@ -1318,7 +1320,9 @@ export default function BannerForm({
                           : 'Select Mobile Image'}
                     </span>
 
-                    <span className="text-xs text-gray-400">Portrait image recommended</span>
+                    <span className="text-xs text-gray-400">
+                      Recommended: 800 × 1000 px · 4:5 ratio
+                    </span>
                   </button>
                 )}
               </div>
@@ -1488,6 +1492,16 @@ export default function BannerForm({
               </div>
             )}
 
+            {(linkType === 'bundle' || linkType === 'bundles') && (
+              <div className="rounded-lg border border-[#1F5C45]/15 bg-[#E8F1EC] px-4 py-3">
+                <p className="text-sm font-medium text-[#1F5C45]">Bundle campaign</p>
+
+                <p className="mt-1 text-xs leading-5 text-gray-600">
+                  A bundle must already exist in the Bundles section. Select the existing bundle
+                  here instead of selecting its individual products.
+                </p>
+              </div>
+            )}
             {/* Bundle */}
 
             {shouldShowSingleBundleSelector && (
@@ -1501,6 +1515,11 @@ export default function BannerForm({
                   placeholder="Search bundle..."
                   loading={isBundleLoading || isBundleFetching}
                 />
+
+                <p className="mt-1.5 text-xs leading-5 text-gray-500">
+                  Select an existing bundle. To create a new bundle, first create it from the
+                  Bundles section, then return here to use it in this banner.
+                </p>
               </div>
             )}
 
@@ -1521,6 +1540,10 @@ export default function BannerForm({
                   isLoading={isBundleLoading || isBundleFetching}
                   itemLabel="bundle"
                 />
+
+                <p className="mt-1.5 text-xs leading-5 text-gray-500">
+                  Select existing bundles only. Create bundles first from the Bundles section.
+                </p>
               </div>
             )}
 

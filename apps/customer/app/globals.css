@@ -67,3 +67,111 @@ body {
   color: var(--foreground);
   font-family: "Inter", sans-serif;
 }
+
+@keyframes recentlyViewedNextAttention {
+  0% {
+    transform: translate(50%, -50%);
+  }
+
+  18% {
+    transform: translate(65%, -50%);
+  }
+
+  36% {
+    transform: translate(50%, -50%);
+  }
+
+  54% {
+    transform: translate(62%, -50%);
+  }
+
+  72% {
+    transform: translate(50%, -50%);
+  }
+
+  100% {
+    transform: translate(50%, -50%);
+  }
+}
+
+.recently-viewed-next-attention {
+  animation: recentlyViewedNextAttention 1.8s ease-in-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .recently-viewed-next-attention {
+    animation: none;
+  }
+}
+
+@keyframes relatedCarouselNextAttention {
+  0% {
+    transform: translate(50%, -50%);
+  }
+
+  18% {
+    transform: translate(65%, -50%);
+  }
+
+  36% {
+    transform: translate(50%, -50%);
+  }
+
+  54% {
+    transform: translate(62%, -50%);
+  }
+
+  72% {
+    transform: translate(50%, -50%);
+  }
+
+  100% {
+    transform: translate(50%, -50%);
+  }
+}
+
+.related-carousel-next-attention {
+  animation: relatedCarouselNextAttention 1.8s ease-in-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .related-carousel-next-attention {
+    animation: none;
+  }
+}
+
+@keyframes moreFromBrandNextAttention {
+  0% {
+    transform: translate(50%, -50%);
+  }
+
+  18% {
+    transform: translate(65%, -50%);
+  }
+
+  36% {
+    transform: translate(50%, -50%);
+  }
+
+  54% {
+    transform: translate(62%, -50%);
+  }
+
+  72% {
+    transform: translate(50%, -50%);
+  }
+
+  100% {
+    transform: translate(50%, -50%);
+  }
+}
+
+.more-from-brand-next-attention {
+  animation: moreFromBrandNextAttention 1.8s ease-in-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .more-from-brand-next-attention {
+    animation: none;
+  }
+}

@@ -1,7 +1,8 @@
 "use client";
 
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
 
 import useProductCampaignBadges from "@/features/banners/hooks/useProductCampaignBadges";
 import { useGetFilteredProductsQuery } from "@/store/api/productsApi";
@@ -17,7 +18,12 @@ interface MoreFromBrandProps {
 const PRODUCTS_PER_VIEW = 2;
 
 export default function MoreFromBrand({ productId, brandSlug, brandName }: MoreFromBrandProps) {
+  const router = useRouter();
+  const sectionRef = useRef<HTMLElement | null>(null);
+
   const [currentIndex, setCurrentIndex] = useState(0);
+  const [shouldAnimateNext, setShouldAnimateNext] = useState(false);
+  const [hasInteracted, setHasInteracted] = useState(false);
 
   const { data, isLoading, isError } = useGetFilteredProductsQuery(
     {
@@ -34,11 +40,68 @@ export default function MoreFromBrand({ productId, brandSlug, brandName }: MoreF
   const campaignBadges = useProductCampaignBadges(products);
 
   const hasPrevious = currentIndex > 0;
+
   const hasNext = currentIndex + PRODUCTS_PER_VIEW < products.length;
+
+  const isAtEnd = products.length > PRODUCTS_PER_VIEW && !hasNext;
 
   const visibleProducts = products.slice(currentIndex, currentIndex + PRODUCTS_PER_VIEW);
 
+  /*
+   * =====================================================
+   * ATTENTION ANIMATION
+   * =====================================================
+   */
+
+  useEffect(() => {
+    const section = sectionRef.current;
+
+    if (!section || hasInteracted || products.length <= PRODUCTS_PER_VIEW) {
+      return;
+    }
+
+    let timeoutId: number | undefined;
+
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry.isIntersecting) {
+          return;
+        }
+
+        setShouldAnimateNext(true);
+
+        timeoutId = window.setTimeout(() => {
+          setShouldAnimateNext(false);
+        }, 1800);
+
+        observer.disconnect();
+      },
+      {
+        threshold: 0.25,
+      }
+    );
+
+    observer.observe(section);
+
+    return () => {
+      observer.disconnect();
+
+      if (timeoutId !== undefined) {
+        window.clearTimeout(timeoutId);
+      }
+    };
+  }, [hasInteracted, products.length]);
+
+  /*
+   * =====================================================
+   * PREVIOUS
+   * =====================================================
+   */
+
   const handlePrevious = () => {
+    setHasInteracted(true);
+    setShouldAnimateNext(false);
+
     if (!hasPrevious) {
       return;
     }
@@ -46,14 +109,33 @@ export default function MoreFromBrand({ productId, brandSlug, brandName }: MoreF
     setCurrentIndex((previous) => Math.max(previous - PRODUCTS_PER_VIEW, 0));
   };
 
+  /*
+   * =====================================================
+   * NEXT
+   * =====================================================
+   */
+
   const handleNext = () => {
-    if (!hasNext) {
+    setHasInteracted(true);
+    setShouldAnimateNext(false);
+
+    if (hasNext) {
+      setCurrentIndex((previous) =>
+        Math.min(previous + PRODUCTS_PER_VIEW, Math.max(products.length - PRODUCTS_PER_VIEW, 0))
+      );
+
       return;
     }
 
-    setCurrentIndex((previous) =>
-      Math.min(previous + PRODUCTS_PER_VIEW, Math.max(products.length - PRODUCTS_PER_VIEW, 0))
-    );
+    /*
+     * -----------------------------------------------------
+     * LAST SLIDE → BRAND PAGE
+     * -----------------------------------------------------
+     */
+
+    if (isAtEnd && brandSlug) {
+      router.push(`/brands/${brandSlug}`);
+    }
   };
 
   if (!brandSlug || isError || (!isLoading && products.length === 0)) {
@@ -61,7 +143,7 @@ export default function MoreFromBrand({ productId, brandSlug, brandName }: MoreF
   }
 
   return (
-    <section className="min-w-0 border-t border-[#E8ECE8] pt-6">
+    <section ref={sectionRef} className="min-w-0 max-w-full border-t border-[#E8ECE8] pt-6">
       {/* =====================================================
           HEADER
           ===================================================== */}
@@ -69,24 +151,24 @@ export default function MoreFromBrand({ productId, brandSlug, brandName }: MoreF
       <div className="mb-5">
         <h2
           className="
-    min-w-0
-    text-center
-    font-['Plus_Jakarta_Sans']
-    text-xl
-    font-semibold
-    leading-tight
-    tracking-tight
-    text-[var(--color-text)]
-    sm:text-2xl
-    lg:text-left
-  "
+            min-w-0
+            text-center
+            font-['Plus_Jakarta_Sans']
+            text-xl
+            font-semibold
+            leading-tight
+            tracking-tight
+            text-[var(--color-text)]
+            sm:text-2xl
+            lg:text-left
+          "
         >
           More from {brandName || "this brand"}
         </h2>
       </div>
 
       {/* =====================================================
-          PRODUCTS + CENTERED CAROUSEL CONTROLS
+          PRODUCTS + CAROUSEL CONTROLS
           ===================================================== */}
 
       {isLoading ? (
@@ -104,10 +186,10 @@ export default function MoreFromBrand({ productId, brandSlug, brandName }: MoreF
           ))}
         </div>
       ) : (
-        <div className="relative">
-          <div className="grid grid-cols-2 gap-3">
+        <div className="relative min-w-0 max-w-full">
+          <div className="grid min-w-0 max-w-full grid-cols-2 gap-3">
             {visibleProducts.map((product) => (
-              <div key={product._id} className="min-w-0">
+              <div key={product._id} className="min-w-0 max-w-full">
                 <ProductCard product={product} campaignBadge={campaignBadges[product._id]} />
               </div>
             ))}
@@ -115,7 +197,9 @@ export default function MoreFromBrand({ productId, brandSlug, brandName }: MoreF
 
           {products.length > PRODUCTS_PER_VIEW && (
             <>
-              {/* PREVIOUS */}
+              {/* =================================================
+                  PREVIOUS
+                  ================================================= */}
 
               <button
                 type="button"
@@ -140,8 +224,10 @@ export default function MoreFromBrand({ productId, brandSlug, brandName }: MoreF
                   bg-white
                   text-[var(--color-text)]
                   shadow-[0_2px_8px_rgba(15,23,42,0.08)]
-                  transition
+                  transition-all
+                  duration-200
                   hover:bg-[#F4F6F4]
+                  hover:shadow-[0_4px_12px_rgba(15,23,42,0.12)]
                   disabled:cursor-not-allowed
                   disabled:opacity-40
                 "
@@ -149,14 +235,17 @@ export default function MoreFromBrand({ productId, brandSlug, brandName }: MoreF
                 <ChevronLeft size={16} strokeWidth={1.8} />
               </button>
 
-              {/* NEXT */}
+              {/* =================================================
+                  NEXT
+                  ================================================= */}
 
               <button
                 type="button"
                 onClick={handleNext}
-                disabled={!hasNext}
-                aria-label="Next brand products"
-                className="
+                aria-label={
+                  isAtEnd ? `View more from ${brandName || "this brand"}` : "Next brand products"
+                }
+                className={`
                   absolute
                   right-0
                   top-1/2
@@ -174,11 +263,12 @@ export default function MoreFromBrand({ productId, brandSlug, brandName }: MoreF
                   bg-white
                   text-[var(--color-text)]
                   shadow-[0_2px_8px_rgba(15,23,42,0.08)]
-                  transition
+                  transition-all
+                  duration-200
                   hover:bg-[#F4F6F4]
-                  disabled:cursor-not-allowed
-                  disabled:opacity-40
-                "
+                  hover:shadow-[0_4px_12px_rgba(15,23,42,0.12)]
+                  ${shouldAnimateNext ? "more-from-brand-next-attention" : ""}
+                `}
               >
                 <ChevronRight size={16} strokeWidth={1.8} />
               </button>

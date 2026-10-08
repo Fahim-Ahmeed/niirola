@@ -1,236 +1,244 @@
-
 import type { Product } from "@/features/products/types/product.types";
+import type { CustomerBanner } from "../types/banner.types";
 
 export type ProductCampaignBadgeMap = Record<string, string>;
 
-interface CampaignBanner {
-    title?: string;
+function isBannerCurrentlyActive(
+  banner: CustomerBanner,
+  now: number,
+) {
+  if (!banner.isActive) {
+    return false;
+  }
 
-    linkType?:
-    | "product"
-    | "products"
-    | "bundle"
-    | "bundles"
-    | "category"
-    | "categories"
-    | "brand"
-    | "brands"
-    | "custom"
-    | null;
+  const startAt = banner.startAt
+    ? new Date(banner.startAt).getTime()
+    : null;
 
-    product?: {
-        _id: string;
-    } | null;
+  const endAt = banner.endAt
+    ? new Date(banner.endAt).getTime()
+    : null;
 
-    products?: Array<{
-        _id: string;
-    }>;
+  if (startAt !== null && Number.isNaN(startAt)) {
+    return false;
+  }
 
-    category?: {
-        _id: string;
-    } | null;
+  if (endAt !== null && Number.isNaN(endAt)) {
+    return false;
+  }
 
-    categories?: Array<{
-        _id: string;
-    }>;
+  if (startAt !== null && startAt > now) {
+    return false;
+  }
 
-    brand?: {
-        _id: string;
-    } | null;
+  if (endAt !== null && endAt < now) {
+    return false;
+  }
 
-    brands?: Array<{
-        _id: string;
-    }>;
+  return true;
 }
 
-function addBadge(
-    map: ProductCampaignBadgeMap,
-    productId: string,
-    label: string,
+function getBannerActivityTime(
+  banner: CustomerBanner,
 ) {
-    if (!productId || !label.trim()) {
-        return;
+  const updatedAt = new Date(banner.updatedAt).getTime();
+
+  if (!Number.isNaN(updatedAt)) {
+    return updatedAt;
+  }
+
+  const createdAt = new Date(banner.createdAt).getTime();
+
+  if (!Number.isNaN(createdAt)) {
+    return createdAt;
+  }
+
+  return 0;
+}
+
+function isProductInBundle(
+  productId: string,
+  banner: CustomerBanner,
+) {
+  return (banner.bundles ?? []).some((bundle) =>
+    bundle.items?.some(
+      (item) =>
+        item.productVariant?.product?._id === productId,
+    ),
+  );
+}
+
+function matchesProduct(
+  product: Product,
+  banner: CustomerBanner,
+) {
+  switch (banner.linkType) {
+    case "product":
+      return banner.product?._id === product._id;
+
+    case "products":
+      return Boolean(
+        banner.products?.some(
+          (bannerProduct) =>
+            bannerProduct._id === product._id,
+        ),
+      );
+
+    case "category":
+      return Boolean(
+        banner.category?._id &&
+          product.categories?.some(
+            (category) =>
+              category._id === banner.category?._id,
+          ),
+      );
+
+    case "categories": {
+      const categoryIds = new Set(
+        (banner.categories ?? []).map(
+          (category) => category._id,
+        ),
+      );
+
+      if (categoryIds.size === 0) {
+        return false;
+      }
+
+      return Boolean(
+        product.categories?.some(
+          (category) =>
+            categoryIds.has(category._id),
+        ),
+      );
     }
 
-    /*
-     * First matching campaign wins.
-     *
-     * Banner API already returns banners sorted by sortOrder,
-     * so the first matching banner becomes the product badge.
-     */
-    if (!map[productId]) {
-        map[productId] = label.trim();
+    case "brand":
+      return banner.brand?._id === product.brand?._id;
+
+    case "brands": {
+      const brandIds = new Set(
+        (banner.brands ?? []).map(
+          (brand) => brand._id,
+        ),
+      );
+
+      return Boolean(
+        product.brand?._id &&
+          brandIds.has(product.brand._id),
+      );
     }
+
+    case "bundle":
+    case "bundles":
+      return isProductInBundle(
+        product._id,
+        banner,
+      );
+
+    default:
+      return false;
+  }
+}
+
+function getCampaignBadge(
+  product: Product,
+  banner: CustomerBanner,
+) {
+  const isBundleCampaign =
+    banner.linkType === "bundle" ||
+    banner.linkType === "bundles";
+
+  if (isBundleCampaign) {
+    const brandName = product.brand?.name?.trim();
+
+    return brandName
+      ? `${brandName} • Combo`
+      : "Combo";
+  }
+
+  return banner.title?.trim() ?? "";
 }
 
 /**
- * Builds a productId -> campaign label map from banners.
+ * Builds a productId -> campaign badge map.
  *
- * Supported banner targeting:
- * - product
- * - products
- * - category
- * - categories
- * - brand
- * - brands
- *
- * The banner title is used as the contextual badge label.
+ * Rules:
+ * - Only currently active banners are considered.
+ * - If a product matches multiple banners, the latest
+ *   activity wins.
+ * - updatedAt is treated as the latest activity timestamp.
+ * - createdAt is used as a fallback.
+ * - Bundle campaigns display "<Brand> • Combo".
+ * - Non-bundle campaigns display the banner title.
  */
 export function buildProductCampaignBadgeMap(
-    products: Product[],
-    banners: CampaignBanner[],
+  products: Product[],
+  banners: CustomerBanner[],
 ): ProductCampaignBadgeMap {
-    const badgeMap: ProductCampaignBadgeMap = {};
+  const badgeMap: ProductCampaignBadgeMap = {};
 
-    if (products.length === 0 || banners.length === 0) {
-        return badgeMap;
-    }
-
-    for (const banner of banners) {
-        const label = banner.title?.trim();
-
-        if (!label) {
-            continue;
-        }
-
-        switch (banner.linkType) {
-            case "product": {
-                const productId = banner.product?._id;
-
-                if (productId) {
-                    addBadge(
-                        badgeMap,
-                        productId,
-                        label,
-                    );
-                }
-
-                break;
-            }
-
-            case "products": {
-                for (const product of banner.products ?? []) {
-                    addBadge(
-                        badgeMap,
-                        product._id,
-                        label,
-                    );
-                }
-
-                break;
-            }
-
-            case "category": {
-                const categoryId = banner.category?._id;
-
-                if (!categoryId) {
-                    break;
-                }
-
-                for (const product of products) {
-                    const matchesCategory =
-                        product.categories?.some(
-                            (category) =>
-                                category._id === categoryId,
-                        );
-
-                    if (matchesCategory) {
-                        addBadge(
-                            badgeMap,
-                            product._id,
-                            label,
-                        );
-                    }
-                }
-
-                break;
-            }
-
-            case "categories": {
-                const categoryIds = new Set(
-                    (banner.categories ?? []).map(
-                        (category) => category._id,
-                    ),
-                );
-
-                if (categoryIds.size === 0) {
-                    break;
-                }
-
-                for (const product of products) {
-                    const matchesCategory =
-                        product.categories?.some(
-                            (category) =>
-                                categoryIds.has(category._id),
-                        );
-
-                    if (matchesCategory) {
-                        addBadge(
-                            badgeMap,
-                            product._id,
-                            label,
-                        );
-                    }
-                }
-
-                break;
-            }
-
-            case "brand": {
-                const brandId = banner.brand?._id;
-
-                if (!brandId) {
-                    break;
-                }
-
-                for (const product of products) {
-                    if (product.brand?._id === brandId) {
-                        addBadge(
-                            badgeMap,
-                            product._id,
-                            label,
-                        );
-                    }
-                }
-
-                break;
-            }
-
-            case "brands": {
-                const brandIds = new Set(
-                    (banner.brands ?? []).map(
-                        (brand) => brand._id,
-                    ),
-                );
-
-                if (brandIds.size === 0) {
-                    break;
-                }
-
-                for (const product of products) {
-                    if (
-                        product.brand?._id &&
-                        brandIds.has(product.brand._id)
-                    ) {
-                        addBadge(
-                            badgeMap,
-                            product._id,
-                            label,
-                        );
-                    }
-                }
-
-                break;
-            }
-
-            default:
-                /*
-                 * bundle, bundles, custom, or missing linkType
-                 * do not directly target products.
-                 */
-                break;
-        }
-    }
-
+  if (
+    products.length === 0 ||
+    banners.length === 0
+  ) {
     return badgeMap;
+  }
+
+  const now = Date.now();
+
+  const activeBanners = banners
+    .filter((banner) =>
+      isBannerCurrentlyActive(
+        banner,
+        now,
+      ),
+    )
+    .map((banner, index) => ({
+      banner,
+      index,
+      activityTime:
+        getBannerActivityTime(banner),
+    }))
+    .sort((a, b) => {
+      if (b.activityTime !== a.activityTime) {
+        return b.activityTime - a.activityTime;
+      }
+
+      /*
+       * Deterministic fallback when two banners have
+       * the same activity timestamp.
+       *
+       * Later item in the API response wins.
+       */
+      return b.index - a.index;
+    });
+
+  for (const product of products) {
+    for (const {
+      banner,
+    } of activeBanners) {
+      if (!matchesProduct(product, banner)) {
+        continue;
+      }
+
+      const label = getCampaignBadge(
+        product,
+        banner,
+      );
+
+      if (!label) {
+        continue;
+      }
+
+      badgeMap[product._id] = label;
+
+      /*
+       * Banners are already sorted newest-first,
+       * so the first matching banner is the winner.
+       */
+      break;
+    }
+  }
+
+  return badgeMap;
 }
