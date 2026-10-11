@@ -150,27 +150,35 @@ export const toggleCourierProviderStatusValidator = toggleCourierProviderStatusS
 /*                    Update Courier Provider Credentials                     */
 /* -------------------------------------------------------------------------- */
 
+
+const optionalCredentialString = z
+  .string()
+  .trim()
+  .transform((value) => (value === '' ? undefined : value))
+  .optional();
+
 export const updateCourierProviderCredentialsSchema = z.object({
   baseUrl: z.string().trim().url().optional(),
 
-  apiKey: z.string().trim().optional(),
+  apiKey: optionalCredentialString,
 
-  apiSecret: z.string().trim().optional(),
+  apiSecret: optionalCredentialString,
 
-  username: z.string().trim().optional(),
+  username: optionalCredentialString,
 
-  password: z.string().trim().optional(),
+  password: optionalCredentialString,
 
-  clientId: z.string().trim().optional(),
+  clientId: optionalCredentialString,
 
-  clientSecret: z.string().trim().optional(),
+  clientSecret: optionalCredentialString,
 
-  accessToken: z.string().trim().optional(),
+  accessToken: optionalCredentialString,
 
-  storeId: z.string().trim().optional(),
+  storeId: optionalCredentialString,
 
   environment: environmentSchema.optional(),
 });
+
 
 /**
  * Controller-compatible alias.
