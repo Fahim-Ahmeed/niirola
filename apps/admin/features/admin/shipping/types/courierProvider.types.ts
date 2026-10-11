@@ -34,6 +34,20 @@ export interface CourierProvider {
   updatedAt: string;
 }
 
+export interface CourierProviderCredentialsStatus {
+  baseUrl?: string;
+  environment?: CourierProviderEnvironment;
+
+  hasApiKey: boolean;
+  hasApiSecret: boolean;
+  hasUsername: boolean;
+  hasPassword: boolean;
+  hasClientId: boolean;
+  hasClientSecret: boolean;
+  hasAccessToken: boolean;
+  hasStoreId: boolean;
+}
+
 export interface CreateCourierProviderPayload {
   name: string;
   code: string;
@@ -84,9 +98,12 @@ export interface UpdateCourierProviderCredentialsPayload {
   baseUrl?: string;
   apiKey?: string;
   apiSecret?: string;
+  clientId?: string;
+  clientSecret?: string;
   username?: string;
   password?: string;
   storeId?: string;
+  accessToken?: string;
   environment?: CourierProviderEnvironment;
 }
 
@@ -94,9 +111,12 @@ export interface CourierProviderCredentials {
   baseUrl?: string;
   apiKey?: string;
   apiSecret?: string;
+  clientId?: string;
+  clientSecret?: string;
   username?: string;
   password?: string;
   storeId?: string;
+  accessToken?: string;
   environment?: CourierProviderEnvironment;
 }
 

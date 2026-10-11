@@ -2,7 +2,7 @@ import { baseApi } from '@/store/api/baseApi';
 
 import type {
   CourierProvider,
-  CourierProviderCredentials,
+  CourierProviderCredentialsStatus,
   CreateCourierProviderPayload,
   ToggleCourierProviderStatusPayload,
   UpdateCourierProviderCredentialsPayload,
@@ -21,11 +21,13 @@ interface CourierProviderResponse {
   message?: string;
 }
 
+
 interface CourierProviderCredentialsResponse {
   success: boolean;
-  data: CourierProviderCredentials;
+  data: CourierProviderCredentialsStatus;
   message?: string;
 }
+
 
 interface DeleteCourierProviderResponse {
   success: boolean;
@@ -128,12 +130,18 @@ export const courierProviderApi = baseApi.injectEndpoints({
         body: data,
       }),
 
-      invalidatesTags: (_result, _error, { providerId }) => [
-        {
-          type: 'Shipping',
-          id: `COURIER_PROVIDER_${providerId}`,
-        },
-      ],
+      
+invalidatesTags: (_result, _error, { providerId }) => [
+  {
+    type: 'Shipping',
+    id: `COURIER_PROVIDER_${providerId}`,
+  },
+  {
+    type: 'Shipping',
+    id: `COURIER_PROVIDER_CREDENTIALS_${providerId}`,
+  },
+],
+
     }),
 
     getCourierProviderCredentials: builder.query<CourierProviderCredentialsResponse, string>({
