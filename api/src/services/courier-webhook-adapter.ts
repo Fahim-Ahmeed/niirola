@@ -16,7 +16,12 @@ export interface CourierWebhookAdapterContext {
   payload: CourierWebhookPayload;
   headers: Record<string, string | string[] | undefined>;
 }
-
+export class UnsupportedCourierWebhookStatusError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'UnsupportedCourierWebhookStatusError';
+  }
+}
 /* =========================================================
  * ADAPTER CONTRACT
  * =========================================================
@@ -196,6 +201,8 @@ const PATHAO_STATUS_MAP: Record<string, NormalizedCourierWebhookInput['status']>
   'delivery failed': 'failed',
 
   'on hold': 'failed',
+    'order created': 'created',
+  pending: 'created',
 };
 
 /* =========================================================
@@ -207,8 +214,8 @@ const normalizePathaoStatus = (value: string): NormalizedCourierWebhookInput['st
 
   const mappedStatus = PATHAO_STATUS_MAP[normalized];
 
-  if (!mappedStatus) {
-    throw new Error(`Unsupported Pathao order status: ${value}`);
+   if (!mappedStatus) {
+    throw new UnsupportedCourierWebhookStatusError(`Unsupported Pathao order status: ${value}`);
   }
 
   return mappedStatus;
@@ -391,7 +398,7 @@ export class PathaoCourierWebhookAdapter implements CourierWebhookAdapter {
        * merchant_order_id represents the merchant-side
        * courier reference.
        */
-      courierReference: merchantOrderId,
+      courierReference: consignmentId,
 
       status,
 

@@ -2,7 +2,7 @@ import { baseApi } from '@/store/api/baseApi';
 
 import type {
   CourierProvider,
-  CourierProviderCredentialsStatus,
+  CourierProviderCredentialsApiResponse,
   CreateCourierProviderPayload,
   ToggleCourierProviderStatusPayload,
   UpdateCourierProviderCredentialsPayload,
@@ -24,7 +24,7 @@ interface CourierProviderResponse {
 
 interface CourierProviderCredentialsResponse {
   success: boolean;
-  data: CourierProviderCredentialsStatus;
+  data: CourierProviderCredentialsApiResponse;
   message?: string;
 }
 
@@ -43,8 +43,8 @@ export const courierProviderApi = baseApi.injectEndpoints({
         params:
           params?.isActive !== undefined
             ? {
-                isActive: params.isActive,
-              }
+              isActive: params.isActive,
+            }
             : undefined,
       }),
 
@@ -130,17 +130,13 @@ export const courierProviderApi = baseApi.injectEndpoints({
         body: data,
       }),
 
-      
-invalidatesTags: (_result, _error, { providerId }) => [
-  {
-    type: 'Shipping',
-    id: `COURIER_PROVIDER_${providerId}`,
-  },
-  {
-    type: 'Shipping',
-    id: `COURIER_PROVIDER_CREDENTIALS_${providerId}`,
-  },
-],
+
+      invalidatesTags: (_result, _error, { providerId }) => [
+        { type: 'Shipping', id: 'COURIER_PROVIDER_LIST' },
+        { type: 'Shipping', id: 'ACTIVE_COURIER_PROVIDERS' },
+        { type: 'Shipping', id: `COURIER_PROVIDER_${providerId}` },
+        { type: 'Shipping', id: `COURIER_PROVIDER_CREDENTIALS_${providerId}` },
+      ],
 
     }),
 

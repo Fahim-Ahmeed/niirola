@@ -3,7 +3,6 @@ import { Request, Response } from 'express';
 import {
   createShipment,
   deleteShipment,
-  getAllShipments,
   getShipmentById,
   getShipmentByOrderId,
   updateShipment,
@@ -19,7 +18,9 @@ import {
   updateShipmentStatusValidator,
   updateShipmentValidator,
 } from '../validators/shipment.validators';
+import { getAllShipments } from '../services/shipment-query.service';
 
+import { shipmentListQueryValidator } from '../validators/shipment-query.validators';
 /**
  * Create Shipment
  */
@@ -38,27 +39,23 @@ export const createShipmentController = async (req: Request, res: Response) => {
 /**
  * Get all Shipments
  */
-export const getAllShipmentsController = async (req: Request, res: Response) => {
-  const status = typeof req.query.status === 'string' ? req.query.status : undefined;
 
-  const courierProviderId =
-    typeof req.query.courierProviderId === 'string' ? req.query.courierProviderId : undefined;
+export const getAllShipmentsController = async (
+  req: Request,
+  res: Response,
+) => {
+  const filters = shipmentListQueryValidator.parse(req.query);
 
-  const shipments = await getAllShipments({
-    status: status as Parameters<typeof getAllShipments>[0] extends {
-      status?: infer T;
-    }
-      ? T
-      : never,
-    courierProviderId,
-  });
+  const result = await getAllShipments(filters);
 
   res.status(200).json({
     success: true,
     message: 'Shipments retrieved successfully',
-    data: shipments,
+    data: result.items,
+    pagination: result.pagination,
   });
 };
+
 
 /**
  * Get Shipment by ID

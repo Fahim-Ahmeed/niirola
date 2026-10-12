@@ -20,6 +20,8 @@ import {
   updateCourierProviderCredentials,
 } from '../services/courier-provider.service';
 
+import { maskApiConfig } from '../utils/secret-mask';
+
 /**
  * Create Courier Provider
  */
@@ -161,43 +163,36 @@ export const deleteCourierProviderController = async (req: Request, res: Respons
 };
 
 /**
- * Get Courier Provider Credential Status
+ * Get Courier Provider Credentials
  *
- * Never returns raw credential values to the browser.
+ * Internal/admin operation.
+ *
+ * Secrets are masked in the response.
  */
 export const getCourierProviderCredentialsController = async (req: Request, res: Response) => {
   const { id } = courierProviderIdValidator.parse(req.params);
 
   const courierProvider = await getCourierProviderCredentials(id);
 
-  const apiConfig = courierProvider.get('apiConfig') as {
-    baseUrl?: string;
-    environment?: string;
-    apiKey?: string;
-    apiSecret?: string;
-    username?: string;
-    password?: string;
-    clientId?: string;
-    clientSecret?: string;
-    accessToken?: string;
-    storeId?: string | number;
-  };
+  /*
+   * SECURITY:
+   *
+   * Secrets are never returned in clear text. The response keeps the
+   * same shape (provider document with apiConfig) but every secret
+   * field (apiKey, apiSecret, password, clientSecret, accessToken) is
+   * masked. A masked value means "a secret is saved".
+   *
+   * Sending a masked value back on PATCH /:id/credentials is ignored,
+   * so the stored secret is never overwritten by accident.
+   */
+  const payload = courierProvider.toObject({ versionKey: false });
 
   res.status(200).json({
     success: true,
-    message: 'Courier provider credential status fetched successfully',
+    message: 'Courier provider credentials fetched successfully',
     data: {
-      baseUrl: apiConfig.baseUrl,
-      environment: apiConfig.environment,
-
-      hasApiKey: Boolean(apiConfig.apiKey),
-      hasApiSecret: Boolean(apiConfig.apiSecret),
-      hasUsername: Boolean(apiConfig.username),
-      hasPassword: Boolean(apiConfig.password),
-      hasClientId: Boolean(apiConfig.clientId),
-      hasClientSecret: Boolean(apiConfig.clientSecret),
-      hasAccessToken: Boolean(apiConfig.accessToken),
-      hasStoreId: Boolean(apiConfig.storeId),
+      ...payload,
+      apiConfig: maskApiConfig(payload.apiConfig as Record<string, unknown> | undefined),
     },
   });
 };

@@ -115,6 +115,33 @@ const paymentSchema = new Schema(
     gatewayResponse: {
       type: Schema.Types.Mixed,
     },
+
+    /*
+     * Refund tracking (additive; absent for payments never refunded).
+     *
+     * status:
+     *   processing -> request sent / gateway accepted, not final
+     *   unknown    -> request outcome ambiguous (timeout/network);
+     *                 admin must verify in the gateway panel
+     *   failed     -> gateway definitely rejected
+     *   refunded   -> final success
+     */
+    refund: {
+      status: {
+        type: String,
+        enum: ['processing', 'unknown', 'failed', 'refunded'],
+      },
+      amount: { type: Number, min: 0 },
+      attempts: { type: Number, min: 0 },
+      refundTransactionId: { type: String, trim: true },
+      refundRefId: { type: String, trim: true },
+      requestedBy: { type: Types.ObjectId, ref: 'User' },
+      attemptAt: { type: Date },
+      refundedAt: { type: Date },
+      note: { type: String, trim: true, maxlength: 500 },
+      failureReason: { type: String, trim: true, maxlength: 500 },
+      gatewayResponse: { type: Schema.Types.Mixed },
+    },
   },
   {
     timestamps: true,

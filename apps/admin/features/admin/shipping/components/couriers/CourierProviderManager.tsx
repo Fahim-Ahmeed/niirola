@@ -4,14 +4,21 @@ import { useState } from 'react';
 import { Plus } from 'lucide-react';
 import { toast } from 'sonner';
 
-import { useCourierProviders } from '../../hooks/useCourierProviders';
+import {
+  useCourierProviders,
+  useCourierProviderCredentials,
+} from '../../hooks/useCourierProviders';
+
 import type {
   CourierProvider,
   CreateCourierProviderPayload,
   UpdateCourierProviderPayload,
+  UpdateCourierProviderCredentialsPayload,
 } from '../../types/courierProvider.types';
+
 import CourierProviderCard from './CourierProviderCard';
 import CourierProviderFormDialog from './CourierProviderFormDialog';
+import CourierProviderCredentialsDialog from './CourierProviderCredentialsDialog';
 
 export default function CourierProviderManager() {
   const {
@@ -25,12 +32,23 @@ export default function CourierProviderManager() {
     updateCourierProvider,
     isUpdating,
 
+    updateCourierProviderCredentials,
+    isUpdatingCredentials,
+
     toggleCourierProviderStatus,
     isTogglingStatus,
   } = useCourierProviders();
 
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [editingProvider, setEditingProvider] = useState<CourierProvider | null>(null);
+
+  const [credentialsProvider, setCredentialsProvider] = useState<CourierProvider | null>(null);
+
+  const {
+    credentials,
+    isLoading: isCredentialsLoading,
+    isFetching: isCredentialsFetching,
+  } = useCourierProviderCredentials(credentialsProvider?._id);
 
   const isSubmitting = isCreating || isUpdating;
 
@@ -45,9 +63,7 @@ export default function CourierProviderManager() {
   };
 
   const handleCloseForm = () => {
-    if (isSubmitting) {
-      return;
-    }
+    if (isSubmitting) return;
 
     setIsFormOpen(false);
     setEditingProvider(null);
@@ -64,16 +80,11 @@ export default function CourierProviderManager() {
         }).unwrap();
 
         toast.success('Courier provider updated successfully.');
+      } else {
+        await createCourierProvider(data as CreateCourierProviderPayload).unwrap();
 
-        setIsFormOpen(false);
-        setEditingProvider(null);
-
-        return;
+        toast.success('Courier provider created successfully.');
       }
-
-      await createCourierProvider(data as CreateCourierProviderPayload).unwrap();
-
-      toast.success('Courier provider created successfully.');
 
       setIsFormOpen(false);
       setEditingProvider(null);
@@ -88,15 +99,42 @@ export default function CourierProviderManager() {
     }
   };
 
+  const handleConfigureCredentials = (provider: CourierProvider) => {
+    setCredentialsProvider(provider);
+  };
+
+  const handleCloseCredentials = () => {
+    if (isUpdatingCredentials) return;
+
+    setCredentialsProvider(null);
+  };
+
+  const handleSubmitCredentials = async (data: UpdateCourierProviderCredentialsPayload) => {
+    if (!credentialsProvider) return;
+
+    try {
+      await updateCourierProviderCredentials({
+        providerId: credentialsProvider._id,
+        data,
+      }).unwrap();
+
+      toast.success(`${credentialsProvider.name} credentials saved successfully.`);
+
+      setCredentialsProvider(null);
+    } catch (error) {
+      console.error('[CourierProviderManager] Failed to save courier credentials', error);
+
+      toast.error('Failed to save courier credentials. Please verify the fields and try again.');
+    }
+  };
+
   const handleToggleStatus = async (provider: CourierProvider) => {
     const nextStatus = !provider.isActive;
 
     try {
       await toggleCourierProviderStatus({
         providerId: provider._id,
-        data: {
-          isActive: nextStatus,
-        },
+        data: { isActive: nextStatus },
       }).unwrap();
 
       toast.success(
@@ -113,11 +151,6 @@ export default function CourierProviderManager() {
           : 'Failed to deactivate courier provider.',
       );
     }
-  };
-
-  const handleConfigureCredentials = (provider: CourierProvider) => {
-    // Credentials dialog will be connected in the next step.
-    console.info('[CourierProviderManager] Configure credentials', provider._id);
   };
 
   if (isLoading) {
@@ -172,6 +205,19 @@ export default function CourierProviderManager() {
         onClose={handleCloseForm}
         onSubmit={handleSubmit}
       />
+
+      {credentialsProvider && (
+        <CourierProviderCredentialsDialog
+          key={credentialsProvider._id}
+          open
+          provider={credentialsProvider}
+          credentials={credentials}
+          isLoading={isCredentialsLoading || isCredentialsFetching}
+          isSubmitting={isUpdatingCredentials}
+          onClose={handleCloseCredentials}
+          onSubmit={handleSubmitCredentials}
+        />
+      )}
 
       {isTogglingStatus && (
         <div className="pointer-events-none fixed bottom-5 right-5 z-40 rounded-lg bg-gray-900 px-4 py-2.5 text-sm font-medium text-white shadow-lg">

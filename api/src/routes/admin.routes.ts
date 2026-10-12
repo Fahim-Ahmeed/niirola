@@ -20,6 +20,7 @@ import {
 import {
   getAdminPaymentsController,
   getAdminPaymentController,
+  refundOrderPaymentController,
 } from '../controllers/admin-payment.controller';
 
 import {
@@ -58,10 +59,20 @@ import {
   assignShipmentManuallyController,
   assignShipmentToOrderController,
   getShippingAssignmentSettingsController,
+  recoverFailedShipmentController,
+  resolveUndeliveredOrderController,
+  retryFailedShipmentController,
   updateShippingAssignmentSettingsController,
 } from '../controllers/shipping-assignment.controller';
 
-import { updateShippingAssignmentValidator } from '../validators/shipping-assignment.validators';
+import {
+  recoverFailedShipmentValidator,
+  resolveUndeliveredOrderValidator,
+  retryFailedShipmentValidator,
+  updateShippingAssignmentValidator,
+} from '../validators/shipping-assignment.validators';
+
+import { refundOrderPaymentValidator } from '../validators/payment-refund.validators';
 
 const router = Router();
 
@@ -198,6 +209,14 @@ router.get(
   asyncHandler(getAdminPaymentController),
 );
 
+// Refund the online payment of a cancelled order
+router.post(
+  '/payments/:orderId/refund',
+  adminAuthMiddleware,
+  validate(refundOrderPaymentValidator),
+  asyncHandler(refundOrderPaymentController),
+);
+
 /*
  * ============================================================
  * ADMIN INVENTORY MANAGEMENT
@@ -278,6 +297,30 @@ router.post(
   '/shipping/assignment/:orderId/manual',
   adminAuthMiddleware,
   assignShipmentManuallyController,
+);
+
+// Retry a failed shipment booking
+router.post(
+  '/shipping/assignment/:orderId/retry',
+  adminAuthMiddleware,
+  validate(retryFailedShipmentValidator),
+  asyncHandler(retryFailedShipmentController),
+);
+
+// Recover a failed shipment that actually exists at the courier
+router.post(
+  '/shipping/assignment/:orderId/recover',
+  adminAuthMiddleware,
+  validate(recoverFailedShipmentValidator),
+  asyncHandler(recoverFailedShipmentController),
+);
+
+// Cancel order + restore stock after a returned/cancelled shipment
+router.post(
+  '/shipping/assignment/:orderId/resolve-undelivered',
+  adminAuthMiddleware,
+  validate(resolveUndeliveredOrderValidator),
+  asyncHandler(resolveUndeliveredOrderController),
 );
 
 export default router;

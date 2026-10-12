@@ -1474,3 +1474,129 @@ export const getMyOrderTracking = async (userId: string, orderId: string) => {
     updatedAt: order.updatedAt,
   };
 };
+/*
+ * ============================================================
+ * ADMIN
+ * RESOLVE ORDER WITH RETURNED / CANCELLED SHIPMENT
+ * ============================================================
+ *
+ * Courier reported the shipment as returned or cancelled, but
+ * the Order is still processing/shipped/out_for_delivery.
+ *
+ * Admin confirms (after receiving the parcel back / confirming
+ * the courier cancelled it):
+ *
+ *   - stock is restored
+ *   - order becomes cancelled
+ *
+ * Refunds are NOT handled here. refundRequired tells the admin
+ * that money was already collected online.
+ * ============================================================
+ */
+
+export const resolveUndeliveredShipmentOrder = async (
+  orderId: string,
+  adminUserId: string,
+  note?: string,
+) => {
+  validateObjectId(orderId, 'order');
+  validateObjectId(adminUserId, 'admin user');
+
+  const session = await Order.startSession();
+
+  try {
+    let resolvedOrder: HydratedOrderDocument | null = null;
+
+    await session.withTransaction(async () => {
+      const order = await Order.findById(orderId).session(session);
+
+      if (!order) {
+        throw new Error('ORDER_NOT_FOUND');
+      }
+
+      if (order.status === 'cancelled') {
+        throw new Error('ORDER_ALREADY_CANCELLED');
+      }
+
+      if (
+        order.status !== 'processing' &&
+        order.status !== 'shipped' &&
+        order.status !== 'out_for_delivery'
+      ) {
+        throw new Error('ORDER_NOT_RESOLVABLE');
+      }
+
+      const shipment = await Shipment.findOne({
+        order: order._id,
+      }).session(session);
+
+      if (!shipment || !['returned', 'cancelled'].includes(shipment.status)) {
+        throw new Error('SHIPMENT_NOT_RETURNED_OR_CANCELLED');
+      }
+
+      for (const item of order.items) {
+        if (item.type === 'PRODUCT') {
+          if (!item.variant) {
+            throw new Error('INVALID_PRODUCT_ORDER_ITEM');
+          }
+
+          await inventoryService.restoreForOrder({
+            variantId: item.variant,
+            quantity: item.quantity,
+            orderId: order._id,
+            session,
+            performedBy: adminUserId,
+            reason: `Shipment ${shipment.status}: stock restored`,
+            note,
+          });
+        }
+
+        if (item.type === 'BUNDLE') {
+          if (!item.components || item.components.length === 0) {
+            throw new Error('INVALID_BUNDLE_ORDER_ITEM');
+          }
+
+          for (const component of item.components) {
+            await inventoryService.restoreForOrder({
+              variantId: component.variant,
+              quantity: component.quantity * item.quantity,
+              orderId: order._id,
+              session,
+              performedBy: adminUserId,
+              reason: `Shipment ${shipment.status}: bundle stock restored`,
+              note,
+            });
+          }
+        }
+      }
+
+      order.status = 'cancelled';
+
+      order.trackingHistory.push({
+        status: 'cancelled',
+        source: 'ADMIN',
+        note: note ?? `Order cancelled after courier shipment was ${shipment.status}.`,
+        customerVisible: true,
+        timestamp: new Date(),
+        updatedBy: objectId(adminUserId),
+      });
+
+      await order.save({ session });
+
+      resolvedOrder = order;
+    });
+
+    if (!resolvedOrder) {
+      throw new Error('ORDER_RESOLUTION_FAILED');
+    }
+
+    const finalOrder = resolvedOrder as HydratedOrderDocument;
+
+    return {
+      order: finalOrder,
+      refundRequired: finalOrder.paidAmount > 0,
+    };
+  } finally {
+    await session.endSession();
+  }
+};

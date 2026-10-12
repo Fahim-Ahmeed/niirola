@@ -47,7 +47,27 @@ export interface CourierProviderCredentialsStatus {
   hasAccessToken: boolean;
   hasStoreId: boolean;
 }
+export interface CourierProviderCredentialsApiConfig
+  extends CourierProviderApiConfig {
+  apiKey?: string;
+  apiSecret?: string;
+  clientId?: string;
+  clientSecret?: string;
+  username?: string;
+  password?: string;
+  storeId?: string;
+  accessToken?: string;
+}
 
+export interface CourierProviderCredentialsApiResponse
+  extends Omit<CourierProvider, 'apiConfig'> {
+  apiConfig?: CourierProviderCredentialsApiConfig;
+}
+
+export interface CourierProviderCredentialsApiResponse
+  extends Omit<CourierProvider, 'apiConfig'> {
+  apiConfig?: CourierProviderCredentialsApiConfig;
+}
 export interface CreateCourierProviderPayload {
   name: string;
   code: string;

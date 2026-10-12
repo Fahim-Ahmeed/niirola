@@ -4,7 +4,7 @@ import { Order } from '../../../models/order.model';
 import { ProductVariant } from '../../../models/product-variant.model';
 import { CourierProvider } from '../../../models/courier-provider.model';
 import { ShippingRate } from '../../../models/shipping-rate.model';
-
+import { ProviderBookingNotCreatedError } from '../shipping-provider.errors';
 import { getEligibleCouriers, type SelectedCourier } from '../../courier-selection.service';
 
 import { getShippingAssignmentSettings } from './shipping-assignment-settings.service';
@@ -52,6 +52,7 @@ const MANUAL_ASSIGNMENT_REQUIRED = 'MANUAL_SHIPPING_ASSIGNMENT_REQUIRES_ADMIN_SE
 const SHIPMENT_RECONCILIATION_REQUIRED = 'SHIPMENT_RECONCILIATION_REQUIRED';
 
 const SHIPMENT_BOOKING_FAILED = 'SHIPMENT_BOOKING_FAILED';
+export const AMBIGUOUS_BOOKING_FAILURE_PREFIX = 'AMBIGUOUS_BOOKING_FAILURE: ';
 
 /*
  * ============================================================
@@ -392,25 +393,22 @@ const bookCourierShipment = async ({
   payload,
 }: {
   courier: SelectedCourier;
-
   payload: Awaited<ReturnType<typeof buildOrderShipmentPayload>>;
 }): Promise<CreateShipmentResult> => {
-  const { courierProvider, provider } = await getConfiguredShippingProvider(
-    courier.courierProvider.id,
+  /* Config/factory errors happen BEFORE any courier call → definite */
+  const configured = await getConfiguredShippingProvider(courier.courierProvider.id).catch(
+    (error: unknown) => {
+      throw new ProviderBookingNotCreatedError(
+        error instanceof Error ? error.message : 'COURIER_PROVIDER_CONFIG_FAILED',
+      );
+    },
   );
 
-  /*
-   * Extra safety:
-   *
-   * Selected courier and loaded provider must represent
-   * the same courier.
-   */
-
-  if (courierProvider._id.toString() !== courier.courierProvider.id.toString()) {
-    throw new Error('COURIER_PROVIDER_SELECTION_MISMATCH');
+  if (configured.courierProvider._id.toString() !== courier.courierProvider.id.toString()) {
+    throw new ProviderBookingNotCreatedError('COURIER_PROVIDER_SELECTION_MISMATCH');
   }
 
-  const response = await provider.createShipment(payload);
+  const response = await configured.provider.createShipment(payload);
 
   if (!response.success) {
     throw new Error(
@@ -420,7 +418,6 @@ const bookCourierShipment = async ({
 
   return response;
 };
-
 /*
  * ============================================================
  * RECONCILIATION
@@ -723,6 +720,19 @@ const assignSelectedCourier = async ({
       payload,
     });
   } catch (error) {
+
+    /*
+     * DEFINITE FAILURE
+     *
+     * Provider/adapter proved the courier did NOT create the shipment.
+     * No reconciliation needed; safe to fail over.
+     */
+    if (error instanceof ProviderBookingNotCreatedError) {
+      await markShipmentAsFailed({ shipmentId, error });
+
+      throw new SafeCourierFailoverError(error);
+    }
+
     /*
      * ========================================================
      * RECONCILIATION
@@ -768,11 +778,14 @@ const assignSelectedCourier = async ({
      */
 
     if (reconciliationResult?.success && !reconciliationResult.found) {
-      await markShipmentAsFailed({
-        shipmentId,
-
-        error,
-      });
+          await markShipmentAsFailed({
+      shipmentId,
+      error: new Error(
+        `${AMBIGUOUS_BOOKING_FAILURE_PREFIX}${
+          error instanceof Error ? error.message : SHIPMENT_BOOKING_FAILED
+        }`,
+      ),
+    });
 
       throw new SafeCourierFailoverError(error);
     }
@@ -1385,11 +1398,18 @@ export const assignShipmentManually = async (
    * Manual assignment NEVER switches courier automatically.
    */
 
-  return assignSelectedCourier({
-    order,
+   try {
+    return await assignSelectedCourier({
+      order,
+      courier: selectedCourier,
+    });
+  } catch (error) {
+    if (error instanceof SafeCourierFailoverError) {
+      throw new Error(`${SHIPMENT_BOOKING_FAILED}:${error.message}`);
+    }
 
-    courier: selectedCourier,
-  });
+    throw error;
+  }
 };
 
 /*
@@ -1413,4 +1433,135 @@ export const assignShipmentToOrder = async (orderId: string): Promise<ShippingAs
   }
 
   return assignShipmentAutomatically(orderId);
+};
+export interface RetryFailedShipmentInput {
+  courierProviderId?: string;
+  shippingRateId?: string;
+  /**
+   * Required when the previous failure was AMBIGUOUS.
+   * Admin confirms they checked the courier panel and no parcel exists.
+   */
+  confirmRemoteShipmentNotCreated?: boolean;
+}
+
+export const retryFailedShipmentAssignment = async (
+  orderId: string,
+  data: RetryFailedShipmentInput = {},
+): Promise<ShippingAssignmentResult> => {
+  validateOrderId(orderId);
+
+  const hasProvider = data.courierProviderId !== undefined;
+  const hasRate = data.shippingRateId !== undefined;
+
+  if (hasProvider !== hasRate) {
+    throw new Error('COURIER_PROVIDER_AND_SHIPPING_RATE_MUST_BE_SELECTED_TOGETHER');
+  }
+
+  if (hasProvider) {
+    validateAssignmentIds({
+      courierProviderId: data.courierProviderId!,
+      shippingRateId: data.shippingRateId!,
+    });
+  }
+
+  const order = await Order.findById(orderId);
+
+  if (!order) {
+    throw new Error(ORDER_NOT_FOUND);
+  }
+
+  validateOrderForShipmentAssignment(order);
+
+  const shipment = await findExistingShipment(orderId);
+
+  if (!shipment) {
+    throw new Error('NO_FAILED_SHIPMENT_TO_RETRY');
+  }
+
+  if (shipment.status !== 'failed') {
+    throw new Error('SHIPMENT_NOT_IN_FAILED_STATE');
+  }
+
+  /*
+   * A failed shipment that already has courier identifiers was booked
+   * remotely (e.g. later failed by webhook). Retrying would duplicate it.
+   */
+  if (shipment.trackingNumber || shipment.courierReference) {
+    throw new Error('SHIPMENT_ALREADY_BOOKED_WITH_COURIER');
+  }
+
+  const wasAmbiguous = shipment.failureReason?.startsWith(AMBIGUOUS_BOOKING_FAILURE_PREFIX) ?? false;
+
+  if (wasAmbiguous && !data.confirmRemoteShipmentNotCreated) {
+    throw new Error(SHIPMENT_RECONCILIATION_REQUIRED);
+  }
+
+  const shipmentId = shipment._id.toString();
+
+  const payload = await buildOrderShipmentPayload(order);
+
+  /* MANUAL selection: single attempt, no failover */
+  if (hasProvider) {
+    const courier = await getManuallySelectedCourier({
+      order,
+      courierProviderId: data.courierProviderId!,
+      shippingRateId: data.shippingRateId!,
+      packageWeight: payload.weight,
+    });
+
+    try {
+      return await assignSelectedCourier({ order, courier, existingShipmentId: shipmentId });
+    } catch (error) {
+      if (error instanceof SafeCourierFailoverError) {
+        throw new Error(`${SHIPMENT_BOOKING_FAILED}:${error.message}`);
+      }
+      throw error;
+    }
+  }
+
+  /* AUTO selection with safe failover (same Shipment document reused) */
+  let couriers: SelectedCourier[];
+
+  try {
+    couriers = await getEligibleCouriers({
+      shippingZoneId: order.shippingZone.toString(),
+      weight: payload.weight,
+      paymentMethod: order.paymentMethod === 'COD' ? 'COD' : 'PREPAID',
+      codAmount: order.paymentMethod === 'COD' ? order.codAmount : 0,
+      assignmentMode: 'AUTO',
+    });
+  } catch (error) {
+    if (
+      error instanceof Error &&
+      (error.message === 'No active auto-assignment courier provider found' ||
+        error.message === 'No eligible courier provider found for this shipment')
+    ) {
+      throw new Error(NO_ELIGIBLE_COURIER);
+    }
+    throw error;
+  }
+
+  if (couriers.length === 0) {
+    throw new Error(NO_ELIGIBLE_COURIER);
+  }
+
+  for (let index = 0; index < couriers.length; index += 1) {
+    try {
+      return await assignSelectedCourier({
+        order,
+        courier: couriers[index],
+        existingShipmentId: shipmentId,
+      });
+    } catch (error) {
+      if (error instanceof SafeCourierFailoverError) {
+        if (index < couriers.length - 1) {
+          continue;
+        }
+        throw new Error(`${SHIPMENT_BOOKING_FAILED}:${error.message}`);
+      }
+      throw error;
+    }
+  }
+
+  throw new Error(SHIPMENT_BOOKING_FAILED);
 };

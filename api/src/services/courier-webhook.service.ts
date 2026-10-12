@@ -4,7 +4,7 @@ import { CourierProvider } from '../models/courier-provider.model';
 import { CourierWebhookEvent } from '../models/courier-webhook-event.model';
 import { Order } from '../models/order.model';
 import { Shipment } from '../models/shipment.model';
-
+import { finalizeDeliveredOrderSales } from './order-sales.service';
 import type {
   NormalizedCourierWebhookInput,
   ProcessCourierWebhookInput,
@@ -324,45 +324,29 @@ const syncOrderStatus = async (
     return order;
   }
 
-  /**
-   * Ignore equivalent status updates.
+  /*
+   * Same rule as shipment.service:
+   * delivered = finalized sale, in the SAME transaction.
    */
-  if (order.status === nextOrderStatus) {
-    return order;
+  if (nextOrderStatus === 'delivered') {
+    await finalizeDeliveredOrderSales(order, session);
   }
 
-  const trackingHistoryEntry = {
+  order.status = nextOrderStatus;
+
+  order.trackingHistory.push({
     status: nextOrderStatus,
-    source: 'SYSTEM' as const,
+    source: 'SYSTEM',
     note: `Order status updated from shipment status: ${shipmentStatus}`,
     timestamp: new Date(),
-  };
+  });
 
-  /**
-   * Atomic update inside the webhook transaction.
-   */
-  const updatedOrder = await Order.findByIdAndUpdate(
-    orderId,
-    {
-      $set: {
-        status: nextOrderStatus,
-      },
-      $push: {
-        trackingHistory: trackingHistoryEntry,
-      },
-    },
-    {
-      returnDocument: 'after',
-      runValidators: false,
-      session,
-    },
-  );
+  await order.save({
+    session,
+    validateModifiedOnly: true,
+  });
 
-  if (!updatedOrder) {
-    throw new Error('Order not found for shipment');
-  }
-
-  return updatedOrder;
+  return order;
 };
 
 /* =========================================================

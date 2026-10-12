@@ -1,5 +1,5 @@
 import { Response } from 'express';
-
+import { refundOrderPayment } from '../services/payment-refund.service';
 import { AuthenticatedRequest } from '../middlewares/auth.middleware';
 
 import adminPaymentService from '../services/admin-payment.service';
@@ -132,5 +132,30 @@ const payment =
   return res.status(200).json({
     success: true,
     data: payment,
+  });
+};
+export const refundOrderPaymentController = async (
+  req: AuthenticatedRequest,
+  res: Response,
+) => {
+  const orderId = Array.isArray(req.params.orderId)
+    ? req.params.orderId[0]
+    : req.params.orderId;
+
+  const result = await refundOrderPayment({
+    orderId,
+    adminUserId: String(req.user!.userId),
+    note: req.body?.note,
+    resolution: req.body?.resolution,
+  });
+
+  return res.status(200).json({
+    success: true,
+    message: result.alreadyRefunded
+      ? 'Payment was already refunded'
+      : result.refundStatus === 'refunded'
+        ? 'Payment refunded successfully'
+        : 'Refund request submitted',
+    data: result,
   });
 };

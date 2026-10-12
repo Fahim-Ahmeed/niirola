@@ -1,3 +1,4 @@
+
 import {
   useCreateCourierProviderMutation,
   useDeleteCourierProviderMutation,
@@ -9,6 +10,8 @@ import {
   useUpdateCourierProviderCredentialsMutation,
   useUpdateCourierProviderMutation,
 } from '../api/courierProviderApi';
+
+import type { CourierProviderCredentialsStatus } from '../types/courierProvider.types';
 
 export const useCourierProviders = () => {
   const providersQuery = useGetCourierProvidersQuery();
@@ -22,7 +25,8 @@ export const useCourierProviders = () => {
   const [updateCourierProviderCredentials, updateCredentialsState] =
     useUpdateCourierProviderCredentialsMutation();
 
-  const [toggleCourierProviderStatus, toggleStatusState] = useToggleCourierProviderStatusMutation();
+  const [toggleCourierProviderStatus, toggleStatusState] =
+    useToggleCourierProviderStatusMutation();
 
   const [deleteCourierProvider, deleteState] = useDeleteCourierProviderMutation();
 
@@ -83,8 +87,27 @@ export const useCourierProviderCredentials = (providerId?: string) => {
     skip: !providerId,
   });
 
+  const provider = credentialsQuery.data?.data;
+  const apiConfig = provider?.apiConfig;
+
+  const credentials: CourierProviderCredentialsStatus | undefined = provider
+    ? {
+      baseUrl: apiConfig?.baseUrl,
+      environment: apiConfig?.environment,
+
+      hasApiKey: Boolean(apiConfig?.apiKey),
+      hasApiSecret: Boolean(apiConfig?.apiSecret),
+      hasUsername: Boolean(apiConfig?.username),
+      hasPassword: Boolean(apiConfig?.password),
+      hasClientId: Boolean(apiConfig?.clientId),
+      hasClientSecret: Boolean(apiConfig?.clientSecret),
+      hasAccessToken: Boolean(apiConfig?.accessToken),
+      hasStoreId: Boolean(apiConfig?.storeId),
+    }
+    : undefined;
+
   return {
-    credentials: credentialsQuery.data?.data,
+    credentials,
     isLoading: credentialsQuery.isLoading,
     isFetching: credentialsQuery.isFetching,
     error: credentialsQuery.error,

@@ -150,6 +150,9 @@ export class SSLCommerzGateway implements PaymentGateway {
       throw new Error('SSLCOMMERZ_CREDENTIALS_MISSING');
     }
 
+
+
+    
     const params = new URLSearchParams();
 
     params.append('val_id', valId);
@@ -159,6 +162,7 @@ export class SSLCommerzGateway implements PaymentGateway {
     params.append('store_passwd', env.sslcommerzStorePassword);
 
     params.append('format', 'json');
+    
 
     const response = await fetch(`${this.validationUrl}?${params.toString()}`, {
       method: 'GET',

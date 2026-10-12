@@ -174,6 +174,89 @@ TRACKING_NUMBER_REQUIRED: 400,
 
   SYSTEM_MEDIA_FOLDER_CANNOT_BE_MODIFIED: 403,
   SYSTEM_MEDIA_FOLDER_CANNOT_BE_DELETED: 403,
+
+
+  // ============================================================
+  // Shipping assignment / Shipment
+  // ============================================================
+  ORDER_NOT_READY_FOR_SHIPMENT: 409,
+  SHIPMENT_ALREADY_EXISTS: 409,
+  'Shipment already exists for this order': 409,
+  NO_ELIGIBLE_COURIER: 409,
+  PRODUCT_VARIANT_DATA_NOT_FOUND: 409,
+  MANUAL_SHIPPING_ASSIGNMENT_REQUIRES_ADMIN_SELECTION: 409,
+  SHIPMENT_RECONCILIATION_REQUIRED: 409,
+  SHIPMENT_BOOKING_FAILED: 502,
+  COURIER_PROVIDER_NOT_FOUND_OR_INACTIVE: 404,
+  COURIER_PROVIDER_SELECTION_MISMATCH: 409,
+  COURIER_PROVIDER_DOES_NOT_SUPPORT_COD: 409,
+  SHIPPING_RATE_NOT_FOUND_OR_INVALID: 404,
+  SHIPPING_RATE_DOES_NOT_SUPPORT_SHIPMENT_WEIGHT: 409,
+  INVALID_SHIPMENT_WEIGHT: 400,
+  INVALID_COD_AMOUNT: 400,
+  INVALID_COURIER_PROVIDER_ID: 400,
+  INVALID_SHIPPING_RATE_ID: 400,
+  NO_FAILED_SHIPMENT_TO_RETRY: 404,
+  SHIPMENT_NOT_IN_FAILED_STATE: 409,
+  SHIPMENT_ALREADY_BOOKED_WITH_COURIER: 409,
+  COURIER_PROVIDER_AND_SHIPPING_RATE_MUST_BE_SELECTED_TOGETHER: 400,
+  ORDER_NOT_RESOLVABLE: 409,
+  SHIPMENT_NOT_RETURNED_OR_CANCELLED: 409,
+  ORDER_ALREADY_CANCELLED: 409,
+  'Shipment not found': 404,
+  'Courier provider not found': 404,
+  'Shipping rate not found': 404,
+  'Order not found': 404,
+  'Invalid shipment ID': 400,
+  'Invalid order ID': 400,
+
+  // ============================================================
+  // Order (extra)
+  // ============================================================
+  ORDER_NOTE_REQUIRED: 400,
+  ORDER_CONFIRMATION_REQUIRES_PAYMENT: 409,
+  INVALID_PAYMENT_TYPE: 409,
+  PAYMENT_CURRENCY_MISMATCH: 409,
+  INVALID_PRODUCT_ORDER_ITEM: 409,
+  INVALID_BUNDLE_ORDER_ITEM: 409,
+
+  // ============================================================
+  // Payment (extra)
+  // ============================================================
+  PAYMENT_TYPE_MISMATCH: 409,
+  PAYMENT_GATEWAY_MISMATCH: 400,
+  PAYMENT_GATEWAY_NOT_ALLOWED: 400,
+  PAYMENT_STATUS_INVALID: 409,
+  INVALID_TRANSACTION_ID: 400,
+  INVALID_GATEWAY_TRANSACTION_ID: 400,
+  CUSTOMER_EMAIL_REQUIRED: 400,
+  INVALID_COD_ADVANCE_AMOUNT: 409,
+  INVALID_ORDER_PAYMENT_AMOUNT: 409,
+  INVALID_ORDER_ADVANCE_AMOUNT: 409,
+  INVALID_ORDER_PAID_AMOUNT: 409,
+  INVALID_ORDER_COD_AMOUNT: 409,
+  INVALID_ONLINE_PAYMENT_AMOUNT: 409,
+  INVALID_PAYMENT_METHOD: 400,
+
+  
+};
+
+/*
+ * Supports both exact messages and "CODE:detail" messages,
+ * e.g. SHIPMENT_BOOKING_FAILED:Pathao API error: ...
+ */
+const resolveErrorStatus = (message: string): number => {
+  if (Object.prototype.hasOwnProperty.call(errorStatusMap, message)) {
+    return errorStatusMap[message];
+  }
+
+  const code = message.split(':')[0].trim();
+
+  if (Object.prototype.hasOwnProperty.call(errorStatusMap, code)) {
+    return errorStatusMap[code];
+  }
+
+  return 500;
 };
 
 export const errorHandler = (err: Error, _req: Request, res: Response, _next: NextFunction) => {
@@ -203,7 +286,7 @@ export const errorHandler = (err: Error, _req: Request, res: Response, _next: Ne
     return sendError(res, firstError.message, 400);
   }
 
-  const statusCode = errorStatusMap[err.message] ?? 500;
+  const statusCode = resolveErrorStatus(err.message);
 
   const message = statusCode === 500 ? 'Internal Server Error' : err.message;
 

@@ -1,6 +1,20 @@
 import type { CreateShipmentPayload, ShippingAddress } from '../../shipping-provider';
 
+import { normalizeBdPhone } from '../../../../utils/bd-phone';
+
 import { pathaoLocation } from './pathao.location';
+
+const PATHAO_MIN_WEIGHT_KG = 0.5;
+const PATHAO_MAX_WEIGHT_KG = 10;
+
+/*
+ * Pathao create-order field constraints.
+ * Verify against the current Pathao API contract before production.
+ */
+const PATHAO_NAME_MIN_LENGTH = 3;
+const PATHAO_NAME_MAX_LENGTH = 100;
+const PATHAO_ADDRESS_MIN_LENGTH = 10;
+const PATHAO_ADDRESS_MAX_LENGTH = 220;
 
 /* -------------------------------------------------------------------------- */
 /* PATHAO REQUEST TYPES                                                       */
@@ -128,12 +142,28 @@ export const mapCreateShipmentToPathao = (
     throw new Error('Shipment order ID is required');
   }
 
-  if (!payload.recipient.name?.trim()) {
+  /*
+   * All of these run BEFORE any request is sent to Pathao, so a
+   * failure here is a definite "booking not created".
+   */
+  const recipientName = payload.recipient.name?.trim() ?? '';
+
+  if (!recipientName) {
     throw new Error('Recipient name is required');
+  }
+
+  if (recipientName.length < PATHAO_NAME_MIN_LENGTH) {
+    throw new Error(`Recipient name must be at least ${PATHAO_NAME_MIN_LENGTH} characters`);
   }
 
   if (!payload.recipient.phone?.trim()) {
     throw new Error('Recipient phone is required');
+  }
+
+  const recipientPhone = normalizeBdPhone(payload.recipient.phone);
+
+  if (!recipientPhone) {
+    throw new Error('Recipient phone must be a valid Bangladeshi mobile number (01XXXXXXXXX)');
   }
 
   const itemDescription = payload.items.map((item) => `${item.name} x${item.quantity}`).join(', ');
@@ -149,7 +179,19 @@ export const mapCreateShipmentToPathao = (
     throw new Error('Parcel weight must be greater than 0');
   }
 
-  const recipientAddress = buildPathaoRecipientAddress(payload.recipient);
+  if (weightInKg > PATHAO_MAX_WEIGHT_KG) {
+    throw new Error(`Parcel weight exceeds Pathao limit of ${PATHAO_MAX_WEIGHT_KG}kg`);
+  }
+
+  const pathaoWeightKg = Math.max(weightInKg, PATHAO_MIN_WEIGHT_KG);
+
+  const builtAddress = buildPathaoRecipientAddress(payload.recipient).trim();
+
+  if (builtAddress.length < PATHAO_ADDRESS_MIN_LENGTH) {
+    throw new Error(`Recipient address must be at least ${PATHAO_ADDRESS_MIN_LENGTH} characters`);
+  }
+
+  const recipientAddress = builtAddress.slice(0, PATHAO_ADDRESS_MAX_LENGTH);
 
   /**
    * Pathao expects the amount it should collect from
@@ -175,9 +217,9 @@ export const mapCreateShipmentToPathao = (
 
     merchant_order_id: payload.orderId,
 
-    recipient_name: payload.recipient.name.trim(),
+    recipient_name: recipientName.slice(0, PATHAO_NAME_MAX_LENGTH),
 
-    recipient_phone: payload.recipient.phone.trim(),
+    recipient_phone: recipientPhone,
 
     recipient_address: recipientAddress,
 
@@ -201,7 +243,7 @@ export const mapCreateShipmentToPathao = (
      * Keep the string representation because that is the
      * provider request contract.
      */
-    item_weight: weightInKg.toString(),
+    item_weight: pathaoWeightKg.toString(),
 
     item_description: itemDescription || 'Niirola order',
 

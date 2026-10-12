@@ -20,16 +20,16 @@ const baseQueryWithReauth: BaseQueryFn<string | FetchArgs, unknown, FetchBaseQue
 ) => {
 
   //temp
-    console.log('BASE QUERY CALLED:', args);
+  console.log('BASE QUERY CALLED:', args);
   let result = await rawBaseQuery(args, api, extraOptions);
-console.log('BASE QUERY RESULT:', {
-  args,
-  result,
-});
+  console.log('BASE QUERY RESULT:', {
+    args,
+    result,
+  });
 
-if (result.error?.status !== 401) {
-  return result;
-}
+  if (result.error?.status !== 401) {
+    return result;
+  }
   /*
    * If the request did not fail with 401,
    * return the result normally.
@@ -109,8 +109,8 @@ export const baseApi = createApi({
     'Category',
     'Brand',
     'Bundle',
-'StorefrontSettings',
-  'AppearanceOverride',
+    'StorefrontSettings',
+    'AppearanceOverride',
     'Order',
     'Inventory',
     'Review',
@@ -118,6 +118,7 @@ export const baseApi = createApi({
     'Banners',
     'Media',
     'Shipping',
+    'Shipment',
     'Payment',
   ],
 

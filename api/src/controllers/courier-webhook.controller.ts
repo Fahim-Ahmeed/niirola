@@ -1,9 +1,9 @@
 import { Request, Response } from 'express';
 
 import { CourierProvider } from '../models/courier-provider.model';
-import { getCourierWebhookAdapter } from '../services/courier-webhook-adapter';
 import { processCourierWebhook } from '../services/courier-webhook.service';
-
+import { UnsupportedCourierWebhookStatusError, getCourierWebhookAdapter } from '../services/courier-webhook-adapter';
+import type { NormalizedCourierWebhookInput } from '../validators/courier-webhook.validators';
 import {
   courierWebhookProviderValidator,
   processCourierWebhookValidator,
@@ -17,9 +17,7 @@ import {
  *
  * Never hardcode provider secrets in source code.
  * ========================================================= */
-
-const PATHAO_HANDSHAKE_SECRET = process.env.PATHAO_MERCHANT_WEBHOOK_INTEGRATION_SECRET;
-
+  const handshakeSecret = process.env.PATHAO_MERCHANT_WEBHOOK_INTEGRATION_SECRET;
 /* =========================================================
  * PROCESS COURIER WEBHOOK
  * ========================================================= */
@@ -81,12 +79,11 @@ export const processCourierWebhookController = async (req: Request, res: Respons
    * ======================================================= */
 
   if (res.locals.isPathaoWebhookHandshake === true && normalizedProviderCode === 'PATHAO') {
-    if (!PATHAO_HANDSHAKE_SECRET) {
+if (!handshakeSecret) {
       throw new Error('PATHAO_MERCHANT_WEBHOOK_INTEGRATION_SECRET is not configured');
     }
 
-    res.setHeader('X-Pathao-Merchant-Webhook-Integration-Secret', PATHAO_HANDSHAKE_SECRET);
-
+    res.setHeader('X-Pathao-Merchant-Webhook-Integration-Secret', handshakeSecret);
     return res.status(202).json({
       success: true,
       message: 'Pathao webhook integration verified',
@@ -110,11 +107,34 @@ export const processCourierWebhookController = async (req: Request, res: Respons
    * logic.
    * ======================================================= */
 
-  const normalizedData = adapter.normalize({
-    courierProvider,
-    payload: req.body,
-    headers: req.headers,
-  });
+   let normalizedData: NormalizedCourierWebhookInput;
+
+  try {
+    normalizedData = adapter.normalize({
+      courierProvider,
+      payload: req.body,
+      headers: req.headers,
+    });
+  } catch (error) {
+    /*
+     * Valid courier event with a status we do not model
+     * (e.g. Payment_Invoice, Exchange). Acknowledge so the courier
+     * does not keep retrying; log for review.
+     */
+    if (error instanceof UnsupportedCourierWebhookStatusError) {
+      console.warn('[CourierWebhook] Unsupported status acknowledged', {
+        provider: normalizedProviderCode,
+        message: error.message,
+      });
+
+      return res.status(202).json({
+        success: true,
+        message: 'Webhook status not supported; acknowledged without processing',
+      });
+    }
+
+    throw error;
+  }
 
   /* =======================================================
    * VALIDATE NORMALIZED WEBHOOK

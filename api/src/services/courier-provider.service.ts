@@ -2,6 +2,8 @@ import { Types } from 'mongoose';
 
 import { CourierProvider } from '../models/courier-provider.model';
 
+import { COURIER_SECRET_FIELDS, isMaskedSecret } from '../utils/secret-mask';
+
 import {
   CreateCourierProviderInput,
   UpdateCourierProviderInput,
@@ -44,13 +46,28 @@ export const createCourierProvider = async (data: CreateCourierProviderInput) =>
     throw new Error(COURIER_PROVIDER_NAME_EXISTS);
   }
 
-  const courierProvider = await CourierProvider.create({
+  const created = await CourierProvider.create({
     ...data,
     name: normalizedName,
     code: normalizedCode,
   });
 
-  return courierProvider;
+  /*
+   * SECURITY:
+   *
+   * create() returns the full document, including apiConfig
+   * credentials supplied in the request (select: false does not
+   * apply to a freshly created document).
+   *
+   * Re-read it so the response never contains secrets.
+   */
+  const safeCourierProvider = await CourierProvider.findById(created._id);
+
+  if (!safeCourierProvider) {
+    throw new Error(COURIER_PROVIDER_NOT_FOUND);
+  }
+
+  return safeCourierProvider;
 };
 
 /**
@@ -229,6 +246,23 @@ export const updateCourierProvider = async (id: string, data: UpdateCourierProvi
 };
 
 /**
+ * Removes masked secret placeholders from a credentials update.
+ */
+const dropMaskedSecrets = (
+  data: UpdateCourierProviderCredentialsInput,
+): UpdateCourierProviderCredentialsInput => {
+  const cleaned: UpdateCourierProviderCredentialsInput = { ...data };
+
+  for (const field of COURIER_SECRET_FIELDS) {
+    if (isMaskedSecret(cleaned[field])) {
+      delete cleaned[field];
+    }
+  }
+
+  return cleaned;
+};
+
+/**
  * Update Courier Provider Credentials
  *
  * Explicitly selects apiConfig first because
@@ -250,56 +284,60 @@ export const updateCourierProviderCredentials = async (
       '+apiConfig.accessToken ' +
       '+apiConfig.storeId',
   );
-
   if (!courierProvider) {
     throw new Error(COURIER_PROVIDER_NOT_FOUND);
   }
 
-  if (data.baseUrl !== undefined) {
-    courierProvider.set('apiConfig.baseUrl', data.baseUrl);
+  /*
+   * A masked value (e.g. "••••••••1234") is never a real secret.
+   * Ignore it so it cannot overwrite the stored credential.
+   */
+  const incoming = dropMaskedSecrets(data);
+
+  if (incoming.clientId !== undefined) {
+    courierProvider.set('apiConfig.clientId', incoming.clientId);
   }
 
-  if (data.environment !== undefined) {
-    courierProvider.set('apiConfig.environment', data.environment);
+  if (incoming.clientSecret !== undefined) {
+    courierProvider.set('apiConfig.clientSecret', incoming.clientSecret);
   }
 
-  if (data.apiKey !== undefined) {
-    courierProvider.set('apiConfig.apiKey', data.apiKey);
+  if (incoming.accessToken !== undefined) {
+    courierProvider.set('apiConfig.accessToken', incoming.accessToken);
   }
 
-  if (data.apiSecret !== undefined) {
-    courierProvider.set('apiConfig.apiSecret', data.apiSecret);
+  if (incoming.baseUrl !== undefined) {
+    courierProvider.set('apiConfig.baseUrl', incoming.baseUrl);
   }
 
-  if (data.username !== undefined) {
-    courierProvider.set('apiConfig.username', data.username);
+  if (incoming.environment !== undefined) {
+    courierProvider.set('apiConfig.environment', incoming.environment);
   }
 
-  if (data.password !== undefined) {
-    courierProvider.set('apiConfig.password', data.password);
+  if (incoming.apiKey !== undefined) {
+    courierProvider.set('apiConfig.apiKey', incoming.apiKey);
   }
 
-  if (data.clientId !== undefined) {
-    courierProvider.set('apiConfig.clientId', data.clientId);
+  if (incoming.apiSecret !== undefined) {
+    courierProvider.set('apiConfig.apiSecret', incoming.apiSecret);
   }
 
-  if (data.clientSecret !== undefined) {
-    courierProvider.set('apiConfig.clientSecret', data.clientSecret);
+  if (incoming.username !== undefined) {
+    courierProvider.set('apiConfig.username', incoming.username);
   }
 
-  if (data.accessToken !== undefined) {
-    courierProvider.set('apiConfig.accessToken', data.accessToken);
+  if (incoming.password !== undefined) {
+    courierProvider.set('apiConfig.password', incoming.password);
   }
 
-  if (data.storeId !== undefined) {
-    courierProvider.set('apiConfig.storeId', data.storeId);
+  if (incoming.storeId !== undefined) {
+    courierProvider.set('apiConfig.storeId', incoming.storeId);
   }
 
   await courierProvider.save();
 
   /**
-   * Return normal provider document.
-   * Credential fields remain hidden because of select:false.
+   * Never return the credential-loaded document.
    */
   return CourierProvider.findById(id);
 };
@@ -318,7 +356,7 @@ export const toggleCourierProviderStatus = async (id: string, isActive: boolean)
     id,
     { isActive },
     {
-      returnDocument: 'after',
+      new: true,
       runValidators: true,
     },
   );
