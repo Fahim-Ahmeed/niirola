@@ -188,10 +188,21 @@ const getActiveCourierProviderWithConfig = async (courierProviderId: string | Ty
       '+apiConfig.environment',
   );
 
+
+
+
   if (!courierProvider) {
     throw new Error('COURIER_PROVIDER_NOT_FOUND_OR_INACTIVE');
   }
-
+//temp
+console.info('[ShippingAssignment] Courier config query diagnostic', {
+  providerId: courierProvider._id.toString(),
+  providerCode: courierProvider.code,
+  apiConfigObjectPresent: Boolean(courierProvider.get('apiConfig')),
+  baseUrlPresentOnDocument: Boolean(
+    (courierProvider.get('apiConfig.baseUrl') as string | undefined)?.trim(),
+  ),
+});
   const apiConfig = courierProvider.get('apiConfig') as CourierProviderApiConfig | undefined;
 
   const providerConfig: ShippingProviderConfig = {
@@ -215,7 +226,11 @@ const getActiveCourierProviderWithConfig = async (courierProviderId: string | Ty
 
     environment: apiConfig?.environment,
   };
-
+console.info('[ShippingAssignment] Provider config mapping diagnostic', {
+  providerId: courierProvider._id.toString(),
+  providerCode: courierProvider.code,
+  baseUrlPresentInMappedConfig: Boolean(providerConfig.baseUrl?.trim()),
+});
   return {
     courierProvider,
 
