@@ -175,18 +175,18 @@ const getActiveCourierProviderWithConfig = async (courierProviderId: string | Ty
 
     isActive: true,
   }).select(
-    '_id name code supportsCOD supportsTracking supportsWebhook priority ' +
-      '+apiConfig.baseUrl ' +
-      '+apiConfig.apiKey ' +
-      '+apiConfig.apiSecret ' +
-      '+apiConfig.username ' +
-      '+apiConfig.password ' +
-      '+apiConfig.clientId ' +
-      '+apiConfig.clientSecret ' +
-      '+apiConfig.accessToken ' +
-      '+apiConfig.storeId ' +
-      '+apiConfig.environment',
-  );
+  '_id name code supportsCOD supportsTracking supportsWebhook priority ' +
+    'apiConfig.baseUrl ' +
+    '+apiConfig.apiKey ' +
+    '+apiConfig.apiSecret ' +
+    '+apiConfig.username ' +
+    '+apiConfig.password ' +
+    '+apiConfig.clientId ' +
+    '+apiConfig.clientSecret ' +
+    '+apiConfig.accessToken ' +
+    '+apiConfig.storeId ' +
+    'apiConfig.environment',
+);
 
 
 
@@ -206,16 +206,15 @@ console.info('[ShippingAssignment] Courier config query diagnostic', {
   const apiConfig = courierProvider.get('apiConfig') as CourierProviderApiConfig | undefined;
 
 //temp
-
-console.info('[ShippingAssignment] Nested config diagnostic', {
-  apiConfigObjectPresent: Boolean(apiConfig),
-  baseUrlPresentInApiConfigObject: Boolean(
-    apiConfig?.baseUrl?.trim(),
-  ),
-  apiConfigKeys: apiConfig ? Object.keys(apiConfig) : [],
-  baseUrlSchemaPathExists: Boolean(
-    CourierProvider.schema.path('apiConfig.baseUrl'),
-  ),
+const rawApiConfig = courierProvider.toObject({
+  getters: false,
+  virtuals: false,
+}).apiConfig as CourierProviderApiConfig | undefined;
+console.info('[ShippingAssignment] Raw config diagnostic', {
+  rawApiConfigPresent: Boolean(rawApiConfig),
+  rawBaseUrlPresent: Boolean(rawApiConfig?.baseUrl?.trim()),
+  rawEnvironmentPresent: Boolean(rawApiConfig?.environment),
+  mongooseBaseUrlPresent: Boolean(apiConfig?.baseUrl?.trim()),
 });
 
 
