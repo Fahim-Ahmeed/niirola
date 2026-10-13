@@ -1,5 +1,5 @@
 import type { CourierProviderCode } from '../../types/shipping.types';
-
+import { SteadfastAdapter } from './providers/steadfast/steadfast.adapter';
 import type { ShippingProvider, ShippingProviderConfig } from './shipping-provider';
 
 import { PathaoAdapter } from './providers/pathao/pathao.adapter';
@@ -7,6 +7,7 @@ import { PathaoAdapter } from './providers/pathao/pathao.adapter';
 class ShippingProviderFactory {
   private readonly registeredProviders = new Set<CourierProviderCode>([
     'PATHAO',
+    'STEADFAST',
   ]);
 
   private testProviderOverrides = new Map<
@@ -33,7 +34,8 @@ class ShippingProviderFactory {
     switch (providerCode) {
       case 'PATHAO':
         return new PathaoAdapter(config);
-
+      case 'STEADFAST':
+      return new SteadfastAdapter(config);
       default:
         throw new Error(
           `Shipping provider adapter not found for ${providerCode}`,

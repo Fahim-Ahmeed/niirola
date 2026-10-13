@@ -94,7 +94,7 @@ export default function ProfilePageContent() {
    */
 
   const handleViewOrder = (orderId: string) => {
-    router.push(`/order/${orderId}`);
+    router.push(`/orders/${orderId}`);
   };
 
   /**
@@ -104,7 +104,7 @@ export default function ProfilePageContent() {
    */
 
   const handleViewAllOrders = () => {
-    router.push("/order");
+    router.push("/orders");
   };
 
   /**
@@ -117,7 +117,7 @@ export default function ProfilePageContent() {
    */
 
   const handleViewOrderStatus = (status: OrderStatus) => {
-    router.push(`/order?status=${status}`);
+    router.push(`/orders?status=${status}`);
   };
 
   /**
