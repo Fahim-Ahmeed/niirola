@@ -205,6 +205,20 @@ console.info('[ShippingAssignment] Courier config query diagnostic', {
 });
   const apiConfig = courierProvider.get('apiConfig') as CourierProviderApiConfig | undefined;
 
+//temp
+
+console.info('[ShippingAssignment] Nested config diagnostic', {
+  apiConfigObjectPresent: Boolean(apiConfig),
+  baseUrlPresentInApiConfigObject: Boolean(
+    apiConfig?.baseUrl?.trim(),
+  ),
+  apiConfigKeys: apiConfig ? Object.keys(apiConfig) : [],
+  baseUrlSchemaPathExists: Boolean(
+    CourierProvider.schema.path('apiConfig.baseUrl'),
+  ),
+});
+
+
   const providerConfig: ShippingProviderConfig = {
     baseUrl: apiConfig?.baseUrl,
 
